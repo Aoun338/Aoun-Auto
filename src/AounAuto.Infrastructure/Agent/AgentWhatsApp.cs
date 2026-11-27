@@ -67,7 +67,7 @@ public sealed partial class AgentWhatsApp(
         {
             reponse = await BoucleAsync(conversation, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
             // Garde-fou : un prix absent du catalogue n'est jamais envoyé au client.
-            if (await PrixInconnuAsync(reponse, ct) is { } prix)
+            if (await PrixInconnuAsync(reponse, conversation.ClientId, ct) is { } prix)
             {
                 journal.LogWarning("Prix non vérifié ({Prix}) bloqué pour la conversation {Conversation}", prix, conversationId);
                 reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
@@ -178,15 +178,13 @@ public sealed partial class AgentWhatsApp(
     }
 
     /// <summary>Renvoie le premier montant en dinars de la réponse qui n'est pas un prix du catalogue, sinon null.</summary>
-    private async Task<string?> PrixInconnuAsync(string reponse, CancellationToken ct)
+    private async Task<string?> PrixInconnuAsync(string reponse, Guid clientId, CancellationToken ct)
     {
         var montants = Montants().Matches(reponse);
         if (montants.Count == 0)
             return null;
 
-        var connus = (await db.Services.AsNoTracking().Where(s => s.Actif && s.PrixTtc != null).Select(s => s.PrixTtc!.Value).ToListAsync(ct))
-            .Concat(await db.Options.AsNoTracking().Where(o => o.Actif && o.PrixFixe != null).Select(o => o.PrixFixe!.Value).ToListAsync(ct))
-            .ToHashSet();
+        var connus = await outils.MontantsConnusAsync(clientId, ct);
         foreach (Match montant in montants)
         {
             var texte = (montant.Groups["avant"].Success ? montant.Groups["avant"] : montant.Groups["apres"]).Value.Replace(',', '.');

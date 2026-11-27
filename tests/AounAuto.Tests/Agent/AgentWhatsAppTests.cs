@@ -1,3 +1,4 @@
+using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Agent;
@@ -28,6 +29,93 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         });
         await db.SaveChangesAsync();
         return conversation.Id;
+    }
+
+    // ---- Étape 5 : « où en est ma voiture ? » ----
+
+    /// <summary>Ajoute une voiture au garage pour le client de la conversation (ou pour un autre client si demandé).</summary>
+    private async Task AjouterPassage(Guid conversationId, string immatriculation, EtapePassage etape, decimal? montant, bool autreClient = false)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var clientId = autreClient
+            ? (await db.Clients.AddAsync(new Client { Telephone = $"+2169{Random.Shared.Next(1000000, 9999999)}", CreeLe = DateTimeOffset.UtcNow })).Entity.Id
+            : (await db.Conversations.SingleAsync(c => c.Id == conversationId)).ClientId;
+        var vehicule = new Vehicule { ClientId = clientId, Immatriculation = immatriculation, Modele = "Clio" };
+        db.Passages.Add(new Passage
+        {
+            ClientId = clientId, Vehicule = vehicule, Travaux = "Lavage complet", Etape = etape, MontantTtc = montant, RecueLe = DateTimeOffset.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<string?> ResultatMaVoiture(Guid id)
+    {
+        string? resultat = null;
+        await Traiter(id, new ModeleFactice(
+            _ => ModeleFactice.Outil("ma_voiture"),
+            h => { resultat = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Voilà."); }));
+        return resultat;
+    }
+
+    [Fact]
+    public async Task Ma_voiture_donne_etape_et_montant()
+    {
+        var id = await ConversationAvecMessage("Où en est ma voiture ?");
+        await AjouterPassage(id, "111 TU 1111", EtapePassage.EnCours, 60m);
+
+        var resultat = await ResultatMaVoiture(id);
+
+        Assert.Contains("111 TU 1111", resultat);
+        Assert.Contains("en cours", resultat);
+        Assert.Contains("60.000", resultat);
+    }
+
+    [Fact]
+    public async Task Ma_voiture_deux_voitures()
+    {
+        var id = await ConversationAvecMessage("Mes voitures ?");
+        await AjouterPassage(id, "222 TU 2222", EtapePassage.Recue, null);
+        await AjouterPassage(id, "333 TU 3333", EtapePassage.Prete, 120m);
+
+        var resultat = await ResultatMaVoiture(id);
+
+        Assert.Contains("222 TU 2222", resultat);
+        Assert.Contains("333 TU 3333", resultat);
+        Assert.Contains("pas encore fixé", resultat);
+    }
+
+    [Fact]
+    public async Task Ma_voiture_jamais_celle_d_un_autre()
+    {
+        var id = await ConversationAvecMessage("Ma voiture ?");
+        await AjouterPassage(id, "999 TU 9999", EtapePassage.EnCours, 80m, autreClient: true);
+
+        var resultat = await ResultatMaVoiture(id);
+
+        Assert.DoesNotContain("999 TU 9999", resultat);
+        Assert.Contains("aucune", resultat, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Montant_du_passage_accepte_par_le_garde_fou()
+    {
+        var id = await ConversationAvecMessage("Combien je dois ?");
+        await AjouterPassage(id, "444 TU 4444", EtapePassage.Prete, 47.5m);
+
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Texte("Votre voiture est prête : 47,500 DT.")));
+
+        Assert.Equal("Votre voiture est prête : 47,500 DT.", Assert.Single(_envoi.Envoyes).Texte);
+    }
+
+    [Fact]
+    public async Task Montant_d_un_autre_client_bloque()
+    {
+        var id = await ConversationAvecMessage("Combien je dois ?");
+        await AjouterPassage(id, "555 TU 5555", EtapePassage.Prete, 51m, autreClient: true);
+
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Texte("Vous devez 51 DT.")));
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
     }
 
     // ---- Corrections après relecture ----

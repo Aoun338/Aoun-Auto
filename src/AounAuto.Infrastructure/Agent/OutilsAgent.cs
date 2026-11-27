@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Infrastructure.Donnees;
@@ -14,6 +15,7 @@ public sealed class OutilsAgent(AounAutoDbContext db)
     public const string Catalogue = "catalogue";
     public const string InfosGarage = "infos_garage";
     public const string PasserLaMain = "passer_la_main";
+    public const string MaVoiture = "ma_voiture";
 
     public static readonly IReadOnlyList<OutilDefinition> Definitions =
     [
@@ -24,9 +26,13 @@ public sealed class OutilsAgent(AounAutoDbContext db)
         new(InfosGarage,
             "Nom, adresse, lien Google Maps, téléphone, horaires d'ouverture et jours de fermeture du garage.",
             Schema(new { type = "object", properties = new { } })),
+        new(MaVoiture,
+            "Les voitures de ce client actuellement au garage (non payées) : immatriculation, travaux, étape "
+            + "(reçue, en cours, prête) et montant à payer. À appeler quand le client demande où en est sa voiture ou combien il doit.",
+            Schema(new { type = "object", properties = new { } })),
         new(PasserLaMain,
             "Transmet la conversation au gérant. À utiliser pour tout ce que les autres outils ne couvrent pas : "
-            + "prise de rendez-vous, réclamation, négociation de prix, question sur une voiture en cours, demande particulière.",
+            + "prise de rendez-vous, réclamation, négociation de prix, demande particulière.",
             Schema(new
             {
                 type = "object",
@@ -40,8 +46,48 @@ public sealed class OutilsAgent(AounAutoDbContext db)
         Catalogue => await CatalogueAsync(ct),
         InfosGarage => await InfosGarageAsync(ct),
         PasserLaMain => PasserLaMainVers(conversation, entree),
+        MaVoiture => await MaVoitureAsync(conversation.ClientId, ct),
         _ => $"Outil inconnu : {nom}.",
     };
+
+    /// <summary>Uniquement les voitures du client de la conversation : jamais celles d'un autre.</summary>
+    private async Task<string> MaVoitureAsync(Guid clientId, CancellationToken ct)
+    {
+        var passages = await db.Passages.AsNoTracking().Include(p => p.Vehicule)
+            .Where(p => p.ClientId == clientId && p.Etape != EtapePassage.Payee)
+            .OrderBy(p => p.RecueLe)
+            .ToListAsync(ct);
+        if (passages.Count == 0)
+            return JsonSerializer.Serialize(new
+            {
+                voitures = Array.Empty<object>(),
+                consigne = "Aucune voiture n'est enregistrée au garage pour ce numéro : dis-le et propose de transmettre au gérant.",
+            }, Json);
+
+        return JsonSerializer.Serialize(new
+        {
+            voitures = passages.Select(p => new
+            {
+                immatriculation = p.Vehicule.Immatriculation,
+                modele = p.Vehicule.Modele,
+                travaux = p.Travaux,
+                etape = EtapesFrancais.Nom(p.Etape),
+                montantTtc = p.MontantTtc is { } m ? $"{m.ToString("0.000", CultureInfo.InvariantCulture)} DT" : "pas encore fixé",
+            }),
+        }, Json);
+    }
+
+    /// <summary>Montants que l'agent a le droit d'annoncer à ce client : catalogue + ses propres voitures au garage.</summary>
+    public async Task<HashSet<decimal>> MontantsConnusAsync(Guid clientId, CancellationToken ct)
+    {
+        var montants = new HashSet<decimal>();
+        montants.UnionWith(await db.Services.AsNoTracking().Where(s => s.Actif && s.PrixTtc != null).Select(s => s.PrixTtc!.Value).ToListAsync(ct));
+        montants.UnionWith(await db.Options.AsNoTracking().Where(o => o.Actif && o.PrixFixe != null).Select(o => o.PrixFixe!.Value).ToListAsync(ct));
+        montants.UnionWith(await db.Passages.AsNoTracking()
+            .Where(p => p.ClientId == clientId && p.Etape != EtapePassage.Payee && p.MontantTtc != null)
+            .Select(p => p.MontantTtc!.Value).ToListAsync(ct));
+        return montants;
+    }
 
     private async Task<string> CatalogueAsync(CancellationToken ct)
     {
