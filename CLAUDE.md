@@ -42,15 +42,24 @@ Règle métier clé : **l'agent prépare, le gérant valide** tout ce qui engage
 
 2 ponts + 1 box lavage + 1 box detailing, ouvert 8h–18h, fermé le dimanche, main d'œuvre 35 DT/h, marge pièces 30 %, TVA 19 %, vidange tous les 6 mois. Clients, employés, fournisseurs et prix sont fictifs. Montants en dinars tunisiens (3 décimales).
 
-## Cible technique proposée (non encore validée par Oussama)
+## Demandes d'Oussama pour la version réelle (27/11/2026)
 
-- Next.js + PostgreSQL (Supabase), hébergement Vercel, application installable (PWA).
-- API Claude pour les agents (chaque agent = Claude + outils précis : lire le planning, réserver, chercher un prix, envoyer un message).
-- WhatsApp Cloud API (Meta) avec un numéro dédié.
-- Paiement : lien Konnect ou Flouci, ou paiement sur place.
-- Avis : lien vers la fiche Google Business Profile.
-- Tâches programmées : page du matin à 7h, demandes d'avis le lendemain, relances hebdomadaires.
-- Ordre d'installation conseillé : Rendez-vous → Suivi + paiement → Devis → Page du matin → les 4 autres.
+- Tarifs : du **lavage simple à 20 DT** jusqu'au **polissage complet à 500 DT**, avec d'autres forfaits et des **options** ; tout le catalogue doit être modifiable par le gérant.
+- **Programme de fidélité**.
+- **Application Android + iOS** et **site adapté au téléphone** pour communiquer avec le client, donc **gestion des profils** (client, employé, gérant).
+- L'application doit pouvoir **gagner de nouvelles fonctionnalités au fil du temps** : modules par fonctionnalité, réglages et catalogue en base, pas de valeurs en dur.
+- Oussama est **développeur backend .NET** : la stack est choisie pour qu'il possède tout le code en C#.
+
+Le prompt complet de construction est dans **`docs/PROMPT.md`** (stack, profils, catalogue de départ, fidélité, agents, architecture, ordre de réalisation).
+
+## Cible technique (proposée le 27/11/2026, à confirmer)
+
+- **ASP.NET Core (.NET 9) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
+- Agents : services C# qui appellent l'**API Claude** avec des outils (tool use).
+- Clients : **.NET MAUI Blazor Hybrid** (Android, iOS) + **Blazor Web App** (site mobile), interface partagée dans une Razor Class Library, MudBlazor.
+- WhatsApp Cloud API (Meta), push FCM/APNs, paiement Konnect ou Flouci ou sur place, lien fiche Google Business Profile ; chaque intégration derrière une interface C#.
+- Compromis : MAUI moins répandu que Flutter/React Native et iOS demande un Mac, mais tout reste en C#. La couche client pourra être remplacée plus tard sans toucher à l'API.
+- Ordre des agents conseillé : Rendez-vous → Suivi + paiement → Devis → Page du matin → les 4 autres.
 
 ## Ce qui manque
 
