@@ -32,6 +32,13 @@ public static class DependencyInjection
         services.AddScoped<ReceptionWhatsApp>();
 
         // Agent WhatsApp : outils, boucle, traitement en arrière-plan.
+        services.AddOptions<OptionsAgent>().BindConfiguration("Agent");
+        services.AddHttpClient<ModeleOllama>(http => http.Timeout = TimeSpan.FromMinutes(2));
+        services.AddSingleton<ModeleClaude>();
+        services.AddScoped<IModeleAgent>(sp =>
+            string.Equals(sp.GetRequiredService<IOptions<OptionsAgent>>().Value.Modele, "claude", StringComparison.OrdinalIgnoreCase)
+                ? sp.GetRequiredService<ModeleClaude>()
+                : sp.GetRequiredService<ModeleOllama>());
         services.AddScoped<OutilsAgent>();
         services.AddScoped<AgentWhatsApp>();
         services.AddHostedService<TraitementConversations>();
