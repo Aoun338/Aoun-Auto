@@ -54,6 +54,19 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task RendreAlAgentAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/conversations/{id}/rendre-a-l-agent", new { });
 
+    public Task<List<PassageAtelier>?> PassagesAsync() => GetAsync<List<PassageAtelier>>("api/gerant/passages");
+
+    public Task CreerPassageAsync(NouveauPassage p) => EnvoyerAsync(HttpMethod.Post, "api/gerant/passages", p);
+
+    public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Put, $"api/gerant/passages/{id}/etape");
+        requete.Content = JsonContent.Create(new { etape, montantTtc }, options: Json);
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
+    }
+
     private async Task<T?> GetAsync<T>(string url)
     {
         using var requete = await RequeteAsync(HttpMethod.Get, url);

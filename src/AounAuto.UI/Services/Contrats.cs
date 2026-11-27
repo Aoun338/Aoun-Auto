@@ -53,3 +53,19 @@ public sealed record ConversationResume(
 public sealed record MessageConversation(Guid Id, string Sens, string Auteur, string Texte, DateTimeOffset Le);
 
 public sealed record ConversationDetail(ConversationResume Conversation, List<MessageConversation> Messages);
+
+public sealed record PassageAtelier(
+    Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
+    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe);
+
+public sealed class NouveauPassage
+{
+    public string Telephone { get; set; } = "";
+    public string? Nom { get; set; }
+    public string Immatriculation { get; set; } = "";
+    public string? Modele { get; set; }
+    public string Travaux { get; set; } = "";
+    public decimal? MontantTtc { get; set; }
+}
+
+public sealed record ResultatEtape(string? EnvoiWhatsApp);
