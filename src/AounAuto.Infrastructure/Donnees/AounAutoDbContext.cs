@@ -1,3 +1,4 @@
+using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
@@ -22,6 +23,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<MessageWhatsApp> Messages => Set<MessageWhatsApp>();
     public DbSet<JournalAgent> JournalAgent => Set<JournalAgent>();
     public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
+    public DbSet<Vehicule> Vehicules => Set<Vehicule>();
+    public DbSet<Passage> Passages => Set<Passage>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
