@@ -1,0 +1,167 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
+using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Messagerie;
+using AounAuto.Infrastructure.WhatsApp;
+using AounAuto.Tests.Agent;
+using AounAuto.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace AounAuto.Tests.Api;
+
+[Collection("Base")]
+public class AtelierApiTests(BaseDeTestFixture baseDeTest)
+{
+    private sealed class EnvoiEnPanne : IEnvoiWhatsApp
+    {
+        public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct) =>
+            throw new ErreurWhatsApp("numéro non autorisé");
+
+        public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct) =>
+            throw new ErreurWhatsApp("numéro non autorisé");
+    }
+
+    private ApiFactory Factory(IEnvoiWhatsApp envoi) => new(baseDeTest)
+    {
+        Remplacements = services => services.AddSingleton(envoi),
+    };
+
+    private static async Task<HttpClient> ClientGerant(ApiFactory factory)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", await ApiFactory.ConnecterAsync(client, ApiFactory.TelephoneGerant));
+        return client;
+    }
+
+    private static string NouveauNumero() => $"9{Random.Shared.Next(1000000, 9999999)}";
+
+    /// <summary>Crée un passage par l'API ; renvoie son id.</summary>
+    private static async Task<Guid> CreerPassage(HttpClient client, string telephone, decimal? montant = null)
+    {
+        var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone, nom = "Sami", immatriculation = "123 TU 4567", modele = "Clio", travaux = "Lavage complet", montantTtc = montant,
+        });
+        Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
+        return (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>Simule un message du client il y a <paramref name="age"/> (ouvre ou non la fenêtre de 24 h).</summary>
+    private async Task MessageClientIlYA(string telephoneE164, TimeSpan age)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var client = await db.Clients.SingleAsync(c => c.Telephone == telephoneE164);
+        var le = DateTimeOffset.UtcNow - age;
+        db.Conversations.Add(new Conversation { ClientId = client.Id, DernierMessageLe = le, DernierMessageClientLe = le });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Creer_passage_nouveau_client()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var numero = NouveauNumero();
+
+        await CreerPassage(await ClientGerant(factory), numero);
+
+        await using var db = baseDeTest.CreerContexte();
+        var passage = await db.Passages.Include(p => p.Vehicule).Include(p => p.Client).SingleAsync(p => p.Client.Telephone == "+216" + numero);
+        Assert.Equal(EtapePassage.Recue, passage.Etape);
+        Assert.Equal("123 TU 4567", passage.Vehicule.Immatriculation);
+        Assert.Equal("Sami", passage.Client.Nom);
+    }
+
+    [Fact]
+    public async Task Prete_sans_montant_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero());
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task Prete_dans_24h_texte_libre()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var numero = NouveauNumero();
+        var id = await CreerPassage(client, numero);
+        await MessageClientIlYA("+216" + numero, TimeSpan.FromHours(2));
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete", montantTtc = 35m });
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.Equal("texte", (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("envoiWhatsApp").GetString());
+        var (telephone, texte) = Assert.Single(envoi.Envoyes);
+        Assert.Equal("+216" + numero, telephone);
+        Assert.Contains("123 TU 4567", texte);
+        Assert.Contains("35", texte);
+        Assert.Empty(envoi.Modeles);
+        await using var db = baseDeTest.CreerContexte();
+        Assert.Equal(EtapePassage.Prete, (await db.Passages.SingleAsync(p => p.Id == id)).Etape);
+    }
+
+    [Fact]
+    public async Task Prete_apres_24h_modele()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var numero = NouveauNumero();
+        var id = await CreerPassage(client, numero, 60m);
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Equal("modele", (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("envoiWhatsApp").GetString());
+        var modele = Assert.Single(envoi.Modeles);
+        Assert.Equal("voiture_prete", modele.Modele);
+        Assert.Equal(["Sami", "123 TU 4567", "60,000"], modele.Parametres);
+        Assert.Empty(envoi.Envoyes);
+    }
+
+    [Fact]
+    public async Task Echec_envoi_etape_enregistree()
+    {
+        using var factory = Factory(new EnvoiEnPanne());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 20m);
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.StartsWith("échec", (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("envoiWhatsApp").GetString());
+        await using var db = baseDeTest.CreerContexte();
+        Assert.Equal(EtapePassage.Prete, (await db.Passages.SingleAsync(p => p.Id == id)).Etape);
+    }
+
+    [Fact]
+    public async Task Liste_des_voitures_en_cours()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero());
+
+        var liste = await client.GetFromJsonAsync<JsonElement[]>("/api/gerant/passages");
+
+        var passage = liste!.Single(p => p.GetProperty("id").GetGuid() == id);
+        Assert.Equal("Recue", passage.GetProperty("etape").GetString());
+        Assert.Equal("123 TU 4567", passage.GetProperty("immatriculation").GetString());
+    }
+
+    [Fact]
+    public async Task Sans_jeton_401()
+    {
+        using var factory = Factory(new EnvoiFactice());
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/gerant/passages")).StatusCode);
+    }
+}
