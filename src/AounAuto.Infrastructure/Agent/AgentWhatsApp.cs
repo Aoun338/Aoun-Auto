@@ -58,6 +58,12 @@ public sealed partial class AgentWhatsApp(
         try
         {
             reponse = await BoucleAsync(conversation, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
+            // Garde-fou : un prix absent du catalogue n'est jamais envoyé au client.
+            if (await PrixInconnuAsync(reponse, ct) is { } prix)
+            {
+                journal.LogWarning("Prix non vérifié ({Prix}) bloqué pour la conversation {Conversation}", prix, conversationId);
+                reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
+            }
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
@@ -158,6 +164,30 @@ public sealed partial class AgentWhatsApp(
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Renvoie le premier montant en dinars de la réponse qui n'est pas un prix du catalogue, sinon null.</summary>
+    private async Task<string?> PrixInconnuAsync(string reponse, CancellationToken ct)
+    {
+        var montants = Montants().Matches(reponse);
+        if (montants.Count == 0)
+            return null;
+
+        var connus = (await db.Services.AsNoTracking().Where(s => s.Actif && s.PrixTtc != null).Select(s => s.PrixTtc!.Value).ToListAsync(ct))
+            .Concat(await db.Options.AsNoTracking().Where(o => o.Actif && o.PrixFixe != null).Select(o => o.PrixFixe!.Value).ToListAsync(ct))
+            .ToHashSet();
+        foreach (Match montant in montants)
+        {
+            var texte = montant.Groups["valeur"].Value.Replace(',', '.');
+            if (!decimal.TryParse(texte, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var valeur)
+                || !connus.Contains(valeur))
+                return montant.Value.Trim();
+        }
+        return null;
+    }
+
     [GeneratedRegex(@"^\[[^\]]+\]$")]
     private static partial Regex NonTexte();
+
+    // « 35 DT », « 35,000 dinars », « 20.000 TND », « 35د.ت »
+    [GeneratedRegex(@"(?<valeur>\d+(?:[.,]\d{1,3})?)\s*(?:DT|TND|dinars?|د\.?ت)\b?", RegexOptions.IgnoreCase)]
+    private static partial Regex Montants();
 }

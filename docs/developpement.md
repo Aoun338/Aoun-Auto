@@ -80,3 +80,60 @@ Sur l'iPhone :
 4. L'appli « Aoun Auto » apparaît sur l'écran d'accueil et s'ouvre en plein écran.
 
 Test attendu : un prix modifié sur l'iPhone apparaît sur le PC dans http://localhost:5280/api/catalogue/services.
+
+## 6. WhatsApp et l'agent
+
+### Tester l'agent sans Meta (sur le PC)
+
+L'agent utilise **Ollama** sur le PC par défaut (`Agent:Modele = ollama`, modèle `llama3.1`), et WhatsApp est en **simulation** : rien n'est envoyé.
+
+```powershell
+dotnet user-secrets set "WhatsApp:SecretApp" "secret-local-de-dev" -p src/AounAuto.Api
+dotnet user-secrets set "WhatsApp:JetonVerification" "aoun-verif-local" -p src/AounAuto.Api
+dotnet run --project src/AounAuto.Api --urls http://localhost:5280
+```
+
+Dans un autre terminal, envoyer un faux message signé comme Meta :
+
+```powershell
+./docs/scripts/faux-message.ps1 -Texte "Combien coûte un lavage complet ?"
+```
+
+La réponse de l'agent apparaît dans l'appli, menu **Messages** (http://localhost:5280/messages).
+
+### Passer à Claude Haiku (production)
+
+```powershell
+dotnet user-secrets set "Anthropic:CleApi" "<clé créée sur console.anthropic.com>" -p src/AounAuto.Api
+dotnet user-secrets set "Agent:Modele" "claude" -p src/AounAuto.Api
+```
+
+Ollama (llama3.1) est gratuit mais se trompe plus souvent : il lui arrive de ne pas consulter le catalogue. Un garde-fou bloque toute réponse qui contient un prix absent du catalogue : le client reçoit alors « un conseiller vous répond très vite » et la conversation passe **À traiter**.
+
+### Brancher le vrai WhatsApp (Meta)
+
+1. Dans l'app Meta (developers.facebook.com) → WhatsApp → **Configuration de l'API** : noter l'**identifiant du numéro de téléphone** et un **jeton d'accès**.
+2. Dans **Paramètres de l'app → Général** : noter la **clé secrète de l'app**.
+3. Enregistrer les secrets :
+
+```powershell
+dotnet user-secrets set "WhatsApp:IdNumero" "<identifiant du numéro>" -p src/AounAuto.Api
+dotnet user-secrets set "WhatsApp:Jeton" "<jeton d'accès>" -p src/AounAuto.Api
+dotnet user-secrets set "WhatsApp:SecretApp" "<clé secrète de l'app>" -p src/AounAuto.Api
+dotnet user-secrets set "WhatsApp:JetonVerification" "<une phrase de votre choix>" -p src/AounAuto.Api
+dotnet user-secrets set "WhatsApp:Simulation" "false" -p src/AounAuto.Api
+```
+
+4. Lancer l'API et le tunnel (section 5). Le webhook doit être joignable par Meta sans connexion : créer un **second tunnel** limité au webhook n'est pas possible avec Dev Tunnels, donc pour ce test seulement, autoriser l'accès anonyme puis le retirer après :
+
+```powershell
+devtunnel access create aoun-auto --anonymous
+# … test …
+devtunnel access reset aoun-auto
+```
+
+   Pendant ce test, couper le mode simulation de la connexion (`Connexion:Simulation=false`) pour que personne ne puisse se connecter comme gérant par l'adresse du tunnel. Se connecter à l'appli **avant** (la session reste valable 7 jours).
+5. Chez Meta → WhatsApp → **Configuration** → Webhook : URL `https://<adresse du tunnel>/api/whatsapp/webhook`, jeton de vérification = `WhatsApp:JetonVerification`, puis s'abonner au champ **messages**.
+6. Depuis le téléphone client (53 106 714, ajouté aux destinataires du numéro de test), écrire au numéro de test : « Combien coûte un lavage complet ? ». L'agent répond avec le prix de la base.
+
+La mise en ligne définitive (serveur Oracle, adresse fixe) supprime le besoin du tunnel : c'est l'étape 7.

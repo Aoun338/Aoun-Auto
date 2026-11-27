@@ -66,15 +66,32 @@ public sealed class OutilsAgent(AounAutoDbContext db)
     private async Task<string> InfosGarageAsync(CancellationToken ct)
     {
         var r = await db.Reglages.AsNoTracking().SingleAsync(ct);
-        return JsonSerializer.Serialize(new
+        var infos = new Dictionary<string, object>
         {
-            nom = r.Nom,
-            adresse = r.Adresse,
-            lienGoogleMaps = r.LienGoogleMaps,
-            telephone = r.Telephone,
-            horaires = $"{r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture)} à {r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture)}",
-            joursFermeture = r.JoursFermeture.Select(JoursFrancais.Nom),
-        }, Json);
+            ["nom"] = r.Nom,
+            ["horaires"] = $"{r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture)} à {r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture)}",
+            ["joursFermeture"] = r.JoursFermeture.Select(JoursFrancais.Nom).ToArray(),
+        };
+        // Seules les valeurs réellement renseignées par le gérant sont données au modèle,
+        // pour qu'il ne recopie jamais un texte provisoire comme « À compléter ».
+        var manquantes = new List<string>();
+        Ajouter("adresse", r.Adresse);
+        Ajouter("lienGoogleMaps", r.LienGoogleMaps);
+        Ajouter("telephone", r.Telephone);
+        if (manquantes.Count > 0)
+        {
+            infos["nonRenseigne"] = manquantes;
+            infos["consigne"] = "Ne donne pas ces informations : dis que le gérant les communiquera et appelle passer_la_main si le client insiste.";
+        }
+        return JsonSerializer.Serialize(infos, Json);
+
+        void Ajouter(string cle, string? valeur)
+        {
+            if (string.IsNullOrWhiteSpace(valeur) || valeur.Trim().Equals("À compléter", StringComparison.OrdinalIgnoreCase))
+                manquantes.Add(cle);
+            else
+                infos[cle] = valeur.Trim();
+        }
     }
 
     // JSON lisible pour le modèle : accents et « + » gardés tels quels (jamais affiché dans une page web).

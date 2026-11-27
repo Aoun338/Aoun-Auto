@@ -64,6 +64,35 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Prix_invente_bloque_et_passe_la_main()
+    {
+        var id = await ConversationAvecMessage("C'est combien le polissage complet ?");
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte("Le polissage complet coûte 42 DT."));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        var conversation = await Recharger(id);
+        Assert.Equal(StatutConversation.ATraiter, conversation.Statut);
+        Assert.Contains("42", conversation.RaisonATraiter);
+    }
+
+    [Theory]
+    [InlineData("Le polissage complet coûte 500 DT.")]
+    [InlineData("Polissage complet : 500,000 DT, désodorisation 10 dinars.")]
+    [InlineData("Lavage simple 20.000 TND")]
+    public async Task Prix_du_catalogue_accepte(string reponse)
+    {
+        var id = await ConversationAvecMessage("Vos prix ?");
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte(reponse));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(reponse, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.Agent, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
     public async Task Prix_modifie_se_voit_dans_l_outil()
     {
         var id = await ConversationAvecMessage("Prix lavage complet ?");
@@ -100,6 +129,24 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         Assert.Contains("08:00", resultatOutil);
         Assert.Contains("Dimanche", resultatOutil);
         Assert.DoesNotContain("TauxTva", resultatOutil, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Infos_manquantes_signalees_sans_valeur_bidon()
+    {
+        // Données de départ : adresse « À compléter », pas de téléphone ni de lien Maps.
+        var id = await ConversationAvecMessage("Votre adresse ?");
+        string? resultatOutil = null;
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("infos_garage"),
+            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("…"); });
+
+        await Traiter(id, modele);
+
+        Assert.DoesNotContain("À compléter", resultatOutil);
+        Assert.Contains("nonRenseigne", resultatOutil);
+        Assert.Contains("adresse", resultatOutil);
+        Assert.DoesNotContain("\"telephone\":null", resultatOutil);
     }
 
     [Fact]
