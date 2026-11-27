@@ -1,0 +1,17 @@
+@* Statut d'une conversation : qui répond au client. *@
+@switch (Statut)
+{
+    case "ATraiter":
+        <MudChip T="string" Size="Size.Small" Color="Color.Warning">À traiter</MudChip>
+        break;
+    case "Gerant":
+        <MudChip T="string" Size="Size.Small" Color="Color.Primary">Vous</MudChip>
+        break;
+    default:
+        <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">Agent</MudChip>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public string Statut { get; set; } = "";
+}

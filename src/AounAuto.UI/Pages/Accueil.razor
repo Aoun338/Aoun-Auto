@@ -7,6 +7,26 @@
     <Authorized>
         <MudText Typo="Typo.h5" Class="my-4">Bonjour @context.User.Identity?.Name</MudText>
         <MudGrid Spacing="3">
+            <MudItem xs="12">
+                <MudCard Elevation="1">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6">Messages WhatsApp</MudText>
+                        <MudText Typo="Typo.body2">
+                            @if (_aTraiter > 0)
+                            {
+                                <b>@_aTraiter conversation(s) à traiter</b>
+                            }
+                            else
+                            {
+                                <span>L'agent répond aux clients ; rien à traiter.</span>
+                            }
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Href="/messages" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
             <MudItem xs="12" sm="6">
                 <MudCard Elevation="1">
                     <MudCardContent>
@@ -35,3 +55,25 @@
         <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
     </NotAuthorized>
 </AuthorizeView>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+    [Inject] private ClientApi Api { get; set; } = null!;
+
+    private int _aTraiter;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var etat = Etat is null ? null : await Etat;
+        if (etat?.User.IsInRole("gerant") != true)
+            return;
+        try
+        {
+            _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
+        }
+        catch (ErreurApi)
+        {
+            // L'accueil reste utilisable même si le compteur ne se charge pas.
+        }
+    }
+}

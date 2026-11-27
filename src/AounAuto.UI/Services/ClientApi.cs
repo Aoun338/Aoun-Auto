@@ -46,6 +46,14 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task ModifierReglagesAsync(ReglagesGarage r) => PutAsync("api/gerant/reglages", r);
 
+    public Task<List<ConversationResume>?> ConversationsAsync() => GetAsync<List<ConversationResume>>("api/gerant/conversations");
+
+    public Task<ConversationDetail?> ConversationAsync(Guid id) => GetAsync<ConversationDetail>($"api/gerant/conversations/{id}");
+
+    public Task RepondreAsync(Guid id, string texte) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/conversations/{id}/reponse", new { texte });
+
+    public Task RendreAlAgentAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/conversations/{id}/rendre-a-l-agent", new { });
+
     private async Task<T?> GetAsync<T>(string url)
     {
         using var requete = await RequeteAsync(HttpMethod.Get, url);
@@ -54,9 +62,11 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return await reponse.Content.ReadFromJsonAsync<T>(Json);
     }
 
-    private async Task PutAsync(string url, object corps)
+    private Task PutAsync(string url, object corps) => EnvoyerAsync(HttpMethod.Put, url, corps);
+
+    private async Task EnvoyerAsync(HttpMethod methode, string url, object corps)
     {
-        using var requete = await RequeteAsync(HttpMethod.Put, url);
+        using var requete = await RequeteAsync(methode, url);
         requete.Content = JsonContent.Create(corps, options: Json);
         await VerifierAsync(await http.SendAsync(requete));
     }
@@ -78,7 +88,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
             await etat.DeconnecterAsync();
             throw new ErreurApi("Session expirée : reconnectez-vous.");
         }
-        if (reponse.StatusCode == HttpStatusCode.BadRequest)
+        if (reponse.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
         {
             var detail = await reponse.Content.ReadFromJsonAsync<ErreurDetail>(Json);
             throw new ErreurApi(detail?.Erreur ?? "Valeurs refusées.");

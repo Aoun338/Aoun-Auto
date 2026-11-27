@@ -1,0 +1,127 @@
+@page "/messages/{Id:guid}"
+@attribute [Authorize(Roles = "gerant")]
+@implements IDisposable
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Conversation · Aoun Auto</PageTitle>
+
+<MudButton Href="/messages" StartIcon="@Icons.Material.Filled.ArrowBack" Variant="Variant.Text" Class="mt-2">Messages</MudButton>
+
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var c = _detail.Conversation;
+    <div class="d-flex align-center my-2">
+        <div class="flex-grow-1">
+            <MudText Typo="Typo.h6">@(c.Client ?? c.Telephone)</MudText>
+            <MudText Typo="Typo.caption"><MudLink Href="@($"tel:{c.Telephone}")">@c.Telephone</MudLink></MudText>
+        </div>
+        <PuceStatut Statut="@c.Statut" />
+    </div>
+    @if (c.Statut == "ATraiter" && c.RaisonATraiter is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">@c.RaisonATraiter</MudAlert>
+    }
+
+    <MudPaper Class="pa-3 mb-3" Elevation="0" Style="background: var(--mud-palette-background-gray)">
+        @foreach (var m in _detail.Messages)
+        {
+            var entrant = m.Sens == "Entrant";
+            <div class="d-flex @(entrant ? "justify-start" : "justify-end") mb-2">
+                <MudPaper Class="pa-2" Elevation="1" Style="@($"max-width: 80%; background: {(entrant ? "#ffffff" : "#d8ecf2")}")">
+                    <MudText Typo="Typo.body2" Style="white-space: pre-wrap">@m.Texte</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(m.Auteur switch { "Agent" => "Agent · ", "Gerant" => "Vous · ", _ => "" })@m.Le.ToLocalTime().ToString("dd/MM HH:mm")
+                    </MudText>
+                </MudPaper>
+            </div>
+        }
+    </MudPaper>
+
+    @if (c.FenetreOuverte)
+    {
+        <MudTextField @bind-Value="_reponse" Label="Votre réponse" Lines="3" Variant="Variant.Outlined" Immediate="true" />
+        <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                   Disabled="@(_envoi || string.IsNullOrWhiteSpace(_reponse))" OnClick="RepondreAsync">
+            Envoyer (l'agent se met en pause)
+        </MudButton>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Info">Le client n'a pas écrit depuis plus de 24 h : WhatsApp n'autorise pas de message libre. Appelez-le.</MudAlert>
+    }
+
+    @if (c.Statut != "Agent")
+    {
+        <MudButton Class="mt-2" Variant="Variant.Outlined" Color="Color.Success" FullWidth="true" OnClick="RendreAsync">
+            Rendre la conversation à l'agent
+        </MudButton>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private ConversationDetail? _detail;
+    private string? _reponse;
+    private bool _envoi;
+    private Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _detail = await Api.ConversationAsync(Id);
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task RepondreAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.RepondreAsync(Id, _reponse!);
+            _reponse = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task RendreAsync()
+    {
+        try
+        {
+            await Api.RendreAlAgentAsync(Id);
+            Snackbar.Add("L'agent reprend la conversation.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    public void Dispose() => _minuterie?.Dispose();
+}

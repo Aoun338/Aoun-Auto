@@ -45,3 +45,11 @@ public sealed class ReglagesGarage
     public decimal MargePieces { get; set; }
     public int DelaiRelanceMinutes { get; set; }
 }
+
+public sealed record ConversationResume(
+    Guid Id, string? Client, string Telephone, string Statut,
+    string? DernierMessage, DateTimeOffset DernierMessageLe, string? RaisonATraiter, bool FenetreOuverte);
+
+public sealed record MessageConversation(Guid Id, string Sens, string Auteur, string Texte, DateTimeOffset Le);
+
+public sealed record ConversationDetail(ConversationResume Conversation, List<MessageConversation> Messages);

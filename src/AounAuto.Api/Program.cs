@@ -70,6 +70,7 @@ app.MapAuth(simulation);
 app.MapCatalogue();
 app.MapGarage();
 app.MapGerant();
+app.MapConversations();
 app.MapWebhookWhatsApp();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
