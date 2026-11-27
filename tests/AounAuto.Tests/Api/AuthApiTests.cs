@@ -78,6 +78,23 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Essais_en_parallele_ne_depassent_pas_cinq()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var client = factory.CreateClient();
+        var code = await CodeRecu(client, TelephoneGerant);
+        var faux = code == "000000" ? "111111" : "000000";
+
+        await Task.WhenAll(Enumerable.Range(0, 30).Select(_ => Connexion(client, TelephoneGerant, faux)));
+
+        await using var db = baseDeTest.CreerContexte();
+        var dernier = await db.CodesConnexion.Where(c => c.Telephone == TelephoneGerant)
+            .OrderByDescending(c => c.ExpireLe).FirstAsync();
+        Assert.True(dernier.Essais <= 5, $"{dernier.Essais} essais enregistrés");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Connexion(client, TelephoneGerant, code)).StatusCode);
+    }
+
+    [Fact]
     public async Task Numero_inconnu_meme_reponse_sans_code()
     {
         using var factory = new ApiFactory(baseDeTest);

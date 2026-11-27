@@ -34,24 +34,32 @@ public sealed class ServiceConnexion(AounAutoDbContext db, TimeProvider horloge)
     /// <summary>Vérifie le code ; renvoie l'utilisateur si le code est bon, sinon null.</summary>
     public async Task<Utilisateur?> VerifierCodeAsync(string telephoneE164, string code, CancellationToken ct)
     {
-        var enCours = await db.CodesConnexion
+        var enCours = await db.CodesConnexion.AsNoTracking()
             .Where(c => c.Telephone == telephoneE164 && !c.Utilise && c.Essais < CodeConnexion.EssaisMaximum)
             .OrderByDescending(c => c.ExpireLe)
             .FirstOrDefaultAsync(ct);
         if (enCours is null || enCours.ExpireLe < horloge.GetUtcNow())
             return null;
 
+        // Chaque essai est réservé en une seule requête SQL : des essais envoyés en parallèle
+        // ne peuvent pas dépasser la limite (pas de lecture puis écriture séparées).
+        var essaiReserve = await db.CodesConnexion
+            .Where(c => c.Id == enCours.Id && !c.Utilise && c.Essais < CodeConnexion.EssaisMaximum)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.Essais, x => x.Essais + 1), ct);
+        if (essaiReserve == 0)
+            return null;
+
         var attendu = Convert.FromHexString(enCours.CodeHache);
         var recu = Convert.FromHexString(Hacher(telephoneE164, code));
         if (!CryptographicOperations.FixedTimeEquals(attendu, recu))
-        {
-            enCours.Essais++;
-            await db.SaveChangesAsync(ct);
             return null;
-        }
 
-        enCours.Utilise = true;
-        await db.SaveChangesAsync(ct);
+        // Le code ne sert qu'une fois, même si deux bonnes réponses arrivent en même temps.
+        var marque = await db.CodesConnexion
+            .Where(c => c.Id == enCours.Id && !c.Utilise)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.Utilise, true), ct);
+        if (marque == 0)
+            return null;
         return await db.Users.SingleAsync(u => u.UserName == telephoneE164, ct);
     }
 
