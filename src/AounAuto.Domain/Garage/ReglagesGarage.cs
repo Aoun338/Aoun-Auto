@@ -1,0 +1,24 @@
+namespace AounAuto.Domain.Garage;
+
+/// <summary>Réglages du garage (une seule ligne, Id = 1), modifiables par le gérant.</summary>
+public class ReglagesGarage
+{
+    public int Id { get; set; } = 1;
+    public string Nom { get; set; } = "";
+    public string Adresse { get; set; } = "";
+    public string? LienGoogleMaps { get; set; }
+    public string? Telephone { get; set; }
+    public TimeOnly Ouverture { get; set; }
+    public TimeOnly Fermeture { get; set; }
+    public DayOfWeek[] JoursFermeture { get; set; } = [];
+
+    /// <summary>Nombre de postes de travail (ponts et box) pour calculer les créneaux.</summary>
+    public int NombrePostes { get; set; }
+
+    public decimal TauxTva { get; set; }
+    public decimal TauxMainOeuvreHoraire { get; set; }
+    public decimal MargePieces { get; set; }
+
+    /// <summary>Délai avant de relancer le gérant sur une demande de RDV non traitée.</summary>
+    public int DelaiRelanceMinutes { get; set; }
+}
