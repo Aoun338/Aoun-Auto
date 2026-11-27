@@ -11,6 +11,11 @@ namespace AounAuto.Tests.Api;
 public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horloge = null) : WebApplicationFactory<Program>
 {
     public const string TelephoneGerant = "+21699000001";
+    public const string SecretAppWhatsApp = "secret-app-de-test";
+    public const string JetonVerificationWhatsApp = "verif-de-test";
+
+    /// <summary>Remplacements de services pour un test (modèle d'agent factice, etc.).</summary>
+    public Action<IServiceCollection>? Remplacements { get; init; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -19,8 +24,15 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Jwt:Cle", "cle-de-test-uniquement-pour-les-tests-0123456789");
         builder.UseSetting("Comptes:TelephoneGerant", TelephoneGerant);
         builder.UseSetting("Comptes:NomGerant", "Gérant test");
-        if (horloge is not null)
-            builder.ConfigureTestServices(services => services.AddSingleton(horloge));
+        builder.UseSetting("WhatsApp:Simulation", "true");
+        builder.UseSetting("WhatsApp:SecretApp", SecretAppWhatsApp);
+        builder.UseSetting("WhatsApp:JetonVerification", JetonVerificationWhatsApp);
+        builder.ConfigureTestServices(services =>
+        {
+            if (horloge is not null)
+                services.AddSingleton(horloge);
+            Remplacements?.Invoke(services);
+        });
     }
 
     public sealed record ReponseCode(string Message, string? CodeSimulation);

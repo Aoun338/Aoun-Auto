@@ -27,6 +27,8 @@ public static class DependencyInjection
         services.AddOptions<OptionsWhatsApp>().BindConfiguration("WhatsApp");
         services.AddHttpClient<EnvoiWhatsAppMeta>();
         services.AddSingleton<EnvoiWhatsAppSimulation>();
+        services.AddSingleton<FileMessagesEntrants>();
+        services.AddScoped<ReceptionWhatsApp>();
         services.AddScoped<IEnvoiWhatsApp>(sp =>
             sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel
                 ? sp.GetRequiredService<EnvoiWhatsAppMeta>()
