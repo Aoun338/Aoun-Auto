@@ -80,29 +80,42 @@ public static class AtelierEndpoints
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, IEnvoiWhatsApp envoi,
             TimeProvider horloge, ILogger<PassageDto> journal, CancellationToken ct) =>
         {
+            if (!Enum.IsDefined(changement.Etape))
+                return Results.BadRequest(new { erreur = "Étape inconnue." });
             var passage = await db.Passages.Include(p => p.Client).Include(p => p.Vehicule).SingleOrDefaultAsync(p => p.Id == id, ct);
             if (passage is null)
                 return Results.NotFound();
-            if (changement.MontantTtc < 0)
-                return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
-            if (changement.MontantTtc is not null)
-                passage.MontantTtc = changement.MontantTtc;
-            if (changement.Etape == EtapePassage.Prete && passage.MontantTtc is null)
+            if (changement.MontantTtc <= 0)
+                return Results.BadRequest(new { erreur = "Le montant doit être positif." });
+            // Une fois « prête » annoncée au client, le montant ne change plus : le client a déjà reçu ce prix.
+            if (changement.MontantTtc is { } nouveau && nouveau != passage.MontantTtc && passage.Etape >= EtapePassage.Prete)
+                return Results.BadRequest(new { erreur = "Le montant a déjà été annoncé au client ; il ne peut plus être modifié ici." });
+            var montant = changement.MontantTtc ?? passage.MontantTtc;
+            if (changement.Etape == EtapePassage.Prete && montant is null)
                 return Results.BadRequest(new { erreur = "Indiquez le montant avant d'annoncer la voiture prête." });
 
             var maintenant = horloge.GetUtcNow();
-            var etaitPrete = passage.Etape >= EtapePassage.Prete;
-            passage.Etape = changement.Etape;
             if (changement.Etape == EtapePassage.Prete)
-                passage.PreteLe = maintenant;
+            {
+                // Passage à « prête » en une seule requête SQL : un double clic n'envoie qu'un message.
+                var annonce = await db.Passages
+                    .Where(p => p.Id == id && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
+                    .ExecuteUpdateAsync(p => p
+                        .SetProperty(x => x.Etape, EtapePassage.Prete)
+                        .SetProperty(x => x.MontantTtc, montant)
+                        .SetProperty(x => x.PreteLe, maintenant), ct);
+                if (annonce == 0)
+                    return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
+                passage.MontantTtc = montant;
+                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, envoi, maintenant, journal, ct) });
+            }
+
+            passage.MontantTtc = montant;
+            passage.Etape = changement.Etape;
             if (changement.Etape == EtapePassage.Payee)
                 passage.PayeeLe = maintenant;
             await db.SaveChangesAsync(ct);
-
-            string? envoiWhatsApp = null;
-            if (changement.Etape == EtapePassage.Prete && !etaitPrete)
-                envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, envoi, maintenant, journal, ct);
-            return Results.Ok(new { envoiWhatsApp });
+            return Results.Ok(new { envoiWhatsApp = (string?)null });
         });
 
         return app;
@@ -140,25 +153,38 @@ public static class AtelierEndpoints
             return $"échec : {e.Message}";
         }
 
-        // Le message apparaît dans la conversation du client, côté gérant.
-        if (conversation is null)
+        // Le message apparaît dans la conversation du client, côté gérant. Si un message du client crée
+        // la conversation au même moment, on la relit et on recommence (le WhatsApp est déjà parti).
+        for (var essai = 1; ; essai++)
         {
-            conversation = new Conversation { ClientId = passage.ClientId, Statut = StatutConversation.Agent, DernierMessageLe = maintenant };
-            db.Conversations.Add(conversation);
+            conversation ??= await db.Conversations.SingleOrDefaultAsync(c => c.ClientId == passage.ClientId, ct);
+            if (conversation is null)
+            {
+                conversation = new Conversation { ClientId = passage.ClientId, Statut = StatutConversation.Agent, DernierMessageLe = maintenant };
+                db.Conversations.Add(conversation);
+            }
+            conversation.DernierMessageLe = maintenant;
+            db.Messages.Add(new MessageWhatsApp
+            {
+                ConversationId = conversation.Id,
+                Sens = SensMessage.Sortant,
+                Auteur = AuteurMessage.Gerant,
+                Texte = texte,
+                IdMeta = idMeta,
+                Le = maintenant,
+                RecuLe = maintenant,
+            });
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return fenetreOuverte ? "texte" : "modele";
+            }
+            catch (DbUpdateException) when (essai < 3)
+            {
+                db.ChangeTracker.Clear();
+                conversation = null;
+            }
         }
-        conversation.DernierMessageLe = maintenant;
-        db.Messages.Add(new MessageWhatsApp
-        {
-            ConversationId = conversation.Id,
-            Sens = SensMessage.Sortant,
-            Auteur = AuteurMessage.Gerant,
-            Texte = texte,
-            IdMeta = idMeta,
-            Le = maintenant,
-            RecuLe = maintenant,
-        });
-        await db.SaveChangesAsync(ct);
-        return fenetreOuverte ? "texte" : "modele";
     }
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();

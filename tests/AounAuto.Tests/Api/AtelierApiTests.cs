@@ -164,4 +164,83 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await factory.CreateClient().GetAsync("/api/gerant/passages")).StatusCode);
     }
+
+    [Fact]
+    public async Task Employe_403()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        const string telephone = "+21699000005";
+        using (var scope = factory.Services.CreateScope())
+        {
+            var utilisateurs = scope.ServiceProvider.GetRequiredService<Microsoft.AspNetCore.Identity.UserManager<AounAuto.Infrastructure.Comptes.Utilisateur>>();
+            if (await utilisateurs.FindByNameAsync(telephone) is null)
+            {
+                var employe = new AounAuto.Infrastructure.Comptes.Utilisateur { UserName = telephone, PhoneNumber = telephone, NomAffiche = "Employé" };
+                await utilisateurs.CreateAsync(employe);
+                await utilisateurs.AddToRoleAsync(employe, AounAuto.Domain.Comptes.Roles.Employe);
+            }
+        }
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await ApiFactory.ConnecterAsync(client, telephone));
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/gerant/passages")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Double_clic_sur_prete_un_seul_message()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 35m);
+
+        await Task.WhenAll(Enumerable.Range(0, 5).Select(_ =>
+            client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" })));
+
+        Assert.Equal(1, envoi.Envoyes.Count + envoi.Modeles.Count);
+    }
+
+    [Fact]
+    public async Task Montant_change_apres_prete_400()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 35m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee", montantTtc = 40m });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        await using var db = baseDeTest.CreerContexte();
+        Assert.Equal(35m, (await db.Passages.SingleAsync(p => p.Id == id)).MontantTtc);
+    }
+
+    [Fact]
+    public async Task Prete_sans_montant_rien_envoye_ni_change()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero());
+
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Empty(envoi.Envoyes);
+        Assert.Empty(envoi.Modeles);
+        await using var db = baseDeTest.CreerContexte();
+        Assert.Equal(EtapePassage.Recue, (await db.Passages.SingleAsync(p => p.Id == id)).Etape);
+    }
+
+    [Fact]
+    public async Task Etape_inconnue_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 35m);
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = 7 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
 }
