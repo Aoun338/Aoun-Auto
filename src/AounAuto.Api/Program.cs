@@ -56,6 +56,10 @@ if (app.Environment.IsDevelopment())
 }
 await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
 
+// Fichiers de l'appli PWA du gérant (projet AounAuto.Web).
+app.UseBlazorFrameworkFiles();
+app.UseStaticFiles();
+
 app.UseAuthentication();
 app.UseAuthorization();
 
@@ -65,6 +69,10 @@ app.MapAuth(simulation);
 app.MapCatalogue();
 app.MapGarage();
 app.MapGerant();
+
+// Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
+app.Map("/api/{**reste}", () => Results.NotFound());
+app.MapFallbackToFile("index.html");
 
 app.Run();
 

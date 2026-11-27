@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AounAuto.Infrastructure\AounAuto.Infrastructure.csproj" />
+    <ProjectReference Include="..\AounAuto.Web\AounAuto.Web.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
@@ -14,6 +15,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.*" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>

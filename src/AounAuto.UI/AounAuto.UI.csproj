@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Écrans et composants partagés : la PWA aujourd'hui, l'appli MAUI plus tard. -->
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.*" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Authorization" Version="10.*" />
+    <PackageReference Include="MudBlazor" Version="9.*" />
+  </ItemGroup>
+
+</Project>

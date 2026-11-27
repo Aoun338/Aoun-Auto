@@ -1,0 +1,25 @@
+<Router AppAssembly="@typeof(App).Assembly" AdditionalAssemblies="@AutresAssemblages" NotFoundPage="typeof(Pages.NotFound)">
+    <Found Context="routeData">
+        <AuthorizeRouteView RouteData="@routeData" DefaultLayout="@typeof(MiseEnPage)">
+            <NotAuthorized>
+                @if (context.User.Identity?.IsAuthenticated != true)
+                {
+                    <RedirectionConnexion />
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Warning" Class="mt-6">Cette page est réservée au gérant.</MudAlert>
+                }
+            </NotAuthorized>
+            <Authorizing>
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            </Authorizing>
+        </AuthorizeRouteView>
+        <FocusOnNavigate RouteData="@routeData" Selector="h1" />
+    </Found>
+</Router>
+
+@code {
+    // Les écrans vivent dans la bibliothèque AounAuto.UI (réutilisable par l'appli MAUI).
+    private static readonly System.Reflection.Assembly[] AutresAssemblages = [typeof(AounAuto.UI.Pages.Accueil).Assembly];
+}

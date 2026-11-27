@@ -1,0 +1,47 @@
+namespace AounAuto.UI.Services;
+
+// Contrats JSON de l'API (mêmes noms de champs, en camelCase côté JSON).
+
+public sealed record ReponseCode(string Message, string? CodeSimulation);
+
+public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles);
+
+public sealed class ServiceGerant
+{
+    public int Id { get; set; }
+    public string Categorie { get; set; } = "";
+    public string Nom { get; set; } = "";
+    public int? DureeMinutes { get; set; }
+    public decimal? PrixTtc { get; set; }
+    public bool SurDevis { get; set; }
+    public bool Actif { get; set; }
+    public int Ordre { get; set; }
+    public bool EstForfait { get; set; }
+}
+
+public sealed class OptionGerant
+{
+    public int Id { get; set; }
+    public string Nom { get; set; } = "";
+    public decimal? PrixFixe { get; set; }
+    public decimal? PourcentageSupplement { get; set; }
+    public bool SurDevis { get; set; }
+    public bool Actif { get; set; }
+    public int Ordre { get; set; }
+}
+
+public sealed class ReglagesGarage
+{
+    public string Nom { get; set; } = "";
+    public string Adresse { get; set; } = "";
+    public string? LienGoogleMaps { get; set; }
+    public string? Telephone { get; set; }
+    public string Ouverture { get; set; } = "08:00";
+    public string Fermeture { get; set; } = "18:00";
+    public DayOfWeek[] JoursFermeture { get; set; } = [];
+    public int NombrePostes { get; set; }
+    public decimal TauxTva { get; set; }
+    public decimal TauxMainOeuvreHoraire { get; set; }
+    public decimal MargePieces { get; set; }
+    public int DelaiRelanceMinutes { get; set; }
+}
