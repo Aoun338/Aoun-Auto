@@ -1,0 +1,80 @@
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using AounAuto.Domain.Comptes;
+using AounAuto.Infrastructure.Comptes;
+using Microsoft.AspNetCore.Identity;
+
+namespace AounAuto.Api.Comptes;
+
+public sealed record DemandeCode(string? Telephone);
+public sealed record ReponseCode(string Message, string? CodeSimulation);
+public sealed record DemandeConnexion(string? Telephone, string? Code);
+public sealed record ReponseConnexion(string Jeton, string Nom, IList<string> Roles);
+public sealed record Moi(string Nom, string Telephone, string[] Roles);
+
+/// <summary>Limite les demandes de code : 3 par numéro et par 10 minutes.</summary>
+public sealed class LimiteurDemandesCode : IDisposable
+{
+    private readonly PartitionedRateLimiter<string> _limiteur = PartitionedRateLimiter.Create<string, string>(
+        telephone => RateLimitPartition.GetFixedWindowLimiter(telephone, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 3,
+            Window = TimeSpan.FromMinutes(10),
+            QueueLimit = 0,
+        }));
+
+    public bool Autoriser(string telephone)
+    {
+        using var bail = _limiteur.AttemptAcquire(telephone);
+        return bail.IsAcquired;
+    }
+
+    public void Dispose() => _limiteur.Dispose();
+}
+
+public static class AuthEndpoints
+{
+    private const string MessageEnvoi = "Si ce numéro est inscrit, un code de connexion vient d'être envoyé.";
+
+    public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app, bool simulation)
+    {
+        var groupe = app.MapGroup("/api/auth").WithTags("Connexion");
+
+        groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurDemandesCode limiteur,
+            ILogger<DemandeCode> journal, CancellationToken ct) =>
+        {
+            if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone))
+                return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
+            if (!limiteur.Autoriser(telephone))
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+
+            var code = await connexion.DemanderCodeAsync(telephone, ct);
+            // La réponse est la même que le numéro soit inscrit ou non : on ne révèle pas qui est client.
+            if (code is not null && !simulation)
+                journal.LogWarning("Envoi réel du code pas encore branché (WhatsApp, étape 4).");
+            return Results.Ok(new ReponseCode(MessageEnvoi, simulation ? code : null));
+        });
+
+        groupe.MapPost("/connexion", async (DemandeConnexion demande, ServiceConnexion connexion,
+            UserManager<Utilisateur> utilisateurs, EmetteurJeton emetteur, CancellationToken ct) =>
+        {
+            if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone) || string.IsNullOrWhiteSpace(demande.Code))
+                return Results.Unauthorized();
+
+            var utilisateur = await connexion.VerifierCodeAsync(telephone, demande.Code.Trim(), ct);
+            if (utilisateur is null)
+                return Results.Unauthorized();
+
+            var roles = await utilisateurs.GetRolesAsync(utilisateur);
+            return Results.Ok(new ReponseConnexion(emetteur.Emettre(utilisateur, roles), utilisateur.NomAffiche, roles));
+        });
+
+        groupe.MapGet("/moi", (ClaimsPrincipal moi) => new Moi(
+            moi.FindFirstValue("name") ?? "",
+            moi.FindFirstValue("phone_number") ?? "",
+            moi.FindAll("role").Select(r => r.Value).ToArray()))
+            .RequireAuthorization();
+
+        return app;
+    }
+}

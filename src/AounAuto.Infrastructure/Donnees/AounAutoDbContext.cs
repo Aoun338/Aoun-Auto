@@ -1,17 +1,33 @@
 using AounAuto.Domain.Catalogue;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
+using AounAuto.Infrastructure.Comptes;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Infrastructure.Donnees;
 
-public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options) : DbContext(options)
+public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
+    : IdentityDbContext<Utilisateur, IdentityRole<Guid>, Guid>(options)
 {
     public DbSet<Service> Services => Set<Service>();
     public DbSet<OptionService> Options => Set<OptionService>();
     public DbSet<ReglagesGarage> Reglages => Set<ReglagesGarage>();
+    public DbSet<CodeConnexion> CodesConnexion => Set<CodeConnexion>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder) =>
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
+        modelBuilder.Entity<CodeConnexion>(code =>
+        {
+            code.ToTable("CodesConnexion");
+            code.Property(c => c.Telephone).HasMaxLength(20);
+            code.Property(c => c.CodeHache).HasMaxLength(64);
+            code.HasIndex(c => c.Telephone);
+        });
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
         // Dinars tunisiens : 3 décimales partout.

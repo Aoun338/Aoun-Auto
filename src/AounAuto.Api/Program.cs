@@ -1,8 +1,12 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api.Catalogue;
+using AounAuto.Api.Comptes;
 using AounAuto.Api.Garage;
+using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
+using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -16,6 +20,27 @@ builder.Services.AddInfrastructure(connexion);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
+// Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
+var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
+builder.Services.AddSingleton<LimiteurDemandesCode>();
+
+var cleJwt = EmetteurJeton.Cle(builder.Configuration);
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters = new()
+        {
+            ValidateIssuer = false,
+            ValidateAudience = false,
+            IssuerSigningKey = cleJwt,
+            NameClaimType = "name",
+            RoleClaimType = "role",
+        };
+    });
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant));
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -28,9 +53,14 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference();
 }
+await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 // Point de santé : utilisé par Docker et par la surveillance du serveur.
 app.MapGet("/sante", () => new { statut = "ok" });
+app.MapAuth(simulation);
 app.MapCatalogue();
 app.MapGarage();
 
