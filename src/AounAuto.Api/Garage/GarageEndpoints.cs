@@ -11,7 +11,8 @@ public sealed record GarageDto(
 
 public static class GarageEndpoints
 {
-    private static readonly CultureInfo Francais = CultureInfo.GetCultureInfo("fr-FR");
+    // Table fixe : les images Docker légères n'embarquent pas la culture fr-FR.
+    private static readonly string[] Jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
     public static IEndpointRouteBuilder MapGarage(this IEndpointRouteBuilder app)
     {
@@ -28,5 +29,5 @@ public static class GarageEndpoints
         return app;
     }
 
-    private static string NomDuJour(DayOfWeek jour) => Francais.TextInfo.ToTitleCase(Francais.DateTimeFormat.GetDayName(jour));
+    private static string NomDuJour(DayOfWeek jour) => Jours[(int)jour];
 }
