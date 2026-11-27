@@ -52,6 +52,17 @@ Règle métier clé : **l'agent prépare, le gérant valide** tout ce qui engage
 
 Le prompt complet de construction est dans **`docs/PROMPT.md`** (stack, profils, catalogue de départ, fidélité, agents, architecture, ordre de réalisation).
 
+## Décisions du 27/11/2026 (priorité WhatsApp)
+
+Conception et plan : document « Aoun Auto — Conception et plan de l'étape 1 (WhatsApp d'abord) », https://claude.ai/artifact/XNYM25XoGVswXrdDfYH5XW. Plans détaillés dans `docs/superpowers/plans/`.
+
+- **Priorités** : 1) WhatsApp (notifications « voiture prête », vœux, offres + agent qui répond), 2) caisse journalière, 3) stock, 4) personnel. Le garage n'a pas encore ouvert.
+- **Agent WhatsApp** : répond aux prospects (services, prix, adresse, horaires) et aux clients (étape de la voiture, montant) ; prend les demandes de RDV que le gérant valide (boutons Valider/Refuser sur son WhatsApp, relance après 1 h, refus = le gérant rappelle). Il ne répond qu'avec ce qui est en base, sinon il passe la main.
+- **WhatsApp** : API Cloud de Meta en direct (pas d'intermédiaire). Hors fenêtre de 24 h, seulement des modèles validés ; offres = marketing, avec consentement du client.
+- **IA** : Claude Haiku 5.5 en production, Ollama sur le PC en développement, derrière une interface C#.
+- **Hébergement** : Oracle Cloud Always Free (ARM Ampere), compte en Pay As You Go pour éviter la récupération des machines inactives ; Docker Compose + Caddy.
+- **Développement local** : PostgreSQL via `deploy/docker-compose.dev.yml` sur le port **5433** (le 5432 est pris sur le PC d'Oussama). SDK .NET 10 ; VS Code + C# Dev Kit.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
