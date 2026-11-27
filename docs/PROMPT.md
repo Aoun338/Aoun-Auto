@@ -20,25 +20,34 @@ Construire, à partir du prototype v0.1, une application réelle qui :
 
 ## Stack technique
 
-Choisie pour qu'Oussama, développeur backend .NET, possède tout le code en **C#**, avec un seul code client pour Android, iOS et le site web mobile.
+Choisie pour qu'Oussama, développeur backend .NET sur **PC Windows, sans Mac**, avec un **iPhone**, possède tout le code en **C#** et puisse tout développer et publier depuis Windows.
 
 | Besoin | Choix | Pourquoi |
 |---|---|---|
-| API et logique métier | **ASP.NET Core (.NET 9) Web API**, architecture modulaire | Compétence principale d'Oussama |
+| API et logique métier | **ASP.NET Core (.NET 10 LTS) Web API**, architecture modulaire | Compétence principale d'Oussama |
 | Base de données | **PostgreSQL** + **EF Core** (migrations) | Gratuit, robuste, hébergeable partout ; SQL Server possible si préféré |
 | Connexion et rôles | ASP.NET Core Identity + JWT, connexion par téléphone (code OTP SMS ou WhatsApp) | Rôles client / employé / gérant gérés côté API |
 | Temps réel (messagerie, suivi) | **SignalR** | Natif .NET |
 | Tâches programmées | **Hangfire** (stocké dans PostgreSQL) | Page du matin 7h, avis le lendemain, relances hebdomadaires, avec tableau de bord |
 | Agents IA | Services C# dans l'API qui appellent l'**API Claude** (SDK C# Anthropic ou `HttpClient`) avec des outils (tool use) | Les agents utilisent les mêmes services métier que l'appli ; la clé API reste sur le serveur |
-| Applis Android, iOS et site web | **.NET MAUI Blazor Hybrid** (Android, iOS) + **Blazor Web App** (site), interface partagée dans une **Razor Class Library** | Tout en C# et Razor : un seul langage du serveur au téléphone, composants partagés entre applis et site |
+| Application client et atelier | **Blazor Web App installable (PWA)** d'abord, interface dans une **Razor Class Library** | Fonctionne tout de suite sur iPhone et Android (« Ajouter à l'écran d'accueil »), notifications push web sur iPhone depuis iOS 16.4, aucun Mac ni store nécessaire, une seule mise à jour pour tout le monde |
+| Applis des stores (plus tard) | **.NET MAUI Blazor Hybrid** qui réutilise la même Razor Class Library | Android compilé sur Windows ; iOS compilé dans le cloud (voir plus bas) ; on ne la fait que si la PWA ne suffit plus |
 | Interface | MudBlazor (composants Material) | Rapide, adapté au mobile |
 | Fichiers (photos véhicules) | Stockage objet compatible S3 (Cloudflare R2, Azure Blob ou disque du serveur au départ) | Derrière une interface `IFileStorage` |
-| Notifications push | Firebase Cloud Messaging (Android) + APNs (iOS) | Derrière une interface `IPushSender` |
+| Notifications push | Web Push (VAPID) pour la PWA ; FCM/APNs quand les applis des stores existeront | Derrière une interface `IPushSender` |
 | WhatsApp | WhatsApp Cloud API (Meta), webhook dans l'API | Canal principal des clients en Tunisie |
 | Paiement | Konnect ou Flouci (lien de paiement), ou sur place | Derrière une interface `IPaymentProvider` |
-| Hébergement | Docker sur un VPS ou Azure App Service ; PostgreSQL managé | Coût de départ faible |
+| Hébergement | **Un VPS Linux (par exemple Hetzner ou OVH, environ 5 à 10 € par mois)** avec **Docker Compose** : API + Blazor, PostgreSQL, et Caddy pour le HTTPS automatique ; sauvegarde quotidienne de la base | Moins cher qu'Azure, processus toujours actif (nécessaire pour Hangfire et SignalR), déploiement automatique par GitHub Actions à chaque push sur `main` |
 
-**Compromis assumé** : .NET MAUI est moins répandu que Flutter ou React Native pour les applis mobiles, et la publication iOS demande un Mac (ou un service de build cloud). En échange, Oussama reste en C# partout et réutilise ses compétences. Si l'appli mobile devient très exigeante (animations, nombreuses fonctions natives), seule la couche client pourra être remplacée par Flutter sans toucher à l'API.
+**Pourquoi la PWA d'abord** : sans Mac, une appli iOS native demande un service de build dans le cloud et un compte Apple Developer (99 $ par an), et chaque mise à jour passe par la validation d'Apple. La PWA couvre les besoins du client (RDV, suivi, devis, paiement, fidélité, messagerie, notifications) et se teste directement sur l'iPhone d'Oussama. Les applis des stores viennent ensuite, sans réécrire l'interface.
+
+**Publier sur l'App Store sans Mac (étape 10)** :
+- Compte Apple Developer (99 $/an) et compte Google Play (25 $ une fois).
+- Développement et test Android sur Windows (Visual Studio 2022, émulateur Android).
+- Build iOS dans le cloud avec un **runner macOS GitHub Actions** (ou Codemagic) : signature avec certificat et profil stockés en secrets GitHub, envoi automatique vers **TestFlight**, test sur l'iPhone d'Oussama.
+- Pas de débogage iOS en direct depuis Windows : on teste la logique dans la PWA et sur Android, et iOS via TestFlight.
+
+**Compromis assumé** : .NET MAUI est moins répandu que Flutter ou React Native. En échange, Oussama reste en C# partout. Si un jour les applis des stores deviennent très exigeantes, seule la couche client pourra être remplacée sans toucher à l'API.
 
 ## Profils et droits
 
@@ -140,8 +149,10 @@ src/
     Catalogue/ Fidelite/ Messagerie/ Stock/ Employes/ Paiement/
   AounAuto.Agents/              # agents Claude : prompts, outils (tool use), journalisation
   AounAuto.UI/                  # Razor Class Library : écrans et composants partagés
-  AounAuto.Web/                 # Blazor Web App (site mobile + espace atelier)
-  AounAuto.Mobile/              # .NET MAUI Blazor Hybrid (Android, iOS)
+  AounAuto.Web/                 # Blazor Web App installable (PWA) : client + atelier
+  AounAuto.Mobile/              # plus tard : .NET MAUI Blazor Hybrid (Android, iOS)
+deploy/                         # docker-compose.yml, Caddyfile, script de sauvegarde
+.github/workflows/              # tests, déploiement VPS, plus tard build Android/iOS
 tests/
   AounAuto.Tests/               # xUnit : règles métier, planning, devis, fidélité
 ```
@@ -156,16 +167,16 @@ Principes :
 
 ## Ordre de réalisation (une étape = une branche + un test sur téléphone)
 
-1. Solution .NET (API + PostgreSQL + EF Core), connexion par téléphone, profils et rôles, autorisations ; squelette Blazor Web et MAUI.
+1. Solution .NET (API + PostgreSQL + EF Core), connexion par téléphone, profils et rôles, autorisations ; squelette Blazor Web installable (PWA), Docker Compose et déploiement sur le VPS dès la première étape.
 2. Catalogue (services, forfaits, options) + réglages, modifiables par le gérant.
 3. Clients et véhicules, prise de RDV dans l'appli client, planning atelier.
-4. Suivi atelier + notifications push + messagerie.
+4. Suivi atelier + notifications push web + messagerie.
 5. Devis (création, validation gérant, validation client).
 6. Paiement (sur place d'abord, puis lien Konnect/Flouci) et factures.
 7. Fidélité.
 8. Stock, fournisseurs, employés.
 9. Agents IA : Rendez-vous (WhatsApp) → Suivi → Devis → Page du matin → Avis, Relances, Pièces, Planning.
-10. Publication : site web, puis Android (Play Store), puis iOS (App Store).
+10. Applis des stores si besoin : MAUI Android (Play Store), puis iOS via build cloud macOS et TestFlight (App Store).
 
 ## Règles de travail
 
@@ -177,7 +188,7 @@ Principes :
 
 ## Questions encore ouvertes pour Oussama
 
-1. Version de .NET, IDE et machine (as-tu un Mac pour publier sur iOS ?), hébergement préféré (VPS ou Azure).
+1. Nom de domaine souhaité pour le site (par exemple aounauto.tn ou .com).
 2. Vrais postes, horaires, jours de fermeture.
 3. Validation des forfaits, options et prix ci-dessus.
 4. Règles de fidélité souhaitées (points, paliers, récompenses).

@@ -54,11 +54,12 @@ Le prompt complet de construction est dans **`docs/PROMPT.md`** (stack, profils,
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
-- **ASP.NET Core (.NET 9) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
+- **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
 - Agents : services C# qui appellent l'**API Claude** avec des outils (tool use).
-- Clients : **.NET MAUI Blazor Hybrid** (Android, iOS) + **Blazor Web App** (site mobile), interface partagée dans une Razor Class Library, MudBlazor.
-- WhatsApp Cloud API (Meta), push FCM/APNs, paiement Konnect ou Flouci ou sur place, lien fiche Google Business Profile ; chaque intégration derrière une interface C#.
-- Compromis : MAUI moins répandu que Flutter/React Native et iOS demande un Mac, mais tout reste en C#. La couche client pourra être remplacée plus tard sans toucher à l'API.
+- Clients : **Blazor Web App installable (PWA)** d'abord, pour le client et l'atelier, interface dans une Razor Class Library, MudBlazor, Web Push (marche sur iPhone depuis iOS 16.4). Applis des stores plus tard en **.NET MAUI Blazor Hybrid** en réutilisant la même interface.
+- WhatsApp Cloud API (Meta), push Web Push (puis FCM/APNs), paiement Konnect ou Flouci ou sur place, lien fiche Google Business Profile ; chaque intégration derrière une interface C#.
+- Poste de travail d'Oussama : **PC Windows, pas de Mac, un iPhone** pour tester. Tout doit se développer depuis Windows ; un build iOS passera par un runner macOS GitHub Actions (ou Codemagic) et TestFlight, avec un compte Apple Developer.
+- Hébergement : **VPS Linux** (Hetzner ou OVH, environ 5 à 10 €/mois) avec Docker Compose (API + Blazor, PostgreSQL, Caddy pour le HTTPS), sauvegarde quotidienne, déploiement par GitHub Actions.
 - Ordre des agents conseillé : Rendez-vous → Suivi + paiement → Devis → Page du matin → les 4 autres.
 
 ## Ce qui manque
