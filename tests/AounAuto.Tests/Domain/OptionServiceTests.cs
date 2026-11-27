@@ -23,4 +23,12 @@ public class OptionServiceTests
     {
         Assert.Throws<ArgumentException>(() => OptionService.Creer("x", -1m, null, 1));
     }
+
+    [Fact]
+    public void Modifier_refuse_prix_et_pourcentage()
+    {
+        var option = OptionService.Creer("Cire", 20m, null, 5);
+
+        Assert.Throws<ArgumentException>(() => option.Modifier("Cire", 20m, 10m, true));
+    }
 }

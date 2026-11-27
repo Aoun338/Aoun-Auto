@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
 using AounAuto.Api.Garage;
+using AounAuto.Api.Gerant;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
 using AounAuto.Infrastructure.Comptes;
@@ -63,6 +64,7 @@ app.MapGet("/sante", () => new { statut = "ok" });
 app.MapAuth(simulation);
 app.MapCatalogue();
 app.MapGarage();
+app.MapGerant();
 
 app.Run();
 
