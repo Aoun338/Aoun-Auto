@@ -1,6 +1,8 @@
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
+using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Comptes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -15,6 +17,11 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<OptionService> Options => Set<OptionService>();
     public DbSet<ReglagesGarage> Reglages => Set<ReglagesGarage>();
     public DbSet<CodeConnexion> CodesConnexion => Set<CodeConnexion>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<MessageWhatsApp> Messages => Set<MessageWhatsApp>();
+    public DbSet<JournalAgent> JournalAgent => Set<JournalAgent>();
+    public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
