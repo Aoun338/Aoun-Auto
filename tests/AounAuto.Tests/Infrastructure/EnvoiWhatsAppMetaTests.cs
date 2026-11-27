@@ -73,6 +73,26 @@ public class EnvoiWhatsAppMetaTests
     }
 
     [Fact]
+    public async Task Modele_envoie_nom_langue_et_parametres()
+    {
+        var meta = new FauxMeta(HttpStatusCode.OK, """{"messages":[{"id":"wamid.modele"}]}""");
+
+        var id = await Envoi(meta).EnvoyerModeleAsync("+21653106714", "voiture_prete", "fr",
+            ["Sami", "123 TU 4567", "35,000"], CancellationToken.None);
+
+        Assert.Equal("wamid.modele", id);
+        var corps = JsonDocument.Parse(meta.Corps!).RootElement;
+        Assert.Equal("template", corps.GetProperty("type").GetString());
+        Assert.Equal("21653106714", corps.GetProperty("to").GetString());
+        var modele = corps.GetProperty("template");
+        Assert.Equal("voiture_prete", modele.GetProperty("name").GetString());
+        Assert.Equal("fr", modele.GetProperty("language").GetProperty("code").GetString());
+        var parametres = modele.GetProperty("components")[0].GetProperty("parameters").EnumerateArray()
+            .Select(p => p.GetProperty("text").GetString()!).ToArray();
+        Assert.Equal(["Sami", "123 TU 4567", "35,000"], parametres);
+    }
+
+    [Fact]
     public async Task Page_html_d_erreur_devient_erreur_whatsapp()
     {
         var meta = new FauxMeta(HttpStatusCode.BadGateway, "<html>502 Bad Gateway</html>");

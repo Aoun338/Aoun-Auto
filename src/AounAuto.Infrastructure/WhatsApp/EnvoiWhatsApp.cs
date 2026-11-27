@@ -24,6 +24,9 @@ public sealed class OptionsWhatsApp
 public interface IEnvoiWhatsApp
 {
     Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct);
+
+    /// <summary>Envoie un modèle validé par Meta (seul envoi permis hors de la fenêtre de 24 h).</summary>
+    Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct);
 }
 
 public sealed class ErreurWhatsApp(string message) : Exception(message);
@@ -31,19 +34,39 @@ public sealed class ErreurWhatsApp(string message) : Exception(message);
 /// <summary>Envoi réel par l'API WhatsApp Cloud de Meta.</summary>
 public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp> options) : IEnvoiWhatsApp
 {
-    public async Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)
+    public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct) =>
+        EnvoyerAsync(new
+        {
+            messaging_product = "whatsapp",
+            to = telephoneE164.TrimStart('+'),
+            type = "text",
+            text = new { body = texte },
+        }, ct);
+
+    public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct) =>
+        EnvoyerAsync(new
+        {
+            messaging_product = "whatsapp",
+            to = telephoneE164.TrimStart('+'),
+            type = "template",
+            template = new
+            {
+                name = modele,
+                language = new { code = langue },
+                components = new[]
+                {
+                    new { type = "body", parameters = parametres.Select(p => new { type = "text", text = p }).ToArray() },
+                },
+            },
+        }, ct);
+
+    private async Task<string?> EnvoyerAsync(object corps, CancellationToken ct)
     {
         var o = options.Value;
         using var requete = new HttpRequestMessage(HttpMethod.Post,
             $"https://graph.facebook.com/{o.VersionGraph}/{o.IdNumero}/messages")
         {
-            Content = JsonContent.Create(new
-            {
-                messaging_product = "whatsapp",
-                to = telephoneE164.TrimStart('+'),
-                type = "text",
-                text = new { body = texte },
-            }),
+            Content = JsonContent.Create(corps),
         };
         requete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.Jeton);
 
@@ -86,6 +109,13 @@ public sealed class EnvoiWhatsAppSimulation(ILogger<EnvoiWhatsAppSimulation> jou
     public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)
     {
         journal.LogInformation("[WhatsApp simulé] vers {Telephone} : {Texte}", telephoneE164, texte);
+        return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
+    }
+
+    public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct)
+    {
+        journal.LogInformation("[WhatsApp simulé] modèle {Modele} ({Langue}) vers {Telephone} : {Parametres}",
+            modele, langue, telephoneE164, string.Join(" | ", parametres));
         return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
     }
 }

@@ -37,6 +37,13 @@ public sealed class ModeleFactice(params Func<IReadOnlyList<MessageAgent>, Messa
 public sealed class EnvoiFactice : IEnvoiWhatsApp
 {
     public List<(string Telephone, string Texte)> Envoyes { get; } = [];
+    public List<(string Telephone, string Modele, IReadOnlyList<string> Parametres)> Modeles { get; } = [];
+
+    public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct)
+    {
+        Modeles.Add((telephoneE164, modele, parametres));
+        return Task.FromResult<string?>($"wamid.modele-{Guid.NewGuid():N}");
+    }
 
     public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)
     {
