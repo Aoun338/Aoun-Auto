@@ -1,0 +1,597 @@
+<title>Aoun Auto Atelier</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: atelier console. Left rail of agents, working area on the right; collapses to a top tab strip on phones. */
+:root{
+  --bg:#eef2f4; --surface:#ffffff; --sunk:#e3e9ed; --ink:#13202a; --muted:#566874; --line:#d3dce2;
+  --accent:#0a6a86; --accent-soft:#d8ecf2; --on-accent:#ffffff;
+  --good:#1b7a4c; --good-soft:#dcf1e5; --warn:#a8550a; --warn-soft:#fbecd9; --bad:#b3261e; --bad-soft:#f9dfdc;
+  --wa-me:#d9f2e3; --wa-bg:#e9e4dc;
+  --e1:#2f6fd0; --e2:#b8558f; --e3:#2b8a6a; --e4:#c97a14; --e5:#6b5bc4; --e6:#55707f;
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e151a; --surface:#162129; --sunk:#1d2a33; --ink:#e4ecf1; --muted:#93a5b1; --line:#2a3943;
+  --accent:#52b6d6; --accent-soft:#16384a; --on-accent:#08202a;
+  --good:#5cc995; --good-soft:#173a2a; --warn:#f0a756; --warn-soft:#3d2a14; --bad:#f2796f; --bad-soft:#44201d;
+  --wa-me:#1f4a35; --wa-bg:#111b20;
+  --e1:#6ea2ef; --e2:#e08bbd; --e3:#5cc4a0; --e4:#eaa84d; --e5:#a597f0; --e6:#8ea7b5;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e151a; --surface:#162129; --sunk:#1d2a33; --ink:#e4ecf1; --muted:#93a5b1; --line:#2a3943;
+  --accent:#52b6d6; --accent-soft:#16384a; --on-accent:#08202a;
+  --good:#5cc995; --good-soft:#173a2a; --warn:#f0a756; --warn-soft:#3d2a14; --bad:#f2796f; --bad-soft:#44201d;
+  --wa-me:#1f4a35; --wa-bg:#111b20;
+  --e1:#6ea2ef; --e2:#e08bbd; --e3:#5cc4a0; --e4:#eaa84d; --e5:#a597f0; --e6:#8ea7b5;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14px;line-height:1.5;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:16px}
+h1,h2,h3{font-family:var(--f-display);font-weight:700;letter-spacing:.01em;text-wrap:balance;margin:0}
+h1{font-size:2.1rem;line-height:1.05}
+h2{font-size:1.35rem;margin-bottom:.6rem}
+h3{font-size:1.1rem}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;max-width:1320px;margin:0 auto}
+.side{position:sticky;top:16px;align-self:start;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:38px;height:38px;border-radius:8px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:var(--f-display);font-weight:700;font-size:1.2rem;letter-spacing:.04em}
+.brand b{font-family:var(--f-display);font-size:1.35rem;display:block;line-height:1}
+.brand small{color:var(--muted);font-size:.75rem}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font-weight:500}
+nav a:hover{background:var(--sunk)}
+nav a.on{background:var(--accent);color:var(--on-accent)}
+nav .grp{font-size:.68rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);padding:10px 10px 2px}
+.badge{min-width:20px;padding:0 6px;border-radius:10px;background:var(--warn-soft);color:var(--warn);font-size:.72rem;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+nav a.on .badge{background:var(--on-accent);color:var(--accent)}
+.demo-note{font-size:.75rem;color:var(--muted);border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px}
+main{min-width:0;display:flex;flex-direction:column;gap:22px;padding-bottom:40px}
+.vh{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.eyebrow{font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+.lede{color:var(--muted);max-width:68ch;margin-top:6px}
+section{display:flex;flex-direction:column;gap:4px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.stat b{font-family:var(--f-display);font-size:2rem;line-height:1;display:block;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:.8rem}
+.decisions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dec{background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.dec .n{font-family:var(--f-display);font-size:.85rem;color:var(--warn);letter-spacing:.06em;text-transform:uppercase}
+.dec p{color:var(--muted)}
+.tw{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;background:var(--sunk)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.plate{display:inline-block;font-family:var(--f-mono);font-size:.78rem;background:#101418;color:#f3f5f7;border:1px solid #3a434b;border-radius:4px;padding:1px 7px;white-space:nowrap;letter-spacing:.03em}
+.sub{color:var(--muted);font-size:.8rem}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap;background:var(--sunk);color:var(--muted)}
+.chip.good{background:var(--good-soft);color:var(--good)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.bad{background:var(--bad-soft);color:var(--bad)}
+.chip.acc{background:var(--accent-soft);color:var(--accent)}
+.btn{border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--accent)}
+.btn.sm{padding:3px 9px;font-size:.8rem}
+.btn.bad{background:transparent;border-color:var(--bad);color:var(--bad)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.empty{color:var(--muted);font-style:italic;padding:8px 0}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:500}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;color:var(--ink);min-width:0;width:100%}
+textarea{resize:vertical;min-height:60px}
+.two{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* WhatsApp simulator */
+.phone{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column;height:600px;max-height:78vh}
+.ph-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.ph-head > div:nth-child(2){flex:1;min-width:0}
+.ph-head b{display:block}
+.ph-head small{color:var(--muted);font-size:.75rem}
+.ph-av{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-family:var(--f-display);font-weight:700}
+.ph-body{flex:1;overflow-y:auto;background:var(--wa-bg);padding:14px 12px;display:flex;flex-direction:column;gap:8px}
+.bub{max-width:82%;padding:7px 10px;border-radius:10px;font-size:.88rem;line-height:1.4;overflow-wrap:anywhere}
+.bub.client{align-self:flex-end;background:var(--wa-me);border-bottom-right-radius:2px}
+.bub.bot{align-self:flex-start;background:var(--surface);border-bottom-left-radius:2px}
+.bub.sys{align-self:center;background:transparent;color:var(--muted);font-size:.75rem}
+.ph-chips{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 0}
+.chip-btn{border:1px solid var(--accent);color:var(--accent);background:transparent;border-radius:999px;padding:4px 10px;font-size:.78rem;white-space:nowrap;cursor:pointer}
+.ph-in{display:flex;gap:8px;padding:10px}
+ol.steps{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+/* Planning grid */
+.pgrid-wrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.pgrid{display:grid;min-width:760px;grid-auto-rows:58px}
+.pgrid .gh{font-size:.72rem;color:var(--muted);padding:6px 6px;border-bottom:1px solid var(--line);border-left:1px solid var(--line);font-variant-numeric:tabular-nums;height:30px}
+.pgrid .gl{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:600;display:flex;flex-direction:column;justify-content:center}
+.pgrid .gl small{font-weight:400;color:var(--muted);font-size:.72rem}
+.pgrid .gc{border-bottom:1px solid var(--line);border-left:1px dashed var(--line)}
+.blk{margin:5px 3px;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--ink);border-radius:6px;text-align:left;padding:4px 7px;cursor:pointer;overflow:hidden;z-index:1;font-size:.76rem;line-height:1.25}
+.blk b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.flag{outline:2px dashed var(--bad)}
+.blk.prop{opacity:.7;border-left-style:dotted}
+.blk.sel{box-shadow:0 0 0 2px var(--accent)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:5px;vertical-align:-1px}
+.notice{background:var(--accent-soft);border-radius:8px;padding:12px 14px;display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.notice.bad{background:var(--bad-soft)}
+/* Kanban */
+.kan{display:grid;grid-template-columns:repeat(5,minmax(200px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.col{background:var(--sunk);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.col h3{display:flex;justify-content:space-between;font-size:1rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.msg-prev{background:var(--wa-bg);border-radius:8px;padding:10px;font-size:.85rem;white-space:pre-wrap}
+.msg{display:grid;grid-template-columns:120px minmax(0,1fr);gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.msg:last-child{border-bottom:0}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.stars{font-family:var(--f-display);font-size:1.1rem;color:var(--warn);letter-spacing:.05em}
+.plan p,.plan li{max-width:72ch}
+.plan ul,.plan ol{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:5px}
+.prio{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.prio .panel{display:flex;flex-direction:column;gap:4px}
+.prio .k{font-family:var(--f-display);color:var(--accent);font-size:.9rem;letter-spacing:.06em;text-transform:uppercase}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;max-width:min(520px,calc(100vw - 32px));z-index:20;box-shadow:0 6px 24px rgba(0,0,0,.25)}
+@media (max-width:900px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static}
+  nav{flex-direction:row;overflow-x:auto;gap:4px;padding-bottom:4px}
+  nav a{white-space:nowrap;background:var(--surface);border:1px solid var(--line)}
+  nav .grp{display:none}
+  .demo-note{display:none}
+  .two{grid-template-columns:minmax(0,1fr)}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .decisions{grid-template-columns:minmax(0,1fr)}
+  .msg{grid-template-columns:minmax(0,1fr);gap:4px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="brand-mark">AA</div><div><b>Aoun Auto</b><small>Lavage · Detailing · Mécanique rapide</small></div></div>
+    <nav id="nav"></nav>
+    <div class="demo-note">
+      <p>Prototype. Les clients, prix et messages sont des exemples. Aucun message WhatsApp n'est réellement envoyé.</p>
+      <button class="btn ghost sm" data-a="reset" type="button">Réinitialiser la démo</button>
+    </div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+// ---------- Helpers ----------
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const NOW=new Date();
+const TODAY=ymd(NOW);
+const TOMORROW=(()=>{let x=addDays(NOW,1);while(x.getDay()===0)x=addDays(x,1);return ymd(x)})();
+const H0=8,H1=18,TAUX_MO=35,TVA=0.19,MARGE=1.3;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt=n=>(Math.round(n*1000)/1000).toLocaleString('fr-FR',{minimumFractionDigits:3,maximumFractionDigits:3})+' DT';
+const uid=()=>Math.random().toString(36).slice(2,8);
+const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
+const fdate=iso=>new Date(iso+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'});
+function dayLabel(iso){if(iso===TODAY)return'Aujourd’hui';if(iso===TOMORROW)return'Demain';return new Date(iso+'T12:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})}
+const TYPES={meca:'Mécanique',lavage:'Lavage',detailing:'Detailing'};
+const SERVICES=[
+  {id:'lav',nom:'Lavage complet',type:'lavage',duree:1,prix:35},
+  {id:'exp',nom:'Lavage express',type:'lavage',duree:1,prix:20},
+  {id:'det',nom:'Detailing intérieur',type:'detailing',duree:3,prix:180},
+  {id:'pol',nom:'Polissage carrosserie',type:'detailing',duree:4,prix:350},
+  {id:'vid',nom:'Vidange et filtres',type:'meca',duree:1,prix:40},
+  {id:'frn',nom:'Plaquettes de frein',type:'meca',duree:2,prix:60},
+  {id:'diag',nom:'Diagnostic panne',type:'meca',duree:1,prix:30},
+];
+const POSTES=[{id:'P1',nom:'Pont 1',type:'meca'},{id:'P2',nom:'Pont 2',type:'meca'},{id:'L1',nom:'Box lavage',type:'lavage'},{id:'D1',nom:'Box detailing',type:'detailing'}];
+const ETAPES=[['recue','Reçue'],['pont','Sur le pont'],['piece','Pièce attendue'],['prete','Prête'],['payee','Payée']];
+const svc=id=>SERVICES.find(s=>s.id===id);
+const poste=id=>POSTES.find(p=>p.id===id);
+const cl=id=>S.clients.find(c=>c.id===id)||{nom:'Client',voiture:'',plaque:'',tel:''};
+const emp=id=>S.employes.find(e=>e.id===id);
+const prenom=c=>c.nom.split(' ')[0];
+const plate=p=>`<span class="plate">${esc(p)}</span>`;
+const tot=l=>{const ht=l.reduce((s,x)=>s+x.qte*x.pu,0);return{ht,tva:ht*TVA,ttc:ht*(1+TVA)}};
+const part=ref=>S.stock.find(p=>p.ref===ref);
+const empColor=id=>`var(--e${(S.employes.findIndex(e=>e.id===id)%6)+1})`;
+
+// ---------- Demo data ----------
+function seed(){
+  const d=n=>ymd(addDays(NOW,n));
+  const stock=[
+    {ref:'HU5W30',nom:'Huile moteur 5W30 (5 L)',qte:6,min:4,prix:95,fournisseur:'Auto Pièces Ben Arous'},
+    {ref:'FH01',nom:'Filtre à huile',qte:3,min:5,prix:18,fournisseur:'Auto Pièces Ben Arous'},
+    {ref:'FA01',nom:'Filtre à air',qte:8,min:4,prix:25,fournisseur:'Auto Pièces Ben Arous'},
+    {ref:'LF4',nom:'Liquide de frein DOT4 (1 L)',qte:5,min:3,prix:22,fournisseur:'Auto Pièces Ben Arous'},
+    {ref:'PLCLIO',nom:'Plaquettes AV Clio 4',qte:0,min:2,prix:65,fournisseur:'Pièces Auto Sfax'},
+    {ref:'PLGOLF',nom:'Plaquettes AV Golf 7',qte:1,min:2,prix:85,fournisseur:'Pièces Auto Sfax'},
+    {ref:'KE206',nom:'Kit embrayage Peugeot 206',qte:0,min:0,prix:320,fournisseur:'Pièces Auto Sfax'},
+    {ref:'SHP5',nom:'Shampoing carrosserie (5 L)',qte:2,min:3,prix:38,fournisseur:'Clean Pro Tunis'},
+    {ref:'CIRE',nom:'Cire de finition',qte:4,min:2,prix:45,fournisseur:'Clean Pro Tunis'},
+    {ref:'MF10',nom:'Microfibres (lot de 10)',qte:6,min:5,prix:30,fournisseur:'Clean Pro Tunis'},
+  ];
+  const pp=ref=>stock.find(p=>p.ref===ref);
+  const pl=(ref,q=1)=>({type:'piece',ref,desc:pp(ref).nom,qte:q,pu:+(pp(ref).prix*MARGE).toFixed(3)});
+  const mo=(h,desc='Main d’œuvre')=>({type:'mo',desc,qte:h,pu:TAUX_MO});
+  const devis=[
+    {id:'DV-104',clientId:'C2',diag:'Plaquettes avant usées à 90 %, disques en bon état.',lignes:[pl('PLCLIO'),mo(1.5)],statut:'valide',date:d(-1)},
+    {id:'DV-105',clientId:'C8',diag:'Embrayage qui patine en 3e et 4e. Kit complet à remplacer.',lignes:[pl('KE206'),mo(5)],statut:'attente',date:d(-2)},
+    {id:'DV-106',clientId:'C5',diag:'Voyant moteur allumé : sonde lambda à remplacer.',lignes:[{type:'piece',ref:null,desc:'Sonde lambda (à commander)',qte:1,pu:140},mo(1)],statut:'attente',date:TODAY},
+  ];
+  const r=(id,c,s,date,h,p,e,src='telephone')=>({id,clientId:c,service:s,date,h,duree:svc(s).duree,poste:p,employe:e,statut:'confirme',source:src});
+  return {v:1,seedDay:TODAY,
+    employes:[
+      {id:'E1',nom:'Karim Belhadj',role:'Mécanicien',types:['meca'],present:true},
+      {id:'E2',nom:'Sami Trabelsi',role:'Mécanicien',types:['meca'],present:true},
+      {id:'E3',nom:'Yassine Mansour',role:'Laveur',types:['lavage'],present:true},
+      {id:'E4',nom:'Mehdi Kefi',role:'Detailer',types:['detailing','lavage'],present:true},
+      {id:'E5',nom:'Amira Saidi',role:'Accueil et caisse',types:[],present:true},
+    ],
+    clients:[
+      {id:'C1',nom:'Walid Chaabane',tel:'+216 98 000 201',plaque:'215 TU 4821',voiture:'Peugeot 208',derniereVidange:d(-200)},
+      {id:'C2',nom:'Nesrine Gharbi',tel:'+216 55 000 118',plaque:'198 TU 1203',voiture:'Renault Clio 4',derniereVidange:d(-60)},
+      {id:'C3',nom:'Hichem Jlassi',tel:'+216 22 000 776',plaque:'231 TU 7765',voiture:'Kia Sportage',derniereVidange:d(-170)},
+      {id:'C4',nom:'Rania Bouazizi',tel:'+216 50 000 334',plaque:'176 TU 3390',voiture:'VW Golf 7',derniereVidange:d(-90)},
+      {id:'C5',nom:'Anis Ferchichi',tel:'+216 97 000 410',plaque:'204 TU 6612',voiture:'Hyundai i20',derniereVidange:d(-30)},
+      {id:'C6',nom:'Sonia Mejri',tel:'+216 26 000 901',plaque:'189 TU 5054',voiture:'Toyota Yaris',derniereVidange:d(-120)},
+      {id:'C7',nom:'Fares Hammami',tel:'+216 53 000 287',plaque:'222 TU 8140',voiture:'Seat Leon',derniereVidange:d(-195)},
+      {id:'C8',nom:'Leila Ben Salem',tel:'+216 92 000 050',plaque:'167 TU 2298',voiture:'Peugeot 206',derniereVidange:d(-240)},
+    ],
+    rdvs:[
+      {...r('R1','C1','vid',TODAY,9,'P1','E1'),jobId:'J1'},
+      {...r('R2','C2','frn',TODAY,10,'P2','E2','whatsapp'),jobId:'J2'},
+      r('R3','C3','lav',TODAY,9,'L1','E3'),
+      r('R4','C4','det',TODAY,10,'D1','E4','whatsapp'),
+      r('R5','C5','diag',TODAY,14,'P1','E1'),
+      r('R6','C6','exp',TODAY,11,'L1','E3'),
+      r('R7','C8','diag',TOMORROW,9,'P2','E2'),
+      r('R8','C7','pol',TOMORROW,9,'D1','E4','whatsapp'),
+    ],
+    jobs:[
+      {id:'J1',clientId:'C1',titre:'Vidange et filtres',etape:'pont',employe:'E1',montant:tot([pl('HU5W30'),pl('FH01'),mo(1)]).ttc,pieces:[{ref:'HU5W30',qte:1},{ref:'FH01',qte:1}]},
+      {id:'J2',clientId:'C2',titre:'Plaquettes de frein AV',etape:'piece',employe:'E2',montant:tot(devis[0].lignes).ttc,pieces:[{ref:'PLCLIO',qte:1}],devisId:'DV-104'},
+      {id:'J3',clientId:'C7',titre:'Lavage complet et cire',etape:'prete',employe:'E4',montant:55,pieces:[]},
+    ],
+    devis,stock,
+    avis:[
+      {id:'A1',clientId:'C6',note:2,commentaire:'Jantes pas nettoyées et 40 minutes d’attente.',statut:'prive',traite:false,date:d(-1)},
+      {id:'A2',clientId:'C3',note:5,commentaire:'Rapide, voiture impeccable.',statut:'google',date:d(-2)},
+      {id:'A3',clientId:'C4',statut:'a_envoyer',date:TODAY,titre:'Lavage complet'},
+    ],
+    commandes:[],sorties:[],relances:{},msgs:[],
+    chat:{step:'service',data:{},msgs:[]},
+  };
+}
+const KEY='aoun-auto-proto-v1';
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||S.v!==1||S.seedDay!==TODAY)S=seed();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const UI={planDate:TODAY,sel:null,freed:null,dd:{clientId:'C1',diag:'',lignes:[]}};
+
+// ---------- Business rules (what each agent does) ----------
+function send(agent,to,texte){S.msgs.unshift({id:uid(),t:new Date().toISOString(),agent,to,texte})}
+function toClient(agent,c,texte){send(agent,`${c.nom} · ${c.tel}`,texte)}
+const live=r=>r.statut!=='annule';
+function busyPoste(date,p,h,dur,ex){return S.rdvs.some(r=>r.id!==ex&&live(r)&&r.date===date&&r.poste===p&&r.h<h+dur&&h<r.h+r.duree)}
+function busyEmp(date,e,h,dur,ex){return S.rdvs.some(r=>r.id!==ex&&live(r)&&r.date===date&&r.employe===e&&r.h<h+dur&&h<r.h+r.duree)}
+function empOk(e,type,date){return e.types.includes(type)&&(date!==TODAY||e.present)}
+function findEmp(type,date,h,dur,ex){return S.employes.find(e=>empOk(e,type,date)&&!busyEmp(date,e.id,h,dur,ex))}
+function findPlace(sid,date,h,ex){const s=svc(sid);if(h<H0||h+s.duree>H1)return null;
+  for(const p of POSTES.filter(p=>p.type===s.type)){if(busyPoste(date,p.id,h,s.duree,ex))continue;const e=findEmp(s.type,date,h,s.duree,ex);if(e)return{poste:p.id,employe:e.id}}return null}
+function freeSlots(sid,n=3){const out=[];let d=new Date(NOW);
+  for(let i=0;i<12&&out.length<n;i++){const iso=ymd(d);if(d.getDay()!==0){const start=iso===TODAY?Math.max(H0,NOW.getHours()+1):H0;
+    for(let h=start;h<H1&&out.length<n;h++){const p=findPlace(sid,iso,h);if(p){out.push({date:iso,h,...p});h++}}}d=addDays(d,1)}return out}
+function addRdv(clientId,sid,date,h,place,statut='confirme',source='garage'){const r={id:'R'+uid(),clientId,service:sid,date,h,duree:svc(sid).duree,poste:place.poste,employe:place.employe,statut,source};S.rdvs.push(r);return r}
+function toReassign(){return S.rdvs.filter(r=>live(r)&&r.date===TODAY&&emp(r.employe)&&!emp(r.employe).present)}
+function reassign(){let ok=0,ko=0;toReassign().forEach(r=>{const e=findEmp(poste(r.poste).type,r.date,r.h,r.duree,r.id);if(e){r.employe=e.id;ok++}else ko++});return{ok,ko}}
+function lowStock(){return S.stock.filter(p=>p.qte<p.min)}
+function openOrderRefs(){return new Set(S.commandes.filter(c=>c.statut==='envoyee').flatMap(c=>c.lignes.map(l=>l.ref)))}
+function proposedOrder(){const open=openOrderRefs();const g={};lowStock().filter(p=>!open.has(p.ref)).forEach(p=>{(g[p.fournisseur]=g[p.fournisseur]||[]).push({ref:p.ref,nom:p.nom,qte:Math.max(p.min*2-p.qte,1),prix:p.prix})});
+  // Pièces réservées par un devis validé et absentes du stock
+  S.jobs.filter(j=>j.etape!=='payee').forEach(j=>j.pieces.forEach(x=>{const p=part(x.ref);if(p&&p.qte<x.qte&&!open.has(p.ref)){const L=(g[p.fournisseur]=g[p.fournisseur]||[]);if(!L.some(l=>l.ref===p.ref))L.push({ref:p.ref,nom:p.nom,qte:x.qte-p.qte,prix:p.prix})}}));return g}
+function relancesDues(){const lim=ymd(addDays(NOW,30));return S.clients.filter(c=>c.derniereVidange).map(c=>({c,due:ymd(addDays(new Date(c.derniereVidange+'T12:00'),180))})).filter(x=>x.due<=lim).sort((a,b)=>a.due<b.due?-1:1)}
+const nextRdv=cid=>S.rdvs.filter(r=>live(r)&&r.clientId===cid&&r.service==='vid'&&r.date>=TODAY).sort((a,b)=>(a.date+pad(a.h))<(b.date+pad(b.h))?-1:1)[0];
+function decisions(){const L=[];
+  const re=toReassign();if(re.length){const ab=[...new Set(re.map(r=>emp(r.employe).nom.split(' ')[0]))].join(', ');L.push({t:`Réaffecter ${re.length} rendez-vous`,d:`${ab} absent aujourd’hui. Le planning peut proposer un remplaçant.`,a:'reassign',label:'Réaffecter automatiquement'})}
+  S.avis.filter(a=>a.statut==='prive'&&!a.traite).forEach(a=>L.push({t:`Répondre à l’avis ${a.note}/5 de ${cl(a.clientId).nom}`,d:`« ${a.commentaire} » Cet avis n’est pas parti sur Google.`,a:'go',r:'avis',label:'Voir l’avis'}));
+  const po=proposedOrder(),n=Object.values(po).flat().length;if(n)L.push({t:'Valider la commande fournisseur',d:`${n} pièce${n>1?'s':''} à commander chez ${Object.keys(po).length} fournisseur${Object.keys(po).length>1?'s':''}.`,a:'go',r:'stock',label:'Voir la commande'});
+  S.devis.filter(d=>d.statut==='attente'&&daysBetween(d.date,TODAY)>=1).forEach(d=>L.push({t:`Relancer le devis de ${cl(d.clientId).nom}`,d:`${dt(tot(d.lignes).ttc)} sans réponse depuis ${daysBetween(d.date,TODAY)} jours.`,a:'relDevis',id:d.id,label:'Relancer sur WhatsApp'}));
+  S.jobs.filter(j=>j.etape==='prete').forEach(j=>L.push({t:`Encaisser ${cl(j.clientId).nom}`,d:`${cl(j.clientId).voiture} prête, ${dt(j.montant)} pas encore payé.`,a:'go',r:'suivi',label:'Voir le suivi'}));
+  return L}
+
+// ---------- Views ----------
+const NAV=[
+  ['Aujourd’hui'],['matin','Page du matin'],
+  ['Agents'],['rdv','Rendez-vous'],['devis','Devis'],['suivi','Suivi atelier'],['avis','Avis'],['relances','Relances'],['stock','Pièces et stock'],['planning','Planning'],
+  ['Gestion'],['employes','Employés'],['messages','Messages envoyés'],['plan','Plan du projet'],
+];
+function badges(){return{
+  devis:S.devis.filter(d=>d.statut==='attente').length,
+  avis:S.avis.filter(a=>a.statut==='prive'&&!a.traite).length,
+  stock:lowStock().length,
+  relances:relancesDues().filter(x=>!nextRdv(x.c.id)&&!S.relances[x.c.id]).length,
+  planning:toReassign().length,
+  suivi:S.jobs.filter(j=>j.etape==='prete').length}}
+function renderNav(route){const b=badges();document.getElementById('nav').innerHTML=NAV.map(n=>n.length===1?`<div class="grp">${n[0]}</div>`:`<a href="#${n[0]}" class="${route===n[0]?'on':''}">${n[1]}${b[n[0]]?`<span class="badge">${b[n[0]]}</span>`:''}</a>`).join('')}
+const stat=(v,l)=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+function rdvState(r){if(r.statut==='propose')return'<span class="chip warn">En attente de réponse</span>';const j=r.jobId&&S.jobs.find(j=>j.id===r.jobId);if(j)return etapeChip(j.etape);if(emp(r.employe)&&!emp(r.employe).present&&r.date===TODAY)return'<span class="chip bad">À réaffecter</span>';return'<span class="chip">Prévu</span>'}
+function etapeChip(e){const l=ETAPES.find(x=>x[0]===e)[1];const c={recue:'',pont:'acc',piece:'warn',prete:'good',payee:'good'}[e];return`<span class="chip ${c}">${l}</span>`}
+
+function vMatin(){
+  const rd=S.rdvs.filter(r=>live(r)&&r.date===TODAY).sort((a,b)=>a.h-b.h);
+  const dv=S.devis.filter(d=>d.statut==='attente');
+  const dec=decisions().slice(0,2);
+  const date=NOW.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  return `<header class="vh"><div><p class="eyebrow">${date}</p><h1>Page du matin</h1><p class="lede">Les voitures du jour, les devis en attente et les deux décisions à prendre avant d’ouvrir.</p></div></header>
+  <div class="stats">${stat(rd.length,'voitures aujourd’hui')}${stat(dv.length,'devis en attente · '+dt(dv.reduce((s,d)=>s+tot(d.lignes).ttc,0)))}${stat(S.jobs.filter(j=>j.etape!=='payee').length,'véhicules en atelier')}${stat(lowStock().length,'pièces sous le seuil')}</div>
+  <section><h2>Vos 2 décisions du jour</h2><div class="decisions">${dec.length?dec.map((d,i)=>`<div class="dec"><span class="n">Décision ${i+1}</span><h3>${esc(d.t)}</h3><p>${esc(d.d)}</p><button class="btn sm" data-a="${d.a}" data-r="${d.r||''}" data-id="${d.id||''}">${d.label}</button></div>`).join(''):'<p class="empty">Rien à décider ce matin.</p>'}</div></section>
+  <section><h2>Voitures du jour</h2><div class="tw"><table><thead><tr><th>Heure</th><th>Véhicule</th><th>Client</th><th>Service</th><th>Poste</th><th>Employé</th><th>État</th></tr></thead><tbody>
+  ${rd.map(r=>{const c=cl(r.clientId);return`<tr><td class="num">${r.h}h</td><td>${plate(c.plaque)} <span class="sub">${esc(c.voiture)}</span></td><td>${esc(c.nom)}</td><td>${svc(r.service).nom}${r.source==='whatsapp'?' <span class="chip acc">WhatsApp</span>':''}</td><td>${poste(r.poste).nom}</td><td>${esc(emp(r.employe)?.nom||'')}</td><td>${rdvState(r)}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Aucun rendez-vous aujourd’hui.</td></tr>'}
+  </tbody></table></div></section>
+  <section><h2>Devis en attente</h2><div class="tw"><table><thead><tr><th>N°</th><th>Client</th><th>Diagnostic</th><th class="num">Total TTC</th><th>Envoyé</th><th></th></tr></thead><tbody>
+  ${dv.map(d=>{const c=cl(d.clientId);return`<tr><td>${d.id}</td><td>${esc(c.nom)}<div class="sub">${esc(c.voiture)}</div></td><td>${esc(d.diag)}</td><td class="num">${dt(tot(d.lignes).ttc)}</td><td>${dayLabel(d.date)}</td><td><button class="btn ghost sm" data-a="relDevis" data-id="${d.id}">Relancer</button></td></tr>`}).join('')||'<tr><td colspan="6" class="empty">Aucun devis en attente.</td></tr>'}
+  </tbody></table></div></section>`}
+
+const CHIPS={service:['Bonjour, je voudrais une vidange','J’ai un bruit quand je freine','Un lavage complet svp','Detailing intérieur pour samedi'],plaque:['215 TU 4821','187 TU 9034'],nom:['Hatem, Kia Picanto'],panne:['Ça grince à chaque freinage depuis une semaine'],choix:['1','2','3','Autre créneau'],done:['MODIFIER']};
+function vRdv(){const c=S.chat;const chips=CHIPS[c.step]||[];const wa=S.rdvs.filter(r=>r.source==='whatsapp'&&live(r)).slice().reverse();
+  return `<header class="vh"><div><p class="eyebrow">Agent 1</p><h1>Rendez-vous WhatsApp</h1><p class="lede">Écrivez comme un client pour tester l’agent. Il demande le service, la plaque et la panne, puis propose des créneaux selon les ponts libres et les employés présents.</p></div></header>
+  <div class="two">
+    <div class="phone">
+      <div class="ph-head"><div class="ph-av">AA</div><div><b>Aoun Auto</b><small>Agent rendez-vous · simulation</small></div><button class="btn ghost sm" data-a="chatReset" type="button">Nouvelle conversation</button></div>
+      <div class="ph-body" id="chatBody">${c.msgs.length?'':'<div class="bub sys">Le client écrit en premier. Essayez une suggestion ci-dessous.</div>'}${c.msgs.map(m=>`<div class="bub ${m.from}">${esc(m.text).replace(/\n/g,'<br>')}</div>`).join('')}${c.typing?'<div class="bub bot">…</div>':''}</div>
+      <div class="ph-chips">${chips.map(x=>`<button class="chip-btn" type="button" data-a="chatSay" data-t="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+      <form class="ph-in" data-f="chat"><input id="chatInput" autocomplete="off" placeholder="Message du client…" aria-label="Message du client"><button class="btn">Envoyer</button></form>
+    </div>
+    <div class="stack">
+      <div class="panel"><h2>Ce que fait l’agent</h2><ol class="steps">
+        <li>Répond tout de suite, même quand vous avez les mains dans le moteur.</li>
+        <li>Comprend le service demandé (lavage, detailing, vidange, freins, panne).</li>
+        <li>Demande la plaque et retrouve le client et sa voiture s’il est déjà venu.</li>
+        <li>Pour la mécanique, demande une description de la panne et la transmet au mécanicien.</li>
+        <li>Propose 3 créneaux où un poste et un employé compétent sont libres, puis réserve.</li>
+        <li>Envoie l’adresse et le lien d’itinéraire.</li></ol>
+        <p class="sub" style="margin-top:10px">Dans la vraie version, c’est Claude qui lit les messages via l’API WhatsApp Business. Ici, des règles simples imitent son comportement.</p></div>
+      <div class="panel"><h2>Rendez-vous pris sur WhatsApp</h2>${wa.length?`<div class="tw" style="border:0"><table><tbody>${wa.map(r=>{const k=cl(r.clientId);return`<tr><td>${plate(k.plaque)}</td><td>${esc(k.nom)}<div class="sub">${svc(r.service).nom}</div></td><td>${dayLabel(r.date)} ${r.h}h</td><td>${poste(r.poste).nom}</td></tr>`}).join('')}</tbody></table></div>`:'<p class="empty">Aucun pour l’instant.</p>'}</div>
+    </div>
+  </div>`}
+
+function vPlanning(){const date=UI.planDate;const rs=S.rdvs.filter(r=>live(r)&&r.date===date);const hours=Array.from({length:H1-H0},(_,i)=>H0+i);const re=date===TODAY?toReassign():[];
+  let g=`<div class="pgrid" style="grid-template-columns:130px repeat(${hours.length},minmax(60px,1fr))"><div class="gh" style="grid-row:1;grid-column:1;border-left:0"></div>`;
+  hours.forEach((h,i)=>g+=`<div class="gh" style="grid-row:1;grid-column:${i+2}">${h}h</div>`);
+  POSTES.forEach((p,pi)=>{g+=`<div class="gl" style="grid-row:${pi+2};grid-column:1">${p.nom}<small>${TYPES[p.type]}</small></div>`;hours.forEach((h,i)=>g+=`<div class="gc" style="grid-row:${pi+2};grid-column:${i+2}"></div>`)});
+  rs.forEach(r=>{const pi=POSTES.findIndex(p=>p.id===r.poste),c=cl(r.clientId),flag=re.includes(r);g+=`<button type="button" class="blk ${flag?'flag':''} ${r.statut==='propose'?'prop':''} ${UI.sel===r.id?'sel':''}" data-a="sel" data-id="${r.id}" style="grid-row:${pi+2};grid-column:${r.h-H0+2} / span ${r.duree};--c:${empColor(r.employe)}"><b>${esc(c.plaque)}</b>${svc(r.service).nom}<br><span class="sub">${esc(emp(r.employe)?.nom.split(' ')[0]||'')}</span></button>`});
+  g+='</div>';
+  const sel=UI.sel&&S.rdvs.find(r=>r.id===UI.sel);
+  let det='';if(sel){const c=cl(sel.clientId),s=svc(sel.service),ok=S.employes.filter(e=>e.types.includes(s.type));det=`<div class="panel"><div class="vh"><div><p class="eyebrow">${dayLabel(sel.date)} · ${sel.h}h à ${sel.h+sel.duree}h · ${poste(sel.poste).nom}</p><h3>${esc(c.nom)} ${plate(c.plaque)} <span class="sub">${esc(c.voiture)}</span></h3><p class="sub">${s.nom}${sel.note?` · « ${esc(sel.note)} »`:''}</p></div>
+    <div class="row"><label>Employé<select data-ch="rdvEmp" data-id="${sel.id}">${ok.map(e=>`<option value="${e.id}" ${e.id===sel.employe?'selected':''}>${esc(e.nom)}${!e.present&&sel.date===TODAY?' (absent)':''}</option>`).join('')}</select></label>
+    ${sel.statut==='propose'?`<button class="btn sm" data-a="rdvConfirm" data-id="${sel.id}">Le client accepte</button>`:''}
+    ${!sel.jobId&&sel.statut==='confirme'?`<button class="btn sm" data-a="rdvStart" data-id="${sel.id}">Véhicule arrivé</button>`:''}
+    <button class="btn bad sm" data-a="rdvCancel" data-id="${sel.id}">Annuler le RDV</button></div></div></div>`}
+  let freed='';if(UI.freed){const f=UI.freed;const cand=f.type==='meca'?relancesDues().find(x=>!nextRdv(x.c.id)):null;
+    freed=`<div class="notice"><div><b>Créneau libéré : ${poste(f.poste).nom}, ${dayLabel(f.date).toLowerCase()} à ${f.h}h.</b><p class="sub">${cand?`${esc(cand.c.nom)} a une vidange ${cand.due<TODAY?'en retard':'à faire bientôt'} et aucun rendez-vous. L’agent peut lui proposer ce créneau.`:'L’agent WhatsApp le proposera aux prochains clients qui écrivent.'}</p></div>
+    <div class="row">${cand?`<button class="btn sm" data-a="offerFreed" data-id="${cand.c.id}">Proposer à ${esc(prenom(cand.c))}</button>`:''}<button class="btn ghost sm" data-a="dismissFreed">Fermer</button></div></div>`}
+  const opts=S.clients.map(c=>`<option value="${c.id}">${esc(c.nom)} · ${esc(c.plaque)}</option>`).join('');
+  return `<header class="vh"><div><p class="eyebrow">Agent 7</p><h1>Planning</h1><p class="lede">Les voitures réparties entre les ponts, les box et l’équipe. Un RDV annulé est reproposé à un client qui en a besoin.</p></div>
+  <div class="row"><button class="btn ${date===TODAY?'':'ghost'} sm" data-a="planDate" data-id="${TODAY}">Aujourd’hui</button><button class="btn ${date===TOMORROW?'':'ghost'} sm" data-a="planDate" data-id="${TOMORROW}">${dayLabel(TOMORROW)}</button></div></header>
+  ${re.length?`<div class="notice bad"><div><b>${re.length} rendez-vous avec un employé absent.</b><p class="sub">Le planning cherche un collègue compétent et libre à la même heure.</p></div><button class="btn sm" data-a="reassign">Réaffecter automatiquement</button></div>`:''}
+  ${freed}
+  <div class="pgrid-wrap">${g}</div>
+  <div class="legend">${S.employes.filter(e=>e.types.length).map(e=>`<span style="--c:${empColor(e.id)}"><i></i>${esc(e.nom)}${e.present?'':' (absent)'}</span>`).join('')}</div>
+  ${det}
+  <section><h2>Nouveau rendez-vous</h2><form class="panel form" data-f="newRdv">
+    <label>Client<select name="c">${opts}</select></label>
+    <label>Service<select name="s">${SERVICES.map(s=>`<option value="${s.id}">${s.nom} (${s.duree} h)</option>`).join('')}</select></label>
+    <label>Date<input type="date" name="d" value="${date}"></label>
+    <label>Heure<select name="h">${hours.map(h=>`<option>${h}</option>`).join('')}</select></label>
+    <button class="btn">Placer le RDV</button></form><p class="sub">Le poste et l’employé sont choisis automatiquement. Si l’heure est prise, le planning propose la suivante.</p></section>`}
+
+function vDevis(){const dd=UI.dd;const t=tot(dd.lignes);const c=cl(dd.clientId);
+  const preview=dd.lignes.length?`Bonjour ${prenom(c)}, voici le devis pour votre ${c.voiture} (${c.plaque}).\n${dd.diag?'Diagnostic : '+dd.diag+'\n':''}${dd.lignes.map(l=>`• ${l.desc}${l.type==='mo'?` (${l.qte} h)`:l.qte>1?` × ${l.qte}`:''} : ${dt(l.qte*l.pu)}`).join('\n')}\nTotal TTC : ${dt(t.ttc)}\nPour valider, touchez ici : [Valider le devis]`:'';
+  return `<header class="vh"><div><p class="eyebrow">Agent 2</p><h1>Devis</h1><p class="lede">Partez du diagnostic. L’agent reprend le prix des pièces (prix fournisseur + ${Math.round((MARGE-1)*100)} % de marge), ajoute la main d’œuvre à ${TAUX_MO} DT/h et la TVA à 19 %, puis envoie le devis sur WhatsApp.</p></div></header>
+  <div class="two">
+    <div class="panel stack"><h2>Nouveau devis</h2>
+      <label>Client<select data-ch="ddClient">${S.clients.map(k=>`<option value="${k.id}" ${k.id===dd.clientId?'selected':''}>${esc(k.nom)} · ${esc(k.plaque)}</option>`).join('')}</select></label>
+      <label>Diagnostic<textarea id="ddDiag" data-in="ddDiag" placeholder="Ex. : plaquettes avant usées, disques OK">${esc(dd.diag)}</textarea></label>
+      <form class="form" data-f="ddPiece"><label>Pièce du stock<select name="ref">${S.stock.map(p=>`<option value="${p.ref}">${esc(p.nom)} · ${dt(p.prix*MARGE)}</option>`).join('')}</select></label><label>Qté<input type="number" name="q" value="1" min="1" step="1"></label><button class="btn ghost">Ajouter la pièce</button></form>
+      <form class="form" data-f="ddMo"><label>Main d’œuvre (heures)<input type="number" name="h" value="1" min="0.5" step="0.5"></label><button class="btn ghost">Ajouter</button></form>
+      ${dd.lignes.length?`<div class="tw"><table style="min-width:0"><tbody>${dd.lignes.map((l,i)=>`<tr><td>${esc(l.desc)}</td><td class="num">${l.type==='mo'?l.qte+' h':'× '+l.qte}</td><td class="num">${dt(l.qte*l.pu)}</td><td><button class="btn ghost sm" data-a="ddDel" data-id="${i}" aria-label="Retirer">Retirer</button></td></tr>`).join('')}
+        <tr><td colspan="2">Total HT</td><td class="num">${dt(t.ht)}</td><td></td></tr><tr><td colspan="2">TVA 19 %</td><td class="num">${dt(t.tva)}</td><td></td></tr><tr><td colspan="2"><b>Total TTC</b></td><td class="num"><b>${dt(t.ttc)}</b></td><td></td></tr></tbody></table></div>
+        <p class="eyebrow">Message WhatsApp</p><div class="msg-prev">${esc(preview)}</div><button class="btn" data-a="ddSend">Envoyer le devis sur WhatsApp</button>`:'<p class="empty">Ajoutez des pièces et de la main d’œuvre pour voir le devis.</p>'}
+    </div>
+    <div class="stack"><h2>Tous les devis</h2><div class="tw"><table><thead><tr><th>N°</th><th>Client</th><th class="num">TTC</th><th>État</th><th></th></tr></thead><tbody>
+    ${S.devis.slice().reverse().map(d=>{const k=cl(d.clientId);return`<tr><td>${d.id}<div class="sub">${dayLabel(d.date)}</div></td><td>${esc(k.nom)}<div class="sub">${esc(d.diag)}</div></td><td class="num">${dt(tot(d.lignes).ttc)}</td><td>${{attente:'<span class="chip warn">En attente</span>',valide:'<span class="chip good">Validé</span>',refuse:'<span class="chip bad">Refusé</span>'}[d.statut]}</td><td>${d.statut==='attente'?`<div class="row"><button class="btn sm" data-a="devisOk" data-id="${d.id}">Simuler : le client valide</button><button class="btn ghost sm" data-a="relDevis" data-id="${d.id}">Relancer</button></div>`:''}</td></tr>`}).join('')}
+    </tbody></table></div><p class="sub">Quand le client valide, le véhicule passe dans le suivi et les pièces manquantes vont dans la commande fournisseur.</p></div>
+  </div>`}
+
+function vSuivi(){return `<header class="vh"><div><p class="eyebrow">Agent 3</p><h1>Suivi atelier</h1><p class="lede">Chaque changement d’étape prévient le client sur WhatsApp. À la fin, il reçoit la photo, le montant et le lien de paiement.</p></div></header>
+  <div class="kan">${ETAPES.map(([k,l])=>{const js=S.jobs.filter(j=>j.etape===k);return`<div class="col"><h3>${l}<span class="sub">${js.length}</span></h3>${js.map(j=>{const c=cl(j.clientId);return`<div class="card"><div>${plate(c.plaque)}</div><b>${esc(c.voiture)}</b><span class="sub">${esc(c.nom)} · ${esc(j.titre)}</span><span class="sub">${esc(emp(j.employe)?.nom||'')} · ${dt(j.montant)}</span><div class="row">${jobButtons(j)}</div></div>`}).join('')||'<p class="empty">Vide</p>'}</div>`}).join('')}</div>
+  <section><h2>Derniers messages du suivi</h2><div class="panel">${S.msgs.filter(m=>m.agent==='Suivi').slice(0,4).map(msgRow).join('')||'<p class="empty">Faites avancer une voiture pour voir le message envoyé au client.</p>'}</div></section>`}
+function jobButtons(j){const b=(to,l,g)=>`<button class="btn ${g?'ghost':''} sm" data-a="jobTo" data-id="${j.id}" data-r="${to}">${l}</button>`;
+  return {recue:b('pont','Sur le pont'),pont:b('prete','Terminée')+b('piece','Attente pièce',1),piece:b('pont','Pièce arrivée'),prete:b('payee','Paiement reçu'),payee:''}[j.etape]}
+
+function vAvis(){const A=S.avis;const notes=A.filter(a=>a.note);const moy=notes.length?(notes.reduce((s,a)=>s+a.note,0)/notes.length).toFixed(1):'–';const st=n=>'★'.repeat(n)+'☆'.repeat(5-n);
+  const blk=(t,list,fn,empty)=>`<section><h2>${t}</h2><div class="panel">${list.length?list.map(fn).join(''):`<p class="empty">${empty}</p>`}</div></section>`;
+  return `<header class="vh"><div><p class="eyebrow">Agent 4</p><h1>Avis clients</h1><p class="lede">Le lendemain de la visite, l’agent demande une note. 4 ou 5 étoiles : il envoie le lien Google. 3 ou moins : l’avis arrive d’abord chez vous, en privé.</p></div></header>
+  <div class="stats">${stat(moy,'note moyenne')}${stat(A.filter(a=>a.statut==='google').length,'clients envoyés vers Google')}${stat(A.filter(a=>a.statut==='prive'&&!a.traite).length,'avis à traiter en privé')}${stat(A.filter(a=>a.statut==='a_envoyer'||a.statut==='envoye').length,'demandes en cours')}</div>
+  ${blk('À traiter en privé',A.filter(a=>a.statut==='prive'&&!a.traite),a=>{const c=cl(a.clientId);return`<div class="msg"><div><span class="stars">${st(a.note)}</span><div class="sub">${dayLabel(a.date)}</div></div><div class="stack" style="gap:6px"><b>${esc(c.nom)} · ${esc(c.tel)}</b><p>« ${esc(a.commentaire)} »</p><div class="row"><button class="btn sm" data-a="avisDone" data-id="${a.id}">J’ai rappelé le client</button></div></div></div>`},'Aucun avis négatif en attente.')}
+  ${blk('Demandes à envoyer et réponses',A.filter(a=>a.statut==='a_envoyer'||a.statut==='envoye'),a=>{const c=cl(a.clientId);return`<div class="msg"><div>${a.statut==='a_envoyer'?'<span class="chip">À envoyer</span>':'<span class="chip acc">Envoyée</span>'}</div><div class="stack" style="gap:6px"><b>${esc(c.nom)} <span class="sub">${esc(a.titre||'')}</span></b>${a.statut==='a_envoyer'?`<div class="row"><button class="btn sm" data-a="avisSend" data-id="${a.id}">Envoyer la demande</button></div>`:`<div class="row"><span class="sub">Simuler la note du client :</span>${[1,2,3,4,5].map(n=>`<button class="btn ghost sm" data-a="avisNote" data-id="${a.id}" data-r="${n}">${n}</button>`).join('')}</div>`}</div></div>`},'Aucune demande en cours. Elles arrivent ici quand un véhicule est payé.')}
+  ${blk('Historique',A.filter(a=>a.statut==='google'||(a.statut==='prive'&&a.traite)),a=>`<div class="msg"><div><span class="stars">${st(a.note)}</span></div><div><b>${esc(cl(a.clientId).nom)}</b> ${a.statut==='google'?'<span class="chip good">Lien Google envoyé</span>':'<span class="chip">Traité en privé</span>'}${a.commentaire?`<p class="sub">« ${esc(a.commentaire)} »</p>`:''}</div></div>`,'Rien pour l’instant.')}`}
+
+function vRelances(){const L=relancesDues();return `<header class="vh"><div><p class="eyebrow">Agent 5</p><h1>Relances entretien</h1><p class="lede">Les clients dont la vidange arrive à échéance (6 mois après la dernière) ou est dépassée. L’agent leur propose un créneau avant qu’ils aillent ailleurs.</p></div></header>
+  <div class="tw"><table><thead><tr><th>Client</th><th>Véhicule</th><th>Dernière vidange</th><th>Échéance</th><th>Action</th></tr></thead><tbody>
+  ${L.map(({c,due})=>{const n=daysBetween(TODAY,due);const nr=nextRdv(c.id);const rl=S.relances[c.id];let act;
+    if(nr)act=`<span class="chip good">Vidange prévue ${dayLabel(nr.date).toLowerCase()} ${nr.h}h</span>`;
+    else if(rl)act=`<div class="row"><span class="chip acc">Proposé : ${dayLabel(rl.date).toLowerCase()} ${rl.h}h</span><button class="btn sm" data-a="relOui" data-id="${c.id}">Simuler : le client dit oui</button></div>`;
+    else act=`<button class="btn sm" data-a="relSend" data-id="${c.id}">Proposer un créneau</button>`;
+    return`<tr><td>${esc(c.nom)}<div class="sub">${esc(c.tel)}</div></td><td>${plate(c.plaque)} <span class="sub">${esc(c.voiture)}</span></td><td>${fdate(c.derniereVidange)}</td><td>${n<0?`<span class="chip bad">En retard de ${-n} j</span>`:`<span class="chip warn">Dans ${n} j</span>`}</td><td>${act}</td></tr>`}).join('')||'<tr><td colspan="5" class="empty">Aucune relance à faire.</td></tr>'}
+  </tbody></table></div>`}
+
+function vStock(){const po=proposedOrder();const open=S.commandes.filter(c=>c.statut==='envoyee');
+  return `<header class="vh"><div><p class="eyebrow">Agent 6 · Gestion de stock</p><h1>Pièces et stock</h1><p class="lede">Les pièces sorties avec chaque réparation sont déduites du stock. Sous le seuil, l’agent prépare la commande fournisseur et attend votre validation.</p></div></header>
+  <section><h2>Commande fournisseur à valider</h2>${Object.keys(po).length?`<div class="decisions">${Object.entries(po).map(([f,L])=>`<div class="panel stack" style="gap:8px"><h3>${esc(f)}</h3><div class="tw" style="border:0"><table style="min-width:0"><tbody>${L.map(l=>`<tr><td>${esc(l.nom)}</td><td class="num">× ${l.qte}</td><td class="num">${dt(l.qte*l.prix)}</td></tr>`).join('')}<tr><td colspan="2"><b>Total HT</b></td><td class="num"><b>${dt(L.reduce((s,l)=>s+l.qte*l.prix,0))}</b></td></tr></tbody></table></div><div class="row"><button class="btn sm" data-a="orderSend" data-id="${esc(f)}">Valider et envoyer</button></div></div>`).join('')}</div>`:'<p class="empty">Rien à commander.</p>'}</section>
+  ${open.length?`<section><h2>Commandes en cours</h2><div class="tw"><table><tbody>${open.map(c=>`<tr><td><b>${esc(c.fournisseur)}</b><div class="sub">Envoyée ${dayLabel(c.date).toLowerCase()}</div></td><td>${c.lignes.map(l=>`${esc(l.nom)} × ${l.qte}`).join('<br>')}</td><td><button class="btn sm" data-a="orderRecv" data-id="${c.id}">Marquer reçue</button></td></tr>`).join('')}</tbody></table></div></section>`:''}
+  <section><h2>Stock</h2><div class="tw"><table><thead><tr><th>Pièce</th><th>Fournisseur</th><th class="num">Prix achat</th><th class="num">Seuil</th><th class="num">En stock</th><th>État</th></tr></thead><tbody>
+  ${S.stock.map(p=>`<tr><td>${esc(p.nom)}<div class="sub">${esc(p.ref)}</div></td><td>${esc(p.fournisseur)}</td><td class="num">${dt(p.prix)}</td><td class="num">${p.min}</td><td class="num"><div class="row" style="justify-content:flex-end;flex-wrap:nowrap"><button class="btn ghost sm" data-a="qte" data-id="${p.ref}" data-r="-1" aria-label="Retirer un">−</button><b style="min-width:2ch;text-align:center">${p.qte}</b><button class="btn ghost sm" data-a="qte" data-id="${p.ref}" data-r="1" aria-label="Ajouter un">+</button></div></td><td>${p.qte<p.min?'<span class="chip bad">Sous le seuil</span>':p.qte===p.min&&p.min>0?'<span class="chip warn">Au seuil</span>':'<span class="chip good">OK</span>'}</td></tr>`).join('')}
+  </tbody></table></div></section>
+  <section><h2>Ajouter une pièce</h2><form class="panel form" data-f="newPart"><label>Nom<input name="nom" required placeholder="Ex. : Bougie d’allumage"></label><label>Fournisseur<input name="f" list="fourn" required></label><datalist id="fourn">${[...new Set(S.stock.map(p=>p.fournisseur))].map(f=>`<option value="${esc(f)}">`).join('')}</datalist><label>Prix achat (DT)<input name="prix" type="number" step="0.001" min="0" required></label><label>Quantité<input name="q" type="number" min="0" value="0"></label><label>Seuil<input name="min" type="number" min="0" value="2"></label><button class="btn">Ajouter</button></form></section>
+  <section><h2>Pièces sorties</h2><div class="panel">${S.sorties.length?`<div class="tw" style="border:0"><table><tbody>${S.sorties.map(s=>`<tr><td>${dayLabel(s.date)}</td><td>${esc(s.nom)} × ${s.qte}</td><td>${plate(s.plaque)}</td><td class="sub">${esc(s.titre)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="empty">Les pièces sont déduites quand un véhicule est payé dans le suivi.</p>'}</div></section>`}
+
+function vEmployes(){return `<header class="vh"><div><p class="eyebrow">Gestion des employés</p><h1>Employés</h1><p class="lede">Compétences, présence du jour et charge de travail. Marquer quelqu’un absent signale ses rendez-vous à réaffecter dans le planning.</p></div></header>
+  <div class="tw"><table><thead><tr><th>Nom</th><th>Rôle</th><th>Compétences</th><th>Aujourd’hui</th><th class="num">RDV</th><th>Charge (sur 10 h)</th></tr></thead><tbody>
+  ${S.employes.map(e=>{const rs=S.rdvs.filter(r=>live(r)&&r.date===TODAY&&r.employe===e.id);const h=rs.reduce((s,r)=>s+r.duree,0);return`<tr><td><span style="--c:${empColor(e.id)}" class="legend"><span><i></i><b style="color:var(--ink)">${esc(e.nom)}</b></span></span></td><td>${esc(e.role)}</td><td>${e.types.map(t=>`<span class="chip">${TYPES[t]}</span>`).join(' ')||'<span class="sub">Accueil</span>'}</td><td><button class="btn ${e.present?'ghost':'bad'} sm" data-a="presence" data-id="${e.id}">${e.present?'Présent':'Absent'}</button></td><td class="num">${rs.length}</td><td><div class="row" style="flex-wrap:nowrap"><div class="bar" style="flex:1"><i style="width:${Math.min(100,h*10)}%"></i></div><span class="sub">${h} h</span></div></td></tr>`}).join('')}
+  </tbody></table></div>
+  <section><h2>Ajouter un employé</h2><form class="panel form" data-f="newEmp"><label>Nom<input name="nom" required></label><label>Rôle<input name="role" placeholder="Ex. : Mécanicien" required></label>
+  ${Object.entries(TYPES).map(([k,l])=>`<label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" name="t" value="${k}" style="width:auto">${l}</label>`).join('')}<button class="btn">Ajouter</button></form></section>`}
+
+const msgRow=m=>`<div class="msg"><div><span class="chip acc">${esc(m.agent)}</span><div class="sub">${new Date(m.t).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'})}</div></div><div class="stack" style="gap:4px"><b>À ${esc(m.to)}</b><div class="msg-prev">${esc(m.texte)}</div></div></div>`;
+function vMessages(){return `<header class="vh"><div><p class="eyebrow">Journal</p><h1>Messages envoyés</h1><p class="lede">Tout ce que les agents auraient envoyé sur WhatsApp pendant cette démo.</p></div></header><div class="panel">${S.msgs.map(msgRow).join('')||'<p class="empty">Aucun message pour l’instant. Faites avancer une voiture dans le suivi ou envoyez un devis.</p>'}</div>`}
+
+function vPlan(){return `<div class="plan stack"><header class="vh"><div><p class="eyebrow">Version 0.1 · ${fdate(TODAY)}</p><h1>Plan du projet</h1><p class="lede">Ce que montre ce prototype, ce qu’il faut pour la vraie application, et dans quel ordre installer les agents.</p></div></header>
+  <section><h2>Ordre d’installation conseillé</h2><div class="prio">
+   <div class="panel"><span class="k">1 · Rendez-vous</span><p>C’est là que vous perdez le plus de clients : un message sans réponse pendant une heure part chez le concurrent.</p></div>
+   <div class="panel"><span class="k">2 · Suivi et paiement</span><p>Moins d’appels « c’est prêt ? », paiement plus rapide. Réutilise le même numéro WhatsApp.</p></div>
+   <div class="panel"><span class="k">3 · Devis</span><p>Gagne du temps à chaque diagnostic, validation d’un clic.</p></div>
+   <div class="panel"><span class="k">4 · Page du matin</span><p>Gratuite une fois les 3 premiers en place : elle lit leurs données.</p></div>
+   <div class="panel"><span class="k">5 à 8</span><p>Avis, relances, pièces et stock, planning automatique. Plus simples, ils s’ajoutent ensuite un par un.</p></div>
+  </div></section>
+  <section><h2>Architecture proposée</h2><div class="panel"><ul>
+   <li><b>Application web</b> utilisable sur téléphone et ordinateur (installable comme une appli), une seule base de données pour clients, véhicules, RDV, devis, stock et employés.</li>
+   <li><b>Agents</b> : chaque agent est Claude avec des outils précis (lire le planning, réserver, chercher un prix, envoyer un message). Règle de base : l’agent prépare, vous validez ce qui engage de l’argent (devis, commandes, réponse aux avis négatifs).</li>
+   <li><b>WhatsApp</b> : API WhatsApp Business de Meta, avec un numéro dédié au garage.</li>
+   <li><b>Paiement</b> : lien de paiement d’un prestataire tunisien (par exemple Konnect ou Flouci) ou paiement sur place.</li>
+   <li><b>Avis</b> : lien vers votre fiche Google Business Profile.</li>
+   <li><b>Tâches programmées</b> : page du matin à 7 h, demandes d’avis le lendemain, relances d’entretien chaque semaine.</li>
+   <li><b>Technique</b> : Next.js + PostgreSQL (Supabase), hébergement Vercel, API Claude. Coût de départ faible, évolutif.</li>
+  </ul></div></section>
+  <section><h2>Hypothèses de ce prototype</h2><div class="panel"><ul>
+   <li>2 ponts mécanique, 1 box lavage, 1 box detailing. Ouverture 8 h à 18 h, fermé le dimanche.</li>
+   <li>Main d’œuvre ${TAUX_MO} DT/h, marge pièces ${Math.round((MARGE-1)*100)} %, TVA 19 %. Vidange tous les 6 mois.</li>
+   <li>Clients, employés, fournisseurs et prix inventés. Les messages WhatsApp, Google et paiement sont simulés.</li>
+   <li>Les données de la démo restent dans votre navigateur et sont remises à zéro chaque jour.</li>
+  </ul></div></section>
+  <section><h2>Ce qu’il me faut pour la vraie version</h2><div class="panel"><ol>
+   <li>Vos vrais postes, horaires, services et tarifs.</li>
+   <li>Un numéro pour WhatsApp Business et un compte Meta Business (je vous guide).</li>
+   <li>Votre prestataire de paiement et le lien de votre fiche Google.</li>
+   <li>Un dépôt GitHub pour le code.</li>
+  </ol></div></section></div>`}
+
+const VIEWS={matin:vMatin,rdv:vRdv,planning:vPlanning,devis:vDevis,suivi:vSuivi,avis:vAvis,relances:vRelances,stock:vStock,employes:vEmployes,messages:vMessages,plan:vPlan};
+function route(){const h=location.hash.slice(1);return VIEWS[h]?h:'matin'}
+function render(){const r=route();renderNav(r);document.getElementById('main').innerHTML=VIEWS[r]();save();
+  if(r==='rdv'){const b=document.getElementById('chatBody');if(b)b.scrollTop=b.scrollHeight}}
+let tt;function toast(m){const t=document.getElementById('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3200)}
+
+// ---------- WhatsApp RDV agent (rule-based stand-in) ----------
+function detectService(t){
+  if(/vidange|huile|entretien/.test(t))return'vid';
+  if(/plaquette|frein|grince/.test(t))return'frn';
+  if(/polish|polissage|rayure/.test(t))return'pol';
+  if(/d[ée]tailing|int[ée]rieur|si[eè]ge|tapis/.test(t))return'det';
+  if(/express/.test(t))return'exp';
+  if(/lavage|laver/.test(t))return'lav';
+  if(/panne|bruit|voyant|fum[ée]e|vibr|d[ée]marre|diag|probl/.test(t))return'diag';
+  return null}
+function proposer(prefix){const c=S.chat;const off=c.data.offset||0;const sl=freeSlots(c.data.service,off+3).slice(off);c.data.slots=sl;c.step='choix';
+  if(!sl.length)return prefix+'Tous les créneaux des prochains jours sont pris. Le garage vous rappelle aujourd’hui.';
+  return prefix+'Voici les prochains créneaux libres :\n'+sl.map((s,i)=>`${i+1}. ${dayLabel(s.date)} à ${s.h}h`).join('\n')+'\nRépondez 1, 2 ou 3.'}
+function suite(prefix){const c=S.chat;if(svc(c.data.service).type==='meca'&&c.data.service!=='vid'&&!c.data.panne){c.step='panne';return prefix+'Pouvez-vous décrire le problème en quelques mots ?'}return proposer(prefix)}
+function bot(text){const c=S.chat,t=text.toLowerCase();const hi=c.msgs.filter(m=>m.from==='bot').length?'':'Bonjour, ici Aoun Auto. ';
+  if(c.step==='service'){const s=detectService(t);if(!s)return hi+'C’est pour quel service : lavage, detailing, vidange, freins, ou une panne à diagnostiquer ?';
+    c.data.service=s;if(/bruit|panne|voyant|grince|fum|vibr|probl/.test(t))c.data.panne=text;c.step='plaque';return hi+`Très bien, ${svc(s).nom.toLowerCase()}. Quelle est la plaque de la voiture ? (par exemple 215 TU 4821)`}
+  if(c.step==='plaque'){const m=text.match(/(\d{1,3})\s*(tu|tn|tunis|تونس)\s*(\d{1,4})/i);if(!m)return'Je n’ai pas reconnu la plaque. Écrivez-la comme sur la carte grise, par exemple 215 TU 4821.';
+    const p=`${m[1]} TU ${m[3]}`;c.data.plaque=p;const k=S.clients.find(x=>x.plaque===p);
+    if(k){c.data.clientId=k.id;return suite(`Merci ${prenom(k)}, je retrouve votre ${k.voiture}. `)}
+    c.step='nom';return'Merci. C’est votre première visite : quel est votre nom et le modèle de la voiture ? (par exemple : Hatem, Kia Picanto)'}
+  if(c.step==='nom'){const [n,...v]=text.split(',');const nom=n.trim()||'Client WhatsApp';const id='C'+uid();S.clients.push({id,nom,tel:'+216 (numéro WhatsApp du client)',plaque:c.data.plaque,voiture:v.join(',').trim()||'Véhicule',derniereVidange:null});c.data.clientId=id;return suite(`Enchanté ${prenom({nom})}. `)}
+  if(c.step==='panne'){c.data.panne=text;return proposer('Merci, le mécanicien aura ces détails. ')}
+  if(c.step==='choix'){if(/autre|aucun|non/.test(t)){c.data.offset=(c.data.offset||0)+3;return proposer('')}
+    const m=t.match(/[1-3]/);const sl=m&&c.data.slots[+m[0]-1];if(!sl)return'Répondez 1, 2 ou 3, ou « autre » pour voir d’autres créneaux.';
+    const r=addRdv(c.data.clientId,c.data.service,sl.date,sl.h,sl,'confirme','whatsapp');r.note=c.data.panne||'';c.data.rdvId=r.id;c.step='done';
+    return`C’est noté : ${svc(r.service).nom.toLowerCase()}, ${dayLabel(r.date).toLowerCase()} à ${r.h}h.\nAdresse : Aoun Auto, [adresse du garage]\nItinéraire : [lien Google Maps]\nÀ bientôt !`}
+  if(c.step==='done'){if(/modif/.test(t)){const r=S.rdvs.find(x=>x.id===c.data.rdvId);if(r)r.statut='annule';c.data.offset=0;return proposer('Pas de souci, j’annule l’ancien créneau. ')}return'Votre rendez-vous est bien enregistré. Pour le changer, écrivez MODIFIER.'}
+  return'Merci pour votre message.'}
+function say(text){text=text.trim();if(!text||S.chat.typing)return;S.chat.msgs.push({from:'client',text});S.chat.typing=true;render();
+  setTimeout(()=>{S.chat.typing=false;S.chat.msgs.push({from:'bot',text:bot(text)});render();const i=document.getElementById('chatInput');if(i)i.focus()},550)}
+
+// ---------- Actions ----------
+function jobTo(j,to){const c=cl(j.clientId);const from=j.etape;j.etape=to;
+  const txt={pont:from==='piece'?`Bonne nouvelle ${prenom(c)} : la pièce est arrivée, votre ${c.voiture} est de nouveau sur le pont.`:`Bonjour ${prenom(c)}, votre ${c.voiture} (${c.plaque}) est sur le pont. Je vous préviens à chaque étape.`,
+    piece:`Bonjour ${prenom(c)}, une pièce est commandée pour votre ${c.voiture}. Je vous préviens dès qu’elle arrive.`,
+    prete:`Votre ${c.voiture} est prête ${prenom(c)}. [Photo du véhicule]\nMontant : ${dt(j.montant)}\nPayer en ligne : [lien de paiement] ou sur place.\nNous sommes ouverts jusqu’à 18h.`,
+    payee:`Merci ${prenom(c)}, paiement de ${dt(j.montant)} bien reçu. Bonne route avec votre ${c.voiture} !`}[to];
+  toClient('Suivi',c,txt);
+  if(to==='payee'){j.pieces.forEach(x=>{const p=part(x.ref);if(p){p.qte=Math.max(0,p.qte-x.qte);S.sorties.unshift({date:TODAY,ref:p.ref,nom:p.nom,qte:x.qte,plaque:c.plaque,titre:j.titre})}});
+    S.avis.push({id:'A'+uid(),clientId:j.clientId,statut:'a_envoyer',date:TOMORROW,titre:j.titre});toast('Paiement enregistré. Pièces déduites du stock, demande d’avis prévue demain.')}
+  else toast(`${c.nom} prévenu sur WhatsApp.`)}
+const A={
+  go:d=>{location.hash=d.r},
+  reset:()=>{S=seed();UI.sel=null;UI.freed=null;UI.dd={clientId:'C1',diag:'',lignes:[]};render();toast('Démo réinitialisée.')},
+  reassign:()=>{const{ok,ko}=reassign();render();toast(ko?`${ok} réaffecté(s), ${ko} sans remplaçant disponible.`:`${ok} rendez-vous réaffecté(s).`)},
+  relDevis:d=>{const dv=S.devis.find(x=>x.id===d.id),c=cl(dv.clientId);toClient('Devis',c,`Bonjour ${prenom(c)}, avez-vous pu regarder le devis ${dv.id} pour votre ${c.voiture} (${dt(tot(dv.lignes).ttc)}) ? Je peux vous réserver un créneau dès votre accord : [Valider le devis]`);dv.date=TODAY;render();toast(`Relance envoyée à ${c.nom}.`)},
+  chatReset:()=>{S.chat={step:'service',data:{},msgs:[]};render()},
+  chatSay:d=>say(d.t),
+  planDate:d=>{UI.planDate=d.id;UI.sel=null;render()},
+  sel:d=>{UI.sel=UI.sel===d.id?null:d.id;render()},
+  rdvCancel:d=>{const r=S.rdvs.find(x=>x.id===d.id);r.statut='annule';UI.sel=null;UI.freed={date:r.date,h:r.h,poste:r.poste,type:poste(r.poste).type};toClient('Planning',cl(r.clientId),`Bonjour ${prenom(cl(r.clientId))}, votre rendez-vous du ${dayLabel(r.date).toLowerCase()} à ${r.h}h est annulé. Écrivez-nous pour en choisir un autre.`);render()},
+  rdvConfirm:d=>{const r=S.rdvs.find(x=>x.id===d.id);r.statut='confirme';render();toast('Rendez-vous confirmé.')},
+  rdvStart:d=>{const r=S.rdvs.find(x=>x.id===d.id),s=svc(r.service);const j={id:'J'+uid(),clientId:r.clientId,titre:s.nom,etape:'recue',employe:r.employe,montant:s.prix*(1+TVA),pieces:[]};S.jobs.push(j);r.jobId=j.id;render();toast('Véhicule ajouté au suivi atelier.')},
+  offerFreed:d=>{const f=UI.freed,c=cl(d.id);const p=findPlace('vid',f.date,f.h);if(!p){toast('Ce créneau n’est plus libre.');UI.freed=null;render();return}
+    const r=addRdv(c.id,'vid',f.date,f.h,p,'propose','relance');toClient('Planning',c,`Bonjour ${prenom(c)}, un créneau vient de se libérer ${dayLabel(f.date).toLowerCase()} à ${f.h}h pour la vidange de votre ${c.voiture}. Je vous le réserve ? Répondez OUI.`);UI.freed=null;UI.sel=r.id;render();toast(`Créneau proposé à ${c.nom}.`)},
+  dismissFreed:()=>{UI.freed=null;render()},
+  ddDel:d=>{UI.dd.lignes.splice(+d.id,1);render()},
+  ddSend:()=>{const dd=UI.dd,c=cl(dd.clientId);const n=Math.max(...S.devis.map(x=>+x.id.split('-')[1]))+1;const dv={id:'DV-'+n,clientId:dd.clientId,diag:dd.diag||'Voir détail',lignes:dd.lignes.slice(),statut:'attente',date:TODAY};S.devis.push(dv);
+    const t=tot(dv.lignes);toClient('Devis',c,`Bonjour ${prenom(c)}, voici le devis ${dv.id} pour votre ${c.voiture} (${c.plaque}).\n${dv.lignes.map(l=>`• ${l.desc} : ${dt(l.qte*l.pu)}`).join('\n')}\nTotal TTC : ${dt(t.ttc)}\nPour valider : [Valider le devis]`);UI.dd={clientId:dd.clientId,diag:'',lignes:[]};render();toast(`Devis ${dv.id} envoyé à ${c.nom}.`)},
+  devisOk:d=>{const dv=S.devis.find(x=>x.id===d.id),c=cl(dv.clientId);dv.statut='valide';const e=S.employes.find(e=>e.types.includes('meca')&&e.present);
+    S.jobs.push({id:'J'+uid(),clientId:dv.clientId,titre:dv.diag.split(/[.:]/)[0],etape:'recue',employe:e?.id,montant:tot(dv.lignes).ttc,pieces:dv.lignes.filter(l=>l.ref).map(l=>({ref:l.ref,qte:l.qte})),devisId:dv.id});
+    toClient('Devis',c,`Merci ${prenom(c)}, devis ${dv.id} validé. Nous vous confirmons le créneau d’intervention très vite.`);render();toast('Devis validé : véhicule ajouté au suivi, pièces manquantes ajoutées à la commande.')},
+  jobTo:d=>{jobTo(S.jobs.find(x=>x.id===d.id),d.r);render()},
+  avisSend:d=>{const a=S.avis.find(x=>x.id===d.id),c=cl(a.clientId);a.statut='envoye';toClient('Avis',c,`Bonjour ${prenom(c)}, merci pour votre visite chez Aoun Auto. Sur 5, quelle note donneriez-vous ? Répondez simplement par un chiffre.`);render()},
+  avisNote:d=>{const a=S.avis.find(x=>x.id===d.id),c=cl(a.clientId),n=+d.r;a.note=n;a.date=TODAY;
+    if(n>=4){a.statut='google';toClient('Avis',c,`Merci beaucoup ${prenom(c)} ! Un avis sur Google nous aide énormément : [lien vers la fiche Google]`);toast('Bonne note : le client reçoit le lien Google.')}
+    else{a.statut='prive';a.traite=false;a.commentaire='(Le client n’a pas encore précisé.)';toClient('Avis',c,`Merci pour votre franchise ${prenom(c)}. Le responsable vous appelle aujourd’hui pour comprendre ce qui n’a pas été.`);send('Avis','Vous (gérant)',`Alerte : ${c.nom} a donné ${n}/5. L’avis n’est pas parti sur Google. Appelez au ${c.tel}.`);toast('Note basse : l’alerte arrive chez vous, pas sur Google.')}render()},
+  avisDone:d=>{S.avis.find(x=>x.id===d.id).traite=true;render()},
+  relSend:d=>{const c=cl(d.id);const sl=freeSlots('vid',1)[0];if(!sl){toast('Aucun créneau libre cette semaine.');return}S.relances[c.id]=sl;
+    toClient('Relances',c,`Bonjour ${prenom(c)}, la vidange de votre ${c.voiture} arrive à échéance (dernière le ${fdate(c.derniereVidange)}). Je vous propose ${dayLabel(sl.date).toLowerCase()} à ${sl.h}h. Répondez OUI pour réserver.`);render()},
+  relOui:d=>{const c=cl(d.id),sl=S.relances[c.id];const p=findPlace('vid',sl.date,sl.h)||freeSlots('vid',1)[0];if(!p){toast('Plus de créneau libre.');return}const date=p.date||sl.date,h=p.h||sl.h;
+    addRdv(c.id,'vid',date,h,p,'confirme','relance');delete S.relances[c.id];toClient('Relances',c,`Parfait ${prenom(c)}, vidange réservée ${dayLabel(date).toLowerCase()} à ${h}h. À bientôt !`);render();toast('RDV ajouté au planning.')},
+  orderSend:d=>{const L=proposedOrder()[d.id];S.commandes.push({id:'CF'+uid(),fournisseur:d.id,lignes:L,statut:'envoyee',date:TODAY});
+    send('Pièces',d.id,`Bonjour, commande Aoun Auto :\n${L.map(l=>`• ${l.nom} (${l.ref}) × ${l.qte}`).join('\n')}\nMerci de confirmer le délai de livraison.`);render();toast(`Commande envoyée à ${d.id}.`)},
+  orderRecv:d=>{const c=S.commandes.find(x=>x.id===d.id);c.statut='recue';c.lignes.forEach(l=>{const p=part(l.ref);if(p)p.qte+=l.qte});render();toast('Stock mis à jour.')},
+  qte:d=>{const p=part(d.id);p.qte=Math.max(0,p.qte+ +d.r);render()},
+  presence:d=>{const e=emp(d.id);e.present=!e.present;render();const n=toReassign().filter(r=>r.employe===e.id).length;toast(e.present?`${e.nom} est présent.`:`${e.nom} absent.${n?` ${n} RDV à réaffecter dans le planning.`:''}`)},
+};
+const F={
+  chat:f=>{const i=f.querySelector('input');const v=i.value;i.value='';say(v)},
+  newRdv:f=>{const v=Object.fromEntries(new FormData(f));const h=+v.h,date=v.d||UI.planDate;const p=findPlace(v.s,date,h);
+    if(!p){const nx=freeSlots(v.s,6).find(s=>s.date>date||(s.date===date&&s.h>h));toast(`Pas de poste ou d’employé libre à ${h}h.${nx?` Prochain créneau : ${dayLabel(nx.date).toLowerCase()} à ${nx.h}h.`:''}`);return}
+    const r=addRdv(v.c,v.s,date,h,p,'confirme','garage');UI.planDate=date;UI.sel=r.id;render();toast(`RDV placé sur ${poste(p.poste).nom} avec ${emp(p.employe).nom}.`)},
+  ddPiece:f=>{const v=Object.fromEntries(new FormData(f));const p=part(v.ref);UI.dd.lignes.push({type:'piece',ref:p.ref,desc:p.nom,qte:Math.max(1,+v.q||1),pu:+(p.prix*MARGE).toFixed(3)});render()},
+  ddMo:f=>{const h=+new FormData(f).get('h');if(h>0)UI.dd.lignes.push({type:'mo',desc:'Main d’œuvre',qte:h,pu:TAUX_MO});render()},
+  newPart:f=>{const v=Object.fromEntries(new FormData(f));S.stock.push({ref:'P'+uid().toUpperCase(),nom:v.nom,fournisseur:v.f,prix:+v.prix,qte:+v.q||0,min:+v.min||0});render();toast('Pièce ajoutée.')},
+  newEmp:f=>{const fd=new FormData(f);S.employes.push({id:'E'+uid(),nom:fd.get('nom'),role:fd.get('role'),types:fd.getAll('t'),present:true});render();toast('Employé ajouté.')},
+};
+const CH={
+  rdvEmp:el=>{const r=S.rdvs.find(x=>x.id===el.dataset.id);if(busyEmp(r.date,el.value,r.h,r.duree,r.id)){toast('Cet employé a déjà un RDV à cette heure.');render();return}r.employe=el.value;render()},
+  ddClient:el=>{UI.dd.clientId=el.value;render()},
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();const fn=A[b.dataset.a];if(fn)fn(b.dataset)});
+document.addEventListener('submit',e=>{const f=e.target.closest('[data-f]');if(!f)return;e.preventDefault();F[f.dataset.f]?.(f)});
+document.addEventListener('change',e=>{const el=e.target;if(el.dataset.ch)CH[el.dataset.ch]?.(el)});
+document.addEventListener('input',e=>{if(e.target.dataset.in==='ddDiag')UI.dd.diag=e.target.value});
+window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0)});
+render();
+</script>
