@@ -1,0 +1,223 @@
+using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
+using AounAuto.Infrastructure.Agent;
+using AounAuto.Infrastructure.Donnees;
+using AounAuto.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace AounAuto.Tests.Agent;
+
+[Collection("Base")]
+public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
+{
+    private readonly EnvoiFactice _envoi = new();
+
+    /// <summary>Crée un client avec un message entrant ; renvoie l'id de la conversation.</summary>
+    private async Task<Guid> ConversationAvecMessage(string texte, StatutConversation statut = StatutConversation.Agent)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var maintenant = DateTimeOffset.UtcNow;
+        var client = new Client { Telephone = $"+2169{Random.Shared.Next(1000000, 9999999)}", Nom = "Test", CreeLe = maintenant };
+        var conversation = new Conversation { Client = client, Statut = statut, DernierMessageLe = maintenant, DernierMessageClientLe = maintenant };
+        db.Conversations.Add(conversation);
+        db.Messages.Add(new MessageWhatsApp
+        {
+            ConversationId = conversation.Id, Sens = SensMessage.Entrant, Auteur = AuteurMessage.Client,
+            Texte = texte, IdMeta = $"wamid.{Guid.NewGuid():N}", Le = maintenant,
+        });
+        await db.SaveChangesAsync();
+        return conversation.Id;
+    }
+
+    private async Task Traiter(Guid conversationId, IModeleAgent modele)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var agent = new AgentWhatsApp(db, modele, new OutilsAgent(db), _envoi, TimeProvider.System, NullLogger<AgentWhatsApp>.Instance);
+        await agent.TraiterAsync(conversationId, CancellationToken.None);
+    }
+
+    private async Task<Conversation> Recharger(Guid id)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        return await db.Conversations.SingleAsync(c => c.Id == id);
+    }
+
+    [Fact]
+    public async Task Repond_avec_le_prix_lu_par_l_outil()
+    {
+        var id = await ConversationAvecMessage("Combien coûte le lavage complet ?");
+        string? resultatOutil = null;
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("catalogue"),
+            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Le lavage complet coûte 35 DT."); });
+
+        await Traiter(id, modele);
+
+        Assert.Contains("Lavage complet (intérieur + extérieur)", resultatOutil);
+        Assert.Contains("35.000", resultatOutil);
+        Assert.Equal("Le lavage complet coûte 35 DT.", Assert.Single(_envoi.Envoyes).Texte);
+        await using var db = baseDeTest.CreerContexte();
+        var sortant = await db.Messages.SingleAsync(m => m.ConversationId == id && m.Sens == SensMessage.Sortant);
+        Assert.Equal(AuteurMessage.Agent, sortant.Auteur);
+        Assert.Equal("Le lavage complet coûte 35 DT.", sortant.Texte);
+    }
+
+    [Fact]
+    public async Task Prix_modifie_se_voit_dans_l_outil()
+    {
+        var id = await ConversationAvecMessage("Prix lavage complet ?");
+        await using var db = baseDeTest.CreerContexte();
+        await db.Services.Where(s => s.Id == 2).ExecuteUpdateAsync(s => s.SetProperty(x => x.PrixTtc, 41.250m));
+        try
+        {
+            string? resultatOutil = null;
+            var modele = new ModeleFactice(
+                _ => ModeleFactice.Outil("catalogue"),
+                h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("41,250 DT"); });
+
+            await Traiter(id, modele);
+
+            Assert.Contains("41.250", resultatOutil);
+        }
+        finally
+        {
+            await db.Services.Where(s => s.Id == 2).ExecuteUpdateAsync(s => s.SetProperty(x => x.PrixTtc, 35.000m));
+        }
+    }
+
+    [Fact]
+    public async Task Infos_garage_donne_adresse_et_horaires()
+    {
+        var id = await ConversationAvecMessage("Vous êtes où ?");
+        string? resultatOutil = null;
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("infos_garage"),
+            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Adresse…"); });
+
+        await Traiter(id, modele);
+
+        Assert.Contains("08:00", resultatOutil);
+        Assert.Contains("Dimanche", resultatOutil);
+        Assert.DoesNotContain("TauxTva", resultatOutil, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Se_tait_si_le_gerant_a_repris()
+    {
+        var id = await ConversationAvecMessage("Merci", StatutConversation.Gerant);
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte("ne doit pas partir"));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(0, modele.Appels);
+        Assert.Empty(_envoi.Envoyes);
+        Assert.Equal(StatutConversation.Gerant, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
+    public async Task Drapeau_coupe_met_a_traiter_sans_repondre()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        await using var db = baseDeTest.CreerContexte();
+        await db.FonctionsActivables.Where(f => f.Cle == FonctionActivable.AgentWhatsApp).ExecuteUpdateAsync(f => f.SetProperty(x => x.Active, false));
+        try
+        {
+            var modele = new ModeleFactice(_ => ModeleFactice.Texte("ne doit pas partir"));
+
+            await Traiter(id, modele);
+
+            Assert.Equal(0, modele.Appels);
+            Assert.Empty(_envoi.Envoyes);
+            Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+        }
+        finally
+        {
+            await db.FonctionsActivables.Where(f => f.Cle == FonctionActivable.AgentWhatsApp).ExecuteUpdateAsync(f => f.SetProperty(x => x.Active, true));
+        }
+    }
+
+    [Fact]
+    public async Task Passer_la_main_met_a_traiter()
+    {
+        var id = await ConversationAvecMessage("Ma voiture est rayée après votre lavage !");
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("passer_la_main", new { raison = "réclamation" }),
+            _ => ModeleFactice.Texte("Je transmets au gérant, il vous répond très vite."));
+
+        await Traiter(id, modele);
+
+        var conversation = await Recharger(id);
+        Assert.Equal(StatutConversation.ATraiter, conversation.Statut);
+        Assert.Equal("réclamation", conversation.RaisonATraiter);
+        Assert.Single(_envoi.Envoyes);
+    }
+
+    [Fact]
+    public async Task Echec_du_modele_message_de_secours()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        var modele = new ModeleFactice(_ => throw new HttpRequestException("réseau coupé"));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
+    public async Task Plus_de_5_tours_message_de_secours()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        var modele = new ModeleFactice(_ => ModeleFactice.Outil("catalogue"));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(5, modele.Appels);
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
+    public async Task Chaque_appel_d_outil_journalise()
+    {
+        var id = await ConversationAvecMessage("Prix ?");
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("catalogue"),
+            _ => ModeleFactice.Outil("infos_garage"),
+            _ => ModeleFactice.Texte("Voilà."));
+
+        await Traiter(id, modele);
+
+        await using var db = baseDeTest.CreerContexte();
+        var outils = await db.JournalAgent.Where(j => j.ConversationId == id).OrderBy(j => j.Id).Select(j => j.Outil).ToListAsync();
+        Assert.Equal(["catalogue", "infos_garage"], outils);
+    }
+
+    [Fact]
+    public async Task Message_non_texte_passe_la_main()
+    {
+        var id = await ConversationAvecMessage("[image]");
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte("ne doit pas partir"));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(0, modele.Appels);
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
+    public async Task Historique_commence_par_le_client()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte("Bonjour !"));
+
+        await Traiter(id, modele);
+
+        var historique = Assert.Single(modele.Historiques);
+        Assert.IsType<MessageUtilisateur>(historique[0]);
+        Assert.Contains(modele.Outils!, o => o.Nom == "catalogue");
+        Assert.Contains(modele.Outils!, o => o.Nom == "passer_la_main");
+    }
+}

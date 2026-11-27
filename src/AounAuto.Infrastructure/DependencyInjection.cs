@@ -1,3 +1,4 @@
+using AounAuto.Infrastructure.Agent;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.WhatsApp;
@@ -29,6 +30,11 @@ public static class DependencyInjection
         services.AddSingleton<EnvoiWhatsAppSimulation>();
         services.AddSingleton<FileMessagesEntrants>();
         services.AddScoped<ReceptionWhatsApp>();
+
+        // Agent WhatsApp : outils, boucle, traitement en arrière-plan.
+        services.AddScoped<OutilsAgent>();
+        services.AddScoped<AgentWhatsApp>();
+        services.AddHostedService<TraitementConversations>();
         services.AddScoped<IEnvoiWhatsApp>(sp =>
             sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel
                 ? sp.GetRequiredService<EnvoiWhatsAppMeta>()

@@ -1,4 +1,5 @@
 using System.Globalization;
+using AounAuto.Domain.Garage;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,8 +12,6 @@ public sealed record GarageDto(
 
 public static class GarageEndpoints
 {
-    // Table fixe : les images Docker légères n'embarquent pas la culture fr-FR.
-    private static readonly string[] Jours = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
 
     public static IEndpointRouteBuilder MapGarage(this IEndpointRouteBuilder app)
     {
@@ -23,11 +22,10 @@ public static class GarageEndpoints
                 r.Nom, r.Adresse, r.LienGoogleMaps, r.Telephone,
                 r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture),
                 r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture),
-                r.JoursFermeture.Select(NomDuJour).ToArray());
+                r.JoursFermeture.Select(JoursFrancais.Nom).ToArray());
         }).WithTags("Garage");
 
         return app;
     }
 
-    private static string NomDuJour(DayOfWeek jour) => Jours[(int)jour];
 }

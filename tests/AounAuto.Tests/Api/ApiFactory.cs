@@ -1,4 +1,6 @@
 using System.Net.Http.Json;
+using AounAuto.Infrastructure.Agent;
+using AounAuto.Tests.Agent;
 using AounAuto.Tests.Infrastructure;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -13,6 +15,7 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
     public const string TelephoneGerant = "+21699000001";
     public const string SecretAppWhatsApp = "secret-app-de-test";
     public const string JetonVerificationWhatsApp = "verif-de-test";
+    public const string ReponseAgentTest = "Réponse de l'agent de test.";
 
     /// <summary>Remplacements de services pour un test (modèle d'agent factice, etc.).</summary>
     public Action<IServiceCollection>? Remplacements { get; init; }
@@ -31,6 +34,8 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         {
             if (horloge is not null)
                 services.AddSingleton(horloge);
+            // Jamais de vrai modèle d'IA dans les tests.
+            services.AddSingleton<IModeleAgent>(new ModeleFactice(_ => ModeleFactice.Texte(ReponseAgentTest)));
             Remplacements?.Invoke(services);
         });
     }

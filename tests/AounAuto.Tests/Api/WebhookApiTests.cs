@@ -100,6 +100,27 @@ public class WebhookApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Message_recu_l_agent_repond_en_arriere_plan()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+
+        await PosterAsync(factory.CreateClient(), CorpsMessage("21698100005", "wamid.agent", "Bonjour"));
+
+        await using var db = baseDeTest.CreerContexte();
+        MessageWhatsApp? reponse = null;
+        for (var i = 0; i < 50 && reponse is null; i++)
+        {
+            await Task.Delay(100);
+            reponse = await db.Messages.AsNoTracking()
+                .Where(m => m.Sens == SensMessage.Sortant && db.Conversations.Any(c => c.Id == m.ConversationId && c.Client.Telephone == "+21698100005"))
+                .FirstOrDefaultAsync();
+        }
+        Assert.NotNull(reponse);
+        Assert.Equal(ApiFactory.ReponseAgentTest, reponse.Texte);
+        Assert.Equal(AuteurMessage.Agent, reponse.Auteur);
+    }
+
+    [Fact]
     public async Task Statut_de_livraison_ignore()
     {
         using var factory = new ApiFactory(baseDeTest);
