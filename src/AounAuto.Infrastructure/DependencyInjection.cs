@@ -1,5 +1,7 @@
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.WhatsApp;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,6 +22,15 @@ public static class DependencyInjection
             .AddEntityFrameworkStores<AounAutoDbContext>();
         services.AddScoped<ServiceConnexion>();
         services.AddSingleton<EmetteurJeton>();
+
+        // WhatsApp : envoi réel seulement si la simulation est coupée et les jetons présents.
+        services.AddOptions<OptionsWhatsApp>().BindConfiguration("WhatsApp");
+        services.AddHttpClient<EnvoiWhatsAppMeta>();
+        services.AddSingleton<EnvoiWhatsAppSimulation>();
+        services.AddScoped<IEnvoiWhatsApp>(sp =>
+            sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel
+                ? sp.GetRequiredService<EnvoiWhatsAppMeta>()
+                : sp.GetRequiredService<EnvoiWhatsAppSimulation>());
         return services;
     }
 }

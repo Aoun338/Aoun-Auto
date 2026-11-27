@@ -1,0 +1,74 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using AounAuto.Infrastructure.WhatsApp;
+using Microsoft.Extensions.Options;
+
+namespace AounAuto.Tests.Infrastructure;
+
+public class EnvoiWhatsAppMetaTests
+{
+    /// <summary>Faux serveur Meta : garde la requête reçue et renvoie la réponse prévue.</summary>
+    private sealed class FauxMeta(HttpStatusCode statut, string reponse) : HttpMessageHandler
+    {
+        public HttpRequestMessage? Requete { get; private set; }
+        public string? Corps { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Requete = request;
+            Corps = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(statut) { Content = new StringContent(reponse, Encoding.UTF8, "application/json") };
+        }
+    }
+
+    private static readonly OptionsWhatsApp Options = new()
+    {
+        Simulation = false,
+        IdNumero = "123456",
+        Jeton = "jeton-meta",
+        VersionGraph = "v23.0",
+    };
+
+    private static EnvoiWhatsAppMeta Envoi(FauxMeta meta) =>
+        new(new HttpClient(meta), Microsoft.Extensions.Options.Options.Create(Options));
+
+    [Fact]
+    public async Task Envoie_le_bon_corps_et_jeton()
+    {
+        var meta = new FauxMeta(HttpStatusCode.OK, """{"messages":[{"id":"wamid.1"}]}""");
+
+        await Envoi(meta).EnvoyerTexteAsync("+21653106714", "Bonjour", CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Post, meta.Requete!.Method);
+        Assert.Equal("https://graph.facebook.com/v23.0/123456/messages", meta.Requete.RequestUri!.ToString());
+        Assert.Equal("Bearer", meta.Requete.Headers.Authorization!.Scheme);
+        Assert.Equal("jeton-meta", meta.Requete.Headers.Authorization.Parameter);
+        var corps = JsonDocument.Parse(meta.Corps!).RootElement;
+        Assert.Equal("whatsapp", corps.GetProperty("messaging_product").GetString());
+        Assert.Equal("21653106714", corps.GetProperty("to").GetString());
+        Assert.Equal("text", corps.GetProperty("type").GetString());
+        Assert.Equal("Bonjour", corps.GetProperty("text").GetProperty("body").GetString());
+    }
+
+    [Fact]
+    public async Task Renvoie_identifiant_meta()
+    {
+        var meta = new FauxMeta(HttpStatusCode.OK, """{"messages":[{"id":"wamid.42"}]}""");
+
+        var id = await Envoi(meta).EnvoyerTexteAsync("+21653106714", "Bonjour", CancellationToken.None);
+
+        Assert.Equal("wamid.42", id);
+    }
+
+    [Fact]
+    public async Task Erreur_meta_levee()
+    {
+        var meta = new FauxMeta(HttpStatusCode.BadRequest, """{"error":{"message":"Recipient not allowed"}}""");
+
+        var erreur = await Assert.ThrowsAsync<ErreurWhatsApp>(() =>
+            Envoi(meta).EnvoyerTexteAsync("+21653106714", "Bonjour", CancellationToken.None));
+
+        Assert.Equal("Recipient not allowed", erreur.Message);
+    }
+}
