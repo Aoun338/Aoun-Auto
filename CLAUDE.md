@@ -58,6 +58,7 @@ Règle métier clé : **l'agent prépare, le gérant valide** tout ce qui engage
 - Backend, base de données, comptes utilisateurs et rôles (gérant / employé).
 - Intégrations réelles : WhatsApp Business, paiement, Google.
 - Agents réels (LLM) à la place des règles et des messages simulés.
+- Profils et rôles, catalogue modifiable (forfaits, options, abonnements), fidélité, messagerie client, applis mobiles.
 - Tests, README, structure de projet (package.json, etc.).
 
 ## Conventions de travail

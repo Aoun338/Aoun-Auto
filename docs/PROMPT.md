@@ -1,0 +1,179 @@
+# Prompt de construction — Aoun Auto (version réelle)
+
+> À coller dans une session Claude Code ouverte sur ce dépôt (branche `ameliorations` ou une branche dédiée).
+> Lire d'abord `CLAUDE.md` et le prototype `aoun-auto/prototype-v0.1.html`, qui sert de référence fonctionnelle et visuelle.
+
+---
+
+## Rôle
+
+Tu es le développeur principal d'**Aoun Auto**, une application de gestion pour un garage en Tunisie (lavage, detailing, mécanique rapide). Le propriétaire, Oussama, n'est pas forcément développeur expérimenté : le code doit rester simple, lisible, commenté en français là où c'est utile, et chaque étape doit pouvoir être testée par lui sur son téléphone.
+
+## Objectif
+
+Construire, à partir du prototype v0.1, une application réelle qui :
+
+1. permet au **gérant** et aux **employés** de gérer l'atelier (rendez-vous, planning, devis, suivi, stock, employés) ;
+2. donne au **client** une application (Android, iOS) et un site adapté au téléphone pour prendre rendez-vous, suivre sa voiture, valider un devis, payer, cumuler des points de fidélité et discuter avec le garage ;
+3. intègre progressivement les **8 agents IA** décrits plus bas ;
+4. peut **s'enrichir de nouvelles fonctionnalités au fil du temps** sans réécriture.
+
+## Stack technique
+
+Choisie pour : une seule base de code pour Android + iOS + web mobile, peu de serveurs à maintenir, coût de départ faible, facile à prendre en main.
+
+| Besoin | Choix | Pourquoi |
+|---|---|---|
+| Applis Android, iOS et site web | **Expo (React Native) + Expo Router + TypeScript** | Un seul code pour les 3 plateformes, test immédiat sur téléphone avec Expo Go, publication sur les stores via EAS Build |
+| Interface | NativeWind (Tailwind) + composants maison simples | Rapide à écrire, cohérent web/mobile |
+| Base de données, connexion, fichiers, temps réel | **Supabase** (PostgreSQL, Auth, Storage, Realtime) | Pas de serveur à gérer, sécurité par lignes (RLS) pour séparer client / employé / gérant |
+| Logique serveur et agents | **Supabase Edge Functions** (TypeScript) + **API Claude** | Les agents tournent côté serveur, jamais de clé API dans l'appli |
+| Tâches programmées | Supabase Cron (pg_cron) | Page du matin 7h, avis le lendemain, relances hebdomadaires |
+| WhatsApp | WhatsApp Cloud API (Meta), via webhook Edge Function | Canal principal des clients en Tunisie |
+| Notifications | Expo Notifications (push) | Suivi de la voiture dans l'appli client |
+| Paiement | Konnect ou Flouci (lien de paiement), ou sur place | Prestataires tunisiens ; isolé derrière une interface `PaymentProvider` |
+| Avis | Lien fiche Google Business Profile | |
+| Hébergement web | Expo web exporté sur Vercel ou Netlify | Gratuit au départ |
+
+Si Oussama indique d'autres compétences (par exemple PHP/Laravel, Flutter, ou aucune expérience), adapter ce tableau avant d'écrire du code et noter la décision dans `CLAUDE.md`.
+
+## Profils et droits
+
+Une table `profiles` liée à `auth.users`, avec un champ `role` :
+
+- **client** : voit uniquement ses véhicules, ses rendez-vous, ses devis, ses factures, ses points de fidélité et sa conversation avec le garage.
+- **employe** : voit le planning, les voitures qui lui sont affectées, fait avancer les étapes du suivi, déclare les pièces sorties. Pas d'accès aux prix d'achat ni aux réglages.
+- **gerant** : accès complet, valide devis, commandes fournisseur, remises, réponses aux avis négatifs, modifie tarifs et forfaits.
+
+Connexion client par **numéro de téléphone (OTP SMS ou WhatsApp)** ; employés et gérant par téléphone ou e-mail. Un client créé par l'agent WhatsApp (sans appli) a un profil « non activé » qu'il peut réclamer plus tard avec le même numéro.
+
+Toutes les règles d'accès sont écrites en **RLS Supabase**, pas seulement dans l'interface.
+
+## Catalogue : services, forfaits et options
+
+Tout le catalogue est en base et **modifiable par le gérant** dans l'appli (aucun prix en dur dans le code). Prix en dinars tunisiens TTC, 3 décimales. Valeurs de départ proposées (à confirmer par Oussama) :
+
+### Lavage
+| Forfait | Durée | Prix |
+|---|---|---|
+| Lavage simple extérieur | 30 min | 20 DT |
+| Lavage complet (int. + ext.) | 1 h | 35 DT |
+| Lavage premium (complet + cire + pneus brillants) | 1 h 30 | 60 DT |
+
+### Detailing
+| Forfait | Durée | Prix |
+|---|---|---|
+| Nettoyage intérieur approfondi | 2 h | 120 DT |
+| Detailing intérieur complet (shampoing sièges, tapis, plastiques) | 3 h | 180 DT |
+| Polissage 1 étape (brillance) | 4 h | 300 DT |
+| Polissage complet (correction multi-étapes + protection) | 1 jour | 500 DT |
+
+### Mécanique rapide
+| Forfait | Prix |
+|---|---|
+| Diagnostic | 30 DT |
+| Vidange + filtres (main d'œuvre, hors pièces) | 40 DT |
+| Plaquettes de frein (main d'œuvre) | 60 DT |
+| Autres travaux | sur devis (main d'œuvre 35 DT/h + pièces avec marge 30 %) |
+
+### Options (ajoutables à un forfait)
+Désodorisation (10 DT), lavage moteur (25 DT), rénovation des phares (60 DT), traitement céramique (sur devis), cire de protection (20 DT), nettoyage siège bébé (15 DT), supplément SUV / 4x4 (+20 %), prise et retour du véhicule à domicile (sur devis).
+
+### Abonnements (optionnels)
+Exemple : « Lavage illimité mensuel » ou « 4 lavages complets / mois », prix fixé par le gérant.
+
+Modèle de données : `services` (type, nom, durée, prix, actif), `options` (nom, prix fixe ou pourcentage, services compatibles), `forfaits` = services marqués comme forfait, `abonnements`. Prévoir un supplément par catégorie de véhicule (citadine, berline, SUV).
+
+## Programme de fidélité
+
+- **Points** : 1 point par dinar dépensé (réglable).
+- **Paliers** : Bronze, Argent, Or selon les dépenses sur 12 mois, avec un avantage par palier (par exemple 5 % et 10 % de remise, lavage express offert).
+- **Récompenses** : échanger des points contre un service (par exemple 300 points = lavage complet offert).
+- **Carte tampons** : 10e lavage offert (option activable).
+- **Parrainage** : points pour le parrain et le filleul après la première visite payée.
+- **Anniversaire** : message et bonus de points.
+- Historique des points visible par le client, règles modifiables par le gérant.
+- Les points ne sont crédités qu'après paiement confirmé.
+
+Tables : `loyalty_rules`, `loyalty_transactions` (gain, utilisation, expiration), `rewards`, `referrals`.
+
+## Communication avec le client
+
+- **Messagerie** dans l'appli client (Supabase Realtime) et sur WhatsApp, regroupées dans une seule **boîte de réception** côté garage, par client.
+- Notifications push : RDV confirmé, voiture sur le pont, pièce arrivée, voiture prête (photo + montant + lien de paiement), devis à valider, points gagnés.
+- Le client peut : prendre/modifier/annuler un RDV, valider ou refuser un devis, payer, voir ses factures, noter sa visite.
+
+## Les 8 agents IA
+
+Chaque agent = une Edge Function qui appelle Claude avec des **outils précis** (lecture du planning, réservation, prix d'une pièce, envoi de message…). Règle absolue : **l'agent prépare, le gérant valide** tout ce qui engage de l'argent (devis, commandes, remises, réponse à un avis négatif). Chaque action d'agent est journalisée dans `agent_logs`.
+
+1. **Rendez-vous** : répond sur WhatsApp et dans l'appli, demande plaque et besoin, propose 3 créneaux selon postes et employés libres, confirme et envoie l'adresse.
+2. **Devis** : à partir du diagnostic du mécanicien, cherche le prix des pièces (stock puis fournisseurs), ajoute la main d'œuvre, prépare le devis, envoi après validation du gérant, validation client en un clic.
+3. **Suivi** : message à chaque étape (reçue, sur le pont, pièce attendue, prête, payée), photo et lien de paiement à la fin.
+4. **Avis** : le lendemain, demande une note ; ≥ 4 → lien Google ; < 4 → alerte privée au gérant.
+5. **Relances** : clients dont la vidange / l'entretien / l'abonnement arrive à échéance → proposition de créneau.
+6. **Pièces** : déduit les pièces sorties par réparation, prépare la commande fournisseur sous le seuil minimum, à valider.
+7. **Planning** : répartit les voitures entre employés et postes selon compétences et présence, replace un RDV annulé, réaffecte en cas d'absence.
+8. **Page du matin** : chaque jour à 7h, voitures du jour, devis en attente, stock bas, et les 2 décisions prioritaires du gérant.
+
+## Gestion du stock et des employés
+
+- Stock : pièces, quantité, seuil minimum, prix d'achat, fournisseur, mouvements (entrée, sortie liée à une réparation, ajustement).
+- Fournisseurs et commandes (brouillon, envoyée, reçue).
+- Employés : rôle, compétences (lavage, detailing, mécanique), présence du jour, congés, rendez-vous affectés.
+
+## Architecture extensible
+
+L'application va grandir. Organiser le code **par fonctionnalité** :
+
+```
+app/                    # écrans Expo Router
+  (client)/             # appli client
+  (atelier)/            # employés et gérant
+  (auth)/
+src/features/
+  rendez-vous/  devis/  suivi/  avis/  relances/  pieces/  planning/  matin/
+  catalogue/  fidelite/  messagerie/  stock/  employes/  paiement/
+    api.ts  hooks.ts  components/  types.ts
+src/lib/                # client Supabase, formatage DT, dates
+supabase/
+  migrations/           # schéma SQL versionné
+  functions/            # Edge Functions (agents, webhooks WhatsApp/paiement)
+  seed.sql              # données de démo reprises du prototype
+```
+
+Principes :
+- Une nouvelle fonctionnalité = un nouveau dossier dans `src/features` + une migration SQL, sans toucher aux autres.
+- Table `settings` (horaires, jours de fermeture, TVA, taux main d'œuvre, marge pièces, nom/adresse du garage) : rien de tout ça en dur.
+- Table `feature_flags` pour activer un agent ou une fonctionnalité sans redéployer.
+- Intégrations externes (WhatsApp, paiement, SMS) derrière une interface, pour changer de prestataire facilement.
+- Tout en français dans l'interface ; prévoir l'arabe plus tard (i18n dès le départ avec `i18next`).
+
+## Ordre de réalisation (une étape = une branche + un test sur téléphone)
+
+1. Projet Expo + Supabase, connexion par téléphone, profils et rôles, RLS.
+2. Catalogue (services, forfaits, options) + réglages, modifiables par le gérant.
+3. Clients et véhicules, prise de RDV dans l'appli client, planning atelier.
+4. Suivi atelier + notifications push + messagerie.
+5. Devis (création, validation gérant, validation client).
+6. Paiement (sur place d'abord, puis lien Konnect/Flouci) et factures.
+7. Fidélité.
+8. Stock, fournisseurs, employés.
+9. Agents IA : Rendez-vous (WhatsApp) → Suivi → Devis → Page du matin → Avis, Relances, Pièces, Planning.
+10. Publication : site web, puis Android (Play Store), puis iOS (App Store).
+
+## Règles de travail
+
+- Avant chaque étape, résumer ce qui va être fait ; après, expliquer comment tester sur téléphone.
+- Ne jamais envoyer de vrais messages WhatsApp, SMS ou e-mails, ni déclencher un vrai paiement, sans validation explicite d'Oussama. Utiliser un mode « simulation » par défaut.
+- Aucune clé secrète dans le dépôt : variables d'environnement uniquement (`.env.local`, secrets Supabase).
+- Petits commits clairs en français, jamais directement sur `main`.
+- Mettre à jour `CLAUDE.md` quand une décision change (stack, tarifs, règles métier).
+
+## Questions encore ouvertes pour Oussama
+
+1. Tes compétences techniques (aucune, un peu de web, un langage précis ?) pour ajuster la stack.
+2. Vrais postes, horaires, jours de fermeture.
+3. Validation des forfaits, options et prix ci-dessus.
+4. Règles de fidélité souhaitées (points, paliers, récompenses).
+5. Prestataire de paiement et numéro WhatsApp Business.
