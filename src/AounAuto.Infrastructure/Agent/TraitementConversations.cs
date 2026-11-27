@@ -18,7 +18,7 @@ public sealed class TraitementConversations(FileMessagesEntrants file, IServiceS
                 await using var scope = scopes.CreateAsyncScope();
                 await scope.ServiceProvider.GetRequiredService<AgentWhatsApp>().TraiterAsync(conversationId, stoppingToken);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception e) when (!stoppingToken.IsCancellationRequested)
             {
                 journal.LogError(e, "Traitement de la conversation {Conversation} impossible", conversationId);
             }

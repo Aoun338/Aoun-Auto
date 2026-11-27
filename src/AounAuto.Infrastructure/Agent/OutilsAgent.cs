@@ -100,9 +100,12 @@ public sealed class OutilsAgent(AounAutoDbContext db)
     private static string PasserLaMainVers(Conversation conversation, JsonElement entree)
     {
         conversation.Statut = StatutConversation.ATraiter;
-        conversation.RaisonATraiter = entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty("raison", out var raison)
+        var texte = entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty("raison", out var raison)
             ? raison.GetString()
             : null;
+        conversation.RaisonATraiter = texte is { Length: > Conversation.LongueurRaisonMax }
+            ? texte[..Conversation.LongueurRaisonMax]
+            : texte;
         return "Le gérant est prévenu. Dis au client, en une phrase, que le gérant va lui répondre très vite.";
     }
 

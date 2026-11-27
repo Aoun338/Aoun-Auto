@@ -32,6 +32,11 @@ public class Conversation
     public DateTimeOffset? DernierMessageClientLe { get; set; }
 
     public string? RaisonATraiter { get; set; }
+
+    /// <summary>Heure d'enregistrement du dernier message client auquel l'agent a répondu (évite doublons et oublis).</summary>
+    public DateTimeOffset? DernierEntrantTraiteLe { get; set; }
+
+    public const int LongueurRaisonMax = 500;
 }
 
 public enum SensMessage
@@ -58,7 +63,11 @@ public class MessageWhatsApp
     /// <summary>Identifiant du message chez Meta (« wamid… ») : évite de traiter deux fois le même message.</summary>
     public string? IdMeta { get; set; }
 
+    /// <summary>Heure d'envoi ou de réception indiquée par Meta (affichée au gérant).</summary>
     public DateTimeOffset Le { get; set; }
+
+    /// <summary>Heure d'enregistrement par le serveur : sert à ordonner les échanges pour l'agent.</summary>
+    public DateTimeOffset RecuLe { get; set; }
 }
 
 /// <summary>Trace de chaque outil utilisé par l'agent (table AgentLogs).</summary>

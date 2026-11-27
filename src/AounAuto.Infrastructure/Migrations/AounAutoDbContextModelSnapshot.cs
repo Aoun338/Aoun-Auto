@@ -412,6 +412,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTimeOffset?>("DernierEntrantTraiteLe")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset?>("DernierMessageClientLe")
                         .HasColumnType("timestamp with time zone");
 
@@ -488,6 +491,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasColumnType("character varying(200)");
 
                     b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("RecuLe")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Sens")

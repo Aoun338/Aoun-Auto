@@ -22,6 +22,27 @@ public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge
     /// <returns>L'id de la conversation, ou null si ce message (même id Meta) est déjà enregistré.</returns>
     public async Task<Guid?> EnregistrerAsync(string telephoneE164, string? nom, string idMeta, string texte, DateTimeOffset le, CancellationToken ct)
     {
+        // Deux premiers messages simultanés d'un nouveau client peuvent créer le client en même temps :
+        // le second essai retrouve alors le client créé par l'autre.
+        for (var essai = 1; ; essai++)
+        {
+            try
+            {
+                return await EssayerAsync(telephoneE164, nom, idMeta, texte, le, ct);
+            }
+            catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+            {
+                db.ChangeTracker.Clear();
+                if (pg.ConstraintName?.Contains("IdMeta", StringComparison.OrdinalIgnoreCase) == true)
+                    return null; // Meta a renvoyé le même message en parallèle : il est déjà enregistré.
+                if (essai >= 3)
+                    throw;
+            }
+        }
+    }
+
+    private async Task<Guid?> EssayerAsync(string telephoneE164, string? nom, string idMeta, string texte, DateTimeOffset le, CancellationToken ct)
+    {
         if (await db.Messages.AnyAsync(m => m.IdMeta == idMeta, ct))
             return null;
 
@@ -42,8 +63,11 @@ public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge
             conversation = new Conversation { Client = client, Statut = StatutConversation.Agent };
             db.Conversations.Add(conversation);
         }
-        conversation.DernierMessageLe = le;
-        conversation.DernierMessageClientLe = le;
+        // Un message renvoyé en retard par Meta ne doit pas faire reculer la fenêtre de 24 h.
+        if (conversation.DernierMessageLe < le)
+            conversation.DernierMessageLe = le;
+        if (conversation.DernierMessageClientLe is null || conversation.DernierMessageClientLe < le)
+            conversation.DernierMessageClientLe = le;
 
         db.Messages.Add(new MessageWhatsApp
         {
@@ -53,17 +77,10 @@ public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge
             Texte = texte,
             IdMeta = idMeta,
             Le = le,
+            RecuLe = horloge.GetUtcNow(),
         });
 
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
-        {
-            // Meta a renvoyé le même message en parallèle : il est déjà enregistré.
-            return null;
-        }
+        await db.SaveChangesAsync(ct);
         return conversation.Id;
     }
 }

@@ -37,13 +37,21 @@ public sealed partial class AgentWhatsApp(
 
         var messages = await db.Messages.AsNoTracking()
             .Where(m => m.ConversationId == conversationId)
-            .OrderByDescending(m => m.Le).ThenByDescending(m => m.Id)
+            .OrderByDescending(m => m.RecuLe).ThenByDescending(m => m.Id)
             .Take(TailleHistorique)
             .ToListAsync(ct);
         messages.Reverse();
-        var dernier = messages.LastOrDefault();
-        if (dernier is null || dernier.Sens != SensMessage.Entrant)
+
+        // Messages du client arrivés depuis la dernière réponse de l'agent (même si une réponse
+        // à un message précédent a été enregistrée entre-temps).
+        var dejaTraite = conversation.DernierEntrantTraiteLe ?? DateTimeOffset.MinValue;
+        var nouveaux = messages.Where(m => m.Sens == SensMessage.Entrant && m.RecuLe > dejaTraite).ToList();
+        if (nouveaux.Count == 0)
             return;
+        conversation.DernierEntrantTraiteLe = nouveaux[^1].RecuLe;
+        // Historique : ce qui est déjà traité dans l'ordre, puis les nouveaux messages du client à la fin.
+        messages = [.. messages.Except(nouveaux), .. nouveaux];
+        var dernier = nouveaux[^1];
 
         // Image, audio, position… : l'agent ne sait pas les lire, le gérant prend le relais.
         if (NonTexte().IsMatch(dernier.Texte))
@@ -65,8 +73,9 @@ public sealed partial class AgentWhatsApp(
                 reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
             }
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
+            // Y compris un délai dépassé (TaskCanceledException) : seul l'arrêt du serveur interrompt l'agent.
             journal.LogError(e, "Échec de l'agent sur la conversation {Conversation}", conversationId);
             reponse = Secours(conversation, "Erreur de l'agent");
         }
@@ -159,8 +168,12 @@ public sealed partial class AgentWhatsApp(
             Texte = texte,
             IdMeta = idMeta,
             Le = maintenant,
+            RecuLe = maintenant,
         });
         conversation.DernierMessageLe = maintenant;
+        // Une raison trop longue (texte du modèle) ne doit pas empêcher d'enregistrer le message envoyé.
+        if (conversation.RaisonATraiter is { Length: > Conversation.LongueurRaisonMax } raison)
+            conversation.RaisonATraiter = raison[..Conversation.LongueurRaisonMax];
         await db.SaveChangesAsync(ct);
     }
 
@@ -176,7 +189,7 @@ public sealed partial class AgentWhatsApp(
             .ToHashSet();
         foreach (Match montant in montants)
         {
-            var texte = montant.Groups["valeur"].Value.Replace(',', '.');
+            var texte = (montant.Groups["avant"].Success ? montant.Groups["avant"] : montant.Groups["apres"]).Value.Replace(',', '.');
             if (!decimal.TryParse(texte, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var valeur)
                 || !connus.Contains(valeur))
                 return montant.Value.Trim();
@@ -187,7 +200,8 @@ public sealed partial class AgentWhatsApp(
     [GeneratedRegex(@"^\[[^\]]+\]$")]
     private static partial Regex NonTexte();
 
-    // « 35 DT », « 35,000 dinars », « 20.000 TND », « 35د.ت »
-    [GeneratedRegex(@"(?<valeur>\d+(?:[.,]\d{1,3})?)\s*(?:DT|TND|dinars?|د\.?ت)\b?", RegexOptions.IgnoreCase)]
+    // Montant avant l'unité : « 35 DT », « 35dt », « 35 D.T », « 35,000 dinars », « 20.000 TND », « 35 دينار », « 35د.ت »
+    // ou après : « DT 35 », « TND 20.000 ». Les chiffres arabes (٣٥) échouent à la lecture et sont donc bloqués.
+    [GeneratedRegex(@"(?<avant>\d+(?:[.,]\d{1,3})?)\s*(?:D\.?\s?T\.?|TND|dinars?|دينار|دنانير|د\.?ت)|(?:\bD\.?\s?T\.?|\bTND)\s*(?<apres>\d+(?:[.,]\d{1,3})?)", RegexOptions.IgnoreCase)]
     private static partial Regex Montants();
 }

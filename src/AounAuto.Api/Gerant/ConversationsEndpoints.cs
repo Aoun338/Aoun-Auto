@@ -92,6 +92,7 @@ public static class ConversationsEndpoints
                 Texte = reponse.Texte.Trim(),
                 IdMeta = idMeta,
                 Le = maintenant,
+                RecuLe = maintenant,
             });
             // Le gérant a pris la main : l'agent se tait dans cette conversation.
             conversation.Statut = StatutConversation.Gerant;

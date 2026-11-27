@@ -47,16 +47,36 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
         };
         requete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", o.Jeton);
 
-        using var reponse = await http.SendAsync(requete, ct);
-        using var json = JsonDocument.Parse(await reponse.Content.ReadAsStringAsync(ct));
-        if (!reponse.IsSuccessStatusCode)
+        // Toute panne (réseau, délai, réponse illisible) devient une ErreurWhatsApp : l'appelant sait la traiter.
+        try
         {
-            var message = json.RootElement.TryGetProperty("error", out var erreur) && erreur.TryGetProperty("message", out var m)
+            using var reponse = await http.SendAsync(requete, ct);
+            var corpsReponse = await reponse.Content.ReadAsStringAsync(ct);
+            if (!reponse.IsSuccessStatusCode)
+                throw new ErreurWhatsApp(MessageErreur(corpsReponse) ?? $"Erreur Meta {(int)reponse.StatusCode}");
+            using var json = JsonDocument.Parse(corpsReponse);
+            return json.RootElement.GetProperty("messages")[0].GetProperty("id").GetString();
+        }
+        catch (Exception e) when (e is HttpRequestException or JsonException or KeyNotFoundException or IndexOutOfRangeException
+                                       || (e is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new ErreurWhatsApp($"WhatsApp injoignable : {e.Message}");
+        }
+    }
+
+    private static string? MessageErreur(string texte)
+    {
+        try
+        {
+            using var json = JsonDocument.Parse(texte);
+            return json.RootElement.TryGetProperty("error", out var erreur) && erreur.TryGetProperty("message", out var m)
                 ? m.GetString()
                 : null;
-            throw new ErreurWhatsApp(message ?? $"Erreur Meta {(int)reponse.StatusCode}");
         }
-        return json.RootElement.GetProperty("messages")[0].GetProperty("id").GetString();
+        catch (JsonException)
+        {
+            return null; // page HTML d'erreur, etc.
+        }
     }
 }
 

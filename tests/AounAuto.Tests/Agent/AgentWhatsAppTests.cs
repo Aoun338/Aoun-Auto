@@ -24,10 +24,97 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         db.Messages.Add(new MessageWhatsApp
         {
             ConversationId = conversation.Id, Sens = SensMessage.Entrant, Auteur = AuteurMessage.Client,
-            Texte = texte, IdMeta = $"wamid.{Guid.NewGuid():N}", Le = maintenant,
+            Texte = texte, IdMeta = $"wamid.{Guid.NewGuid():N}", Le = maintenant, RecuLe = maintenant,
         });
         await db.SaveChangesAsync();
         return conversation.Id;
+    }
+
+    // ---- Corrections après relecture ----
+
+    [Fact]
+    public async Task Delai_depasse_du_modele_message_de_secours()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        var modele = new ModeleFactice(_ => throw new TaskCanceledException("délai dépassé"));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+    }
+
+    [Fact]
+    public async Task Deuxieme_message_rapide_recoit_une_reponse()
+    {
+        // Le client envoie m1 puis m2 pendant que l'agent répond à m1 : la réponse est enregistrée après m2.
+        var t0 = DateTimeOffset.UtcNow.AddMinutes(-1);
+        Guid id;
+        await using (var db = baseDeTest.CreerContexte())
+        {
+            var conversation = new Conversation
+            {
+                Client = new Client { Telephone = $"+2169{Random.Shared.Next(1000000, 9999999)}", CreeLe = t0 },
+                DernierMessageLe = t0, DernierMessageClientLe = t0, DernierEntrantTraiteLe = t0,
+            };
+            db.Conversations.Add(conversation);
+            db.Messages.AddRange(
+                new MessageWhatsApp { ConversationId = conversation.Id, Sens = SensMessage.Entrant, Auteur = AuteurMessage.Client, Texte = "Bonjour", Le = t0, RecuLe = t0 },
+                new MessageWhatsApp { ConversationId = conversation.Id, Sens = SensMessage.Entrant, Auteur = AuteurMessage.Client, Texte = "Combien le lavage ?", Le = t0.AddSeconds(5), RecuLe = t0.AddSeconds(5) },
+                new MessageWhatsApp { ConversationId = conversation.Id, Sens = SensMessage.Sortant, Auteur = AuteurMessage.Agent, Texte = "Bonjour !", Le = t0.AddSeconds(9), RecuLe = t0.AddSeconds(9) });
+            await db.SaveChangesAsync();
+            id = conversation.Id;
+        }
+        var modele = new ModeleFactice(_ => ModeleFactice.Texte("Le lavage simple extérieur coûte 20 DT."));
+
+        await Traiter(id, modele);
+
+        Assert.Equal(1, modele.Appels);
+        Assert.Single(_envoi.Envoyes);
+    }
+
+    [Fact]
+    public async Task Message_deja_traite_pas_de_double_reponse()
+    {
+        var id = await ConversationAvecMessage("Bonjour");
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Texte("Bonjour !")));
+        var second = new ModeleFactice(_ => ModeleFactice.Texte("doublon"));
+
+        await Traiter(id, second);
+
+        Assert.Equal(0, second.Appels);
+        Assert.Single(_envoi.Envoyes);
+    }
+
+    [Theory]
+    [InlineData("Le lavage coûte 37 دينار")]
+    [InlineData("Le lavage coûte 37 D.T")]
+    [InlineData("Le lavage coûte DT 37")]
+    [InlineData("Le lavage coûte TND 37")]
+    [InlineData("Le lavage coûte 37dt")]
+    public async Task Prix_invente_bloque_tous_formats(string reponse)
+    {
+        var id = await ConversationAvecMessage("Prix ?");
+
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Texte(reponse)));
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+    }
+
+    [Fact]
+    public async Task Raison_trop_longue_coupee()
+    {
+        var id = await ConversationAvecMessage("Réclamation…");
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("passer_la_main", new { raison = new string('x', 900) }),
+            _ => ModeleFactice.Texte("Le gérant vous répond très vite."));
+
+        await Traiter(id, modele);
+
+        var conversation = await Recharger(id);
+        Assert.Equal(StatutConversation.ATraiter, conversation.Statut);
+        Assert.Equal(500, conversation.RaisonATraiter!.Length);
+        Assert.Single(_envoi.Envoyes);
     }
 
     private async Task Traiter(Guid conversationId, IModeleAgent modele)

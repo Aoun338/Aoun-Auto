@@ -92,6 +92,9 @@ public static class WebhookEndpoints
 
             foreach (var m in liste.EnumerateArray())
             {
+                // Une réaction (👍 sur un message) n'appelle pas de réponse.
+                if (m.TryGetProperty("type", out var type) && type.GetString() == "reaction")
+                    continue;
                 var de = m.GetProperty("from").GetString()!;
                 var le = long.TryParse(m.GetProperty("timestamp").GetString(), out var secondes)
                     ? DateTimeOffset.FromUnixTimeSeconds(secondes)

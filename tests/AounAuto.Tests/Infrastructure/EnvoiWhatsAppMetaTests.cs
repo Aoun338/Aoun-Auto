@@ -71,4 +71,27 @@ public class EnvoiWhatsAppMetaTests
 
         Assert.Equal("Recipient not allowed", erreur.Message);
     }
+
+    [Fact]
+    public async Task Page_html_d_erreur_devient_erreur_whatsapp()
+    {
+        var meta = new FauxMeta(HttpStatusCode.BadGateway, "<html>502 Bad Gateway</html>");
+
+        await Assert.ThrowsAsync<ErreurWhatsApp>(() =>
+            Envoi(meta).EnvoyerTexteAsync("+21653106714", "Bonjour", CancellationToken.None));
+    }
+
+    private sealed class ReseauCoupe : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new HttpRequestException("Connexion impossible");
+    }
+
+    [Fact]
+    public async Task Reseau_coupe_devient_erreur_whatsapp()
+    {
+        var envoi = new EnvoiWhatsAppMeta(new HttpClient(new ReseauCoupe()), Microsoft.Extensions.Options.Options.Create(Options));
+
+        await Assert.ThrowsAsync<ErreurWhatsApp>(() => envoi.EnvoyerTexteAsync("+21653106714", "Bonjour", CancellationToken.None));
+    }
 }

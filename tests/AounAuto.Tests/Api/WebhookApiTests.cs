@@ -100,6 +100,43 @@ public class WebhookApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Reaction_ignoree()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        const string corps = """
+            {"object":"whatsapp_business_account","entry":[{"id":"1","changes":[{"field":"messages","value":{
+              "messaging_product":"whatsapp","metadata":{"phone_number_id":"123"},
+              "contacts":[{"profile":{"name":"Sami"},"wa_id":"21698100006"}],
+              "messages":[{"from":"21698100006","id":"wamid.reaction","timestamp":"1764270000","type":"reaction",
+                "reaction":{"message_id":"wamid.x","emoji":"👍"}}]}}]}]}
+            """;
+
+        Assert.Equal(HttpStatusCode.OK, (await PosterAsync(factory.CreateClient(), corps)).StatusCode);
+
+        await using var db = baseDeTest.CreerContexte();
+        Assert.False(await db.Messages.AnyAsync(m => m.IdMeta == "wamid.reaction"));
+    }
+
+    [Fact]
+    public async Task Deux_premiers_messages_simultanes_d_un_nouveau_client_enregistres()
+    {
+        // Deux webhooks en parallèle pour un numéro jamais vu : aucun message ne doit être perdu.
+        for (var essai = 0; essai < 5; essai++)
+        {
+            var numero = $"2169{Random.Shared.Next(1000000, 9999999)}";
+            using var factory = new ApiFactory(baseDeTest);
+            var client = factory.CreateClient();
+
+            await Task.WhenAll(
+                PosterAsync(client, CorpsMessage(numero, $"wamid.p1-{numero}", "Bonjour")),
+                PosterAsync(client, CorpsMessage(numero, $"wamid.p2-{numero}", "Vous êtes ouverts ?")));
+
+            await using var db = baseDeTest.CreerContexte();
+            Assert.Equal(2, await db.Messages.CountAsync(m => m.IdMeta == $"wamid.p1-{numero}" || m.IdMeta == $"wamid.p2-{numero}"));
+        }
+    }
+
+    [Fact]
     public async Task Message_recu_l_agent_repond_en_arriere_plan()
     {
         using var factory = new ApiFactory(baseDeTest);
