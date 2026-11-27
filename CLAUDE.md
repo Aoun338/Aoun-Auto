@@ -61,7 +61,7 @@ Conception et plan : document « Aoun Auto — Conception et plan de l'étape 1 
 - **WhatsApp** : API Cloud de Meta en direct (pas d'intermédiaire). Hors fenêtre de 24 h, seulement des modèles validés ; offres = marketing, avec consentement du client.
 - **IA** : Claude Haiku 5.5 en production, Ollama sur le PC en développement, derrière une interface C#.
 - **Hébergement** : Oracle Cloud Always Free (ARM Ampere), compte en Pay As You Go pour éviter la récupération des machines inactives ; Docker Compose + Caddy.
-- **Développement local** : PostgreSQL via `deploy/docker-compose.dev.yml` sur le port **5433** (le 5432 est pris sur le PC d'Oussama). SDK .NET 10 ; VS Code + C# Dev Kit.
+- **Développement local** : PostgreSQL via `deploy/docker-compose.dev.yml` sur le port **5440** (5432 et 5433 sont déjà pris sur le PC d'Oussama). SDK .NET 10 ; VS Code + C# Dev Kit.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

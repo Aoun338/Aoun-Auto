@@ -1,17 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Mvc.Testing;
+using AounAuto.Tests.Infrastructure;
 
 namespace AounAuto.Tests.Api;
 
-public class SanteTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+[Collection("Base")]
+public class SanteTests(BaseDeTestFixture baseDeTest)
 {
     private sealed record Sante(string Statut);
 
     [Fact]
     public async Task Sante_repond_ok()
     {
-        var client = factory.CreateClient();
+        var client = new ApiFactory(baseDeTest).CreateClient();
 
         var reponse = await client.GetAsync("/sante");
 
