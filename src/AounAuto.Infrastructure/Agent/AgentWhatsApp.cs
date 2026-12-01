@@ -66,8 +66,8 @@ public sealed partial class AgentWhatsApp(
         try
         {
             reponse = await BoucleAsync(conversation, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
-            // Garde-fou : un prix absent du catalogue n'est jamais envoyé au client.
-            if (await PrixInconnuAsync(reponse, conversation.ClientId, ct) is { } prix)
+            // Garde-fou : un prix qui n'est pas celui de l'article cité n'est jamais envoyé au client.
+            if (await outils.PrixNonVerifieAsync(reponse, conversation.ClientId, ct) is { } prix)
             {
                 journal.LogWarning("Prix non vérifié ({Prix}) bloqué pour la conversation {Conversation}", prix, conversationId);
                 reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
@@ -93,11 +93,27 @@ public sealed partial class AgentWhatsApp(
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
         var consignes = PromptAgent.Consignes(nomGarage, horloge.GetUtcNow());
 
+        var dejaCorrige = false;
         for (var tour = 0; tour < ToursMaximum; tour++)
         {
             var reponse = await modele.RepondreAsync(consignes, historique, OutilsAgent.Definitions, ct);
             if (reponse.Appels.Count == 0)
-                return string.IsNullOrWhiteSpace(reponse.Texte) ? null : reponse.Texte.Trim();
+            {
+                var texte = reponse.Texte?.Trim();
+                if (string.IsNullOrEmpty(texte))
+                    return null;
+                if (dejaCorrige || await outils.PrixNonVerifieAsync(texte, conversation.ClientId, ct) is not { } faux)
+                    return texte;
+
+                // Une seule chance de se corriger ; sinon le garde-fou bloque la réponse et le gérant prend le relais.
+                dejaCorrige = true;
+                historique.Add(new MessageAssistant(texte, []));
+                historique.Add(new MessageUtilisateur(
+                    $"[Contrôle automatique, pas un message du client] Ta réponse n'a pas été envoyée : « {faux} » n'est pas vérifié. "
+                    + "Appelle catalogue (ou ma_voiture) puis réécris la réponse complète au client, un service par ligne, "
+                    + "avec son nom exact suivi de son prix. Ne parle pas de ce contrôle."));
+                continue;
+            }
 
             historique.Add(reponse);
             var resultats = new List<ResultatOutil>();
@@ -185,24 +201,6 @@ public sealed partial class AgentWhatsApp(
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Renvoie le premier montant en dinars de la réponse qui n'est pas un prix du catalogue, sinon null.</summary>
-    private async Task<string?> PrixInconnuAsync(string reponse, Guid clientId, CancellationToken ct)
-    {
-        var montants = Montants().Matches(reponse);
-        if (montants.Count == 0)
-            return null;
-
-        var connus = await outils.MontantsConnusAsync(clientId, ct);
-        foreach (Match montant in montants)
-        {
-            var texte = (montant.Groups["avant"].Success ? montant.Groups["avant"] : montant.Groups["apres"]).Value.Replace(',', '.');
-            if (!decimal.TryParse(texte, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var valeur)
-                || !connus.Contains(valeur))
-                return montant.Value.Trim();
-        }
-        return null;
-    }
-
     // « est confirmé », « a bien été réservé », « تم تأكيد »… mais pas « sera confirmé » ni « n'est pas confirmé ».
     [GeneratedRegex(@"\b(?:est|a|été|sont)\s+(?:bien\s+|été\s+)*(?:confirmé|réservé|validé)|تم\s+(?:تأكيد|حجز|الحجز)|مؤكد", RegexOptions.IgnoreCase)]
     private static partial Regex Confirmation();
@@ -210,8 +208,4 @@ public sealed partial class AgentWhatsApp(
     [GeneratedRegex(@"^\[[^\]]+\]$")]
     private static partial Regex NonTexte();
 
-    // Montant avant l'unité : « 35 DT », « 35dt », « 35 D.T », « 35,000 dinars », « 20.000 TND », « 35 دينار », « 35د.ت »
-    // ou après : « DT 35 », « TND 20.000 ». Les chiffres arabes (٣٥) échouent à la lecture et sont donc bloqués.
-    [GeneratedRegex(@"(?<avant>\d+(?:[.,]\d{1,3})?)\s*(?:D\.?\s?T\.?|TND|dinars?|دينار|دنانير|د\.?ت)|(?:\bD\.?\s?T\.?|\bTND)\s*(?<apres>\d+(?:[.,]\d{1,3})?)", RegexOptions.IgnoreCase)]
-    private static partial Regex Montants();
 }

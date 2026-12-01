@@ -1,5 +1,6 @@
 using System.Globalization;
 using AounAuto.Domain.Catalogue;
+using AounAuto.Domain.Commun;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
@@ -194,16 +195,16 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
     private async Task<(Service? Service, string? Erreur)> TrouverServiceAsync(string nom, CancellationToken ct)
     {
-        var cherche = Simplifier(nom.Trim());
+        var cherche = TexteSimple.Simplifier(nom.Trim());
         var actifs = await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct);
-        var exact = actifs.Where(s => Simplifier(s.Nom) == cherche).ToList();
+        var exact = actifs.Where(s => TexteSimple.Simplifier(s.Nom) == cherche).ToList();
         if (exact.Count == 1)
             return (exact[0], null);
         // Sinon le nom qui contient l'expression entière, et en dernier recours tous ses mots dans n'importe quel ordre.
-        var proches = cherche.Length == 0 ? [] : actifs.Where(s => Simplifier(s.Nom).Contains(cherche, StringComparison.Ordinal)).ToList();
+        var proches = cherche.Length == 0 ? [] : actifs.Where(s => TexteSimple.Simplifier(s.Nom).Contains(cherche, StringComparison.Ordinal)).ToList();
         var mots = cherche.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         if (proches.Count == 0 && mots.Length > 0)
-            proches = actifs.Where(s => mots.All(m => Simplifier(s.Nom).Contains(m, StringComparison.Ordinal))).ToList();
+            proches = actifs.Where(s => mots.All(m => TexteSimple.Simplifier(s.Nom).Contains(m, StringComparison.Ordinal))).ToList();
         return proches.Count switch
         {
             1 => (proches[0], null),
@@ -211,19 +212,6 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
             _ => (null, $"Plusieurs services correspondent : {string.Join(" ; ", proches.Select(s => s.Nom))}. Demande au client lequel."),
         };
     }
-
-    /// <summary>Minuscules sans accents français (table fixe : fonctionne aussi sur les images Docker sans cultures).</summary>
-    private static string Simplifier(string texte) => new(texte.ToLowerInvariant().Select(c => c switch
-    {
-        'à' or 'â' or 'ä' => 'a',
-        'é' or 'è' or 'ê' or 'ë' => 'e',
-        'î' or 'ï' => 'i',
-        'ô' or 'ö' => 'o',
-        'ù' or 'û' or 'ü' => 'u',
-        'ç' => 'c',
-        '’' => '\'',
-        _ => c,
-    }).ToArray());
 
     private static TimeSpan Duree(Service service) =>
         service.DureeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : DureeParDefaut;

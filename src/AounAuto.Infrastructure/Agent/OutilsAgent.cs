@@ -24,6 +24,9 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
     /// </summary>
     public string? ReponseImposee { get; private set; }
 
+    // Outils consultés pendant cette réponse : un prix cité sans les avoir appelés est inventé ou périmé.
+    private readonly HashSet<string> _outilsAppeles = [];
+
     public const string Catalogue = "catalogue";
     public const string InfosGarage = "infos_garage";
     public const string PasserLaMain = "passer_la_main";
@@ -78,7 +81,13 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             })),
     ];
 
-    public async Task<string> ExecuterAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct) => nom switch
+    public Task<string> ExecuterAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct)
+    {
+        _outilsAppeles.Add(nom);
+        return AppelerAsync(nom, entree, conversation, ct);
+    }
+
+    private async Task<string> AppelerAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct) => nom switch
     {
         Catalogue => await CatalogueAsync(ct),
         InfosGarage => await InfosGarageAsync(ct),
@@ -116,7 +125,7 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
 
     private async Task<string> DemanderRdvAsync(JsonElement entree, Guid clientId, CancellationToken ct)
     {
-        if (!DateTime.TryParseExact(Champ(entree, "debut"), FormatDebut, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        if (!DateTime.TryParseExact(Champ(entree, "debut"), [FormatDebut, "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
             return Erreur("Créneau illisible : reprends le champ debut renvoyé par creneaux_libres.");
 
         var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
@@ -182,16 +191,19 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
         }, Json);
     }
 
-    /// <summary>Montants que l'agent a le droit d'annoncer à ce client : catalogue + ses propres voitures au garage.</summary>
-    public async Task<HashSet<decimal>> MontantsConnusAsync(Guid clientId, CancellationToken ct)
+    /// <summary>Premier prix (ou première durée) de la réponse qui n'est pas celui de l'article cité, sinon null.</summary>
+    public async Task<string?> PrixNonVerifieAsync(string reponse, Guid clientId, CancellationToken ct)
     {
-        var montants = new HashSet<decimal>();
-        montants.UnionWith(await db.Services.AsNoTracking().Where(s => s.Actif && s.PrixTtc != null).Select(s => s.PrixTtc!.Value).ToListAsync(ct));
-        montants.UnionWith(await db.Options.AsNoTracking().Where(o => o.Actif && o.PrixFixe != null).Select(o => o.PrixFixe!.Value).ToListAsync(ct));
-        montants.UnionWith(await db.Passages.AsNoTracking()
+        var articles = (await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct))
+            .Select(s => new ArticleConnu(s.Nom, s.PrixTtc, s.DureeMinutes))
+            .Concat((await db.Options.AsNoTracking().Where(o => o.Actif).ToListAsync(ct))
+                .Select(o => new ArticleConnu(o.Nom, o.PrixFixe, null)))
+            .ToList();
+        var montantsClient = await db.Passages.AsNoTracking()
             .Where(p => p.ClientId == clientId && p.Etape != EtapePassage.Payee && p.MontantTtc != null)
-            .Select(p => p.MontantTtc!.Value).ToListAsync(ct));
-        return montants;
+            .Select(p => p.MontantTtc!.Value).ToListAsync(ct);
+        return VerificateurPrix.PremierProbleme(reponse, articles, montantsClient,
+            _outilsAppeles.Contains(Catalogue), _outilsAppeles.Contains(MaVoiture));
     }
 
     private async Task<string> CatalogueAsync(CancellationToken ct)
