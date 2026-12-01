@@ -30,6 +30,26 @@
             <MudItem xs="12">
                 <MudCard Elevation="1">
                     <MudCardContent>
+                        <MudText Typo="Typo.h6">Rendez-vous</MudText>
+                        <MudText Typo="Typo.body2">
+                            @if (_rdvAValider > 0)
+                            {
+                                <b>@_rdvAValider demande(s) à valider</b>
+                            }
+                            else
+                            {
+                                <span>Aucune demande à valider.</span>
+                            }
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Href="/rendez-vous" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12">
+                <MudCard Elevation="1">
+                    <MudCardContent>
                         <MudText Typo="Typo.h6">Atelier</MudText>
                         <MudText Typo="Typo.body2">Voitures au garage ; « prête » prévient le client sur WhatsApp.</MudText>
                     </MudCardContent>
@@ -72,6 +92,7 @@
     [Inject] private ClientApi Api { get; set; } = null!;
 
     private int _aTraiter;
+    private int _rdvAValider;
 
     protected override async Task OnInitializedAsync()
     {
@@ -81,6 +102,7 @@
         try
         {
             _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
+            _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0;
         }
         catch (ErreurApi)
         {

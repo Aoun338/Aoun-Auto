@@ -58,6 +58,16 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task CreerPassageAsync(NouveauPassage p) => EnvoyerAsync(HttpMethod.Post, "api/gerant/passages", p);
 
+    public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
+
+    public async Task<ResultatEtape?> DeciderRendezVousAsync(Guid id, bool valider)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/gerant/rdv/{id}/{(valider ? "valider" : "refuser")}");
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
+    }
+
     public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc)
     {
         using var requete = await RequeteAsync(HttpMethod.Put, $"api/gerant/passages/{id}/etape");

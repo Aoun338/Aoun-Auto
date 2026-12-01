@@ -69,3 +69,7 @@ public sealed class NouveauPassage
 }
 
 public sealed record ResultatEtape(string? EnvoiWhatsApp);
+
+public sealed record RdvGerant(
+    Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
+    string Statut, bool Passe);

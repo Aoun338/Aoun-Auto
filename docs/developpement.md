@@ -137,3 +137,18 @@ devtunnel access reset aoun-auto
 6. Depuis le téléphone client (53 106 714, ajouté aux destinataires du numéro de test), écrire au numéro de test : « Combien coûte un lavage complet ? ». L'agent répond avec le prix de la base.
 
 La mise en ligne définitive (serveur Oracle, adresse fixe) supprime le besoin du tunnel : c'est l'étape 7.
+
+## 7. Rendez-vous
+
+L'agent propose des créneaux libres et enregistre une **demande**. Le client n'est confirmé qu'après ta validation, dans l'appli (menu **Rendez-vous**) ou par les boutons WhatsApp. Sans réponse, tu es relancé selon le délai des réglages (60 minutes au départ), jusqu'à l'heure du créneau.
+
+Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue **français**, catégorie **Utilitaire**) :
+
+| Nom | Texte | Boutons de réponse rapide |
+| --- | --- | --- |
+| `alerte_rdv_gerant` | Nouvelle demande de {{1}} pour {{2}}, le {{3}}. Que décidez-vous ? | 1. Valider, 2. Refuser (dans cet ordre) |
+| `rdv_confirme` | Bonjour {{1}}, votre rendez-vous du {{2}} est confirmé. Adresse : {{3}}. À bientôt ! | aucun |
+| `rdv_a_rappeler` | Bonjour {{1}}, le créneau du {{2}} n'est pas possible. Le garage va vous appeler. | aucun |
+| `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
+
+Les boutons ne sont acceptés que depuis le numéro `Comptes:TelephoneGerant`. En simulation, l'alerte et ses boutons s'affichent dans la console de l'API.
