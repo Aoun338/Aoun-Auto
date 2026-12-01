@@ -152,3 +152,9 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 | `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
 
 Les boutons ne sont acceptés que depuis le numéro `Comptes:TelephoneGerant`. En simulation, l'alerte et ses boutons s'affichent dans la console de l'API.
+
+### Postes
+
+Les réglages comptent à part les postes **lavage / detailing** et **mécanique** (1 de chaque au départ). Un rendez-vous n'occupe que le poste de son service.
+
+Une voiture enregistrée dans **Atelier** occupe son poste jusqu'à sa fin prévue, ou jusqu'à « prête ». Si la fin prévue est dépassée, le poste est considéré comme occupé jusqu'à la fin de la journée : indiquer le temps restant pour le libérer plus tôt ou le bloquer plus longtemps. La validation d'un rendez-vous est refusée si une voiture occupe le poste à cette heure.

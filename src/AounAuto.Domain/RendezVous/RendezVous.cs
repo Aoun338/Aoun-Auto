@@ -54,7 +54,8 @@ public static class CalculCreneaux
     public static readonly TimeSpan Pas = TimeSpan.FromMinutes(30);
     public const int JoursMaximum = 30;
 
-    public static List<DateTimeOffset> Libres(ReglagesGarage reglages, IReadOnlyCollection<Creneau> occupes, TimeSpan duree,
+    /// <param name="occupes">Occupations de ce type de poste seulement.</param>
+    public static List<DateTimeOffset> Libres(ReglagesGarage reglages, TypePoste poste, IReadOnlyCollection<Creneau> occupes, TimeSpan duree,
         DateTimeOffset maintenant, DateOnly? jour, int nombre)
     {
         var libres = new List<DateTimeOffset>();
@@ -65,13 +66,13 @@ public static class CalculCreneaux
         {
             var fermeture = HeureTunisie.Le(j, reglages.Fermeture);
             for (var debut = HeureTunisie.Le(j, reglages.Ouverture); debut + duree <= fermeture && libres.Count < nombre; debut += Pas)
-                if (EstLibre(reglages, occupes, debut, duree, maintenant))
+                if (EstLibre(reglages, poste, occupes, debut, duree, maintenant))
                     libres.Add(debut);
         }
         return libres;
     }
 
-    public static bool EstLibre(ReglagesGarage reglages, IReadOnlyCollection<Creneau> occupes, DateTimeOffset debut,
+    public static bool EstLibre(ReglagesGarage reglages, TypePoste poste, IReadOnlyCollection<Creneau> occupes, DateTimeOffset debut,
         TimeSpan duree, DateTimeOffset maintenant)
     {
         var local = HeureTunisie.De(debut);
@@ -88,6 +89,6 @@ public static class CalculCreneaux
         // Le nombre de postes pris ne peut augmenter qu'au début d'un rendez-vous : il suffit de compter à ces instants.
         var pendant = occupes.Where(o => o.Debut < fin && o.Fin > debut).ToList();
         return pendant.Select(o => o.Debut > debut ? o.Debut : debut).Append(debut)
-            .All(instant => pendant.Count(o => o.Debut <= instant && o.Fin > instant) < reglages.NombrePostes);
+            .All(instant => pendant.Count(o => o.Debut <= instant && o.Fin > instant) < reglages.NombrePostes(poste));
     }
 }

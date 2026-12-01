@@ -17,8 +17,13 @@ public class ReglagesGarage
     public TimeOnly Fermeture { get; set; }
     public DayOfWeek[] JoursFermeture { get; set; } = [];
 
-    /// <summary>Nombre de postes de travail (ponts et box) pour calculer les créneaux.</summary>
-    public int NombrePostes { get; set; }
+    /// <summary>Postes pour le lavage et le detailing (calcul des créneaux).</summary>
+    public int PostesLavage { get; set; }
+
+    /// <summary>Postes pour la mécanique (calcul des créneaux).</summary>
+    public int PostesMecanique { get; set; }
+
+    public int NombrePostes(TypePoste poste) => poste == TypePoste.Mecanique ? PostesMecanique : PostesLavage;
 
     public decimal TauxTva { get; set; }
     public decimal TauxMainOeuvreHoraire { get; set; }

@@ -51,6 +51,7 @@ public static class RendezVousEndpoints
         {
             EtatDecision.Faite => Results.Ok(new { envoiWhatsApp = resultat.EnvoiClient }),
             EtatDecision.Introuvable => Results.NotFound(),
+            EtatDecision.PosteOccupe => Results.Conflict(new { erreur = "Une voiture à l'atelier occupe le poste à cette heure. Mettez à jour sa durée dans Atelier, ou refusez la demande." }),
             EtatDecision.CreneauPasse => Results.Conflict(new { erreur = "Ce créneau est déjà passé : refusez la demande et appelez le client." }),
             _ => Results.Conflict(new { erreur = "Cette demande a déjà été traitée." }),
         };

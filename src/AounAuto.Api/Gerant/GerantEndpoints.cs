@@ -20,7 +20,7 @@ public sealed record ModificationOption(string? Nom, decimal? PrixFixe, decimal?
 /// <summary>Tous les réglages ; heures au format « HH:mm ».</summary>
 public sealed record ReglagesDto(
     string? Nom, string? Adresse, string? LienGoogleMaps, string? Telephone,
-    string? Ouverture, string? Fermeture, DayOfWeek[]? JoursFermeture, int NombrePostes,
+    string? Ouverture, string? Fermeture, DayOfWeek[]? JoursFermeture, int PostesLavage, int PostesMecanique,
     decimal TauxTva, decimal TauxMainOeuvreHoraire, decimal MargePieces, int DelaiRelanceMinutes);
 
 /// <summary>Routes réservées au gérant : catalogue complet et réglages du garage.</summary>
@@ -94,7 +94,7 @@ public static class GerantEndpoints
         {
             var r = await db.Reglages.AsNoTracking().SingleAsync(ct);
             return new ReglagesDto(r.Nom, r.Adresse, r.LienGoogleMaps, r.Telephone, Heure(r.Ouverture), Heure(r.Fermeture),
-                r.JoursFermeture, r.NombrePostes, r.TauxTva, r.TauxMainOeuvreHoraire, r.MargePieces, r.DelaiRelanceMinutes);
+                r.JoursFermeture, r.PostesLavage, r.PostesMecanique, r.TauxTva, r.TauxMainOeuvreHoraire, r.MargePieces, r.DelaiRelanceMinutes);
         });
 
         gerant.MapPut("/reglages", async (ReglagesDto m, AounAutoDbContext db, CancellationToken ct) =>
@@ -103,7 +103,7 @@ public static class GerantEndpoints
                 return Results.BadRequest(new { erreur = "Le nom et l'adresse sont obligatoires." });
             if (!LireHeure(m.Ouverture, out var ouverture) || !LireHeure(m.Fermeture, out var fermeture) || fermeture <= ouverture)
                 return Results.BadRequest(new { erreur = "Horaires invalides : la fermeture doit être après l'ouverture (format HH:mm)." });
-            if (m.NombrePostes < 1 || m.DelaiRelanceMinutes < 1 || m.TauxTva < 0 || m.TauxMainOeuvreHoraire < 0 || m.MargePieces < 0)
+            if (m.PostesLavage < 1 || m.PostesMecanique < 1 || m.DelaiRelanceMinutes < 1 || m.TauxTva < 0 || m.TauxMainOeuvreHoraire < 0 || m.MargePieces < 0)
                 return Results.BadRequest(new { erreur = "Valeurs numériques invalides." });
 
             var r = await db.Reglages.SingleAsync(ct);
@@ -114,7 +114,8 @@ public static class GerantEndpoints
             r.Ouverture = ouverture;
             r.Fermeture = fermeture;
             r.JoursFermeture = (m.JoursFermeture ?? []).Distinct().Order().ToArray();
-            r.NombrePostes = m.NombrePostes;
+            r.PostesLavage = m.PostesLavage;
+            r.PostesMecanique = m.PostesMecanique;
             r.TauxTva = m.TauxTva;
             r.TauxMainOeuvreHoraire = m.TauxMainOeuvreHoraire;
             r.MargePieces = m.MargePieces;

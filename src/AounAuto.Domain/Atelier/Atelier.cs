@@ -1,3 +1,4 @@
+using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 
 namespace AounAuto.Domain.Atelier;
@@ -31,7 +32,14 @@ public class Passage
     public string Travaux { get; set; } = "";
     public EtapePassage Etape { get; set; } = EtapePassage.Recue;
     public decimal? MontantTtc { get; set; }
+
+    /// <summary>Poste occupé tant que la voiture est reçue ou en cours.</summary>
+    public TypePoste Poste { get; set; } = TypePoste.Lavage;
+
     public DateTimeOffset RecueLe { get; set; }
+
+    /// <summary>Fin estimée par le gérant : le poste est occupé jusque-là.</summary>
+    public DateTimeOffset FinPrevueLe { get; set; }
     public DateTimeOffset? PreteLe { get; set; }
     public DateTimeOffset? PayeeLe { get; set; }
 }

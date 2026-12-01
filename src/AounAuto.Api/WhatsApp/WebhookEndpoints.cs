@@ -76,6 +76,7 @@ public static class WebhookEndpoints
             EtatDecision.Faite when resultat.EnvoiClient?.StartsWith("échec", StringComparison.Ordinal) == true =>
                 $"Rendez-vous {(valider ? "validé" : "refusé")}, mais le message au client n'est pas parti ({resultat.EnvoiClient}). Appelez-le.",
             EtatDecision.Faite => valider ? "Rendez-vous validé, le client est prévenu." : "Rendez-vous refusé. Appelez le client pour fixer un autre créneau.",
+            EtatDecision.PosteOccupe => "Une voiture à l'atelier occupe le poste à cette heure. Mettez à jour sa durée dans Atelier, ou refusez la demande.",
             EtatDecision.CreneauPasse => "Ce créneau est déjà passé : refusez la demande et appelez le client.",
             EtatDecision.DejaTraitee => "Cette demande a déjà été traitée.",
             _ => "Cette demande n'existe plus.",

@@ -36,6 +36,7 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
         {
             telephone, nom = "Sami", immatriculation = "123 TU 4567", modele = "Clio", travaux = "Lavage complet", montantTtc = montant,
+            poste = "Mecanique", dureeMinutes = 90,
         });
         Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
         return (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -64,6 +65,52 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(EtapePassage.Recue, passage.Etape);
         Assert.Equal("123 TU 4567", passage.Vehicule.Immatriculation);
         Assert.Equal("Sami", passage.Client.Nom);
+    }
+
+    [Fact]
+    public async Task Poste_et_fin_prevue_enregistres_puis_prolonges()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero());
+
+        async Task<Passage> Lire()
+        {
+            await using var db = baseDeTest.CreerContexte();
+            return await db.Passages.AsNoTracking().SingleAsync(p => p.Id == id);
+        }
+        var passage = await Lire();
+        Assert.Equal(AounAuto.Domain.Garage.TypePoste.Mecanique, passage.Poste);
+        Assert.Equal(90, (passage.FinPrevueLe - passage.RecueLe).TotalMinutes, 0.1);
+
+        var avant = DateTimeOffset.UtcNow;
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/fin-prevue", new { dureeMinutes = 240 });
+        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+        Assert.InRange((await Lire()).FinPrevueLe, avant.AddMinutes(239), avant.AddMinutes(242));
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await client.PutAsJsonAsync($"/api/gerant/passages/{id}/fin-prevue", new { dureeMinutes = 0 })).StatusCode);
+
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete", montantTtc = 30m });
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await client.PutAsJsonAsync($"/api/gerant/passages/{id}/fin-prevue", new { dureeMinutes = 30 })).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(null, 60)]
+    [InlineData("Lavage", null)]
+    [InlineData("Lavage", 0)]
+    [InlineData("Lavage", 50000)]
+    [InlineData(9, 60)]
+    public async Task Poste_ou_duree_invalide_400(object? poste, int? dureeMinutes)
+    {
+        using var factory = Factory(new EnvoiFactice());
+
+        var reponse = await (await ClientGerant(factory)).PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation = "1 TU 1", travaux = "Lavage", poste, dureeMinutes,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
     }
 
     [Fact]

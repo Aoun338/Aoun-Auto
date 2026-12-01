@@ -69,6 +69,8 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
     }
 
+    public Task ChangerDureeAsync(Guid id, int dureeMinutes) => PutAsync($"api/gerant/passages/{id}/fin-prevue", new { dureeMinutes });
+
     public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc)
     {
         using var requete = await RequeteAsync(HttpMethod.Put, $"api/gerant/passages/{id}/etape");

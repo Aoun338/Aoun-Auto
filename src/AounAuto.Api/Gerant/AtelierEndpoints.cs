@@ -1,8 +1,10 @@
 using System.Globalization;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Comptes;
+using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,9 +12,13 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record PassageDto(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
-    EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe);
+    EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard);
 
-public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc);
+public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
+    TypePoste? Poste, int? DureeMinutes);
+
+/// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
+public sealed record NouvelleDuree(int DureeMinutes);
 
 public sealed record ChangementEtape(EtapePassage Etape, decimal? MontantTtc);
 
@@ -21,6 +27,9 @@ public static class AtelierEndpoints
 {
     /// <summary>Modèle Meta à faire valider : « Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. »</summary>
     public const string ModeleVoiturePrete = "voiture_prete";
+
+    /// <summary>30 jours.</summary>
+    private const int DureeMaximum = 30 * 24 * 60;
 
     public static IEndpointRouteBuilder MapAtelier(this IEndpointRouteBuilder app)
     {
@@ -32,7 +41,7 @@ public static class AtelierEndpoints
             var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule)
                 .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
                 .ToListAsync(ct);
-            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(Dto).ToList();
+            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(p => Dto(p, horloge.GetUtcNow())).ToList();
         });
 
         groupe.MapPost("", async (NouveauPassage n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
@@ -43,6 +52,11 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "L'immatriculation et les travaux sont obligatoires." });
             if (n.MontantTtc < 0)
                 return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
+
+            if (n.Poste is not { } poste || !Enum.IsDefined(poste))
+                return Results.BadRequest(new { erreur = "Choisissez le poste : lavage ou mécanique." });
+            if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
+                return Results.BadRequest(new { erreur = "Indiquez la durée prévue en minutes (30 jours au maximum)." });
 
             var maintenant = horloge.GetUtcNow();
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
@@ -70,11 +84,24 @@ public static class AtelierEndpoints
                 Vehicule = vehicule,
                 Travaux = n.Travaux.Trim(),
                 MontantTtc = n.MontantTtc,
+                Poste = poste,
                 RecueLe = maintenant,
+                FinPrevueLe = maintenant.AddMinutes(n.DureeMinutes.Value),
             };
             db.Passages.Add(passage);
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/gerant/passages/{passage.Id}", new { passage.Id });
+        });
+
+        groupe.MapPut("/{id:guid}/fin-prevue", async (Guid id, NouvelleDuree n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
+                return Results.BadRequest(new { erreur = "Indiquez la durée restante en minutes (30 jours au maximum)." });
+            var fin = horloge.GetUtcNow().AddMinutes(n.DureeMinutes);
+            var modifies = await db.Passages
+                .Where(p => p.Id == id && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
+                .ExecuteUpdateAsync(p => p.SetProperty(x => x.FinPrevueLe, fin), ct);
+            return modifies == 0 ? Results.NotFound() : Results.NoContent();
         });
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
@@ -134,6 +161,7 @@ public static class AtelierEndpoints
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
 
-    private static PassageDto Dto(Passage p) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
-        p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe);
+    private static PassageDto Dto(Passage p, DateTimeOffset maintenant) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
+        p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
+        ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant);
 }

@@ -36,12 +36,20 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTimeOffset>("FinPrevueLe")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal?>("MontantTtc")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
                     b.Property<DateTimeOffset?>("PayeeLe")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Poste")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<DateTimeOffset?>("PreteLe")
                         .HasColumnType("timestamp with time zone");
@@ -409,11 +417,14 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
-                    b.Property<int>("NombrePostes")
-                        .HasColumnType("integer");
-
                     b.Property<TimeOnly>("Ouverture")
                         .HasColumnType("time without time zone");
+
+                    b.Property<int>("PostesLavage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PostesMecanique")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("TauxMainOeuvreHoraire")
                         .HasPrecision(10, 3)
@@ -440,8 +451,9 @@ namespace AounAuto.Infrastructure.Migrations
                             JoursFermeture = new[] { 0 },
                             MargePieces = 30m,
                             Nom = "Aoun Auto",
-                            NombrePostes = 4,
                             Ouverture = new TimeOnly(8, 0, 0),
+                            PostesLavage = 1,
+                            PostesMecanique = 1,
                             TauxMainOeuvreHoraire = 35.000m,
                             TauxTva = 19m
                         });

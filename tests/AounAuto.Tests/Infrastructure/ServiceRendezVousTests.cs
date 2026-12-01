@@ -1,3 +1,5 @@
+using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
@@ -27,6 +29,7 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     {
         await using var db = baseDeTest.CreerContexte();
         await db.RendezVous.ExecuteDeleteAsync();
+        await db.Passages.ExecuteDeleteAsync();
     }
 
     public Task DisposeAsync() => InitializeAsync();
@@ -51,10 +54,79 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         return client.Id;
     }
 
-    private async Task<ResultatDemande> Demander(Guid client, DateTimeOffset debut, IEnvoiWhatsApp? envoi = null)
+    private async Task<ResultatDemande> Demander(Guid client, DateTimeOffset debut, IEnvoiWhatsApp? envoi = null, string service = Lavage)
     {
         await using var db = baseDeTest.CreerContexte();
-        return await Service(db, envoi).DemanderAsync(client, Lavage, debut, CancellationToken.None);
+        return await Service(db, envoi).DemanderAsync(client, service, debut, CancellationToken.None);
+    }
+
+    /// <summary>Voiture à l'atelier sur un poste.</summary>
+    private async Task Voiture(TypePoste poste, DateTimeOffset recue, DateTimeOffset finPrevue, EtapePassage etape = EtapePassage.EnCours)
+    {
+        var client = await NouveauClient();
+        await using var db = baseDeTest.CreerContexte();
+        db.Passages.Add(new Passage
+        {
+            ClientId = client, Vehicule = new Vehicule { ClientId = client, Immatriculation = "100 TU 1" }, Travaux = "Travaux",
+            Poste = poste, Etape = etape, RecueLe = recue.ToUniversalTime(), FinPrevueLe = finPrevue.ToUniversalTime(),
+        });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Lavage_et_mecanique_ont_chacun_leur_poste_mais_pas_le_detailing()
+    {
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
+
+        Assert.Null((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
+        Assert.Null((await Demander(await NouveauClient(), Tunis(2, 10), service: "Nettoyage intérieur approfondi")).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10), service: "Diagnostic")).Id);
+    }
+
+    [Fact]
+    public async Task Voiture_a_l_atelier_occupe_son_poste_jusqu_a_sa_fin_prevue()
+    {
+        await Voiture(TypePoste.Lavage, Tunis(1, 9), Tunis(2, 11));
+
+        Assert.Null((await Demander(await NouveauClient(), Tunis(2, 10, 30))).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10, 30), service: "Diagnostic")).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 11))).Id);
+    }
+
+    [Theory]
+    [InlineData(EtapePassage.Prete)]
+    [InlineData(EtapePassage.Payee)]
+    public async Task Voiture_prete_ou_payee_libere_le_poste(EtapePassage etape)
+    {
+        await Voiture(TypePoste.Lavage, Tunis(1, 9), Tunis(2, 18), etape);
+
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
+    }
+
+    [Fact]
+    public async Task Voiture_en_retard_bloque_le_poste_jusqu_a_la_fin_de_la_journee()
+    {
+        // Devait finir à 8 h 30, il est 9 h 10 et elle est toujours en cours : on ne sait pas quand le poste sera libre.
+        await Voiture(TypePoste.Lavage, Tunis(1, 8), Tunis(1, 8, 30));
+
+        Assert.Null((await Demander(await NouveauClient(), Tunis(1, 16))).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 8))).Id);
+    }
+
+    [Fact]
+    public async Task Valider_refuse_si_une_voiture_a_pris_le_poste_entre_temps()
+    {
+        var id = (await Demander(await NouveauClient(), Tunis(2, 10))).Id!.Value;
+        await Voiture(TypePoste.Lavage, Tunis(1, 9), Tunis(2, 12));
+
+        await using var db = baseDeTest.CreerContexte();
+        var resultat = await Service(db).DeciderAsync(id, true, CancellationToken.None);
+
+        Assert.Equal(EtatDecision.PosteOccupe, resultat.Etat);
+        Assert.Empty(_envoi.Envoyes);
+        Assert.Equal(StatutRdv.EnAttente, (await Lire(id)).Statut);
+        // Le refus reste possible.
+        Assert.Equal(EtatDecision.Faite, (await Service(db).DeciderAsync(id, false, CancellationToken.None)).Etat);
     }
 
     private async Task<DemandeRdv> Lire(Guid id)
@@ -82,9 +154,7 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     [Fact]
     public async Task Dernier_poste_demande_en_meme_temps_un_seul_l_obtient()
     {
-        // 4 postes dans les réglages de départ : 3 déjà pris, 6 clients veulent le dernier.
-        for (var i = 0; i < 3; i++)
-            Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
+        // Un seul poste de lavage : 6 clients le veulent à la même heure.
         var clients = new List<Guid>();
         for (var i = 0; i < 6; i++)
             clients.Add(await NouveauClient());
@@ -182,8 +252,7 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         var texte = Assert.Single(_envoi.Envoyes).Texte;
         Assert.Contains("appeler", texte);
         Assert.DoesNotContain("confirmé", texte);
-        for (var i = 0; i < 4; i++)
-            Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
     }
 
     [Fact]

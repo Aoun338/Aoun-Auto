@@ -39,7 +39,8 @@ public sealed class ReglagesGarage
     public string Ouverture { get; set; } = "08:00";
     public string Fermeture { get; set; } = "18:00";
     public DayOfWeek[] JoursFermeture { get; set; } = [];
-    public int NombrePostes { get; set; }
+    public int PostesLavage { get; set; }
+    public int PostesMecanique { get; set; }
     public decimal TauxTva { get; set; }
     public decimal TauxMainOeuvreHoraire { get; set; }
     public decimal MargePieces { get; set; }
@@ -56,7 +57,7 @@ public sealed record ConversationDetail(ConversationResume Conversation, List<Me
 
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
-    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe);
+    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard);
 
 public sealed class NouveauPassage
 {
@@ -66,6 +67,8 @@ public sealed class NouveauPassage
     public string? Modele { get; set; }
     public string Travaux { get; set; } = "";
     public decimal? MontantTtc { get; set; }
+    public string? Poste { get; set; }
+    public int? DureeMinutes { get; set; }
 }
 
 public sealed record ResultatEtape(string? EnvoiWhatsApp);

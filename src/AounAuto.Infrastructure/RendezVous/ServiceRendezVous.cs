@@ -1,4 +1,5 @@
 using System.Globalization;
+using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Commun;
 using AounAuto.Domain.Comptes;
@@ -24,6 +25,7 @@ public enum EtatDecision
     DejaTraitee,
     Introuvable,
     CreneauPasse,
+    PosteOccupe,
 }
 
 public sealed record ResultatDecision(EtatDecision Etat, string? EnvoiClient = null);
@@ -62,9 +64,10 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         if (trouve is null)
             return new ResultatCreneaux(null, [], erreur);
 
+        var poste = Postes.Pour(trouve.Categorie);
         var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
         var maintenant = horloge.GetUtcNow();
-        var creneaux = CalculCreneaux.Libres(reglages, await OccupesAsync(db, maintenant, ct), Duree(trouve), AuPlusTot(reglages, maintenant), jour, 3);
+        var creneaux = CalculCreneaux.Libres(reglages, poste, await OccupesAsync(db, poste, maintenant, ct), Duree(trouve), AuPlusTot(reglages, maintenant), jour, 3);
         return new ResultatCreneaux(trouve.Nom, creneaux, null);
     }
 
@@ -94,7 +97,8 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
                 return new ResultatDemande(null, "Ce client a déjà plusieurs demandes en attente : le gérant doit d'abord y répondre.");
 
             var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
-            if (!CalculCreneaux.EstLibre(reglages, await OccupesAsync(db, maintenant, ct), debutUtc, Duree(trouve), AuPlusTot(reglages, maintenant)))
+            var poste = Postes.Pour(trouve.Categorie);
+            if (!CalculCreneaux.EstLibre(reglages, poste, await OccupesAsync(db, poste, maintenant, ct), debutUtc, Duree(trouve), AuPlusTot(reglages, maintenant)))
                 return new ResultatDemande(null, "Ce créneau n'est pas disponible.", CreneauIndisponible: true);
 
             demande = new DemandeRdv
@@ -142,6 +146,15 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         var maintenant = horloge.GetUtcNow();
         if (valider && demande.Debut <= maintenant)
             return new ResultatDecision(EtatDecision.CreneauPasse);
+        if (valider)
+        {
+            // Une voiture arrivée à l'atelier depuis la demande a pu prendre le poste.
+            var poste = Postes.Pour(demande.Service.Categorie);
+            var postes = await db.Reglages.AsNoTracking().SingleAsync(ct);
+            var pendant = (await VoituresAsync(db, poste, maintenant, ct)).Count(v => v.Debut < demande.Fin && v.Fin > demande.Debut);
+            if (pendant >= postes.NombrePostes(poste))
+                return new ResultatDecision(EtatDecision.PosteOccupe);
+        }
 
         // Décision en une seule requête SQL : deux appuis simultanés n'envoient qu'un message au client.
         var statut = valider ? StatutRdv.Valide : StatutRdv.ARappeler;
@@ -272,12 +285,31 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         }
     }
 
-    /// <summary>Les demandes en attente occupent un poste comme les rendez-vous validés.</summary>
-    private static async Task<List<Creneau>> OccupesAsync(AounAutoDbContext db, DateTimeOffset maintenant, CancellationToken ct) =>
-        (await db.RendezVous.AsNoTracking()
+    /// <summary>
+    /// Ce qui occupe un type de poste : rendez-vous validés ou en attente, et voitures à l'atelier.
+    /// </summary>
+    private static async Task<List<Creneau>> OccupesAsync(AounAutoDbContext db, TypePoste poste, DateTimeOffset maintenant, CancellationToken ct)
+    {
+        var rdv = await db.RendezVous.AsNoTracking()
             .Where(r => r.Fin > maintenant && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
-            .Select(r => new { r.Debut, r.Fin }).ToListAsync(ct))
-        .Select(r => new Creneau(r.Debut, r.Fin)).ToList();
+            .Select(r => new { r.Service.Categorie, r.Debut, r.Fin }).ToListAsync(ct);
+        return [.. rdv.Where(r => Postes.Pour(r.Categorie) == poste).Select(r => new Creneau(r.Debut, r.Fin)),
+                .. await VoituresAsync(db, poste, maintenant, ct)];
+    }
+
+    /// <summary>
+    /// Voitures reçues ou en cours, jusqu'à leur fin prévue. Si elle est dépassée, on ne sait pas quand le poste
+    /// sera libre : il reste occupé jusqu'à la fin de la journée, sauf si le gérant donne une nouvelle durée.
+    /// </summary>
+    private static async Task<List<Creneau>> VoituresAsync(AounAutoDbContext db, TypePoste poste, DateTimeOffset maintenant, CancellationToken ct)
+    {
+        var demain = DateOnly.FromDateTime(HeureTunisie.De(maintenant).DateTime).AddDays(1);
+        var finDeJournee = HeureTunisie.Le(demain, TimeOnly.MinValue);
+        var voitures = await db.Passages.AsNoTracking()
+            .Where(p => p.Poste == poste && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
+            .Select(p => new { p.RecueLe, p.FinPrevueLe }).ToListAsync(ct);
+        return voitures.Select(v => new Creneau(v.RecueLe, v.FinPrevueLe > maintenant ? v.FinPrevueLe : finDeJournee)).ToList();
+    }
 
     private async Task<(Service? Service, string? Erreur)> TrouverServiceAsync(string nom, CancellationToken ct)
     {
