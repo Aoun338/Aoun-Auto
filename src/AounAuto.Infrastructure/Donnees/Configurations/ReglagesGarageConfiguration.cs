@@ -12,6 +12,7 @@ internal sealed class ReglagesGarageConfiguration : IEntityTypeConfiguration<Reg
         builder.ToTable("Reglages");
         builder.Property(r => r.Id).ValueGeneratedNever();
         builder.Property(r => r.Nom).HasMaxLength(200).IsRequired();
+        builder.Ignore(r => r.AdresseRenseignee);
         builder.Property(r => r.Adresse).HasMaxLength(500).IsRequired();
         // Stocké en integer[] PostgreSQL (0 = dimanche).
         builder.Property(r => r.JoursFermeture)

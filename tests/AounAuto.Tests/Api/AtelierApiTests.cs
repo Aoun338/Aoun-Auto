@@ -15,15 +15,6 @@ namespace AounAuto.Tests.Api;
 [Collection("Base")]
 public class AtelierApiTests(BaseDeTestFixture baseDeTest)
 {
-    private sealed class EnvoiEnPanne : IEnvoiWhatsApp
-    {
-        public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct) =>
-            throw new ErreurWhatsApp("numéro non autorisé");
-
-        public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct) =>
-            throw new ErreurWhatsApp("numéro non autorisé");
-    }
-
     private ApiFactory Factory(IEnvoiWhatsApp envoi) => new(baseDeTest)
     {
         Remplacements = services => services.AddSingleton(envoi),

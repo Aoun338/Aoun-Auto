@@ -27,6 +27,10 @@ public interface IEnvoiWhatsApp
 
     /// <summary>Envoie un modèle validé par Meta (seul envoi permis hors de la fenêtre de 24 h).</summary>
     Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct);
+
+    /// <summary>Modèle avec boutons de réponse rapide ; la charge de chaque bouton revient dans le webhook.</summary>
+    Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+        IReadOnlyList<string> charges, CancellationToken ct);
 }
 
 public sealed class ErreurWhatsApp(string message) : Exception(message);
@@ -44,6 +48,10 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
         }, ct);
 
     public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct) =>
+        EnvoyerModeleAvecBoutonsAsync(telephoneE164, modele, langue, parametres, [], ct);
+
+    public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+        IReadOnlyList<string> charges, CancellationToken ct) =>
         EnvoyerAsync(new
         {
             messaging_product = "whatsapp",
@@ -53,10 +61,14 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
             {
                 name = modele,
                 language = new { code = langue },
-                components = new[]
-                {
-                    new { type = "body", parameters = parametres.Select(p => new { type = "text", text = p }).ToArray() },
-                },
+                components = new object[] { new { type = "body", parameters = parametres.Select(p => new { type = "text", text = p }).ToArray() } }
+                    .Concat(charges.Select((charge, i) => (object)new
+                    {
+                        type = "button",
+                        sub_type = "quick_reply",
+                        index = i.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                        parameters = new[] { new { type = "payload", payload = charge } },
+                    })).ToArray(),
             },
         }, ct);
 
@@ -116,6 +128,14 @@ public sealed class EnvoiWhatsAppSimulation(ILogger<EnvoiWhatsAppSimulation> jou
     {
         journal.LogInformation("[WhatsApp simulé] modèle {Modele} ({Langue}) vers {Telephone} : {Parametres}",
             modele, langue, telephoneE164, string.Join(" | ", parametres));
+        return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
+    }
+
+    public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+        IReadOnlyList<string> charges, CancellationToken ct)
+    {
+        journal.LogInformation("[WhatsApp simulé] modèle {Modele} vers {Telephone} : {Parametres} ; boutons : {Boutons}",
+            modele, telephoneE164, string.Join(" | ", parametres), string.Join(" | ", charges));
         return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
     }
 }

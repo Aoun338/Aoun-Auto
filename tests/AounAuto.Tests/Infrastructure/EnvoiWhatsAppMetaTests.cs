@@ -93,6 +93,28 @@ public class EnvoiWhatsAppMetaTests
     }
 
     [Fact]
+    public async Task Modele_avec_boutons_porte_les_charges()
+    {
+        var meta = new FauxMeta(HttpStatusCode.OK, """{"messages":[{"id":"wamid.boutons"}]}""");
+
+        await Envoi(meta).EnvoyerModeleAvecBoutonsAsync("+21622791940", "alerte_rdv_gerant", "fr", ["Amira"],
+            ["rdv:valider:1", "rdv:refuser:1"], CancellationToken.None);
+
+        var composants = JsonDocument.Parse(meta.Corps!).RootElement.GetProperty("template").GetProperty("components");
+        Assert.Equal(3, composants.GetArrayLength());
+        Assert.Equal("body", composants[0].GetProperty("type").GetString());
+        for (var i = 0; i < 2; i++)
+        {
+            var bouton = composants[i + 1];
+            Assert.Equal("button", bouton.GetProperty("type").GetString());
+            Assert.Equal("quick_reply", bouton.GetProperty("sub_type").GetString());
+            Assert.Equal(i.ToString(), bouton.GetProperty("index").GetString());
+            Assert.Equal("payload", bouton.GetProperty("parameters")[0].GetProperty("type").GetString());
+        }
+        Assert.Equal("rdv:refuser:1", composants[2].GetProperty("parameters")[0].GetProperty("payload").GetString());
+    }
+
+    [Fact]
     public async Task Page_html_d_erreur_devient_erreur_whatsapp()
     {
         var meta = new FauxMeta(HttpStatusCode.BadGateway, "<html>502 Bad Gateway</html>");

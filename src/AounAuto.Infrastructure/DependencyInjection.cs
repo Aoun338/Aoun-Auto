@@ -1,6 +1,7 @@
 using AounAuto.Infrastructure.Agent;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
@@ -30,6 +31,8 @@ public static class DependencyInjection
         services.AddSingleton<EnvoiWhatsAppSimulation>();
         services.AddSingleton<FileMessagesEntrants>();
         services.AddScoped<ReceptionWhatsApp>();
+        services.AddScoped<MessagesClient>();
+        services.AddScoped<ServiceRendezVous>();
 
         // Agent WhatsApp : outils, boucle, traitement en arrière-plan.
         services.AddOptions<OptionsAgent>().BindConfiguration("Agent");

@@ -4,6 +4,7 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.Reglages;
+using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Comptes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -25,6 +26,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
     public DbSet<Vehicule> Vehicules => Set<Vehicule>();
     public DbSet<Passage> Passages => Set<Passage>();
+    public DbSet<DemandeRdv> RendezVous => Set<DemandeRdv>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -19,7 +19,7 @@ public sealed record ReponseGerant(string? Texte);
 public static class ConversationsEndpoints
 {
     /// <summary>Règle Meta : réponse libre seulement dans les 24 h qui suivent le dernier message du client.</summary>
-    public static readonly TimeSpan FenetreReponse = TimeSpan.FromHours(24);
+    public static readonly TimeSpan FenetreReponse = MessagesClient.FenetreReponse;
 
     public static IEndpointRouteBuilder MapConversations(this IEndpointRouteBuilder app)
     {

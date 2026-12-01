@@ -33,6 +33,19 @@ public sealed class ModeleFactice(params Func<IReadOnlyList<MessageAgent>, Messa
         historique.OfType<ResultatsOutils>().Last().Resultats.Last().Contenu;
 }
 
+/// <summary>WhatsApp refuse tous les messages.</summary>
+public sealed class EnvoiEnPanne : IEnvoiWhatsApp
+{
+    public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct) =>
+        throw new ErreurWhatsApp("numéro non autorisé");
+
+    public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres, CancellationToken ct) =>
+        throw new ErreurWhatsApp("numéro non autorisé");
+
+    public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+        IReadOnlyList<string> charges, CancellationToken ct) => throw new ErreurWhatsApp("numéro non autorisé");
+}
+
 /// <summary>Envoi WhatsApp factice : garde les messages « envoyés ».</summary>
 public sealed class EnvoiFactice : IEnvoiWhatsApp
 {
@@ -43,6 +56,15 @@ public sealed class EnvoiFactice : IEnvoiWhatsApp
     {
         Modeles.Add((telephoneE164, modele, parametres));
         return Task.FromResult<string?>($"wamid.modele-{Guid.NewGuid():N}");
+    }
+
+    public List<(string Telephone, string Modele, IReadOnlyList<string> Parametres, IReadOnlyList<string> Charges)> Boutons { get; } = [];
+
+    public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+        IReadOnlyList<string> charges, CancellationToken ct)
+    {
+        Boutons.Add((telephoneE164, modele, parametres, charges));
+        return Task.FromResult<string?>($"wamid.boutons-{Guid.NewGuid():N}");
     }
 
     public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)

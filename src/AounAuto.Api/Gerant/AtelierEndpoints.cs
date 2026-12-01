@@ -77,8 +77,8 @@ public static class AtelierEndpoints
             return Results.Created($"/api/gerant/passages/{passage.Id}", new { passage.Id });
         });
 
-        groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, IEnvoiWhatsApp envoi,
-            TimeProvider horloge, ILogger<PassageDto> journal, CancellationToken ct) =>
+        groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
+            TimeProvider horloge, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -107,7 +107,7 @@ public static class AtelierEndpoints
                 if (annonce == 0)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
                 passage.MontantTtc = montant;
-                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, envoi, maintenant, journal, ct) });
+                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, messages, ct) });
             }
 
             passage.MontantTtc = montant;
@@ -121,70 +121,15 @@ public static class AtelierEndpoints
         return app;
     }
 
-    /// <summary>Texte libre si le client a écrit dans les 24 h, sinon modèle validé par Meta.</summary>
-    private static async Task<string> AnnoncerVoiturePreteAsync(Passage passage, AounAutoDbContext db, IEnvoiWhatsApp envoi,
-        DateTimeOffset maintenant, ILogger journal, CancellationToken ct)
+    private static async Task<string> AnnoncerVoiturePreteAsync(Passage passage, AounAutoDbContext db, MessagesClient messages, CancellationToken ct)
     {
-        var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.ClientId == passage.ClientId, ct);
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
         var nom = passage.Client.Nom ?? "cher client";
+        var immatriculation = passage.Vehicule.Immatriculation;
         var montant = passage.MontantTtc!.Value.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', ',');
-        var fenetreOuverte = conversation?.DernierMessageClientLe is { } dernier && maintenant - dernier < ConversationsEndpoints.FenetreReponse;
-
-        string texte;
-        string? idMeta;
-        try
-        {
-            if (fenetreOuverte)
-            {
-                texte = $"Bonjour {nom}, votre voiture {passage.Vehicule.Immatriculation} est prête. Montant : {montant} DT. À tout à l'heure chez {nomGarage} !";
-                idMeta = await envoi.EnvoyerTexteAsync(passage.Client.Telephone, texte, ct);
-            }
-            else
-            {
-                texte = $"[Modèle voiture_prete] {nom} · {passage.Vehicule.Immatriculation} · {montant} DT";
-                idMeta = await envoi.EnvoyerModeleAsync(passage.Client.Telephone, ModeleVoiturePrete, "fr",
-                    [nom, passage.Vehicule.Immatriculation, montant], ct);
-            }
-        }
-        catch (ErreurWhatsApp e)
-        {
-            journal.LogError(e, "Message « voiture prête » non envoyé à {Telephone}", passage.Client.Telephone);
-            return $"échec : {e.Message}";
-        }
-
-        // Le message apparaît dans la conversation du client, côté gérant. Si un message du client crée
-        // la conversation au même moment, on la relit et on recommence (le WhatsApp est déjà parti).
-        for (var essai = 1; ; essai++)
-        {
-            conversation ??= await db.Conversations.SingleOrDefaultAsync(c => c.ClientId == passage.ClientId, ct);
-            if (conversation is null)
-            {
-                conversation = new Conversation { ClientId = passage.ClientId, Statut = StatutConversation.Agent, DernierMessageLe = maintenant };
-                db.Conversations.Add(conversation);
-            }
-            conversation.DernierMessageLe = maintenant;
-            db.Messages.Add(new MessageWhatsApp
-            {
-                ConversationId = conversation.Id,
-                Sens = SensMessage.Sortant,
-                Auteur = AuteurMessage.Gerant,
-                Texte = texte,
-                IdMeta = idMeta,
-                Le = maintenant,
-                RecuLe = maintenant,
-            });
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                return fenetreOuverte ? "texte" : "modele";
-            }
-            catch (DbUpdateException) when (essai < 3)
-            {
-                db.ChangeTracker.Clear();
-                conversation = null;
-            }
-        }
+        return await messages.PrevenirAsync(passage.Client,
+            $"Bonjour {nom}, votre voiture {immatriculation} est prête. Montant : {montant} DT. À tout à l'heure chez {nomGarage} !",
+            ModeleVoiturePrete, [nom, immatriculation, montant], AuteurMessage.Gerant, ct);
     }
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();

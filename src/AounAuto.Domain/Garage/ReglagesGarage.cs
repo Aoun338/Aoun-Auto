@@ -6,6 +6,11 @@ public class ReglagesGarage
     public int Id { get; set; } = 1;
     public string Nom { get; set; } = "";
     public string Adresse { get; set; } = "";
+
+    /// <summary>Faux tant que le gérant n'a pas remplacé le texte de départ « À compléter ».</summary>
+    public bool AdresseRenseignee =>
+        !string.IsNullOrWhiteSpace(Adresse) && !Adresse.Trim().Equals("À compléter", StringComparison.OrdinalIgnoreCase);
+
     public string? LienGoogleMaps { get; set; }
     public string? Telephone { get; set; }
     public TimeOnly Ouverture { get; set; }
