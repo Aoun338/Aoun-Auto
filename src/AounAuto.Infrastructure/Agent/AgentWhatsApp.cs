@@ -72,6 +72,12 @@ public sealed partial class AgentWhatsApp(
                 journal.LogWarning("Prix non vérifié ({Prix}) bloqué pour la conversation {Conversation}", prix, conversationId);
                 reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
             }
+            // Garde-fou : seul le gérant confirme un rendez-vous.
+            else if (Confirmation().IsMatch(reponse))
+            {
+                journal.LogWarning("Confirmation de rendez-vous inventée, bloquée pour la conversation {Conversation}", conversationId);
+                reponse = Secours(conversation, "L'agent allait annoncer un rendez-vous confirmé sans votre validation");
+            }
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -85,7 +91,7 @@ public sealed partial class AgentWhatsApp(
     private async Task<string?> BoucleAsync(Conversation conversation, List<MessageAgent> historique, CancellationToken ct)
     {
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
-        var consignes = PromptAgent.Consignes(nomGarage);
+        var consignes = PromptAgent.Consignes(nomGarage, horloge.GetUtcNow());
 
         for (var tour = 0; tour < ToursMaximum; tour++)
         {
@@ -109,6 +115,8 @@ public sealed partial class AgentWhatsApp(
                 resultats.Add(new ResultatOutil(appel.Id, sortie));
             }
             await db.SaveChangesAsync(ct);
+            if (outils.ReponseImposee is { } imposee)
+                return imposee;
             historique.Add(new ResultatsOutils(resultats));
         }
         return null; // trop de tours : on arrête là
@@ -194,6 +202,10 @@ public sealed partial class AgentWhatsApp(
         }
         return null;
     }
+
+    // « est confirmé », « a bien été réservé », « تم تأكيد »… mais pas « sera confirmé » ni « n'est pas confirmé ».
+    [GeneratedRegex(@"\b(?:est|a|été|sont)\s+(?:bien\s+|été\s+)*(?:confirmé|réservé|validé)|تم\s+(?:تأكيد|حجز|الحجز)|مؤكد", RegexOptions.IgnoreCase)]
+    private static partial Regex Confirmation();
 
     [GeneratedRegex(@"^\[[^\]]+\]$")]
     private static partial Regex NonTexte();

@@ -8,6 +8,9 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
+using Hangfire;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
@@ -25,6 +28,15 @@ builder.Services.AddOpenApi();
 // Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
+
+// Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
+var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
+if (hangfireActif)
+{
+    builder.Services.AddHangfire(h => h.UseSimpleAssemblyNameTypeSerializer().UseRecommendedSerializerSettings()
+        .UsePostgreSqlStorage(o => o.UseNpgsqlConnection(connexion)));
+    builder.Services.AddHangfireServer(o => o.WorkerCount = 2);
+}
 
 var cleJwt = EmetteurJeton.Cle(builder.Configuration);
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -72,11 +84,16 @@ app.MapGarage();
 app.MapGerant();
 app.MapConversations();
 app.MapAtelier();
+app.MapRendezVous();
 app.MapWebhookWhatsApp();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
+
+if (hangfireActif)
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ServiceRendezVous>(
+        "relance-rendez-vous", s => s.RelancerAsync(CancellationToken.None), Cron.Minutely());
 
 app.Run();
 

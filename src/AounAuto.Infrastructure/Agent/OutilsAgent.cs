@@ -4,14 +4,26 @@ using System.Text.Json;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
 using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Infrastructure.Agent;
 
 /// <summary>Les outils de l'agent : ils lisent la base, l'agent n'a pas d'autre source.</summary>
-public sealed class OutilsAgent(AounAutoDbContext db)
+public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVous)
 {
+    public const string CreneauxLibres = "creneaux_libres";
+    public const string DemanderRdv = "demander_rdv";
+    private const string FormatDebut = "yyyy-MM-dd'T'HH:mm";
+
+    /// <summary>
+    /// Réponse écrite par le code après une demande de rendez-vous : le modèle ne rédige pas ce message,
+    /// il ne peut donc pas annoncer par erreur un rendez-vous « confirmé ».
+    /// </summary>
+    public string? ReponseImposee { get; private set; }
+
     public const string Catalogue = "catalogue";
     public const string InfosGarage = "infos_garage";
     public const string PasserLaMain = "passer_la_main";
@@ -30,9 +42,34 @@ public sealed class OutilsAgent(AounAutoDbContext db)
             "Les voitures de ce client actuellement au garage (non payées) : immatriculation, travaux, étape "
             + "(reçue, en cours, prête) et montant à payer. À appeler quand le client demande où en est sa voiture ou combien il doit.",
             Schema(new { type = "object", properties = new { } })),
+        new(CreneauxLibres,
+            "Propose jusqu'à 3 créneaux libres pour un service. À appeler quand le client veut un rendez-vous.",
+            Schema(new
+            {
+                type = "object",
+                properties = new
+                {
+                    service = new { type = "string", description = "Nom exact du service dans le catalogue." },
+                    jour = new { type = "string", description = "Jour souhaité au format AAAA-MM-JJ ; à omettre si le client n'a pas de préférence." },
+                },
+                required = new[] { "service" },
+            })),
+        new(DemanderRdv,
+            "Enregistre une demande de rendez-vous, que le gérant doit ensuite valider. "
+            + "À appeler seulement quand le client a choisi un créneau renvoyé par creneaux_libres.",
+            Schema(new
+            {
+                type = "object",
+                properties = new
+                {
+                    service = new { type = "string", description = "Nom exact du service dans le catalogue." },
+                    debut = new { type = "string", description = "Champ debut du créneau choisi, tel que renvoyé par creneaux_libres." },
+                },
+                required = new[] { "service", "debut" },
+            })),
         new(PasserLaMain,
             "Transmet la conversation au gérant. À utiliser pour tout ce que les autres outils ne couvrent pas : "
-            + "prise de rendez-vous, réclamation, négociation de prix, demande particulière.",
+            + "changer ou annuler un rendez-vous, réclamation, négociation de prix, demande particulière.",
             Schema(new
             {
                 type = "object",
@@ -47,8 +84,61 @@ public sealed class OutilsAgent(AounAutoDbContext db)
         InfosGarage => await InfosGarageAsync(ct),
         PasserLaMain => PasserLaMainVers(conversation, entree),
         MaVoiture => await MaVoitureAsync(conversation.ClientId, ct),
+        CreneauxLibres => await CreneauxLibresAsync(entree, ct),
+        DemanderRdv => await DemanderRdvAsync(entree, conversation.ClientId, ct),
         _ => $"Outil inconnu : {nom}.",
     };
+
+    private async Task<string> CreneauxLibresAsync(JsonElement entree, CancellationToken ct)
+    {
+        DateOnly? jour = null;
+        if (Champ(entree, "jour") is { Length: > 0 } texte)
+        {
+            if (!DateOnly.TryParseExact(texte, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var lu))
+                return Erreur("Jour illisible : utilise le format AAAA-MM-JJ.");
+            jour = lu;
+        }
+
+        var resultat = await rendezVous.ProposerAsync(Champ(entree, "service") ?? "", jour, ct);
+        if (resultat.Erreur is not null)
+            return Erreur(resultat.Erreur);
+        if (resultat.Creneaux.Count == 0)
+            return Erreur(jour is null
+                ? "Aucun créneau libre : appelle passer_la_main."
+                : "Aucun créneau libre ce jour-là : propose un autre jour.");
+        return JsonSerializer.Serialize(new
+        {
+            service = resultat.Service,
+            creneaux = resultat.Creneaux.Select(c => new
+            {
+                debut = HeureTunisie.De(c).ToString(FormatDebut, CultureInfo.InvariantCulture),
+                texte = ServiceRendezVous.Format(c),
+            }),
+            consigne = "Propose ces créneaux au client et attends son choix avant d'appeler demander_rdv.",
+        }, Json);
+    }
+
+    private async Task<string> DemanderRdvAsync(JsonElement entree, Guid clientId, CancellationToken ct)
+    {
+        if (!DateTime.TryParseExact(Champ(entree, "debut"), FormatDebut, CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+            return Erreur("Créneau illisible : reprends le champ debut renvoyé par creneaux_libres.");
+
+        var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
+        var resultat = await rendezVous.DemanderAsync(clientId, Champ(entree, "service") ?? "", debut, ct);
+        if (resultat.Erreur is not null)
+            return Erreur(resultat.Erreur);
+
+        ReponseImposee = $"Votre demande de rendez-vous du {ServiceRendezVous.Format(debut)} est transmise au garage. "
+            + "Elle est en attente : vous recevrez un message ici dès que le gérant aura répondu.";
+        return JsonSerializer.Serialize(new { statut = "en attente de validation par le gérant, pas confirmé" }, Json);
+    }
+
+    private static string? Champ(JsonElement entree, string nom) =>
+        entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty(nom, out var valeur) && valeur.ValueKind == JsonValueKind.String
+            ? valeur.GetString()?.Trim()
+            : null;
+
+    private static string Erreur(string message) => JsonSerializer.Serialize(new { erreur = message }, Json);
 
     /// <summary>Uniquement les voitures du client de la conversation : jamais celles d'un autre.</summary>
     private async Task<string> MaVoitureAsync(Guid clientId, CancellationToken ct)

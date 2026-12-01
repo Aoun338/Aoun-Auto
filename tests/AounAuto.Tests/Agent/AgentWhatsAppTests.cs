@@ -1,10 +1,15 @@
+using System.Text.Json;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.Reglages;
+using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Agent;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
+using AounAuto.Infrastructure.WhatsApp;
 using AounAuto.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AounAuto.Tests.Agent;
@@ -118,6 +123,67 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
     }
 
+    // ---- Étape 6 : rendez-vous ----
+
+    [Fact]
+    public async Task Rendez_vous_demande_jamais_annonce_comme_confirme()
+    {
+        var id = await ConversationAvecMessage("Je veux un lavage complet demain");
+        string? debut = null;
+        // Le modèle prend le premier créneau proposé, puis prétend à tort que c'est confirmé.
+        var modele = new ModeleFactice(
+            _ => ModeleFactice.Outil("creneaux_libres", new { service = "Lavage complet" }),
+            h =>
+            {
+                debut = JsonDocument.Parse(ModeleFactice.DernierResultat(h)).RootElement
+                    .GetProperty("creneaux")[0].GetProperty("debut").GetString();
+                return ModeleFactice.Outil("demander_rdv", new { service = "Lavage complet", debut });
+            },
+            _ => ModeleFactice.Texte("C'est confirmé, à demain !"));
+
+        await Traiter(id, modele);
+
+        var texte = Assert.Single(_envoi.Envoyes).Texte;
+        Assert.DoesNotContain("C'est confirmé", texte);
+        Assert.Contains("demande", texte);
+        await using var db = baseDeTest.CreerContexte();
+        var clientId = (await db.Conversations.SingleAsync(c => c.Id == id)).ClientId;
+        var rdv = await db.RendezVous.SingleAsync(r => r.ClientId == clientId);
+        Assert.Equal(StatutRdv.EnAttente, rdv.Statut);
+        Assert.Equal(debut, HeureTunisie.De(rdv.Debut).ToString("yyyy-MM-dd'T'HH:mm"));
+        await db.RendezVous.Where(r => r.ClientId == clientId).ExecuteDeleteAsync();
+    }
+
+    [Theory]
+    [InlineData("Votre rendez-vous est confirmé pour demain à 10 h.")]
+    [InlineData("Votre RDV a bien été réservé.")]
+    [InlineData("C'est confirmé, à demain !")]
+    public async Task Confirmation_inventee_bloquee(string reponse)
+    {
+        var id = await ConversationAvecMessage("Demain 10 h ?");
+
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Texte(reponse)));
+
+        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
+    }
+
+    [Theory]
+    [InlineData("hier matin")]
+    [InlineData("2020-01-01T10:00")]
+    public async Task Date_illisible_ou_passee_refusee(string debut)
+    {
+        var id = await ConversationAvecMessage("Un rendez-vous ?");
+        string? resultat = null;
+
+        await Traiter(id, new ModeleFactice(
+            _ => ModeleFactice.Outil("demander_rdv", new { service = "Lavage complet", debut }),
+            h => { resultat = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Quel autre jour vous convient ?"); }));
+
+        Assert.Contains("erreur", resultat);
+        Assert.Equal("Quel autre jour vous convient ?", Assert.Single(_envoi.Envoyes).Texte);
+    }
+
     // ---- Corrections après relecture ----
 
     [Fact]
@@ -208,7 +274,10 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     private async Task Traiter(Guid conversationId, IModeleAgent modele)
     {
         await using var db = baseDeTest.CreerContexte();
-        var agent = new AgentWhatsApp(db, modele, new OutilsAgent(db), _envoi, TimeProvider.System, NullLogger<AgentWhatsApp>.Instance);
+        var messages = new MessagesClient(db, _envoi, TimeProvider.System, NullLogger<MessagesClient>.Instance);
+        var rendezVous = new ServiceRendezVous(db, messages, _envoi, new ConfigurationBuilder().Build(), TimeProvider.System,
+            NullLogger<ServiceRendezVous>.Instance);
+        var agent = new AgentWhatsApp(db, modele, new OutilsAgent(db, rendezVous), _envoi, TimeProvider.System, NullLogger<AgentWhatsApp>.Instance);
         await agent.TraiterAsync(conversationId, CancellationToken.None);
     }
 

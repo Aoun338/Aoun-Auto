@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AounAuto.Domain.Comptes;
+using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.Extensions.Options;
 
@@ -26,7 +27,8 @@ public static class WebhookEndpoints
         });
 
         groupe.MapPost("", async (HttpRequest requete, IOptions<OptionsWhatsApp> options, ReceptionWhatsApp reception,
-            FileMessagesEntrants file, ILogger<ReceptionWhatsApp> journal, CancellationToken ct) =>
+            FileMessagesEntrants file, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi, IConfiguration configuration,
+            ILogger<ReceptionWhatsApp> journal, CancellationToken ct) =>
         {
             using var lecteur = new StreamReader(requete.Body, Encoding.UTF8);
             var corps = await lecteur.ReadToEndAsync(ct);
@@ -40,6 +42,15 @@ public static class WebhookEndpoints
                     journal.LogWarning("Message WhatsApp d'un numéro non tunisien ignoré : {Numero}", message.De);
                     continue;
                 }
+                if (message.Charge?.StartsWith("rdv:", StringComparison.Ordinal) == true)
+                {
+                    // Seul le téléphone du gérant peut décider d'un rendez-vous.
+                    if (NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var gerant) && gerant == telephone)
+                        await DeciderAsync(message.Charge, gerant, rendezVous, envoi, journal, ct);
+                    else
+                        journal.LogWarning("Bouton de rendez-vous ignoré : {Telephone} n'est pas le gérant", telephone);
+                    continue;
+                }
                 var conversationId = await reception.EnregistrerAsync(telephone, message.Nom, message.IdMeta, message.Texte, message.Le, ct);
                 if (conversationId is { } id)
                     file.Ajouter(id);
@@ -49,6 +60,35 @@ public static class WebhookEndpoints
         });
 
         return app;
+    }
+
+    private static async Task DeciderAsync(string charge, string gerant, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi,
+        ILogger journal, CancellationToken ct)
+    {
+        var valider = charge.StartsWith(ServiceRendezVous.PrefixeValider, StringComparison.Ordinal);
+        var prefixe = valider ? ServiceRendezVous.PrefixeValider : ServiceRendezVous.PrefixeRefuser;
+        if (!charge.StartsWith(prefixe, StringComparison.Ordinal) || !Guid.TryParse(charge[prefixe.Length..], out var id))
+            return;
+
+        var resultat = await rendezVous.DeciderAsync(id, valider, ct);
+        var accuse = resultat.Etat switch
+        {
+            EtatDecision.Faite when resultat.EnvoiClient?.StartsWith("échec", StringComparison.Ordinal) == true =>
+                $"Rendez-vous {(valider ? "validé" : "refusé")}, mais le message au client n'est pas parti ({resultat.EnvoiClient}). Appelez-le.",
+            EtatDecision.Faite => valider ? "Rendez-vous validé, le client est prévenu." : "Rendez-vous refusé. Appelez le client pour fixer un autre créneau.",
+            EtatDecision.CreneauPasse => "Ce créneau est déjà passé : refusez la demande et appelez le client.",
+            EtatDecision.DejaTraitee => "Cette demande a déjà été traitée.",
+            _ => "Cette demande n'existe plus.",
+        };
+        try
+        {
+            // Le gérant vient d'appuyer sur un bouton : la réponse libre est permise.
+            await envoi.EnvoyerTexteAsync(gerant, accuse, ct);
+        }
+        catch (ErreurWhatsApp e)
+        {
+            journal.LogError(e, "Accusé de décision non envoyé au gérant (demande {Id})", id);
+        }
     }
 
     private static bool SignatureValide(string corps, string entete, string? secret)
@@ -68,7 +108,7 @@ public static class WebhookEndpoints
         return CryptographicOperations.FixedTimeEquals(attendue, recue);
     }
 
-    private sealed record MessageRecu(string De, string? Nom, string IdMeta, string Texte, DateTimeOffset Le);
+    private sealed record MessageRecu(string De, string? Nom, string IdMeta, string Texte, DateTimeOffset Le, string? Charge);
 
     private static List<MessageRecu> LireMessages(string corps)
     {
@@ -99,11 +139,15 @@ public static class WebhookEndpoints
                 var le = long.TryParse(m.GetProperty("timestamp").GetString(), out var secondes)
                     ? DateTimeOffset.FromUnixTimeSeconds(secondes)
                     : DateTimeOffset.UtcNow;
-                messages.Add(new MessageRecu(de, noms.GetValueOrDefault(de), m.GetProperty("id").GetString()!, Texte(m), le));
+                messages.Add(new MessageRecu(de, noms.GetValueOrDefault(de), m.GetProperty("id").GetString()!, Texte(m), le, Charge(m)));
             }
         }
         return messages;
     }
+
+    /// <summary>Charge d'un bouton de modèle (« rdv:valider:… »), sinon null.</summary>
+    private static string? Charge(JsonElement message) =>
+        message.TryGetProperty("button", out var bouton) && bouton.TryGetProperty("payload", out var charge) ? charge.GetString() : null;
 
     private static string Texte(JsonElement message) => message.GetProperty("type").GetString() switch
     {

@@ -27,6 +27,7 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Jwt:Cle", "cle-de-test-uniquement-pour-les-tests-0123456789");
         builder.UseSetting("Comptes:TelephoneGerant", TelephoneGerant);
         builder.UseSetting("Comptes:NomGerant", "Gérant test");
+        builder.UseSetting("Hangfire:Actif", "false"); // la relance est testée directement
         builder.UseSetting("WhatsApp:Simulation", "true");
         builder.UseSetting("WhatsApp:SecretApp", SecretAppWhatsApp);
         builder.UseSetting("WhatsApp:JetonVerification", JetonVerificationWhatsApp);
