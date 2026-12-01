@@ -420,6 +420,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<TimeOnly>("Ouverture")
                         .HasColumnType("time without time zone");
 
+                    b.Property<int>("PostesDetailing")
+                        .HasColumnType("integer");
+
                     b.Property<int>("PostesLavage")
                         .HasColumnType("integer");
 
@@ -452,6 +455,7 @@ namespace AounAuto.Infrastructure.Migrations
                             MargePieces = 30m,
                             Nom = "Aoun Auto",
                             Ouverture = new TimeOnly(8, 0, 0),
+                            PostesDetailing = 1,
                             PostesLavage = 1,
                             PostesMecanique = 1,
                             TauxMainOeuvreHoraire = 35.000m,

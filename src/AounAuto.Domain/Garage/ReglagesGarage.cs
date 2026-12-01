@@ -17,13 +17,22 @@ public class ReglagesGarage
     public TimeOnly Fermeture { get; set; }
     public DayOfWeek[] JoursFermeture { get; set; } = [];
 
-    /// <summary>Postes pour le lavage et le detailing (calcul des créneaux).</summary>
+    /// <summary>Postes pour le lavage (calcul des créneaux).</summary>
     public int PostesLavage { get; set; }
+
+    /// <summary>Postes pour le detailing (calcul des créneaux).</summary>
+    public int PostesDetailing { get; set; }
 
     /// <summary>Postes pour la mécanique (calcul des créneaux).</summary>
     public int PostesMecanique { get; set; }
 
-    public int NombrePostes(TypePoste poste) => poste == TypePoste.Mecanique ? PostesMecanique : PostesLavage;
+    public int NombrePostes(TypePoste poste) => poste switch
+    {
+        TypePoste.Lavage => PostesLavage,
+        TypePoste.Detailing => PostesDetailing,
+        TypePoste.Mecanique => PostesMecanique,
+        _ => throw new ArgumentOutOfRangeException(nameof(poste), poste, "Type de poste inconnu."),
+    };
 
     public decimal TauxTva { get; set; }
     public decimal TauxMainOeuvreHoraire { get; set; }

@@ -39,7 +39,10 @@ else
 
         <MudGrid Spacing="2" Class="mt-2">
             <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage / detailing" Min="1" />
+                <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
             </MudItem>
             <MudItem xs="6">
                 <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="Postes mécanique" Min="1" />

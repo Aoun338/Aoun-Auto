@@ -74,12 +74,13 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     }
 
     [Fact]
-    public async Task Lavage_et_mecanique_ont_chacun_leur_poste_mais_pas_le_detailing()
+    public async Task Lavage_detailing_et_mecanique_ont_chacun_leur_poste()
     {
         Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
 
         Assert.Null((await Demander(await NouveauClient(), Tunis(2, 10))).Id);
-        Assert.Null((await Demander(await NouveauClient(), Tunis(2, 10), service: "Nettoyage intérieur approfondi")).Id);
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10), service: "Nettoyage intérieur approfondi")).Id);
+        Assert.Null((await Demander(await NouveauClient(), Tunis(2, 11), service: "Nettoyage intérieur approfondi")).Id);
         Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10), service: "Diagnostic")).Id);
     }
 

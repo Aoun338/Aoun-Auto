@@ -54,7 +54,7 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
 
             if (n.Poste is not { } poste || !Enum.IsDefined(poste))
-                return Results.BadRequest(new { erreur = "Choisissez le poste : lavage ou mécanique." });
+                return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });
             if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
                 return Results.BadRequest(new { erreur = "Indiquez la durée prévue en minutes (30 jours au maximum)." });
 

@@ -47,6 +47,7 @@ internal static class DonneesDepart
         Fermeture = new TimeOnly(18, 0),
         JoursFermeture = [DayOfWeek.Sunday],
         PostesLavage = 1,
+        PostesDetailing = 1,
         PostesMecanique = 1,
         TauxTva = 19m,
         TauxMainOeuvreHoraire = 35.000m,

@@ -11,7 +11,7 @@ public class CalculCreneauxTests
     private static ReglagesGarage Reglages(int postes = 1) => new()
     {
         Ouverture = new TimeOnly(8, 0), Fermeture = new TimeOnly(18, 0),
-        JoursFermeture = [DayOfWeek.Sunday], PostesLavage = postes, PostesMecanique = postes,
+        JoursFermeture = [DayOfWeek.Sunday], PostesLavage = postes, PostesDetailing = postes, PostesMecanique = postes,
     };
 
     /// <summary>Heure de Tunisie. Le 1er décembre 2026 est un mardi, le 6 un dimanche.</summary>
@@ -81,8 +81,8 @@ public class CalculCreneauxTests
 
     [Theory]
     [InlineData(Categorie.Lavage, TypePoste.Lavage)]
-    [InlineData(Categorie.Detailing, TypePoste.Lavage)]
+    [InlineData(Categorie.Detailing, TypePoste.Detailing)]
     [InlineData(Categorie.Mecanique, TypePoste.Mecanique)]
-    public void Detailing_utilise_le_poste_lavage(Categorie categorie, TypePoste attendu) =>
+    public void Chaque_categorie_a_son_poste(Categorie categorie, TypePoste attendu) =>
         Assert.Equal(attendu, Postes.Pour(categorie));
 }

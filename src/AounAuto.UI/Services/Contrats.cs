@@ -40,6 +40,7 @@ public sealed class ReglagesGarage
     public string Fermeture { get; set; } = "18:00";
     public DayOfWeek[] JoursFermeture { get; set; } = [];
     public int PostesLavage { get; set; }
+    public int PostesDetailing { get; set; }
     public int PostesMecanique { get; set; }
     public decimal TauxTva { get; set; }
     public decimal TauxMainOeuvreHoraire { get; set; }

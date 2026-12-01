@@ -20,7 +20,8 @@
         <MudGrid Spacing="2">
             <MudItem xs="6">
                 <MudSelect T="string" @bind-Value="_nouveau.Poste" Label="Poste">
-                    <MudSelectItem T="string" Value="@("Lavage")">Lavage / detailing</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
                     <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
                 </MudSelect>
             </MudItem>
@@ -58,7 +59,7 @@ else
             <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")</MudText>
             @if (p.Etape is "Recue" or "EnCours")
             {
-                <MudText Typo="Typo.body2">Poste @(p.Poste == "Mecanique" ? "mécanique" : "lavage") · fin prévue @p.FinPrevue</MudText>
+                <MudText Typo="Typo.body2">Poste @NomPoste(p.Poste) · fin prévue @p.FinPrevue</MudText>
                 @if (p.EnRetard)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
@@ -192,6 +193,13 @@ else
             _enCours = false;
         }
     }
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Mecanique" => "mécanique",
+        "Detailing" => "detailing",
+        _ => "lavage",
+    };
 
     private static string NomEtape(string etape) => etape switch
     {

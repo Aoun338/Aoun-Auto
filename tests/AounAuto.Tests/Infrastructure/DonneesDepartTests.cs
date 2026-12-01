@@ -67,6 +67,7 @@ public class DonneesDepartTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(new TimeOnly(18, 0), reglages.Fermeture);
         Assert.Contains(DayOfWeek.Sunday, reglages.JoursFermeture);
         Assert.Equal(1, reglages.PostesLavage);
+        Assert.Equal(1, reglages.PostesDetailing);
         Assert.Equal(1, reglages.PostesMecanique);
     }
 }
