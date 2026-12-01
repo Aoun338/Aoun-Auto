@@ -60,7 +60,7 @@ Conception et plan : document « Aoun Auto — Conception et plan de l'étape 1 
 - **Agent WhatsApp** : répond aux prospects (services, prix, adresse, horaires) et aux clients (étape de la voiture, montant) ; prend les demandes de RDV que le gérant valide (boutons Valider/Refuser sur son WhatsApp, relance après 1 h, refus = le gérant rappelle). Il ne répond qu'avec ce qui est en base, sinon il passe la main.
 - **WhatsApp** : API Cloud de Meta en direct (pas d'intermédiaire). Hors fenêtre de 24 h, seulement des modèles validés ; offres = marketing, avec consentement du client.
 - **IA** : Claude Haiku 5.5 en production, Ollama sur le PC en développement, derrière une interface C#.
-- **Hébergement** : Oracle Cloud Always Free (ARM Ampere), compte en Pay As You Go pour éviter la récupération des machines inactives ; Docker Compose + Caddy.
+- **Hébergement** : Oracle Cloud Always Free (ARM Ampere, **2 cœurs et 12 Go** au maximum, vérifié le 01/12/2026 : https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) ; Docker Compose + Caddy. Oracle peut récupérer une machine gratuite inactive : sauvegarde quotidienne **hors du serveur** obligatoire. Sa documentation ne dit pas que Pay As You Go l'évite ; ce passage est définitif et tout dépassement est facturé.
 - **Développement local** : PostgreSQL via `deploy/docker-compose.dev.yml` sur le port **5440** (5432 et 5433 sont déjà pris sur le PC d'Oussama). SDK .NET 10 ; VS Code + C# Dev Kit.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
