@@ -15,7 +15,8 @@ namespace AounAuto.Infrastructure.RendezVous;
 
 public sealed record ResultatCreneaux(string? Service, IReadOnlyList<DateTimeOffset> Creneaux, string? Erreur);
 
-public sealed record ResultatDemande(Guid? Id, string? Erreur, bool CreneauIndisponible = false);
+public sealed record ResultatDemande(Guid? Id, string? Erreur, bool CreneauIndisponible = false, string? Service = null,
+    StatutRdv Statut = StatutRdv.EnAttente);
 
 public enum EtatDecision
 {
@@ -31,7 +32,7 @@ public sealed record ResultatDecision(EtatDecision Etat, string? EnvoiClient = n
 /// Rendez-vous : proposition de créneaux, demande, décision du gérant et relance.
 /// Le webhook WhatsApp et l'appli passent tous les deux par cette classe.
 /// </summary>
-public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messages, IEnvoiWhatsApp envoi,
+public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<AounAutoDbContext> options, MessagesClient messages, IEnvoiWhatsApp envoi,
     IConfiguration configuration, TimeProvider horloge, ILogger<ServiceRendezVous> journal)
 {
     public const string ModeleAlerte = "alerte_rdv_gerant";
@@ -40,6 +41,14 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
     public const string PrefixeValider = "rdv:valider:";
     public const string PrefixeRefuser = "rdv:refuser:";
     public const int DemandesMaximumParClient = 3;
+
+    public const string NotificationEnCours = "en cours";
+
+    /// <summary>Nouvel essai rapide quand l'alerte au gérant n'est pas partie.</summary>
+    private static readonly TimeSpan RepriseAlerte = TimeSpan.FromMinutes(5);
+
+    /// <summary>Au-delà, une notification « en cours » est considérée comme interrompue (arrêt du serveur).</summary>
+    private static readonly TimeSpan NotificationInterrompue = TimeSpan.FromMinutes(2);
 
     private static readonly TimeSpan DureeParDefaut = TimeSpan.FromMinutes(60);
     private const long VerrouPlanning = 20261201; // numéro quelconque, réservé à la prise de rendez-vous
@@ -55,7 +64,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
         var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
         var maintenant = horloge.GetUtcNow();
-        var creneaux = CalculCreneaux.Libres(reglages, await OccupesAsync(maintenant, ct), Duree(trouve), maintenant, jour, 3);
+        var creneaux = CalculCreneaux.Libres(reglages, await OccupesAsync(db, maintenant, ct), Duree(trouve), AuPlusTot(reglages, maintenant), jour, 3);
         return new ResultatCreneaux(trouve.Nom, creneaux, null);
     }
 
@@ -67,22 +76,25 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
         var debutUtc = debut.ToUniversalTime();
         DemandeRdv demande;
+        // Contexte à part : si l'enregistrement échoue, la boucle de l'agent ne peut pas le rejouer sans le verrou.
+        await using (var db = new AounAutoDbContext(options))
         await using (var transaction = await db.Database.BeginTransactionAsync(ct))
         {
             // Une seule prise de rendez-vous à la fois : le dernier poste ne peut pas être donné deux fois.
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({VerrouPlanning})", ct);
             var maintenant = horloge.GetUtcNow();
 
-            var enAttente = await db.RendezVous.AsNoTracking()
-                .Where(r => r.ClientId == clientId && r.Statut == StatutRdv.EnAttente && r.Debut > maintenant)
+            var existantes = await db.RendezVous.AsNoTracking()
+                .Where(r => r.ClientId == clientId && r.Debut > maintenant && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
                 .ToListAsync(ct);
-            if (enAttente.FirstOrDefault(r => r.Debut == debutUtc && r.ServiceId == trouve.Id) is { } existante)
-                return new ResultatDemande(existante.Id, null); // le modèle a répété la même demande
-            if (enAttente.Count >= DemandesMaximumParClient)
+            // Demande répétée (« merci, à demain 10 h ») : on rend la première avec son vrai statut, sans prendre un autre poste.
+            if (existantes.FirstOrDefault(r => r.Debut == debutUtc && r.ServiceId == trouve.Id) is { } existante)
+                return new ResultatDemande(existante.Id, null, Service: trouve.Nom, Statut: existante.Statut);
+            if (existantes.Count(r => r.Statut == StatutRdv.EnAttente) >= DemandesMaximumParClient)
                 return new ResultatDemande(null, "Ce client a déjà plusieurs demandes en attente : le gérant doit d'abord y répondre.");
 
             var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
-            if (!CalculCreneaux.EstLibre(reglages, await OccupesAsync(maintenant, ct), debutUtc, Duree(trouve), maintenant))
+            if (!CalculCreneaux.EstLibre(reglages, await OccupesAsync(db, maintenant, ct), debutUtc, Duree(trouve), AuPlusTot(reglages, maintenant)))
                 return new ResultatDemande(null, "Ce créneau n'est pas disponible.", CreneauIndisponible: true);
 
             demande = new DemandeRdv
@@ -92,7 +104,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
                 Debut = debutUtc,
                 Fin = debutUtc + Duree(trouve),
                 CreeLe = maintenant,
-                DerniereAlerteLe = maintenant,
+                ProchaineAlerteLe = maintenant + RepriseAlerte, // si le serveur s'arrête avant l'alerte, elle repartira
             };
             db.RendezVous.Add(demande);
             await db.SaveChangesAsync(ct);
@@ -101,8 +113,23 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
         // L'alerte part après l'enregistrement : si elle échoue, la demande reste et la relance réessaiera.
         await AlerterGerantAsync(demande.Id, ct);
-        return new ResultatDemande(demande.Id, null);
+        return new ResultatDemande(demande.Id, null, Service: trouve.Nom);
     }
+
+    /// <summary>Rendez-vous à venir de ce client uniquement.</summary>
+    public async Task<List<DemandeRdv>> DuClientAsync(Guid clientId, CancellationToken ct)
+    {
+        var maintenant = horloge.GetUtcNow();
+        return await db.RendezVous.AsNoTracking().Include(r => r.Service)
+            .Where(r => r.ClientId == clientId && r.Fin > maintenant).OrderBy(r => r.Debut).ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Délai minimum avant un rendez-vous : le délai de relance plus une heure, pour que le gérant
+    /// ait le temps de recevoir une relance et d'y répondre.
+    /// </summary>
+    private static DateTimeOffset AuPlusTot(ReglagesGarage reglages, DateTimeOffset maintenant) =>
+        maintenant.AddMinutes(reglages.DelaiRelanceMinutes + 60);
 
     public async Task<ResultatDecision> DeciderAsync(Guid id, bool valider, CancellationToken ct)
     {
@@ -120,40 +147,95 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
         var statut = valider ? StatutRdv.Valide : StatutRdv.ARappeler;
         var modifiees = await db.RendezVous
             .Where(r => r.Id == id && r.Statut == StatutRdv.EnAttente)
-            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Statut, statut).SetProperty(x => x.TraiteLe, maintenant), ct);
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Statut, statut).SetProperty(x => x.TraiteLe, maintenant)
+                .SetProperty(x => x.NotificationClient, NotificationEnCours).SetProperty(x => x.NotificationLe, maintenant), ct);
         if (modifiees == 0)
             return new ResultatDecision(EtatDecision.DejaTraitee);
 
+        return new ResultatDecision(EtatDecision.Faite, await NotifierAsync(demande, valider));
+    }
+
+    /// <summary>Renvoie au client un message de décision qui n'est pas parti ; null s'il n'y a rien à renvoyer.</summary>
+    public async Task<string?> RenvoyerNotificationAsync(Guid id, CancellationToken ct)
+    {
+        var demande = await db.RendezVous.AsNoTracking().Include(r => r.Client).Include(r => r.Service)
+            .SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (demande is null)
+            return null;
+
+        // Réserve l'envoi : un double clic n'envoie qu'un message.
+        var maintenant = horloge.GetUtcNow();
+        var limite = maintenant - NotificationInterrompue;
+        var reserve = await db.RendezVous
+            .Where(r => r.Id == id && r.Statut != StatutRdv.EnAttente
+                        && (r.NotificationClient!.StartsWith("échec")
+                            || (r.NotificationClient == NotificationEnCours && r.NotificationLe < limite)))
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.NotificationClient, NotificationEnCours)
+                .SetProperty(x => x.NotificationLe, maintenant), ct);
+        return reserve == 0 ? null : await NotifierAsync(demande, demande.Statut == StatutRdv.Valide);
+    }
+
+    /// <summary>Faux si le client n'a pas été prévenu de la décision : l'appli propose alors de renvoyer le message.</summary>
+    public static bool ARenvoyer(DemandeRdv r, DateTimeOffset maintenant) =>
+        r.Statut != StatutRdv.EnAttente
+        && (r.NotificationClient?.StartsWith("échec", StringComparison.Ordinal) == true
+            || (r.NotificationClient == NotificationEnCours && r.NotificationLe < maintenant - NotificationInterrompue));
+
+    /// <summary>
+    /// Prévient le client et garde le résultat. La décision est déjà enregistrée : une coupure du téléphone
+    /// du gérant ou de Meta ne doit plus interrompre l'envoi, d'où l'absence de jeton d'annulation.
+    /// </summary>
+    private async Task<string> NotifierAsync(DemandeRdv demande, bool valide)
+    {
+        string resultat;
+        try
+        {
+            resultat = await PrevenirClientAsync(demande, valide);
+        }
+        catch (Exception e)
+        {
+            journal.LogError(e, "Message de décision non envoyé (demande {Id})", demande.Id);
+            resultat = "échec : erreur interne";
+        }
+        var court = resultat.Length > 300 ? resultat[..300] : resultat;
+        await db.RendezVous.Where(r => r.Id == demande.Id)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.NotificationClient, court), CancellationToken.None);
+        return resultat;
+    }
+
+    private async Task<string> PrevenirClientAsync(DemandeRdv demande, bool valide)
+    {
+        var ct = CancellationToken.None;
         var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
-        var nom = demande.Client.Nom ?? "cher client";
+        var nom = string.IsNullOrWhiteSpace(demande.Client.Nom) ? "cher client" : demande.Client.Nom;
         var quand = Format(demande.Debut);
-        if (!valider)
-            return new ResultatDecision(EtatDecision.Faite, await messages.PrevenirAsync(demande.Client,
+        if (!valide)
+            return await messages.PrevenirAsync(demande.Client,
                 $"Bonjour {nom}, le créneau du {quand} n'est pas possible. Le garage va vous appeler pour en fixer un autre.",
-                ModeleRappel, [nom, quand], AuteurMessage.Agent, ct));
+                ModeleRappel, [nom, quand], AuteurMessage.Agent, ct);
 
         var adresse = reglages.AdresseRenseignee ? reglages.Adresse.Trim() : reglages.Nom;
         var texte = $"Bonjour {nom}, votre rendez-vous est confirmé : {demande.Service.Nom}, {quand}. Adresse : {adresse}."
             + (string.IsNullOrWhiteSpace(reglages.LienGoogleMaps) ? "" : $" {reglages.LienGoogleMaps}");
-        return new ResultatDecision(EtatDecision.Faite, await messages.PrevenirAsync(demande.Client, texte,
-            ModeleConfirme, [nom, quand, adresse], AuteurMessage.Agent, ct));
+        return await messages.PrevenirAsync(demande.Client, texte, ModeleConfirme, [nom, quand, adresse], AuteurMessage.Agent, ct);
     }
 
-    /// <summary>Relance le gérant pour chaque demande sans réponse depuis le délai réglé (appelé chaque minute par Hangfire).</summary>
+    /// <summary>
+    /// Alerte de nouveau le gérant pour chaque demande sans réponse dont l'heure d'alerte est passée (chaque minute, Hangfire).
+    /// </summary>
     public async Task RelancerAsync(CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
-        var delai = await db.Reglages.AsNoTracking().Select(r => r.DelaiRelanceMinutes).SingleAsync(ct);
-        var limite = maintenant.AddMinutes(-delai);
         var ids = await db.RendezVous.AsNoTracking()
-            .Where(r => r.Statut == StatutRdv.EnAttente && r.Debut > maintenant && (r.DerniereAlerteLe == null || r.DerniereAlerteLe <= limite))
+            .Where(r => r.Statut == StatutRdv.EnAttente && r.Debut > maintenant && (r.ProchaineAlerteLe == null || r.ProchaineAlerteLe <= maintenant))
             .Select(r => r.Id).ToListAsync(ct);
         foreach (var id in ids)
         {
-            // Réserve la relance avant d'envoyer : deux tâches simultanées n'alertent qu'une fois.
+            // Réserve l'alerte avant d'envoyer : deux tâches simultanées n'alertent qu'une fois.
+            var reprise = maintenant + RepriseAlerte;
             var reservee = await db.RendezVous
-                .Where(r => r.Id == id && r.Statut == StatutRdv.EnAttente && (r.DerniereAlerteLe == null || r.DerniereAlerteLe <= limite))
-                .ExecuteUpdateAsync(r => r.SetProperty(x => x.DerniereAlerteLe, maintenant), ct);
+                .Where(r => r.Id == id && r.Statut == StatutRdv.EnAttente && (r.ProchaineAlerteLe == null || r.ProchaineAlerteLe <= maintenant))
+                .ExecuteUpdateAsync(r => r.SetProperty(x => x.ProchaineAlerteLe, reprise), ct);
             if (reservee == 1)
                 await AlerterGerantAsync(id, ct);
         }
@@ -179,15 +261,19 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
             await envoi.EnvoyerModeleAvecBoutonsAsync(gerant, ModeleAlerte, "fr",
                 [$"{demande.Client.Nom ?? "Client"} ({demande.Client.Telephone})", demande.Service.Nom, Format(demande.Debut)],
                 [PrefixeValider + id, PrefixeRefuser + id], ct);
+            // Alerte partie : la suivante attend le délai complet réglé par le gérant.
+            var delai = await db.Reglages.AsNoTracking().Select(r => r.DelaiRelanceMinutes).SingleAsync(ct);
+            var prochaine = horloge.GetUtcNow().AddMinutes(delai);
+            await db.RendezVous.Where(r => r.Id == id).ExecuteUpdateAsync(r => r.SetProperty(x => x.ProchaineAlerteLe, prochaine), ct);
         }
-        catch (ErreurWhatsApp e)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            journal.LogError(e, "Alerte de rendez-vous {Id} non envoyée au gérant ; nouvel essai à la prochaine relance", id);
+            journal.LogError(e, "Alerte de rendez-vous {Id} non envoyée au gérant ; nouvel essai dans quelques minutes", id);
         }
     }
 
     /// <summary>Les demandes en attente occupent un poste comme les rendez-vous validés.</summary>
-    private async Task<List<Creneau>> OccupesAsync(DateTimeOffset maintenant, CancellationToken ct) =>
+    private static async Task<List<Creneau>> OccupesAsync(AounAutoDbContext db, DateTimeOffset maintenant, CancellationToken ct) =>
         (await db.RendezVous.AsNoTracking()
             .Where(r => r.Fin > maintenant && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
             .Select(r => new { r.Debut, r.Fin }).ToListAsync(ct))

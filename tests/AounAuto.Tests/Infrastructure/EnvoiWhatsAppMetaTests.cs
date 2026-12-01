@@ -115,6 +115,18 @@ public class EnvoiWhatsAppMetaTests
     }
 
     [Fact]
+    public async Task Parametres_de_modele_nettoyes_pour_meta()
+    {
+        var meta = new FauxMeta(HttpStatusCode.OK, """{"messages":[{"id":"wamid.1"}]}""");
+
+        await Envoi(meta).EnvoyerModeleAsync("+21653106714", "rdv_confirme", "fr", ["12 rue X\r\n\tAriana      Tunis", "  "], CancellationToken.None);
+
+        var parametres = JsonDocument.Parse(meta.Corps!).RootElement.GetProperty("template").GetProperty("components")[0].GetProperty("parameters");
+        Assert.Equal("12 rue X Ariana Tunis", parametres[0].GetProperty("text").GetString());
+        Assert.Equal("-", parametres[1].GetProperty("text").GetString());
+    }
+
+    [Fact]
     public async Task Page_html_d_erreur_devient_erreur_whatsapp()
     {
         var meta = new FauxMeta(HttpStatusCode.BadGateway, "<html>502 Bad Gateway</html>");

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using AounAuto.Api;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
 using AounAuto.Api.Garage;
@@ -8,7 +9,6 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
-using AounAuto.Infrastructure.RendezVous;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -92,8 +92,8 @@ app.Map("/api/{**reste}", () => Results.NotFound());
 app.MapFallbackToFile("index.html");
 
 if (hangfireActif)
-    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<ServiceRendezVous>(
-        "relance-rendez-vous", s => s.RelancerAsync(CancellationToken.None), Cron.Minutely());
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<RelanceRendezVous>(
+        "relance-rendez-vous", r => r.ExecuterAsync(CancellationToken.None), Cron.Minutely());
 
 app.Run();
 

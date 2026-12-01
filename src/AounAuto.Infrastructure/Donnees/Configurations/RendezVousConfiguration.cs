@@ -10,6 +10,7 @@ internal sealed class DemandeRdvConfiguration : IEntityTypeConfiguration<Demande
     {
         builder.ToTable("RendezVous");
         builder.Property(r => r.Statut).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.NotificationClient).HasMaxLength(300);
         // PostgreSQL stocke les instants en UTC.
         builder.Property(r => r.Debut).HasConversion(d => d.ToUniversalTime(), d => d);
         builder.Property(r => r.Fin).HasConversion(d => d.ToUniversalTime(), d => d);

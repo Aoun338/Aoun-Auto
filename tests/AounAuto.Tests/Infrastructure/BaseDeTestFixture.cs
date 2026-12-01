@@ -15,8 +15,10 @@ public sealed class BaseDeTestFixture : IAsyncLifetime
 
     public string ConnectionString => _conteneur.GetConnectionString();
 
-    public AounAutoDbContext CreerContexte() =>
-        new(new DbContextOptionsBuilder<AounAutoDbContext>().UseNpgsql(ConnectionString).Options);
+    public DbContextOptions<AounAutoDbContext> Options =>
+        new DbContextOptionsBuilder<AounAutoDbContext>().UseNpgsql(ConnectionString).Options;
+
+    public AounAutoDbContext CreerContexte() => new(Options);
 
     public async Task InitializeAsync()
     {

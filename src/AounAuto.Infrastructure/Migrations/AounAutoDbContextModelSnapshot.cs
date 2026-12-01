@@ -621,10 +621,17 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("Debut")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset?>("DerniereAlerteLe")
+                    b.Property<DateTimeOffset>("Fin")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<DateTimeOffset>("Fin")
+                    b.Property<string>("NotificationClient")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset?>("NotificationLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ProchaineAlerteLe")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("ServiceId")

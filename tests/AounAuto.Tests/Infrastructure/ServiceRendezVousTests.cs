@@ -5,6 +5,7 @@ using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
 using AounAuto.Tests.Agent;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Time.Testing;
@@ -32,12 +33,12 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
 
     private static DateTimeOffset Tunis(int jour, int heure, int minute = 0) => new(2026, 12, jour, heure, minute, 0, TimeSpan.FromHours(1));
 
-    private ServiceRendezVous Service(AounAutoDbContext db, IEnvoiWhatsApp? envoi = null)
+    private ServiceRendezVous Service(AounAutoDbContext db, IEnvoiWhatsApp? envoi = null, DbContextOptions<AounAutoDbContext>? options = null)
     {
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Comptes:TelephoneGerant"] = Gerant }).Build();
-        var messages = new MessagesClient(db, envoi ?? _envoi, _horloge, NullLogger<MessagesClient>.Instance);
-        return new ServiceRendezVous(db, messages, envoi ?? _envoi, configuration, _horloge, NullLogger<ServiceRendezVous>.Instance);
+        var messages = new MessagesClient(baseDeTest.Options, envoi ?? _envoi, _horloge, NullLogger<MessagesClient>.Instance);
+        return new ServiceRendezVous(db, options ?? baseDeTest.Options, messages, envoi ?? _envoi, configuration, _horloge, NullLogger<ServiceRendezVous>.Instance);
     }
 
     private async Task<Guid> NouveauClient(bool fenetreOuverte = true)
@@ -188,8 +189,8 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     [Fact]
     public async Task Creneau_passe_ne_peut_plus_etre_valide()
     {
-        var id = (await Demander(await NouveauClient(), Tunis(1, 10))).Id!.Value;
-        _horloge.Advance(TimeSpan.FromHours(2));
+        var id = (await Demander(await NouveauClient(), Tunis(1, 12))).Id!.Value;
+        _horloge.Advance(TimeSpan.FromHours(4));
 
         await using var db = baseDeTest.CreerContexte();
         var resultat = await Service(db).DeciderAsync(id, true, CancellationToken.None);
@@ -230,11 +231,110 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         var resultat = await Demander(await NouveauClient(), Tunis(2, 10), new EnvoiEnPanne());
         Assert.Equal(StatutRdv.EnAttente, (await Lire(resultat.Id!.Value)).Statut);
 
-        _horloge.Advance(TimeSpan.FromMinutes(60));
+        // L'alerte n'est jamais partie : nouvel essai après 5 minutes, sans attendre le délai complet.
+        _horloge.Advance(TimeSpan.FromMinutes(5));
         await using var db = baseDeTest.CreerContexte();
         await Service(db).RelancerAsync(CancellationToken.None);
 
         Assert.Single(_envoi.Boutons);
+    }
+
+    [Fact]
+    public async Task Creneau_laisse_toujours_le_temps_d_une_relance()
+    {
+        // 9 h 10, relance après 60 min : le premier créneau doit laisser 2 h au gérant.
+        await using (var db = baseDeTest.CreerContexte())
+            Assert.Equal(Tunis(1, 11, 30), (await Service(db).ProposerAsync(Lavage, null, CancellationToken.None)).Creneaux[0]);
+        Assert.Null((await Demander(await NouveauClient(), Tunis(1, 10))).Id);
+    }
+
+    [Fact]
+    public async Task Demande_repetee_apres_validation_ne_prend_pas_un_autre_poste()
+    {
+        var client = await NouveauClient();
+        var id = (await Demander(client, Tunis(2, 10))).Id!.Value;
+        await using (var db = baseDeTest.CreerContexte())
+            await Service(db).DeciderAsync(id, true, CancellationToken.None);
+
+        var repetee = await Demander(client, Tunis(2, 10));
+
+        Assert.Equal(id, repetee.Id);
+        Assert.Equal(StatutRdv.Valide, repetee.Statut);
+        Assert.Single(_envoi.Boutons);
+    }
+
+    /// <summary>Fait échouer l'enregistrement d'une demande, comme une panne de la base.</summary>
+    private sealed class PanneEnregistrement : SaveChangesInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
+            throw new TimeoutException("base indisponible");
+    }
+
+    [Fact]
+    public async Task Enregistrement_en_panne_jamais_rejoue_par_le_contexte_de_l_agent()
+    {
+        var client = await NouveauClient();
+        var enPanne = new DbContextOptionsBuilder<AounAutoDbContext>(baseDeTest.Options).AddInterceptors(new PanneEnregistrement()).Options;
+        await using var contexteAgent = baseDeTest.CreerContexte();
+
+        await Assert.ThrowsAsync<TimeoutException>(() =>
+            Service(contexteAgent, options: enPanne).DemanderAsync(client, Lavage, Tunis(2, 10), CancellationToken.None));
+        await contexteAgent.SaveChangesAsync(); // ce que fait l'agent pour enregistrer son message de secours
+
+        await using var db = baseDeTest.CreerContexte();
+        Assert.False(await db.RendezVous.AnyAsync(r => r.ClientId == client));
+    }
+
+    /// <summary>Le téléphone du gérant coupe la connexion au moment de l'envoi.</summary>
+    private sealed class CoupureAvantEnvoi(EnvoiFactice vrai, CancellationTokenSource coupure) : IEnvoiWhatsApp
+    {
+        public async Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)
+        {
+            await coupure.CancelAsync();
+            ct.ThrowIfCancellationRequested();
+            return await vrai.EnvoyerTexteAsync(telephoneE164, texte, ct);
+        }
+
+        public Task<string?> EnvoyerModeleAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+            CancellationToken ct) => vrai.EnvoyerModeleAsync(telephoneE164, modele, langue, parametres, ct);
+
+        public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
+            IReadOnlyList<string> charges, CancellationToken ct) =>
+            vrai.EnvoyerModeleAvecBoutonsAsync(telephoneE164, modele, langue, parametres, charges, ct);
+    }
+
+    [Fact]
+    public async Task Connexion_coupee_apres_la_decision_le_client_est_quand_meme_prevenu()
+    {
+        var id = (await Demander(await NouveauClient(), Tunis(2, 10))).Id!.Value;
+        using var coupure = new CancellationTokenSource();
+
+        await using var db = baseDeTest.CreerContexte();
+        await Service(db, new CoupureAvantEnvoi(_envoi, coupure)).DeciderAsync(id, true, coupure.Token);
+
+        Assert.Single(_envoi.Envoyes);
+        Assert.Equal("texte", (await Lire(id)).NotificationClient);
+    }
+
+    [Fact]
+    public async Task Message_en_echec_visible_puis_renvoye_une_seule_fois()
+    {
+        var id = (await Demander(await NouveauClient(), Tunis(2, 10))).Id!.Value;
+        await using (var db = baseDeTest.CreerContexte())
+            await Service(db, new EnvoiEnPanne()).DeciderAsync(id, true, CancellationToken.None);
+        Assert.True(ServiceRendezVous.ARenvoyer(await Lire(id), _horloge.GetUtcNow()));
+
+        async Task<string?> Renvoyer()
+        {
+            await using var db = baseDeTest.CreerContexte();
+            return await Service(db).RenvoyerNotificationAsync(id, CancellationToken.None);
+        }
+        var resultats = await Task.WhenAll(Renvoyer(), Renvoyer(), Renvoyer());
+
+        Assert.Single(resultats, r => r == "texte");
+        Assert.Single(_envoi.Envoyes);
+        Assert.False(ServiceRendezVous.ARenvoyer(await Lire(id), _horloge.GetUtcNow()));
     }
 
     [Theory]

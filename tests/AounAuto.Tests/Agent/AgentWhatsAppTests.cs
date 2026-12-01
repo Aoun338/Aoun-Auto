@@ -53,14 +53,16 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         await db.SaveChangesAsync();
     }
 
-    private async Task<string?> ResultatMaVoiture(Guid id)
+    /// <summary>Le modèle appelle un outil, puis écrit n'importe quoi ; renvoie le message réellement envoyé au client.</summary>
+    private async Task<string> MessageApresOutil(Guid id, string outil, object? entree = null, string texteDuModele = "Cela coûte 12 DT, c'est confirmé !")
     {
-        string? resultat = null;
-        await Traiter(id, new ModeleFactice(
-            _ => ModeleFactice.Outil("ma_voiture"),
-            h => { resultat = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Voilà."); }));
-        return resultat;
+        await Traiter(id, new ModeleFactice(_ => ModeleFactice.Outil(outil, entree), _ => ModeleFactice.Texte(texteDuModele)));
+        var message = _envoi.Envoyes[^1].Texte;
+        Assert.DoesNotContain(texteDuModele, message);
+        return message;
     }
+
+    private Task<string> ResultatMaVoiture(Guid id) => MessageApresOutil(id, "ma_voiture");
 
     [Fact]
     public async Task Ma_voiture_donne_etape_et_montant()
@@ -72,7 +74,7 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
 
         Assert.Contains("111 TU 1111", resultat);
         Assert.Contains("en cours", resultat);
-        Assert.Contains("60.000", resultat);
+        Assert.Contains("60 DT", resultat);
     }
 
     [Fact]
@@ -102,40 +104,45 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Montant_du_passage_accepte_par_le_garde_fou()
+    public async Task Montant_de_la_voiture_ecrit_par_le_code_malgre_le_modele()
     {
         var id = await ConversationAvecMessage("Combien je dois ?");
         await AjouterPassage(id, "444 TU 4444", EtapePassage.Prete, 47.5m);
-
-        await Traiter(id, new ModeleFactice(
-            _ => ModeleFactice.Outil("ma_voiture"),
-            _ => ModeleFactice.Texte("Votre voiture est prête : 47,500 DT.")));
-
-        Assert.Equal("Votre voiture est prête : 47,500 DT.", Assert.Single(_envoi.Envoyes).Texte);
-    }
-
-    [Fact]
-    public async Task Montant_d_un_autre_client_bloque()
-    {
-        var id = await ConversationAvecMessage("Combien je dois ?");
         await AjouterPassage(id, "555 TU 5555", EtapePassage.Prete, 51m, autreClient: true);
 
-        await Traiter(id, new ModeleFactice(
-            _ => ModeleFactice.Outil("ma_voiture"),
-            _ => ModeleFactice.Texte("Vous devez 51 DT.")));
+        var message = await MessageApresOutil(id, "ma_voiture", texteDuModele: "Vous devez 51 DT.");
 
-        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Contains("444 TU 4444", message);
+        Assert.Contains("47,500 DT", message);
+        Assert.DoesNotContain("51", message);
     }
 
     // ---- Étape 6 : rendez-vous ----
 
-    [Fact]
-    public async Task Rendez_vous_demande_jamais_annonce_comme_confirme()
+    /// <summary>Le client répond : nouveau message entrant dans la conversation.</summary>
+    private async Task ClientEcrit(Guid conversationId, string texte)
     {
-        var id = await ConversationAvecMessage("Je veux un lavage complet demain");
+        await using var db = baseDeTest.CreerContexte();
+        var maintenant = DateTimeOffset.UtcNow;
+        db.Messages.Add(new MessageWhatsApp
+        {
+            ConversationId = conversationId, Sens = SensMessage.Entrant, Auteur = AuteurMessage.Client,
+            Texte = texte, IdMeta = $"wamid.{Guid.NewGuid():N}", Le = maintenant, RecuLe = maintenant,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Rendez_vous_choisi_par_le_client_puis_en_attente_jamais_confirme()
+    {
+        var id = await ConversationAvecMessage("Je veux un lavage complet");
         string? debut = null;
-        // Le modèle prend le premier créneau proposé, puis prétend à tort que c'est confirmé.
-        var modele = new ModeleFactice(
+        ModeleFactice Reserver() => new(
+            _ => ModeleFactice.Outil("demander_rdv", new { service = "Lavage complet", debut }),
+            _ => ModeleFactice.Texte("C'est confirmé, à demain !"));
+
+        // 1er message : le modèle veut réserver sans attendre le choix du client → refusé, seuls les créneaux partent.
+        await Traiter(id, new ModeleFactice(
             _ => ModeleFactice.Outil("creneaux_libres", new { service = "Lavage complet" }),
             h =>
             {
@@ -143,18 +150,26 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
                     .GetProperty("creneaux")[0].GetProperty("debut").GetString();
                 return ModeleFactice.Outil("demander_rdv", new { service = "Lavage complet", debut });
             },
-            _ => ModeleFactice.Texte("C'est confirmé, à demain !"));
-
-        await Traiter(id, modele);
-
-        var texte = Assert.Single(_envoi.Envoyes).Texte;
-        Assert.DoesNotContain("C'est confirmé", texte);
-        Assert.Contains("demande", texte);
+            _ => ModeleFactice.Texte("C'est confirmé, à demain !")));
+        Assert.StartsWith("Créneaux libres pour Lavage complet", Assert.Single(_envoi.Envoyes).Texte);
         await using var db = baseDeTest.CreerContexte();
         var clientId = (await db.Conversations.SingleAsync(c => c.Id == id)).ClientId;
-        var rdv = await db.RendezVous.SingleAsync(r => r.ClientId == clientId);
+        Assert.False(await db.RendezVous.AnyAsync(r => r.ClientId == clientId));
+
+        // 2e message : le client choisit.
+        await ClientEcrit(id, "Le premier");
+        await Traiter(id, Reserver());
+        var reponse = _envoi.Envoyes[^1].Texte;
+        Assert.Contains("en attente", reponse);
+        Assert.Contains("Lavage complet (intérieur + extérieur)", reponse);
+        Assert.DoesNotContain("confirmé", reponse);
+        var rdv = await db.RendezVous.AsNoTracking().SingleAsync(r => r.ClientId == clientId);
         Assert.Equal(StatutRdv.EnAttente, rdv.Statut);
         Assert.Equal(debut, HeureTunisie.De(rdv.Debut).ToString("yyyy-MM-dd'T'HH:mm"));
+
+        // 3e message : l'état vient de la base.
+        await ClientEcrit(id, "C'est confirmé ?");
+        Assert.Contains("en attente de la réponse du gérant", await MessageApresOutil(id, "mes_rendez_vous"));
         await db.RendezVous.Where(r => r.ClientId == clientId).ExecuteDeleteAsync();
     }
 
@@ -186,7 +201,7 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
             h => { resultat = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Quel autre jour vous convient ?"); }));
 
         Assert.Contains("erreur", resultat);
-        Assert.Equal("Quel autre jour vous convient ?", Assert.Single(_envoi.Envoyes).Texte);
+        Assert.DoesNotContain("transmise", Assert.Single(_envoi.Envoyes).Texte);
     }
 
     [Fact]
@@ -203,6 +218,7 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         var json = JsonDocument.Parse(resultat!).RootElement;
         Assert.Equal(HeureTunisie.De(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd"), json.GetProperty("dateDuJour").GetString());
         Assert.Equal(3, json.GetProperty("creneaux").GetArrayLength());
+        Assert.StartsWith("Ce créneau n'est pas disponible. Créneaux libres", Assert.Single(_envoi.Envoyes).Texte);
     }
 
     // ---- Corrections après relecture ----
@@ -295,8 +311,8 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     private async Task Traiter(Guid conversationId, IModeleAgent modele)
     {
         await using var db = baseDeTest.CreerContexte();
-        var messages = new MessagesClient(db, _envoi, TimeProvider.System, NullLogger<MessagesClient>.Instance);
-        var rendezVous = new ServiceRendezVous(db, messages, _envoi, new ConfigurationBuilder().Build(), TimeProvider.System,
+        var messages = new MessagesClient(baseDeTest.Options, _envoi, TimeProvider.System, NullLogger<MessagesClient>.Instance);
+        var rendezVous = new ServiceRendezVous(db, baseDeTest.Options, messages, _envoi, new ConfigurationBuilder().Build(), TimeProvider.System,
             NullLogger<ServiceRendezVous>.Instance);
         var agent = new AgentWhatsApp(db, modele, new OutilsAgent(db, rendezVous), _envoi, TimeProvider.System, NullLogger<AgentWhatsApp>.Instance);
         await agent.TraiterAsync(conversationId, CancellationToken.None);
@@ -309,23 +325,29 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Repond_avec_le_prix_lu_par_l_outil()
+    public async Task Prix_ecrit_par_le_code_meme_si_le_modele_se_trompe()
     {
-        var id = await ConversationAvecMessage("Combien coûte le lavage complet ?");
-        string? resultatOutil = null;
-        var modele = new ModeleFactice(
-            _ => ModeleFactice.Outil("catalogue"),
-            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Le lavage complet coûte 35 DT."); });
+        // Vu en vrai avec Ollama : 15 DT est le prix d'une option, pas celui du lavage.
+        var id = await ConversationAvecMessage("Combien coûte le lavage simple ?");
 
-        await Traiter(id, modele);
+        var message = await MessageApresOutil(id, "catalogue", new { recherche = "lavage simple" },
+            "Le lavage simple extérieur coûte 15 DT et prend environ 15 minutes.");
 
-        Assert.Contains("Lavage complet (intérieur + extérieur)", resultatOutil);
-        Assert.Contains("35.000", resultatOutil);
-        Assert.Equal("Le lavage complet coûte 35 DT.", Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal("Nos prix TTC :\n- Lavage simple extérieur : 20 DT (30 min)", message);
         await using var db = baseDeTest.CreerContexte();
         var sortant = await db.Messages.SingleAsync(m => m.ConversationId == id && m.Sens == SensMessage.Sortant);
         Assert.Equal(AuteurMessage.Agent, sortant.Auteur);
-        Assert.Equal("Le lavage complet coûte 35 DT.", sortant.Texte);
+        Assert.Equal(message, sortant.Texte);
+    }
+
+    [Fact]
+    public async Task Liste_complete_avec_sur_devis_et_pourcentage()
+    {
+        var message = await MessageApresOutil(await ConversationAvecMessage("Vos prix ?"), "catalogue");
+
+        Assert.Contains("- Lavage complet (intérieur + extérieur) : 35 DT (60 min)", message);
+        Assert.Contains("- Autres travaux : sur devis", message);
+        Assert.Contains("- Option Supplément SUV / 4x4 : +20 % du prix du service", message);
     }
 
     [Fact]
@@ -342,65 +364,29 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         Assert.Contains("42", conversation.RaisonATraiter);
     }
 
-    [Theory]
-    [InlineData("Le polissage complet coûte 500 DT.")]
-    [InlineData("Polissage complet : 500,000 DT, désodorisation 10 dinars.")]
-    [InlineData("Lavage simple 20.000 TND")]
-    public async Task Prix_du_catalogue_accepte(string reponse)
-    {
-        var id = await ConversationAvecMessage("Vos prix ?");
-        var modele = new ModeleFactice(_ => ModeleFactice.Outil("catalogue"), _ => ModeleFactice.Texte(reponse));
-
-        await Traiter(id, modele);
-
-        Assert.Equal(reponse, Assert.Single(_envoi.Envoyes).Texte);
-        Assert.Equal(StatutConversation.Agent, (await Recharger(id)).Statut);
-    }
-
     [Fact]
-    public async Task Prix_d_une_option_donne_pour_un_lavage_bloque()
-    {
-        // Vu en vrai avec Ollama : 15 DT existe au catalogue, mais c'est le prix du nettoyage de siège bébé.
-        var id = await ConversationAvecMessage("Un lavage simple ?");
-
-        await Traiter(id, new ModeleFactice(
-            _ => ModeleFactice.Outil("catalogue"),
-            _ => ModeleFactice.Texte("Le lavage simple extérieur coûte 15 DT et prend environ 15 minutes.")));
-
-        Assert.Equal(AgentWhatsApp.MessageSecours, Assert.Single(_envoi.Envoyes).Texte);
-        Assert.Equal(StatutConversation.ATraiter, (await Recharger(id)).Statut);
-    }
-
-    [Fact]
-    public async Task Le_modele_peut_corriger_une_fois_son_prix()
+    public async Task Texte_refuse_le_modele_peut_passer_par_l_outil()
     {
         var id = await ConversationAvecMessage("Un lavage simple ?");
 
         await Traiter(id, new ModeleFactice(
             _ => ModeleFactice.Texte("Le lavage simple extérieur coûte 15 DT."),
-            _ => ModeleFactice.Outil("catalogue"),
-            _ => ModeleFactice.Texte("Lavage simple extérieur : 20 DT")));
+            _ => ModeleFactice.Outil("catalogue", new { recherche = "lavage simple" }),
+            _ => ModeleFactice.Texte("Voilà !")));
 
-        Assert.Equal("Lavage simple extérieur : 20 DT", Assert.Single(_envoi.Envoyes).Texte);
+        Assert.Equal("Nos prix TTC :\n- Lavage simple extérieur : 20 DT (30 min)", Assert.Single(_envoi.Envoyes).Texte);
         Assert.Equal(StatutConversation.Agent, (await Recharger(id)).Statut);
     }
 
     [Fact]
-    public async Task Prix_modifie_se_voit_dans_l_outil()
+    public async Task Prix_modifie_part_aussitot_au_client()
     {
         var id = await ConversationAvecMessage("Prix lavage complet ?");
         await using var db = baseDeTest.CreerContexte();
         await db.Services.Where(s => s.Id == 2).ExecuteUpdateAsync(s => s.SetProperty(x => x.PrixTtc, 41.250m));
         try
         {
-            string? resultatOutil = null;
-            var modele = new ModeleFactice(
-                _ => ModeleFactice.Outil("catalogue"),
-                h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("41,250 DT"); });
-
-            await Traiter(id, modele);
-
-            Assert.Contains("41.250", resultatOutil);
+            Assert.Contains("41,250 DT", await MessageApresOutil(id, "catalogue", new { recherche = "lavage complet" }));
         }
         finally
         {
@@ -409,37 +395,16 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Infos_garage_donne_adresse_et_horaires()
-    {
-        var id = await ConversationAvecMessage("Vous êtes où ?");
-        string? resultatOutil = null;
-        var modele = new ModeleFactice(
-            _ => ModeleFactice.Outil("infos_garage"),
-            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Adresse…"); });
-
-        await Traiter(id, modele);
-
-        Assert.Contains("08:00", resultatOutil);
-        Assert.Contains("Dimanche", resultatOutil);
-        Assert.DoesNotContain("TauxTva", resultatOutil, StringComparison.OrdinalIgnoreCase);
-    }
-
-    [Fact]
-    public async Task Infos_manquantes_signalees_sans_valeur_bidon()
+    public async Task Infos_garage_sans_valeur_provisoire()
     {
         // Données de départ : adresse « À compléter », pas de téléphone ni de lien Maps.
-        var id = await ConversationAvecMessage("Votre adresse ?");
-        string? resultatOutil = null;
-        var modele = new ModeleFactice(
-            _ => ModeleFactice.Outil("infos_garage"),
-            h => { resultatOutil = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("…"); });
+        var message = await MessageApresOutil(await ConversationAvecMessage("Vous êtes où ?"), "infos_garage");
 
-        await Traiter(id, modele);
-
-        Assert.DoesNotContain("À compléter", resultatOutil);
-        Assert.Contains("nonRenseigne", resultatOutil);
-        Assert.Contains("adresse", resultatOutil);
-        Assert.DoesNotContain("\"telephone\":null", resultatOutil);
+        Assert.Contains("Horaires : 08:00 à 18:00", message);
+        Assert.Contains("Fermé : dimanche", message);
+        Assert.Contains("Adresse : le gérant vous la communiquera.", message);
+        Assert.DoesNotContain("À compléter", message);
+        Assert.DoesNotContain("Téléphone", message);
     }
 
     [Fact]

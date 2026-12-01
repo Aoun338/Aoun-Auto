@@ -9,7 +9,7 @@ namespace AounAuto.Infrastructure.WhatsApp;
 /// Prévient un client à l'initiative du garage : texte libre s'il a écrit dans les 24 h,
 /// sinon modèle validé par Meta. Le message est enregistré dans sa conversation.
 /// </summary>
-public sealed class MessagesClient(AounAutoDbContext db, IEnvoiWhatsApp envoi, TimeProvider horloge, ILogger<MessagesClient> journal)
+public sealed class MessagesClient(DbContextOptions<AounAutoDbContext> options, IEnvoiWhatsApp envoi, TimeProvider horloge, ILogger<MessagesClient> journal)
 {
     public static readonly TimeSpan FenetreReponse = TimeSpan.FromHours(24);
 
@@ -17,6 +17,8 @@ public sealed class MessagesClient(AounAutoDbContext db, IEnvoiWhatsApp envoi, T
     public async Task<string> PrevenirAsync(Client client, string texteLibre, string modele, IReadOnlyList<string> parametres,
         AuteurMessage auteur, CancellationToken ct)
     {
+        // Contexte à part : les nouveaux essais ci-dessous ne touchent pas au travail en cours de l'appelant.
+        await using var db = new AounAutoDbContext(options);
         var maintenant = horloge.GetUtcNow();
         var clientId = client.Id;
         var dernier = await db.Conversations.AsNoTracking().Where(c => c.ClientId == clientId)

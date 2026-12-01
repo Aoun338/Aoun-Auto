@@ -108,7 +108,7 @@ dotnet user-secrets set "Anthropic:CleApi" "<clé créée sur console.anthropic.
 dotnet user-secrets set "Agent:Modele" "claude" -p src/AounAuto.Api
 ```
 
-Ollama (llama3.1) est gratuit mais se trompe plus souvent : il lui arrive de ne pas consulter le catalogue. Un garde-fou bloque toute réponse qui contient un prix absent du catalogue : le client reçoit alors « un conseiller vous répond très vite » et la conversation passe **À traiter**.
+Ollama (llama3.1) est gratuit mais se trompe plus souvent : il lui arrive de ne pas consulter le catalogue. Les prix, durées, horaires, états de voiture et rendez-vous sont donc toujours écrits par le code à partir de la base, jamais par l'IA. L'IA choisit l'outil et peut seulement saluer ou poser une question : un filtre refuse tout chiffre, mot de prix ou engagement dans son texte. Après une correction ratée, le client reçoit « un conseiller vous répond très vite » et la conversation passe **À traiter**.
 
 ### Brancher le vrai WhatsApp (Meta)
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Commun;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
@@ -18,14 +19,24 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
     public const string DemanderRdv = "demander_rdv";
     private const string FormatDebut = "yyyy-MM-dd'T'HH:mm";
 
-    /// <summary>
-    /// Réponse écrite par le code après une demande de rendez-vous : le modèle ne rédige pas ce message,
-    /// il ne peut donc pas annoncer par erreur un rendez-vous « confirmé ».
-    /// </summary>
-    public string? ReponseImposee { get; private set; }
+    public const string MesRendezVous = "mes_rendez_vous";
 
-    // Outils consultés pendant cette réponse : un prix cité sans les avoir appelés est inventé ou périmé.
-    private readonly HashSet<string> _outilsAppeles = [];
+    private readonly List<(string Outil, string Texte)> _fiches = [];
+
+    /// <summary>Une demande de rendez-vous vient d'être enregistrée : on répond tout de suite, sans repasser par le modèle.</summary>
+    public bool DemandeEnregistree { get; private set; }
+
+    /// <summary>
+    /// Message pour le client, entièrement écrit par le code à partir de la base (null si aucun outil n'a donné d'information).
+    /// Quand il existe, le texte du modèle n'est pas envoyé : il ne peut donc fausser ni prix, ni horaire, ni rendez-vous.
+    /// </summary>
+    public string? Reponse => _fiches.Count == 0 ? null : string.Join("\n\n", _fiches.Select(f => f.Texte).Distinct());
+
+    private void Fiche(string outil, string texte)
+    {
+        _fiches.RemoveAll(f => f.Outil == outil && outil != Catalogue);
+        _fiches.Add((outil, texte));
+    }
 
     public const string Catalogue = "catalogue";
     public const string InfosGarage = "infos_garage";
@@ -35,18 +46,24 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
     public static readonly IReadOnlyList<OutilDefinition> Definitions =
     [
         new(Catalogue,
-            "Liste à jour des services du garage (lavage, detailing, mécanique rapide) avec prix TTC en dinars et durée, et des options. "
-            + "À appeler avant de donner un prix ou de dire si un service existe.",
-            Schema(new { type = "object", properties = new { } })),
+            "Envoie au client les services et options avec leurs prix et durées. À appeler dès qu'il parle de services, de prix ou de durée.",
+            Schema(new
+            {
+                type = "object",
+                properties = new
+                {
+                    recherche = new { type = "string", description = "Mots du service voulu, par exemple « lavage complet » ; à omettre pour envoyer toute la liste." },
+                },
+            })),
         new(InfosGarage,
-            "Nom, adresse, lien Google Maps, téléphone, horaires d'ouverture et jours de fermeture du garage.",
+            "Envoie au client le nom, l'adresse, le lien Google Maps, téléphone, horaires d'ouverture et jours de fermeture du garage.",
             Schema(new { type = "object", properties = new { } })),
         new(MaVoiture,
-            "Les voitures de ce client actuellement au garage (non payées) : immatriculation, travaux, étape "
+            "Envoie au client l'état de ses voitures actuellement au garage (non payées) : immatriculation, travaux, étape "
             + "(reçue, en cours, prête) et montant à payer. À appeler quand le client demande où en est sa voiture ou combien il doit.",
             Schema(new { type = "object", properties = new { } })),
         new(CreneauxLibres,
-            "Propose jusqu'à 3 créneaux libres pour un service. À appeler quand le client veut un rendez-vous.",
+            "Envoie au client jusqu'à 3 créneaux libres pour un service. À appeler quand le client veut un rendez-vous.",
             Schema(new
             {
                 type = "object",
@@ -70,6 +87,9 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
                 },
                 required = new[] { "service", "debut" },
             })),
+        new(MesRendezVous,
+            "Envoie au client ses rendez-vous à venir et leur état. À appeler s'il demande si son rendez-vous est confirmé ou à quelle heure il est.",
+            Schema(new { type = "object", properties = new { } })),
         new(PasserLaMain,
             "Transmet la conversation au gérant. À utiliser pour tout ce que les autres outils ne couvrent pas : "
             + "changer ou annuler un rendez-vous, réclamation, négociation de prix, demande particulière.",
@@ -83,18 +103,18 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
 
     public Task<string> ExecuterAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct)
     {
-        _outilsAppeles.Add(nom);
         return AppelerAsync(nom, entree, conversation, ct);
     }
 
     private async Task<string> AppelerAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct) => nom switch
     {
-        Catalogue => await CatalogueAsync(ct),
+        Catalogue => await CatalogueAsync(entree, ct),
         InfosGarage => await InfosGarageAsync(ct),
         PasserLaMain => PasserLaMainVers(conversation, entree),
         MaVoiture => await MaVoitureAsync(conversation.ClientId, ct),
         CreneauxLibres => await CreneauxLibresAsync(entree, ct),
         DemanderRdv => await DemanderRdvAsync(entree, conversation.ClientId, ct),
+        MesRendezVous => await MesRendezVousAsync(conversation.ClientId, ct),
         _ => $"Outil inconnu : {nom}.",
     };
 
@@ -115,18 +135,24 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             return Erreur(jour is null
                 ? "Aucun créneau libre : appelle passer_la_main."
                 : "Aucun créneau libre ce jour-là : propose un autre jour.");
+        FicheCreneaux(resultat, "");
         return JsonSerializer.Serialize(new
         {
             service = resultat.Service,
             creneaux = Creneaux(resultat.Creneaux),
-            consigne = "Propose ces créneaux au client et attends son choix avant d'appeler demander_rdv.",
+            consigne = "Ces créneaux sont envoyés au client. Attends son prochain message avant d'appeler demander_rdv.",
         }, Json);
     }
 
     private async Task<string> DemanderRdvAsync(JsonElement entree, Guid clientId, CancellationToken ct)
     {
-        if (!DateTime.TryParseExact(Champ(entree, "debut"), [FormatDebut, "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
-            return Erreur("Créneau illisible : reprends le champ debut renvoyé par creneaux_libres.");
+        if (DemandeEnregistree)
+            return Erreur("Une demande vient déjà d'être enregistrée : une seule par message.");
+        if (_fiches.Any(f => f.Outil == CreneauxLibres))
+            return Erreur("Le client n'a pas encore choisi : attends son prochain message.");
+        if (!DateTime.TryParseExact(Champ(entree, "debut"), [FormatDebut, "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+            return Erreur("Créneau illisible : utilise le format AAAA-MM-JJTHH:MM.");
 
         var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
         var service = Champ(entree, "service") ?? "";
@@ -135,21 +161,46 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
         {
             // Le modèle se trompe parfois d'année : on lui rend la date du jour et de vrais créneaux.
             var libres = await rendezVous.ProposerAsync(service, null, ct);
+            if (libres.Creneaux.Count > 0)
+                FicheCreneaux(libres, "Ce créneau n'est pas disponible. ");
             return JsonSerializer.Serialize(new
             {
                 erreur = resultat.Erreur,
                 dateDuJour = rendezVous.Aujourdhui.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 creneaux = Creneaux(libres.Creneaux),
-                consigne = "Propose ces créneaux au client et attends son choix.",
+                consigne = "Ces créneaux sont envoyés au client. Attends son choix.",
             }, Json);
         }
-        if (resultat.Erreur is not null)
-            return Erreur(resultat.Erreur);
+        if (resultat.Id is null)
+            return Erreur(resultat.Erreur ?? "Demande impossible : appelle passer_la_main.");
 
-        ReponseImposee = $"Votre demande de rendez-vous du {ServiceRendezVous.Format(debut)} est transmise au garage. "
-            + "Elle est en attente : vous recevrez un message ici dès que le gérant aura répondu.";
-        return JsonSerializer.Serialize(new { statut = "en attente de validation par le gérant, pas confirmé" }, Json);
+        DemandeEnregistree = true;
+        var rdv = $"{resultat.Service}, {ServiceRendezVous.Format(debut)}";
+        Fiche(DemanderRdv, resultat.Statut == StatutRdv.Valide
+            ? $"Votre rendez-vous est déjà confirmé : {rdv}."
+            : $"Votre demande de rendez-vous est transmise au garage : {rdv}. "
+              + "Elle est en attente : vous recevrez un message ici dès que le gérant aura répondu.");
+        return JsonSerializer.Serialize(new { statut = "enregistré, le client est informé" }, Json);
     }
+
+    private async Task<string> MesRendezVousAsync(Guid clientId, CancellationToken ct)
+    {
+        var liste = await rendezVous.DuClientAsync(clientId, ct);
+        Fiche(MesRendezVous, liste.Count == 0
+            ? "Nous n'avons aucun rendez-vous à venir à votre numéro."
+            : string.Join('\n', liste.Select(r => $"{r.Service.Nom}, {ServiceRendezVous.Format(r.Debut)} : " + r.Statut switch
+            {
+                StatutRdv.Valide => "confirmé",
+                StatutRdv.ARappeler => "pas possible, le garage va vous appeler",
+                _ => "en attente de la réponse du gérant",
+            })));
+        return JsonSerializer.Serialize(new { resultat = "envoyé au client" }, Json);
+    }
+
+    private void FicheCreneaux(ResultatCreneaux resultat, string debut) => Fiche(CreneauxLibres,
+        $"{debut}Créneaux libres pour {resultat.Service} :\n"
+        + string.Join('\n', resultat.Creneaux.Select(c => "- " + ServiceRendezVous.Format(c)))
+        + "\nLequel vous convient ?");
 
     private static object[] Creneaux(IEnumerable<DateTimeOffset> creneaux) => creneaux.Select(c => (object)new
     {
@@ -171,96 +222,63 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             .Where(p => p.ClientId == clientId && p.Etape != EtapePassage.Payee)
             .OrderBy(p => p.RecueLe)
             .ToListAsync(ct);
-        if (passages.Count == 0)
-            return JsonSerializer.Serialize(new
-            {
-                voitures = Array.Empty<object>(),
-                consigne = "Aucune voiture n'est enregistrée au garage pour ce numéro : dis-le et propose de transmettre au gérant.",
-            }, Json);
-
-        return JsonSerializer.Serialize(new
-        {
-            voitures = passages.Select(p => new
-            {
-                immatriculation = p.Vehicule.Immatriculation,
-                modele = p.Vehicule.Modele,
-                travaux = p.Travaux,
-                etape = EtapesFrancais.Nom(p.Etape),
-                montantTtc = p.MontantTtc is { } m ? $"{m.ToString("0.000", CultureInfo.InvariantCulture)} DT" : "pas encore fixé",
-            }),
-        }, Json);
+        Fiche(MaVoiture, passages.Count == 0
+            ? "Aucune voiture n'est enregistrée au garage pour votre numéro."
+            : string.Join('\n', passages.Select(p =>
+                $"Voiture {p.Vehicule.Immatriculation} ({p.Travaux}) : {EtapesFrancais.Nom(p.Etape)}. "
+                + (p.MontantTtc is { } m ? $"Montant : {Dinars(m)}." : "Montant pas encore fixé."))));
+        return JsonSerializer.Serialize(new { voitures = passages.Count, resultat = "état envoyé au client" }, Json);
     }
 
-    /// <summary>Premier prix (ou première durée) de la réponse qui n'est pas celui de l'article cité, sinon null.</summary>
-    public async Task<string?> PrixNonVerifieAsync(string reponse, Guid clientId, CancellationToken ct)
+    /// <summary>Noms du catalogue, pour les reconnaître dans le texte du modèle.</summary>
+    public async Task<List<string>> NomsArticlesAsync(CancellationToken ct) =>
+        [.. await db.Services.AsNoTracking().Where(s => s.Actif).Select(s => s.Nom).ToListAsync(ct),
+         .. await db.Options.AsNoTracking().Where(o => o.Actif).Select(o => o.Nom).ToListAsync(ct)];
+
+    private async Task<string> CatalogueAsync(JsonElement entree, CancellationToken ct)
     {
         var articles = (await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct))
-            .Select(s => new ArticleConnu(s.Nom, s.PrixTtc, s.DureeMinutes))
-            .Concat((await db.Options.AsNoTracking().Where(o => o.Actif).ToListAsync(ct))
-                .Select(o => new ArticleConnu(o.Nom, o.PrixFixe, null)))
-            .ToList();
-        var montantsClient = await db.Passages.AsNoTracking()
-            .Where(p => p.ClientId == clientId && p.Etape != EtapePassage.Payee && p.MontantTtc != null)
-            .Select(p => p.MontantTtc!.Value).ToListAsync(ct);
-        return VerificateurPrix.PremierProbleme(reponse, articles, montantsClient,
-            _outilsAppeles.Contains(Catalogue), _outilsAppeles.Contains(MaVoiture));
-    }
-
-    private async Task<string> CatalogueAsync(CancellationToken ct)
-    {
-        var services = (await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct))
             .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
-            .Select(s => new
-            {
-                categorie = s.Categorie.ToString(),
-                nom = s.Nom,
-                prixTtcDinars = Prix(s.PrixTtc),
-                dureeMinutes = s.DureeMinutes,
-            });
-        var options = (await db.Options.AsNoTracking().Where(o => o.Actif).OrderBy(o => o.Ordre).ToListAsync(ct))
-            .Select(o => new
-            {
-                nom = o.Nom,
-                prixTtcDinars = o.PourcentageSupplement is { } p ? $"+{p.ToString("0.##", CultureInfo.InvariantCulture)} % du service" : Prix(o.PrixFixe),
-            });
-        return JsonSerializer.Serialize(new { services, options }, Json);
+            .Select(s => (s.Nom, Ligne: $"- {s.Nom} : {(s.PrixTtc is { } p ? Dinars(p) : "sur devis")}"
+                                        + (s.DureeMinutes is { } d ? $" ({d} min)" : "")))
+            .Concat((await db.Options.AsNoTracking().Where(o => o.Actif).OrderBy(o => o.Ordre).ToListAsync(ct))
+                .Select(o => (o.Nom, Ligne: $"- Option {o.Nom} : " + (o.PourcentageSupplement is { } pourcent
+                    ? $"+{pourcent.ToString("0.##", CultureInfo.InvariantCulture).Replace('.', ',')} % du prix du service"
+                    : o.PrixFixe is { } fixe ? Dinars(fixe) : "sur devis"))))
+            .ToList();
+
+        // Recherche par mots ; si rien ne correspond, toute la liste part : le client y trouve toujours le bon prix.
+        var mots = TexteSimple.Simplifier(Champ(entree, "recherche") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var trouves = mots.Length == 0 ? [] : articles.Where(a => mots.All(m => TexteSimple.Simplifier(a.Nom).Contains(m, StringComparison.Ordinal))).ToList();
+        Fiche(Catalogue, "Nos prix TTC :\n" + string.Join('\n', (trouves.Count > 0 ? trouves : articles).Select(a => a.Ligne)));
+        return JsonSerializer.Serialize(new { noms = articles.Select(a => a.Nom), resultat = "prix et durées envoyés au client" }, Json);
     }
 
     private async Task<string> InfosGarageAsync(CancellationToken ct)
     {
         var r = await db.Reglages.AsNoTracking().SingleAsync(ct);
-        var infos = new Dictionary<string, object>
+        var lignes = new List<string> { r.Nom };
+        // Seules les valeurs vraiment renseignées partent : jamais un texte provisoire comme « À compléter ».
+        lignes.Add(r.AdresseRenseignee ? $"Adresse : {r.Adresse.Trim()}" : "Adresse : le gérant vous la communiquera.");
+        if (!string.IsNullOrWhiteSpace(r.LienGoogleMaps))
+            lignes.Add($"Plan : {r.LienGoogleMaps.Trim()}");
+        if (!string.IsNullOrWhiteSpace(r.Telephone))
+            lignes.Add($"Téléphone : {r.Telephone.Trim()}");
+        lignes.Add($"Horaires : {r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture)} à {r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture)}");
+        if (r.JoursFermeture.Length > 0)
+            lignes.Add($"Fermé : {string.Join(", ", r.JoursFermeture.Select(JoursFrancais.Nom)).ToLowerInvariant()}");
+        Fiche(InfosGarage, string.Join('\n', lignes));
+        return JsonSerializer.Serialize(new
         {
-            ["nom"] = r.Nom,
-            ["horaires"] = $"{r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture)} à {r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture)}",
-            ["joursFermeture"] = r.JoursFermeture.Select(JoursFrancais.Nom).ToArray(),
-        };
-        // Seules les valeurs réellement renseignées par le gérant sont données au modèle,
-        // pour qu'il ne recopie jamais un texte provisoire comme « À compléter ».
-        var manquantes = new List<string>();
-        Ajouter("adresse", r.Adresse);
-        Ajouter("lienGoogleMaps", r.LienGoogleMaps);
-        Ajouter("telephone", r.Telephone);
-        if (manquantes.Count > 0)
-        {
-            infos["nonRenseigne"] = manquantes;
-            infos["consigne"] = "Ne donne pas ces informations : dis que le gérant les communiquera et appelle passer_la_main si le client insiste.";
-        }
-        return JsonSerializer.Serialize(infos, Json);
-
-        void Ajouter(string cle, string? valeur)
-        {
-            if (string.IsNullOrWhiteSpace(valeur) || valeur.Trim().Equals("À compléter", StringComparison.OrdinalIgnoreCase))
-                manquantes.Add(cle);
-            else
-                infos[cle] = valeur.Trim();
-        }
+            resultat = "envoyé au client",
+            consigne = r.AdresseRenseignee ? null : "L'adresse n'est pas renseignée : appelle passer_la_main si le client la demande.",
+        }, Json);
     }
 
     // JSON lisible pour le modèle : accents et « + » gardés tels quels (jamais affiché dans une page web).
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private static string PasserLaMainVers(Conversation conversation, JsonElement entree)
+    private string PasserLaMainVers(Conversation conversation, JsonElement entree)
     {
         conversation.Statut = StatutConversation.ATraiter;
         var texte = entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty("raison", out var raison)
@@ -269,11 +287,13 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
         conversation.RaisonATraiter = texte is { Length: > Conversation.LongueurRaisonMax }
             ? texte[..Conversation.LongueurRaisonMax]
             : texte;
-        return "Le gérant est prévenu. Dis au client, en une phrase, que le gérant va lui répondre très vite.";
+        Fiche(PasserLaMain, "Votre message est transmis au gérant, il vous répond très vite.");
+        return "Le gérant est prévenu et le client est informé.";
     }
 
-    private static string Prix(decimal? prix) =>
-        prix is { } p ? $"{p.ToString("0.000", CultureInfo.InvariantCulture)} DT" : "sur devis";
+    /// <summary>« 35 DT » ou « 47,500 DT ».</summary>
+    private static string Dinars(decimal montant) =>
+        montant.ToString(montant == decimal.Truncate(montant) ? "0" : "0.000", CultureInfo.InvariantCulture).Replace('.', ',') + " DT";
 
     private static JsonElement Schema(object schema) => JsonSerializer.SerializeToElement(schema);
 }

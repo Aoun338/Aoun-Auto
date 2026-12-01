@@ -61,7 +61,7 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
             {
                 name = modele,
                 language = new { code = langue },
-                components = new object[] { new { type = "body", parameters = parametres.Select(p => new { type = "text", text = p }).ToArray() } }
+                components = new object[] { new { type = "body", parameters = parametres.Select(p => new { type = "text", text = Parametre(p) }).ToArray() } }
                     .Concat(charges.Select((charge, i) => (object)new
                     {
                         type = "button",
@@ -71,6 +71,13 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
                     })).ToArray(),
             },
         }, ct);
+
+    /// <summary>Meta refuse les retours à la ligne, les tabulations, les suites d'espaces et les valeurs vides dans un modèle.</summary>
+    private static string Parametre(string valeur)
+    {
+        var propre = string.Join(' ', valeur.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return propre.Length == 0 ? "-" : propre;
+    }
 
     private async Task<string?> EnvoyerAsync(object corps, CancellationToken ct)
     {

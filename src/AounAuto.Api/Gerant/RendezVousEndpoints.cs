@@ -7,7 +7,7 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record RdvDto(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
-    StatutRdv Statut, bool Passe);
+    StatutRdv Statut, bool Passe, bool ClientAPrevenir);
 
 /// <summary>Rendez-vous côté gérant : liste, validation et refus.</summary>
 public static class RendezVousEndpoints
@@ -30,12 +30,17 @@ public static class RendezVousEndpoints
             return liste.OrderBy(r => r.Statut switch { StatutRdv.EnAttente => 0, StatutRdv.ARappeler => 1, _ => 2 })
                 .ThenBy(r => r.Debut)
                 .Select(r => new RdvDto(r.Id, r.Client.Nom, r.Client.Telephone, r.Service.Nom, r.Debut, r.Fin,
-                    ServiceRendezVous.Format(r.Debut), r.Statut, r.Debut <= maintenant))
+                    ServiceRendezVous.Format(r.Debut), r.Statut, r.Debut <= maintenant,
+                    ServiceRendezVous.ARenvoyer(r, maintenant)))
                 .ToList();
         });
 
         groupe.MapPost("/{id:guid}/valider", (Guid id, ServiceRendezVous service, CancellationToken ct) => DeciderAsync(id, true, service, ct));
         groupe.MapPost("/{id:guid}/refuser", (Guid id, ServiceRendezVous service, CancellationToken ct) => DeciderAsync(id, false, service, ct));
+        groupe.MapPost("/{id:guid}/prevenir", async (Guid id, ServiceRendezVous service, CancellationToken ct) =>
+            await service.RenvoyerNotificationAsync(id, ct) is { } envoi
+                ? Results.Ok(new { envoiWhatsApp = envoi })
+                : Results.Conflict(new { erreur = "Il n'y a pas de message à renvoyer." }));
         return app;
     }
 

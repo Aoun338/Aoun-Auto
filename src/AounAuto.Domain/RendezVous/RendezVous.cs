@@ -26,8 +26,12 @@ public class DemandeRdv
     public StatutRdv Statut { get; set; } = StatutRdv.EnAttente;
     public DateTimeOffset CreeLe { get; set; }
 
-    /// <summary>Dernière alerte (ou tentative) envoyée au gérant : sert à calculer la relance.</summary>
-    public DateTimeOffset? DerniereAlerteLe { get; set; }
+    /// <summary>Heure de la prochaine alerte au gérant (proche si la dernière n'est pas partie).</summary>
+    public DateTimeOffset? ProchaineAlerteLe { get; set; }
+
+    /// <summary>Résultat du message de décision au client : « en cours », « texte », « modele » ou « échec : … ».</summary>
+    public string? NotificationClient { get; set; }
+    public DateTimeOffset? NotificationLe { get; set; }
     public DateTimeOffset? TraiteLe { get; set; }
 }
 

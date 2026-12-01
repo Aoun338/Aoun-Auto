@@ -66,18 +66,6 @@ public sealed partial class AgentWhatsApp(
         try
         {
             reponse = await BoucleAsync(conversation, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
-            // Garde-fou : un prix qui n'est pas celui de l'article cité n'est jamais envoyé au client.
-            if (await outils.PrixNonVerifieAsync(reponse, conversation.ClientId, ct) is { } prix)
-            {
-                journal.LogWarning("Prix non vérifié ({Prix}) bloqué pour la conversation {Conversation}", prix, conversationId);
-                reponse = Secours(conversation, $"Prix non vérifié dans la réponse de l'agent : {prix}");
-            }
-            // Garde-fou : seul le gérant confirme un rendez-vous.
-            else if (Confirmation().IsMatch(reponse))
-            {
-                journal.LogWarning("Confirmation de rendez-vous inventée, bloquée pour la conversation {Conversation}", conversationId);
-                reponse = Secours(conversation, "L'agent allait annoncer un rendez-vous confirmé sans votre validation");
-            }
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -99,19 +87,27 @@ public sealed partial class AgentWhatsApp(
             var reponse = await modele.RepondreAsync(consignes, historique, OutilsAgent.Definitions, ct);
             if (reponse.Appels.Count == 0)
             {
+                // Le code a préparé la réponse à partir de la base : le texte du modèle n'est pas envoyé.
+                if (outils.Reponse is { } fiches)
+                    return fiches;
+
                 var texte = reponse.Texte?.Trim();
                 if (string.IsNullOrEmpty(texte))
                     return null;
-                if (dejaCorrige || await outils.PrixNonVerifieAsync(texte, conversation.ClientId, ct) is not { } faux)
+                if (FiltreTexteLibre.PremierProbleme(texte, await outils.NomsArticlesAsync(ct)) is not { } interdit)
                     return texte;
 
-                // Une seule chance de se corriger ; sinon le garde-fou bloque la réponse et le gérant prend le relais.
+                journal.LogWarning("Texte du modèle refusé ({Passage}) pour la conversation {Conversation}", interdit, conversation.Id);
+                if (dejaCorrige)
+                    return Secours(conversation, $"Réponse de l'agent bloquée, passage non vérifié ({interdit}) : {texte}");
+
+                // Une seule chance de passer par un outil ; sinon le gérant prend le relais.
                 dejaCorrige = true;
                 historique.Add(new MessageAssistant(texte, []));
                 historique.Add(new MessageUtilisateur(
-                    $"[Contrôle automatique, pas un message du client] Ta réponse n'a pas été envoyée : « {faux} » n'est pas vérifié. "
-                    + "Appelle catalogue (ou ma_voiture) puis réécris la réponse complète au client, un service par ligne, "
-                    + "avec son nom exact suivi de son prix. Ne parle pas de ce contrôle."));
+                    $"[Contrôle automatique, pas un message du client] Ta réponse n'a pas été envoyée à cause de « {interdit} ». "
+                    + "N'écris jamais toi-même un prix, une durée, un horaire ou l'état d'un rendez-vous : "
+                    + "appelle l'outil qui convient, il l'envoie au client. Ne parle pas de ce contrôle."));
                 continue;
             }
 
@@ -131,8 +127,8 @@ public sealed partial class AgentWhatsApp(
                 resultats.Add(new ResultatOutil(appel.Id, sortie));
             }
             await db.SaveChangesAsync(ct);
-            if (outils.ReponseImposee is { } imposee)
-                return imposee;
+            if (outils.DemandeEnregistree)
+                return outils.Reponse;
             historique.Add(new ResultatsOutils(resultats));
         }
         return null; // trop de tours : on arrête là
@@ -200,10 +196,6 @@ public sealed partial class AgentWhatsApp(
             conversation.RaisonATraiter = raison[..Conversation.LongueurRaisonMax];
         await db.SaveChangesAsync(ct);
     }
-
-    // « est confirmé », « a bien été réservé », « تم تأكيد »… mais pas « sera confirmé » ni « n'est pas confirmé ».
-    [GeneratedRegex(@"\b(?:est|a|été|sont)\s+(?:bien\s+|été\s+)*(?:confirmé|réservé|validé)|تم\s+(?:تأكيد|حجز|الحجز)|مؤكد", RegexOptions.IgnoreCase)]
-    private static partial Regex Confirmation();
 
     [GeneratedRegex(@"^\[[^\]]+\]$")]
     private static partial Regex NonTexte();

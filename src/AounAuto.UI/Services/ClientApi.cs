@@ -60,9 +60,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
 
-    public async Task<ResultatEtape?> DeciderRendezVousAsync(Guid id, bool valider)
+    /// <param name="action">« valider », « refuser » ou « prevenir » (renvoyer le message au client).</param>
+    public async Task<ResultatEtape?> AgirSurRendezVousAsync(Guid id, string action)
     {
-        using var requete = await RequeteAsync(HttpMethod.Post, $"api/gerant/rdv/{id}/{(valider ? "valider" : "refuser")}");
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/gerant/rdv/{id}/{action}");
         var reponse = await http.SendAsync(requete);
         await VerifierAsync(reponse);
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
