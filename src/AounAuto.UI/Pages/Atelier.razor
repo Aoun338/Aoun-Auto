@@ -54,12 +54,11 @@ else
                     }
                     @if (p.Etape is "Recue" or "EnCours")
                     {
-                        @if (p.MontantTtc is null)
-                        {
-                            <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="Montant (DT)" Format="0.000" Min="0m"
-                                             Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 160px" />
-                        }
-                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" OnClick="@(() => ChangerAsync(p, Prete))">
+                        @* Modifiable jusqu'à l'annonce : c'est ce montant que le client reçoit. *@
+                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="Montant (DT)" Format="0.000" Min="0m" Immediate="true"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 160px" />
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
+                                   Disabled="@(_enCours || _montants.GetValueOrDefault(p.Id) is not > 0)" OnClick="@(() => ChangerAsync(p, Prete))">
                             Prête : prévenir le client
                         </MudButton>
                     }
@@ -78,6 +77,7 @@ else
 
     private List<PassageAtelier>? _passages;
     private NouveauPassage _nouveau = new();
+    private bool _enCours;
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
     protected override Task OnInitializedAsync() => ChargerAsync();
@@ -88,7 +88,7 @@ else
         {
             _passages = await Api.PassagesAsync();
             foreach (var p in _passages ?? [])
-                _montants.TryAdd(p.Id, null);
+                _montants.TryAdd(p.Id, p.MontantTtc);
         }
         catch (ErreurApi e)
         {
@@ -113,6 +113,9 @@ else
 
     private async Task ChangerAsync(PassageAtelier p, string etape)
     {
+        if (_enCours)
+            return; // double clic
+        _enCours = true;
         try
         {
             var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" ? _montants.GetValueOrDefault(p.Id) : null);
@@ -129,6 +132,10 @@ else
         catch (ErreurApi e)
         {
             Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
         }
     }
 
