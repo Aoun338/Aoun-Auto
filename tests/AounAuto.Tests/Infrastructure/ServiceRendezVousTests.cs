@@ -237,6 +237,27 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         Assert.Single(_envoi.Boutons);
     }
 
+    [Theory]
+    [InlineData("Lavage simple exterieur", "Lavage simple extérieur")]
+    [InlineData("LAVAGE SIMPLE EXTÉRIEUR", "Lavage simple extérieur")]
+    [InlineData("polissage complet", "Polissage complet (correction multi-étapes + protection)")]
+    public async Task Service_trouve_sans_accents_ni_majuscules(string saisi, string attendu)
+    {
+        await using var db = baseDeTest.CreerContexte();
+
+        Assert.Equal(attendu, (await Service(db).ProposerAsync(saisi, null, CancellationToken.None)).Service);
+    }
+
+    [Fact]
+    public async Task Service_inconnu_renvoie_les_vrais_noms()
+    {
+        await using var db = baseDeTest.CreerContexte();
+
+        var resultat = await Service(db).ProposerAsync("Peinture", null, CancellationToken.None);
+
+        Assert.Contains("Lavage simple extérieur", resultat.Erreur);
+    }
+
     [Fact]
     public async Task Service_inconnu_ou_ambigu_refuse()
     {
