@@ -109,11 +109,7 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
         return JsonSerializer.Serialize(new
         {
             service = resultat.Service,
-            creneaux = resultat.Creneaux.Select(c => new
-            {
-                debut = HeureTunisie.De(c).ToString(FormatDebut, CultureInfo.InvariantCulture),
-                texte = ServiceRendezVous.Format(c),
-            }),
+            creneaux = Creneaux(resultat.Creneaux),
             consigne = "Propose ces créneaux au client et attends son choix avant d'appeler demander_rdv.",
         }, Json);
     }
@@ -124,7 +120,20 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             return Erreur("Créneau illisible : reprends le champ debut renvoyé par creneaux_libres.");
 
         var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
-        var resultat = await rendezVous.DemanderAsync(clientId, Champ(entree, "service") ?? "", debut, ct);
+        var service = Champ(entree, "service") ?? "";
+        var resultat = await rendezVous.DemanderAsync(clientId, service, debut, ct);
+        if (resultat.CreneauIndisponible)
+        {
+            // Le modèle se trompe parfois d'année : on lui rend la date du jour et de vrais créneaux.
+            var libres = await rendezVous.ProposerAsync(service, null, ct);
+            return JsonSerializer.Serialize(new
+            {
+                erreur = resultat.Erreur,
+                dateDuJour = rendezVous.Aujourdhui.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                creneaux = Creneaux(libres.Creneaux),
+                consigne = "Propose ces créneaux au client et attends son choix.",
+            }, Json);
+        }
         if (resultat.Erreur is not null)
             return Erreur(resultat.Erreur);
 
@@ -132,6 +141,12 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             + "Elle est en attente : vous recevrez un message ici dès que le gérant aura répondu.";
         return JsonSerializer.Serialize(new { statut = "en attente de validation par le gérant, pas confirmé" }, Json);
     }
+
+    private static object[] Creneaux(IEnumerable<DateTimeOffset> creneaux) => creneaux.Select(c => (object)new
+    {
+        debut = HeureTunisie.De(c).ToString(FormatDebut, CultureInfo.InvariantCulture),
+        texte = ServiceRendezVous.Format(c),
+    }).ToArray();
 
     private static string? Champ(JsonElement entree, string nom) =>
         entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty(nom, out var valeur) && valeur.ValueKind == JsonValueKind.String

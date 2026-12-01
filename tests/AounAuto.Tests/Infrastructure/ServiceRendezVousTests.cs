@@ -240,6 +240,7 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     [Theory]
     [InlineData("Lavage simple exterieur", "Lavage simple extérieur")]
     [InlineData("LAVAGE SIMPLE EXTÉRIEUR", "Lavage simple extérieur")]
+    [InlineData("simple lavage", "Lavage simple extérieur")]
     [InlineData("polissage complet", "Polissage complet (correction multi-étapes + protection)")]
     public async Task Service_trouve_sans_accents_ni_majuscules(string saisi, string attendu)
     {

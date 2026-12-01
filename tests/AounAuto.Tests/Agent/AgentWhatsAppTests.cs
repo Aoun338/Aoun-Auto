@@ -184,6 +184,22 @@ public class AgentWhatsAppTests(BaseDeTestFixture baseDeTest)
         Assert.Equal("Quel autre jour vous convient ?", Assert.Single(_envoi.Envoyes).Texte);
     }
 
+    [Fact]
+    public async Task Mauvaise_annee_l_outil_rend_la_date_du_jour_et_de_vrais_creneaux()
+    {
+        // Vu en vrai avec Ollama : le modèle a demandé décembre 2024 au lieu de décembre 2026.
+        var id = await ConversationAvecMessage("Demain 8 h");
+        string? resultat = null;
+
+        await Traiter(id, new ModeleFactice(
+            _ => ModeleFactice.Outil("demander_rdv", new { service = "Lavage complet", debut = "2024-12-02T08:00" }),
+            h => { resultat = ModeleFactice.DernierResultat(h); return ModeleFactice.Texte("Voici d'autres créneaux."); }));
+
+        var json = JsonDocument.Parse(resultat!).RootElement;
+        Assert.Equal(HeureTunisie.De(DateTimeOffset.UtcNow).ToString("yyyy-MM-dd"), json.GetProperty("dateDuJour").GetString());
+        Assert.Equal(3, json.GetProperty("creneaux").GetArrayLength());
+    }
+
     // ---- Corrections après relecture ----
 
     [Fact]

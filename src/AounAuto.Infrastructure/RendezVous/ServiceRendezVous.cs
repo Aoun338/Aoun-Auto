@@ -14,7 +14,7 @@ namespace AounAuto.Infrastructure.RendezVous;
 
 public sealed record ResultatCreneaux(string? Service, IReadOnlyList<DateTimeOffset> Creneaux, string? Erreur);
 
-public sealed record ResultatDemande(Guid? Id, string? Erreur);
+public sealed record ResultatDemande(Guid? Id, string? Erreur, bool CreneauIndisponible = false);
 
 public enum EtatDecision
 {
@@ -42,6 +42,9 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
     private static readonly TimeSpan DureeParDefaut = TimeSpan.FromMinutes(60);
     private const long VerrouPlanning = 20261201; // numéro quelconque, réservé à la prise de rendez-vous
+
+    /// <summary>Date du jour en Tunisie.</summary>
+    public DateOnly Aujourdhui => DateOnly.FromDateTime(HeureTunisie.De(horloge.GetUtcNow()).DateTime);
 
     public async Task<ResultatCreneaux> ProposerAsync(string service, DateOnly? jour, CancellationToken ct)
     {
@@ -79,7 +82,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
 
             var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
             if (!CalculCreneaux.EstLibre(reglages, await OccupesAsync(maintenant, ct), debutUtc, Duree(trouve), maintenant))
-                return new ResultatDemande(null, "Ce créneau n'est pas disponible : propose d'autres créneaux avec creneaux_libres.");
+                return new ResultatDemande(null, "Ce créneau n'est pas disponible.", CreneauIndisponible: true);
 
             demande = new DemandeRdv
             {
@@ -196,7 +199,11 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, MessagesClient messa
         var exact = actifs.Where(s => Simplifier(s.Nom) == cherche).ToList();
         if (exact.Count == 1)
             return (exact[0], null);
+        // Sinon le nom qui contient l'expression entière, et en dernier recours tous ses mots dans n'importe quel ordre.
         var proches = cherche.Length == 0 ? [] : actifs.Where(s => Simplifier(s.Nom).Contains(cherche, StringComparison.Ordinal)).ToList();
+        var mots = cherche.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (proches.Count == 0 && mots.Length > 0)
+            proches = actifs.Where(s => mots.All(m => Simplifier(s.Nom).Contains(m, StringComparison.Ordinal))).ToList();
         return proches.Count switch
         {
             1 => (proches[0], null),
