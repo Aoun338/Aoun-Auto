@@ -152,7 +152,7 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
         if (_fiches.Any(f => f.Outil == CreneauxLibres))
             return Erreur("Le client n'a pas encore choisi : attends son prochain message.");
         if (LireDebut(Champ(entree, "debut"), rendezVous.Aujourdhui) is not { } local)
-            return Erreur("Créneau illisible : utilise le format AAAA-MM-JJTHH:MM.");
+            return Erreur($"Créneau illisible. Rappelle demander_rdv avec debut au format AAAA-MM-JJTHH:MM, par exemple {rendezVous.Aujourdhui:yyyy-MM-dd}T09:00.");
 
         var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
         var service = Champ(entree, "service") ?? "";
@@ -215,14 +215,18 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
         var m = CreneauAffiche().Match(texte ?? "");
         if (!m.Success)
             return null;
-        foreach (var annee in new[] { aujourdhui.Year, aujourdhui.Year + 1 })
-            if (DateTime.TryParseExact($"{annee}-{m.Groups["mois"].Value}-{m.Groups["jour"].Value} {m.Groups["heure"].Value}", "yyyy-MM-dd HH:mm",
-                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var lu) && DateOnly.FromDateTime(lu) >= aujourdhui)
+        var anneeDonnee = m.Groups["annee"].Success;
+        int[] annees = anneeDonnee
+            ? [int.Parse(m.Groups["annee"].Value, CultureInfo.InvariantCulture)]
+            : [aujourdhui.Year, aujourdhui.Year + 1];
+        foreach (var annee in annees)
+            if (DateTime.TryParseExact($"{annee:0000}-{m.Groups["mois"].Value}-{m.Groups["jour"].Value} {m.Groups["heure"].Value}", "yyyy-MM-dd HH:mm",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var lu) && (anneeDonnee || DateOnly.FromDateTime(lu) >= aujourdhui))
                 return lu;
         return null;
     }
 
-    [GeneratedRegex(@"^\s*(?:\p{L}+\s+)?(?<jour>[0-9]{2})/(?<mois>[0-9]{2})\s+[àa]\s+(?<heure>[0-9]{2}:[0-9]{2})\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?:\p{L}+\s+)?(?<jour>[0-9]{2})/(?<mois>[0-9]{2})(?:[/\s]+(?<annee>[0-9]{4}))?(?:\s+[àa])?\s+(?<heure>[0-9]{2}:[0-9]{2})\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex CreneauAffiche();
 
     private static object[] Creneaux(IEnumerable<DateTimeOffset> creneaux) => creneaux.Select(c => (object)new
