@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Commun;
 using AounAuto.Domain.Garage;
@@ -13,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 namespace AounAuto.Infrastructure.Agent;
 
 /// <summary>Les outils de l'agent : ils lisent la base, l'agent n'a pas d'autre source.</summary>
-public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVous)
+public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVous)
 {
     public const string CreneauxLibres = "creneaux_libres";
     public const string DemanderRdv = "demander_rdv";
@@ -150,8 +151,7 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
             return Erreur("Une demande vient déjà d'être enregistrée : une seule par message.");
         if (_fiches.Any(f => f.Outil == CreneauxLibres))
             return Erreur("Le client n'a pas encore choisi : attends son prochain message.");
-        if (!DateTime.TryParseExact(Champ(entree, "debut"), [FormatDebut, "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var local))
+        if (LireDebut(Champ(entree, "debut"), rendezVous.Aujourdhui) is not { } local)
             return Erreur("Créneau illisible : utilise le format AAAA-MM-JJTHH:MM.");
 
         var debut = new DateTimeOffset(local, HeureTunisie.Decalage);
@@ -201,6 +201,29 @@ public sealed class OutilsAgent(AounAutoDbContext db, ServiceRendezVous rendezVo
         $"{debut}Créneaux libres pour {resultat.Service} :\n"
         + string.Join('\n', resultat.Creneaux.Select(c => "- " + ServiceRendezVous.Format(c)))
         + "\nLequel vous convient ?");
+
+    /// <summary>
+    /// Lit le créneau donné par le modèle : format demandé, ou texte affiché au client (« jeudi 03/12 à 09:00 »),
+    /// pris alors à la prochaine date correspondante. Null si le texte n'est pas exactement un créneau.
+    /// </summary>
+    public static DateTime? LireDebut(string? texte, DateOnly aujourdhui)
+    {
+        if (DateTime.TryParseExact(texte, [FormatDebut, "yyyy-MM-dd HH:mm", "yyyy-MM-dd'T'HH:mm:ss"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out var complet))
+            return complet;
+
+        var m = CreneauAffiche().Match(texte ?? "");
+        if (!m.Success)
+            return null;
+        foreach (var annee in new[] { aujourdhui.Year, aujourdhui.Year + 1 })
+            if (DateTime.TryParseExact($"{annee}-{m.Groups["mois"].Value}-{m.Groups["jour"].Value} {m.Groups["heure"].Value}", "yyyy-MM-dd HH:mm",
+                    CultureInfo.InvariantCulture, DateTimeStyles.None, out var lu) && DateOnly.FromDateTime(lu) >= aujourdhui)
+                return lu;
+        return null;
+    }
+
+    [GeneratedRegex(@"^\s*(?:\p{L}+\s+)?(?<jour>[0-9]{2})/(?<mois>[0-9]{2})\s+[àa]\s+(?<heure>[0-9]{2}:[0-9]{2})\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex CreneauAffiche();
 
     private static object[] Creneaux(IEnumerable<DateTimeOffset> creneaux) => creneaux.Select(c => (object)new
     {
