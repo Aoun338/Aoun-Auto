@@ -1,0 +1,184 @@
+# Mettre Aoun Auto en ligne (VPS OVH)
+
+Guide pas à pas, à suivre une seule fois. Ensuite, chaque mise à jour part toute seule de GitHub.
+
+Sur le serveur tournent trois conteneurs Docker :
+
+- **api** : l'appli (API + PWA du gérant) ;
+- **postgres** : la base, jamais ouverte sur Internet ;
+- **caddy** : le HTTPS (certificat Let's Encrypt gratuit, renouvelé seul).
+
+Fichiers utiles : `Dockerfile`, `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/.env.exemple`, `deploy/preparer-serveur.sh`, `deploy/sauvegarde.sh`, `deploy/restaurer.sh`, `.github/workflows/deploiement.yml`, `docs/scripts/recuperer-sauvegardes.ps1`.
+
+> **Sécurité.** Ne jamais mettre dans Git, ni envoyer par message : le fichier `.env`, les clés SSH privées, les jetons Meta ou la clé Anthropic. Tant que `WHATSAPP_SIMULATION=true`, aucun message WhatsApp ne part.
+
+## 1. Créer une clé SSH sur le PC (une fois)
+
+Dans PowerShell :
+
+```powershell
+ssh-keygen -t ed25519 -C "pc-oussama"
+```
+
+Accepter l'emplacement proposé et choisir une phrase de passe. La clé publique à donner à OVH est le contenu de :
+
+```powershell
+Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
+```
+
+## 2. Commander le VPS chez OVH
+
+Sur https://www.ovhcloud.com/fr/vps/configurator/ :
+
+- **VPS-1** (2 vCores, 4 Go, 40 Go) ;
+- période : **Aucun engagement** (le prix affiché « à partir de » suppose 12 mois, renouvelés automatiquement) ;
+- localisation : **Europe (France - Gravelines)** ;
+- image : **Ubuntu 24.04** ;
+- options payantes : aucune n'est nécessaire (sauvegarde quotidienne incluse ; la copie hors du serveur se fait à l'étape 8).
+
+Vérifier le total TTC avant de payer. Si OVH le propose, coller la clé publique SSH de l'étape 1. OVH envoie ensuite par e-mail l'**adresse IP** du VPS et le nom d'utilisateur (`ubuntu`).
+
+## 3. Le nom de domaine
+
+L'appli a besoin d'un nom (ex. `app.aoun-auto.tn`) pour le HTTPS et pour le webhook de Meta.
+
+1. Acheter un domaine (chez OVH ou ailleurs) ou utiliser un sous-domaine que vous possédez déjà.
+2. Dans sa zone DNS, créer un enregistrement **A** : nom `app` (ou vide), valeur = l'adresse IP du VPS.
+3. Vérifier depuis le PC (la réponse doit être l'IP du VPS ; cela peut prendre jusqu'à quelques heures) :
+
+```powershell
+Resolve-DnsName app.aoun-auto.tn
+```
+
+## 4. Préparer le serveur (une fois)
+
+Depuis le dossier du dépôt, sur le PC :
+
+```powershell
+scp deploy/preparer-serveur.sh ubuntu@IP_DU_VPS:
+ssh ubuntu@IP_DU_VPS
+```
+
+À la première connexion, SSH affiche l'empreinte du serveur : la comparer avec celle de l'espace client OVH si elle y figure, puis répondre `yes`. Ensuite, sur le serveur :
+
+```bash
+sudo bash preparer-serveur.sh
+```
+
+Le script installe les mises à jour automatiques et Docker, ouvre seulement SSH, HTTP et HTTPS, interdit la connexion par mot de passe, crée l'utilisateur **aoun** et le dossier `/srv/aoun-auto`, et programme la sauvegarde de 3 h.
+
+Vérifier qu'on peut se connecter en `aoun` **avant** de fermer la session `ubuntu` :
+
+```powershell
+ssh aoun@IP_DU_VPS
+```
+
+## 5. Le fichier de configuration `.env` (une fois)
+
+Depuis le PC :
+
+```powershell
+scp deploy/.env.exemple aoun@IP_DU_VPS:/srv/aoun-auto/.env
+ssh aoun@IP_DU_VPS
+```
+
+Sur le serveur :
+
+```bash
+cd /srv/aoun-auto
+chmod 600 .env
+openssl rand -hex 24   # à copier dans POSTGRES_PASSWORD
+openssl rand -hex 32   # à copier dans JWT_CLE
+nano .env              # remplir DOMAINE, POSTGRES_PASSWORD, JWT_CLE ; enregistrer avec Ctrl+O, quitter avec Ctrl+X
+```
+
+Garder `WHATSAPP_SIMULATION=true` pour le premier démarrage. `POSTGRES_PASSWORD` ne doit plus changer ensuite : la base est créée avec ce mot de passe.
+
+## 6. Autoriser GitHub à déployer (une fois)
+
+1. Sur le PC, créer une clé réservée au déploiement (**sans** phrase de passe, car GitHub l'utilise seul) :
+
+```powershell
+ssh-keygen -t ed25519 -f $env:USERPROFILE\.ssh\aoun-deploiement -N '""' -C "github-deploiement"
+```
+
+2. L'ajouter au serveur :
+
+```powershell
+Get-Content $env:USERPROFILE\.ssh\aoun-deploiement.pub | ssh aoun@IP_DU_VPS "cat >> ~/.ssh/authorized_keys"
+```
+
+3. Relever l'empreinte du serveur, déjà vérifiée à l'étape 4 :
+
+```powershell
+ssh-keyscan -t ed25519 IP_DU_VPS
+```
+
+4. Sur GitHub, dépôt **Aoun-Auto** → **Settings** → **Environments** → **New environment** : `production`. On peut y cocher **Required reviewers** pour valider chaque déploiement d'un clic.
+5. **Settings** → **Secrets and variables** → **Actions** :
+   - secrets : `SSH_HOTE` = IP du VPS ; `SSH_UTILISATEUR` = `aoun` ; `SSH_CLE` = tout le contenu de `aoun-deploiement` (le fichier **sans** `.pub`) ; `SSH_HOTE_CONNU` = la ligne affichée à l'étape 3 ;
+   - variable (onglet **Variables**) : `DOMAINE` = le domaine de l'étape 3 du guide.
+
+## 7. Premier déploiement
+
+GitHub → **Actions** → **Déploiement** → **Run workflow**, en choisissant la branche à mettre en ligne. Ensuite, chaque push sur `main` redéploie tout seul.
+
+Le workflow lance les tests, construit l'image, la range dans les paquets GitHub (privés), sauvegarde la base, met à jour le serveur, puis vérifie `https://DOMAINE/sante`. Au premier démarrage, l'appli crée les tables et le compte du gérant.
+
+**Se connecter** : ouvrir `https://DOMAINE`, saisir le numéro du gérant. Tant que WhatsApp est simulé, le code n'est envoyé nulle part : il est écrit dans le journal du serveur, que seul l'administrateur peut lire :
+
+```bash
+cd /srv/aoun-auto && docker compose -f docker-compose.prod.yml logs api | grep "code de connexion" | tail -1
+```
+
+Sur l'iPhone : Safari → `https://DOMAINE` → Partager → **Sur l'écran d'accueil**. Plus besoin de tunnel.
+
+## 8. Sauvegardes
+
+- **Sur le serveur** : chaque nuit à 3 h (heure de Tunis), et avant chaque déploiement, dans `/srv/aoun-auto/sauvegardes` (14 gardées). Lancer à la main : `/srv/aoun-auto/sauvegarde.sh`.
+- **Hors du serveur (obligatoire)** : si le VPS est perdu, ses sauvegardes le sont aussi. Le PC les copie avec `docs/scripts/recuperer-sauvegardes.ps1`, par défaut dans OneDrive (donc aussi dans le cloud de Microsoft) :
+
+```powershell
+powershell -File docs/scripts/recuperer-sauvegardes.ps1 -Serveur aoun@IP_DU_VPS
+```
+
+Pour le faire chaque jour, créer une tâche dans le **Planificateur de tâches** Windows (déclencheur : tous les jours à 9 h ; action : `powershell.exe` avec les arguments `-File "C:\Users\Espace_info\source\repos\aoun-auto\docs\scripts\recuperer-sauvegardes.ps1" -Serveur aoun@IP_DU_VPS`). La clé SSH de l'étape 1 doit alors être chargée dans l'agent SSH de Windows (`ssh-add`), sinon la phrase de passe bloque la tâche.
+
+- **Restaurer** (écrase les données actuelles, demande de taper `oui`) :
+
+```bash
+/srv/aoun-auto/restaurer.sh /srv/aoun-auto/sauvegardes/aounauto-AAAA-MM-JJ-HHMM.dump
+```
+
+Pour restaurer une copie du PC, l'envoyer d'abord : `scp fichier.dump aoun@IP_DU_VPS:/srv/aoun-auto/sauvegardes/`.
+
+## 9. Revenir à la version précédente
+
+Les versions déployées sont listées dans `/srv/aoun-auto/deploiements.log`. Sur le serveur :
+
+```bash
+cd /srv/aoun-auto
+AOUN_IMAGE=ghcr.io/aoun338/aoun-auto:<sha de la version voulue> docker compose -f docker-compose.prod.yml up -d
+```
+
+Le serveur doit alors être connecté aux paquets GitHub (`docker login ghcr.io` avec un jeton GitHub qui a le droit `read:packages`). Si la version récente a modifié la base, restaurer aussi la sauvegarde faite juste avant le déploiement.
+
+## 10. Passer en vrai (plus tard, avec la validation d'Oussama)
+
+1. Clé Anthropic dans `ANTHROPIC_CLE_API` (`AGENT_MODELE=claude`).
+2. WhatsApp chez Meta : renseigner `WHATSAPP_ID_NUMERO`, `WHATSAPP_JETON`, `WHATSAPP_SECRET_APP`, `WHATSAPP_JETON_VERIFICATION` ; webhook `https://DOMAINE/api/whatsapp/webhook`, champ **messages** ; faire valider les modèles de `docs/developpement.md` section 7, dont `code_connexion` (catégorie **Authentification**, bouton « Copier le code »).
+3. Mettre `WHATSAPP_SIMULATION=false`, puis appliquer :
+
+```bash
+cd /srv/aoun-auto && docker compose -f docker-compose.prod.yml up -d
+```
+
+## Commandes utiles sur le serveur
+
+```bash
+cd /srv/aoun-auto
+docker compose -f docker-compose.prod.yml ps            # état des conteneurs
+docker compose -f docker-compose.prod.yml logs -f api   # journal de l'appli (Ctrl+C pour sortir)
+docker compose -f docker-compose.prod.yml restart api   # redémarrer l'appli
+df -h /                                                  # place restante sur le disque
+```

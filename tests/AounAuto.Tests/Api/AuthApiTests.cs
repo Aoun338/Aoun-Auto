@@ -1,7 +1,11 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using AounAuto.Infrastructure.WhatsApp;
+using AounAuto.Tests.Agent;
 using AounAuto.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Time.Testing;
 using static AounAuto.Tests.Api.ApiFactory;
@@ -128,5 +132,36 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
             Assert.Equal(HttpStatusCode.OK, (await DemanderCode(client, "+21699000002")).StatusCode);
 
         Assert.Equal(HttpStatusCode.TooManyRequests, (await DemanderCode(client, "+21699000002")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Hors_simulation_le_code_part_sur_WhatsApp_et_pas_dans_la_reponse()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = new ApiFactory(baseDeTest) { Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(envoi) };
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("Connexion:Simulation", "false")).CreateClient();
+
+        var reponse = await (await DemanderCode(client, TelephoneGerant)).Content.ReadFromJsonAsync<ReponseCode>();
+        Assert.Null(reponse!.CodeSimulation);
+        var (telephone, modele, code) = Assert.Single(envoi.Codes);
+        Assert.Equal(TelephoneGerant, telephone);
+        Assert.Equal("code_connexion", modele);
+        Assert.Equal(HttpStatusCode.OK, (await Connexion(client, TelephoneGerant, code)).StatusCode);
+
+        // Numéro inconnu : rien n'est envoyé, et la réponse est la même.
+        var inconnu = await (await DemanderCode(client, "+21699000077")).Content.ReadFromJsonAsync<ReponseCode>();
+        Assert.Equal(reponse.Message, inconnu!.Message);
+        Assert.Single(envoi.Codes);
+    }
+
+    [Fact]
+    public async Task Hors_simulation_une_panne_WhatsApp_ne_change_pas_la_reponse()
+    {
+        using var factory = new ApiFactory(baseDeTest) { Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(new EnvoiEnPanne()) };
+        var client = factory.WithWebHostBuilder(b => b.UseSetting("Connexion:Simulation", "false")).CreateClient();
+
+        var reponse = await DemanderCode(client, TelephoneGerant);
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        Assert.Null((await reponse.Content.ReadFromJsonAsync<ReponseCode>())!.CodeSimulation);
     }
 }

@@ -372,6 +372,9 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
             IReadOnlyList<string> charges, CancellationToken ct) =>
             vrai.EnvoyerModeleAvecBoutonsAsync(telephoneE164, modele, langue, parametres, charges, ct);
+
+        public Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct) =>
+            vrai.EnvoyerCodeConnexionAsync(telephoneE164, modele, langue, code, ct);
     }
 
     [Fact]

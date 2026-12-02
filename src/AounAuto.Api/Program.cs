@@ -12,6 +12,7 @@ using AounAuto.Infrastructure.Donnees;
 using Hangfire;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -57,12 +58,23 @@ builder.Services.AddAuthorizationBuilder()
 
 var app = builder.Build();
 
-if (app.Environment.IsDevelopment())
+// Crée ou met à jour la base au démarrage. Activé par défaut en développement ; en production,
+// Base__MigrerAuDemarrage=true (une seule instance de l'API : pas de migrations lancées en parallèle).
+if (app.Configuration.GetValue("Base:MigrerAuDemarrage", app.Environment.IsDevelopment()))
 {
-    // Crée ou met à jour la base au démarrage, pour qu'une base vide fonctionne tout de suite.
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<AounAutoDbContext>().Database.MigrateAsync();
+}
 
+// Derrière Caddy : l'adresse du client et le HTTPS d'origine viennent des en-têtes X-Forwarded-*.
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+    KnownIPNetworks = { System.Net.IPNetwork.Parse("172.16.0.0/12") }, // réseaux Docker
+});
+
+if (app.Environment.IsDevelopment())
+{
     // Documentation de l'API : /openapi/v1.json et la page /scalar.
     app.MapOpenApi();
     app.MapScalarApiReference();

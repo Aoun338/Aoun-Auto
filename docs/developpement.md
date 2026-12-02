@@ -136,7 +136,7 @@ devtunnel access reset aoun-auto
 5. Chez Meta → WhatsApp → **Configuration** → Webhook : URL `https://<adresse du tunnel>/api/whatsapp/webhook`, jeton de vérification = `WhatsApp:JetonVerification`, puis s'abonner au champ **messages**.
 6. Depuis le téléphone client (53 106 714, ajouté aux destinataires du numéro de test), écrire au numéro de test : « Combien coûte un lavage complet ? ». L'agent répond avec le prix de la base.
 
-La mise en ligne définitive (serveur Oracle, adresse fixe) supprime le besoin du tunnel : c'est l'étape 7.
+La mise en ligne sur le VPS OVH (adresse fixe en HTTPS) supprime le besoin du tunnel : voir [mise-en-ligne.md](mise-en-ligne.md).
 
 ## 7. Rendez-vous
 
@@ -150,6 +150,8 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 | `rdv_confirme` | Bonjour {{1}}, votre rendez-vous du {{2}} est confirmé. Adresse : {{3}}. À bientôt ! | aucun |
 | `rdv_a_rappeler` | Bonjour {{1}}, le créneau du {{2}} n'est pas possible. Le garage va vous appeler. | aucun |
 | `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
+
+Et pour la connexion à l'appli en production : `code_connexion`, catégorie **Authentification**, avec le bouton **Copier le code** (Meta fournit le texte). Tant que WhatsApp est simulé, le code est écrit dans le journal du serveur.
 
 Les boutons ne sont acceptés que depuis le numéro `Comptes:TelephoneGerant`. En simulation, l'alerte et ses boutons s'affichent dans la console de l'API.
 

@@ -44,6 +44,9 @@ public sealed class EnvoiEnPanne : IEnvoiWhatsApp
 
     public Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
         IReadOnlyList<string> charges, CancellationToken ct) => throw new ErreurWhatsApp("numéro non autorisé");
+
+    public Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct) =>
+        throw new ErreurWhatsApp("numéro non autorisé");
 }
 
 /// <summary>Envoi WhatsApp factice : garde les messages « envoyés ».</summary>
@@ -65,6 +68,14 @@ public sealed class EnvoiFactice : IEnvoiWhatsApp
     {
         Boutons.Add((telephoneE164, modele, parametres, charges));
         return Task.FromResult<string?>($"wamid.boutons-{Guid.NewGuid():N}");
+    }
+
+    public List<(string Telephone, string Modele, string Code)> Codes { get; } = [];
+
+    public Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct)
+    {
+        Codes.Add((telephoneE164, modele, code));
+        return Task.FromResult<string?>($"wamid.code-{Guid.NewGuid():N}");
     }
 
     public Task<string?> EnvoyerTexteAsync(string telephoneE164, string texte, CancellationToken ct)

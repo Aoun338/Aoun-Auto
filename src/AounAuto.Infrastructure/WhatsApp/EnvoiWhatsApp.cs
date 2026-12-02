@@ -31,6 +31,9 @@ public interface IEnvoiWhatsApp
     /// <summary>Modèle avec boutons de réponse rapide ; la charge de chaque bouton revient dans le webhook.</summary>
     Task<string?> EnvoyerModeleAvecBoutonsAsync(string telephoneE164, string modele, string langue, IReadOnlyList<string> parametres,
         IReadOnlyList<string> charges, CancellationToken ct);
+
+    /// <summary>Modèle Meta de catégorie « authentification » : le code dans le texte et dans le bouton « Copier le code ».</summary>
+    Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct);
 }
 
 public sealed class ErreurWhatsApp(string message) : Exception(message);
@@ -69,6 +72,24 @@ public sealed class EnvoiWhatsAppMeta(HttpClient http, IOptions<OptionsWhatsApp>
                         index = i.ToString(System.Globalization.CultureInfo.InvariantCulture),
                         parameters = new[] { new { type = "payload", payload = charge } },
                     })).ToArray(),
+            },
+        }, ct);
+
+    public Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct) =>
+        EnvoyerAsync(new
+        {
+            messaging_product = "whatsapp",
+            to = telephoneE164.TrimStart('+'),
+            type = "template",
+            template = new
+            {
+                name = modele,
+                language = new { code = langue },
+                components = new object[]
+                {
+                    new { type = "body", parameters = new[] { new { type = "text", text = code } } },
+                    new { type = "button", sub_type = "url", index = "0", parameters = new[] { new { type = "text", text = code } } },
+                },
             },
         }, ct);
 
@@ -143,6 +164,13 @@ public sealed class EnvoiWhatsAppSimulation(ILogger<EnvoiWhatsAppSimulation> jou
     {
         journal.LogInformation("[WhatsApp simulé] modèle {Modele} vers {Telephone} : {Parametres} ; boutons : {Boutons}",
             modele, telephoneE164, string.Join(" | ", parametres), string.Join(" | ", charges));
+        return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
+    }
+
+    /// <summary>Le code n'apparaît que dans le journal du serveur : seul l'administrateur du serveur peut le lire.</summary>
+    public Task<string?> EnvoyerCodeConnexionAsync(string telephoneE164, string modele, string langue, string code, CancellationToken ct)
+    {
+        journal.LogWarning("[WhatsApp simulé] code de connexion pour {Telephone} : {Code}", telephoneE164, code);
         return Task.FromResult<string?>($"sim-{Guid.NewGuid():N}");
     }
 }

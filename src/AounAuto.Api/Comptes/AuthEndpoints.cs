@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure.Comptes;
+using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.AspNetCore.Identity;
 
 namespace AounAuto.Api.Comptes;
@@ -34,6 +35,9 @@ public sealed class LimiteurDemandesCode : IDisposable
 
 public static class AuthEndpoints
 {
+    /// <summary>Modèle Meta à faire valider, catégorie « Authentification », avec le bouton « Copier le code ».</summary>
+    public const string ModeleCodeConnexion = "code_connexion";
+
     private const string MessageEnvoi = "Si ce numéro est inscrit, un code de connexion vient d'être envoyé.";
 
     public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app, bool simulation)
@@ -41,7 +45,7 @@ public static class AuthEndpoints
         var groupe = app.MapGroup("/api/auth").WithTags("Connexion");
 
         groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurDemandesCode limiteur,
-            ILogger<DemandeCode> journal, CancellationToken ct) =>
+            IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
         {
             if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone))
                 return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
@@ -51,7 +55,17 @@ public static class AuthEndpoints
             var code = await connexion.DemanderCodeAsync(telephone, ct);
             // La réponse est la même que le numéro soit inscrit ou non : on ne révèle pas qui est client.
             if (code is not null && !simulation)
-                journal.LogWarning("Envoi réel du code pas encore branché (WhatsApp, étape 4).");
+            {
+                try
+                {
+                    await envoi.EnvoyerCodeConnexionAsync(telephone, ModeleCodeConnexion, "fr", code, ct);
+                }
+                catch (ErreurWhatsApp e)
+                {
+                    // Même réponse qu'en cas de succès : l'erreur ne doit pas révéler si le numéro est inscrit.
+                    journal.LogError("Code de connexion non envoyé à {Telephone} : {Erreur}", telephone, e.Message);
+                }
+            }
             return Results.Ok(new ReponseCode(MessageEnvoi, simulation ? code : null));
         });
 
