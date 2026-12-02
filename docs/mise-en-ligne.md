@@ -121,7 +121,7 @@ ssh-keyscan -t ed25519 IP_DU_VPS
 
 ## 7. Premier déploiement
 
-GitHub → **Actions** → **Déploiement** → **Run workflow**, en choisissant la branche à mettre en ligne. Ensuite, chaque push sur `main` redéploie tout seul.
+GitHub ne propose le bouton **Run workflow** que si le fichier `.github/workflows/deploiement.yml` est sur `main`. Il faut donc d'abord fusionner les branches des étapes dans `main`, par une pull request (jamais de commit direct sur `main`). Dès que cette fusion arrive sur `main`, le déploiement part tout seul ; ensuite, chaque push sur `main` redéploie. On peut aussi relancer à la main : GitHub → **Actions** → **Déploiement** → **Run workflow**.
 
 Le workflow lance les tests, construit l'image, la range dans les paquets GitHub (privés), sauvegarde la base, met à jour le serveur, puis vérifie `https://DOMAINE/sante`. Au premier démarrage, l'appli crée les tables et le compte du gérant.
 
