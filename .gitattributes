@@ -1,0 +1,6 @@
+# Fichiers lus sous Linux (serveur) : toujours en fin de ligne LF, même extraits sous Windows.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/.env.exemple text eol=lf
+deploy/*.yml text eol=lf
+Dockerfile text eol=lf
