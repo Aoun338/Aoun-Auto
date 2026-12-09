@@ -33,6 +33,8 @@ builder.Services.AddOpenApi();
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
 builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
+builder.Services.AddScoped<EnvoiPromo>();
+builder.Services.AddScoped<AnniversairesDuJour>();
 
 // Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
 var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
@@ -112,6 +114,7 @@ app.MapRendezVous();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
 app.MapAvantages();
+app.MapOffres();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

@@ -36,6 +36,7 @@ public static class DependencyInjection
         services.AddScoped<Caisse.ServiceCorrections>();
         services.AddScoped<Offres.ServiceOffres>();
         services.AddScoped<Offres.ServiceAnniversaires>();
+        services.AddScoped<Offres.ServicePromos>();
 
         // Agent WhatsApp : outils, boucle, traitement en arrière-plan.
         services.AddOptions<OptionsAgent>().BindConfiguration("Agent");

@@ -23,6 +23,8 @@ internal sealed class ReglagesGarageConfiguration : IEntityTypeConfiguration<Reg
                     (a, b) => a!.SequenceEqual(b!),
                     jours => jours.Aggregate(0, (h, j) => HashCode.Combine(h, j)),
                     jours => jours.ToArray()));
+        // Un message marketing coûte quelques centièmes de dollar : 4 décimales.
+        builder.Property(r => r.CoutMessageMarketingUsd).HasPrecision(10, 4);
         builder.HasData(DonneesDepart.Reglages);
     }
 }

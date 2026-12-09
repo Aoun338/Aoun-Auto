@@ -557,8 +557,8 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasColumnType("character varying(500)");
 
                     b.Property<decimal>("CoutMessageMarketingUsd")
-                        .HasPrecision(10, 3)
-                        .HasColumnType("numeric(10,3)");
+                        .HasPrecision(10, 4)
+                        .HasColumnType("numeric(10,4)");
 
                     b.Property<int>("DelaiRelanceMinutes")
                         .HasColumnType("integer");
