@@ -1,4 +1,5 @@
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Caisse;
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
@@ -27,6 +28,9 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Vehicule> Vehicules => Set<Vehicule>();
     public DbSet<Passage> Passages => Set<Passage>();
     public DbSet<DemandeRdv> RendezVous => Set<DemandeRdv>();
+    public DbSet<Depense> Depenses => Set<Depense>();
+    public DbSet<ClotureCaisse> CloturesCaisse => Set<ClotureCaisse>();
+    public DbSet<DemandeCorrection> DemandesCorrection => Set<DemandeCorrection>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

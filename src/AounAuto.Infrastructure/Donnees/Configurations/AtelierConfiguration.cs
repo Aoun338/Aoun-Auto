@@ -22,6 +22,7 @@ internal sealed class PassageConfiguration : IEntityTypeConfiguration<Passage>
         builder.Property(p => p.Poste).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.Etape).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(p => new { p.ClientId, p.Etape });
+        builder.HasIndex(p => new { p.Etape, p.PayeeLe }); // recettes de la caisse
         builder.HasOne(p => p.Client).WithMany().HasForeignKey(p => p.ClientId).OnDelete(DeleteBehavior.Restrict);
     }
 }
