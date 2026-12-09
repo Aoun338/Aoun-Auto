@@ -28,6 +28,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("BonId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
 
@@ -38,6 +41,10 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset>("FinPrevueLe")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("MontantAvantRemise")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
 
                     b.Property<decimal?>("MontantTtc")
                         .HasPrecision(10, 3)
@@ -549,6 +556,10 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<decimal>("CoutMessageMarketingUsd")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
                     b.Property<int>("DelaiRelanceMinutes")
                         .HasColumnType("integer");
 
@@ -561,6 +572,9 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<string>("LienGoogleMaps")
                         .HasColumnType("text");
+
+                    b.Property<int>("LimiteCodesNouveauxParHeure")
+                        .HasColumnType("integer");
 
                     b.Property<decimal>("MargePieces")
                         .HasPrecision(10, 3)
@@ -603,9 +617,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Id = 1,
                             Adresse = "À compléter",
+                            CoutMessageMarketingUsd = 0.0225m,
                             DelaiRelanceMinutes = 60,
                             Fermeture = new TimeOnly(18, 0, 0),
                             JoursFermeture = new[] { 0 },
+                            LimiteCodesNouveauxParHeure = 30,
                             MargePieces = 30m,
                             Nom = "Aoun Auto",
                             Ouverture = new TimeOnly(8, 0, 0),
@@ -623,8 +639,17 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AccepteOffres")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("AccepteOffresLe")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTimeOffset>("CreeLe")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DateNaissance")
+                        .HasColumnType("date");
 
                     b.Property<string>("Nom")
                         .HasMaxLength(200)
@@ -753,6 +778,241 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("ConversationId", "Le");
 
                     b.ToTable("Messages", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.Bon", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("AnneeAnniversaire")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ExpireLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OffreId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PassageOrigineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PassageUtiliseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("UtiliseLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("PassageOrigineId");
+
+                    b.HasIndex("PassageUtiliseId")
+                        .IsUnique()
+                        .HasFilter("\"PassageUtiliseId\" IS NOT NULL");
+
+                    b.HasIndex("OffreId", "ClientId", "AnneeAnniversaire")
+                        .IsUnique()
+                        .HasFilter("\"AnneeAnniversaire\" IS NOT NULL");
+
+                    b.ToTable("Bons", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.EnvoiOffre", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<int>("Annee")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OffreId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Resultat")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OffreId", "ClientId", "Annee")
+                        .IsUnique();
+
+                    b.ToTable("EnvoisOffres", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.Offre", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Cadeau")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DebutLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Declencheur")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Etat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("FinLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("MaxClients")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int?>("NombrePassages")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("PosteCadeau")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("PosteDeclencheur")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("Pourcentage")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<int>("Quantite")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ValiditeJours")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Offres", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Offres_Pourcentage", "\"Pourcentage\" IS NULL OR (\"Pourcentage\" > 0 AND \"Pourcentage\" <= 100)");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Cadeau = "PassageOffert",
+                            CreeLe = new DateTimeOffset(new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Declencheur = "CumulPassages",
+                            Description = "5 lavages payés, le 6e est offert.",
+                            Etat = "Active",
+                            MaxClients = 50,
+                            Nom = "Carte fidélité",
+                            NombrePassages = 5,
+                            PosteCadeau = "Lavage",
+                            PosteDeclencheur = "Lavage",
+                            Quantite = 1
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Cadeau = "Remise",
+                            CreeLe = new DateTimeOffset(new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Declencheur = "PremierPassage",
+                            Etat = "Brouillon",
+                            Nom = "−20 % sur le premier detailing",
+                            PosteCadeau = "Detailing",
+                            PosteDeclencheur = "Detailing",
+                            Pourcentage = 20m,
+                            Quantite = 1
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Cadeau = "PassageOffert",
+                            CreeLe = new DateTimeOffset(new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Declencheur = "Anniversaire",
+                            Etat = "Brouillon",
+                            Nom = "Lavage d'anniversaire",
+                            PosteCadeau = "Lavage",
+                            Quantite = 1
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Cadeau = "PassageOffert",
+                            CreeLe = new DateTimeOffset(new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Declencheur = "ApresPassage",
+                            Etat = "Brouillon",
+                            Nom = "3 lavages offerts après un detailing",
+                            PosteCadeau = "Lavage",
+                            PosteDeclencheur = "Detailing",
+                            Quantite = 3,
+                            ValiditeJours = 90
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Cadeau = "Remise",
+                            CreeLe = new DateTimeOffset(new DateTime(2026, 12, 9, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Declencheur = "Campagne",
+                            Description = "−15 % sur tous les services",
+                            Etat = "Brouillon",
+                            Nom = "Promo Aïd",
+                            Pourcentage = 15m,
+                            Quantite = 1
+                        });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.Participation", b =>
+                {
+                    b.Property<int>("OffreId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("InscritLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("OffreId", "ClientId");
+
+                    b.ToTable("Participations", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Reglages.FonctionActivable", b =>
@@ -1071,6 +1331,26 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasOne("AounAuto.Domain.Messagerie.Conversation", null)
                         .WithMany()
                         .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.Bon", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Offres.Offre", "Offre")
+                        .WithMany()
+                        .HasForeignKey("OffreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Offre");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Offres.Participation", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Offres.Offre", null)
+                        .WithMany()
+                        .HasForeignKey("OffreId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

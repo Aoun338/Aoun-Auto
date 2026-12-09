@@ -1,5 +1,6 @@
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Garage;
+using AounAuto.Domain.Offres;
 
 namespace AounAuto.Infrastructure.Donnees;
 
@@ -53,7 +54,37 @@ internal static class DonneesDepart
         TauxMainOeuvreHoraire = 35.000m,
         MargePieces = 30m,
         DelaiRelanceMinutes = 60,
+        // Estimation « Rest of Africa » (tableau SleekFlow, octobre 2026), non vérifiée sur la grille de Meta.
+        CoutMessageMarketingUsd = 0.0225m,
+        LimiteCodesNouveauxParHeure = 30,
     };
+
+    private static readonly DateTimeOffset Depart = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Les offres demandées par Oussama le 09/12/2026 : seule la carte fidélité est active au départ.</summary>
+    public static readonly object[] Offres =
+    [
+        new { Id = 1, Nom = "Carte fidélité", Description = (string?)"5 lavages payés, le 6e est offert.", Etat = EtatOffre.Active,
+            Declencheur = TypeDeclencheur.CumulPassages, PosteDeclencheur = (TypePoste?)TypePoste.Lavage, NombrePassages = (int?)5,
+            Cadeau = TypeCadeau.PassageOffert, PosteCadeau = (TypePoste?)TypePoste.Lavage, Quantite = 1, Pourcentage = (decimal?)null,
+            MaxClients = (int?)50, ValiditeJours = (int?)null, CreeLe = Depart },
+        new { Id = 2, Nom = "−20 % sur le premier detailing", Description = (string?)null, Etat = EtatOffre.Brouillon,
+            Declencheur = TypeDeclencheur.PremierPassage, PosteDeclencheur = (TypePoste?)TypePoste.Detailing, NombrePassages = (int?)null,
+            Cadeau = TypeCadeau.Remise, PosteCadeau = (TypePoste?)TypePoste.Detailing, Quantite = 1, Pourcentage = (decimal?)20m,
+            MaxClients = (int?)null, ValiditeJours = (int?)null, CreeLe = Depart },
+        new { Id = 3, Nom = "Lavage d'anniversaire", Description = (string?)null, Etat = EtatOffre.Brouillon,
+            Declencheur = TypeDeclencheur.Anniversaire, PosteDeclencheur = (TypePoste?)null, NombrePassages = (int?)null,
+            Cadeau = TypeCadeau.PassageOffert, PosteCadeau = (TypePoste?)TypePoste.Lavage, Quantite = 1, Pourcentage = (decimal?)null,
+            MaxClients = (int?)null, ValiditeJours = (int?)null, CreeLe = Depart },
+        new { Id = 4, Nom = "3 lavages offerts après un detailing", Description = (string?)null, Etat = EtatOffre.Brouillon,
+            Declencheur = TypeDeclencheur.ApresPassage, PosteDeclencheur = (TypePoste?)TypePoste.Detailing, NombrePassages = (int?)null,
+            Cadeau = TypeCadeau.PassageOffert, PosteCadeau = (TypePoste?)TypePoste.Lavage, Quantite = 3, Pourcentage = (decimal?)null,
+            MaxClients = (int?)null, ValiditeJours = (int?)90, CreeLe = Depart },
+        new { Id = 5, Nom = "Promo Aïd", Description = (string?)"−15 % sur tous les services", Etat = EtatOffre.Brouillon,
+            Declencheur = TypeDeclencheur.Campagne, PosteDeclencheur = (TypePoste?)null, NombrePassages = (int?)null,
+            Cadeau = TypeCadeau.Remise, PosteCadeau = (TypePoste?)null, Quantite = 1, Pourcentage = (decimal?)15m,
+            MaxClients = (int?)null, ValiditeJours = (int?)null, CreeLe = Depart },
+    ];
 
     private static object Service(int id, Categorie categorie, string nom, int? duree, decimal? prix, int ordre, bool estForfait = true) =>
         new { Id = id, Categorie = categorie, Nom = nom, DureeMinutes = duree, PrixTtc = prix, EstForfait = estForfait, Actif = true, Ordre = ordre };

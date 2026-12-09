@@ -7,6 +7,13 @@ public class Client
     public string Telephone { get; set; } = "";
     public string? Nom { get; set; }
     public DateTimeOffset CreeLe { get; set; }
+
+    /// <summary>Saisie une fois par le client ; ensuite seul l'admin la corrige.</summary>
+    public DateOnly? DateNaissance { get; set; }
+
+    /// <summary>Accord du client pour recevoir les offres sur WhatsApp (règle Meta pour les messages marketing).</summary>
+    public bool AccepteOffres { get; set; }
+    public DateTimeOffset? AccepteOffresLe { get; set; }
 }
 
 public enum StatutConversation

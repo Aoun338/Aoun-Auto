@@ -42,6 +42,12 @@ public class Passage
     public DateTimeOffset FinPrevueLe { get; set; }
     public DateTimeOffset? PreteLe { get; set; }
     public DateTimeOffset? PayeeLe { get; set; }
+
+    /// <summary>Montant avant l'avantage utilisé (null si aucun avantage).</summary>
+    public decimal? MontantAvantRemise { get; set; }
+
+    /// <summary>Bon utilisé sur ce passage (un seul avantage par passage).</summary>
+    public Guid? BonId { get; set; }
 }
 
 public static class EtapesFrancais
