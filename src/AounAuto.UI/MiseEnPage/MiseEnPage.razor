@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject EtatConnexion Etat
 @inject NavigationManager Navigation
+@implements IDisposable
 
 <MudThemeProvider Theme="Theme.Aoun" />
 <MudPopoverProvider />
@@ -9,6 +10,11 @@
 
 <MudLayout>
     <MudAppBar Elevation="0" Dense="true">
+        @if (Parent is { } parent)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Inherit" Edge="Edge.Start"
+                           aria-label="Retour" Href="@parent" />
+        }
         <MudLink Href="/" Color="Color.Inherit" Underline="Underline.None">
             <MudText Typo="Typo.h6">Aoun Auto</MudText>
         </MudLink>
@@ -29,6 +35,22 @@
 </MudLayout>
 
 @code {
+    // Page parente pour le bouton retour : /messages/{id} → /messages, toute autre page → accueil.
+    private string? Parent
+    {
+        get
+        {
+            var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            if (chemin is "/" or "/connexion") return null;
+            var dernier = chemin.LastIndexOf('/');
+            return dernier > 0 ? chemin[..dernier] : "/";
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += Rafraichir;
+    private void Rafraichir(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
+    public void Dispose() => Navigation.LocationChanged -= Rafraichir;
+
     private async Task DeconnecterAsync()
     {
         await Etat.DeconnecterAsync();
