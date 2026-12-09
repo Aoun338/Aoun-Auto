@@ -3,6 +3,7 @@ using AounAuto.Api;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
+using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
 using AounAuto.Api.WhatsApp;
@@ -31,6 +32,7 @@ builder.Services.AddOpenApi();
 // Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
+builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
 
 // Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
 var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
@@ -59,7 +61,9 @@ builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant))
     // Atelier et caisse : l'admin (rôle gérant) et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()));
+    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
+    // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
+    .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 
 var app = builder.Build();
 
@@ -106,6 +110,7 @@ app.MapCaisse();
 app.MapCorrections();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
+app.MapEspaceClient();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

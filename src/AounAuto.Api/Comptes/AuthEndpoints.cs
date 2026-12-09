@@ -2,6 +2,8 @@ using System.Security.Claims;
 using System.Threading.RateLimiting;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure.Comptes;
+using AounAuto.Infrastructure.Donnees;
+using Microsoft.EntityFrameworkCore;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.AspNetCore.Identity;
 
@@ -10,7 +12,7 @@ namespace AounAuto.Api.Comptes;
 public sealed record DemandeCode(string? Telephone);
 public sealed record ReponseCode(string Message, string? CodeSimulation);
 public sealed record DemandeConnexion(string? Telephone, string? Code);
-public sealed record ReponseConnexion(string Jeton, string Nom, IList<string> Roles);
+public sealed record ReponseConnexion(string Jeton, string Nom, IList<string> Roles, bool NomARenseigner);
 public sealed record Moi(string Nom, string Telephone, string[] Roles);
 
 /// <summary>Limite les demandes de code : 3 par numéro et par 10 minutes.</summary>
@@ -38,19 +40,27 @@ public static class AuthEndpoints
     /// <summary>Modèle Meta à faire valider, catégorie « Authentification », avec le bouton « Copier le code ».</summary>
     public const string ModeleCodeConnexion = "code_connexion";
 
-    private const string MessageEnvoi = "Si ce numéro est inscrit, un code de connexion vient d'être envoyé.";
+    private const string MessageEnvoi = "Un code de connexion vient d'être envoyé sur WhatsApp.";
 
     public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app, bool simulation)
     {
         var groupe = app.MapGroup("/api/auth").WithTags("Connexion");
 
         groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurDemandesCode limiteur,
-            IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
+            LimiteurNouveauxNumeros nouveaux, AounAutoDbContext db, IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
         {
             if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone))
                 return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
             if (!limiteur.Autoriser(telephone))
                 return Results.StatusCode(StatusCodes.Status429TooManyRequests);
+            // Inscription ouverte : les codes vers des numéros sans compte sont plafonnés par heure.
+            if (!await connexion.ACompteAsync(telephone, ct))
+            {
+                var limite = await db.Reglages.AsNoTracking().Select(r => r.LimiteCodesNouveauxParHeure).SingleAsync(ct);
+                if (!nouveaux.Autoriser(limite))
+                    return Results.Json(new { erreur = "Trop de demandes en ce moment, réessayez plus tard." },
+                        statusCode: StatusCodes.Status429TooManyRequests);
+            }
 
             var code = await connexion.DemanderCodeAsync(telephone, ct);
             // La réponse est la même que le numéro soit inscrit ou non : on ne révèle pas qui est client.
@@ -80,7 +90,8 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
 
             var roles = await utilisateurs.GetRolesAsync(utilisateur);
-            return Results.Ok(new ReponseConnexion(emetteur.Emettre(utilisateur, roles), utilisateur.NomAffiche, roles));
+            return Results.Ok(new ReponseConnexion(emetteur.Emettre(utilisateur, roles), utilisateur.NomAffiche, roles,
+                roles.Contains(Roles.Client) && string.IsNullOrWhiteSpace(utilisateur.NomAffiche)));
         });
 
         groupe.MapGet("/moi", (ClaimsPrincipal moi) => new Moi(

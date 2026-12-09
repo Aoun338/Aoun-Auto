@@ -99,17 +99,16 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Numero_inconnu_meme_reponse_sans_code()
+    public async Task Numero_inconnu_recoit_un_code_inscription_ouverte()
     {
         using var factory = new ApiFactory(baseDeTest);
         var client = factory.CreateClient();
+        var telephone = NumeroAuHasard();
 
-        var reponse = await DemanderCode(client, "+21699999999");
+        var reponse = await DemanderCode(client, telephone);
 
         Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
-        Assert.Null((await reponse.Content.ReadFromJsonAsync<ReponseCode>())!.CodeSimulation);
-        await using var db = baseDeTest.CreerContexte();
-        Assert.False(await db.CodesConnexion.AnyAsync(c => c.Telephone == "+21699999999"));
+        Assert.NotNull((await reponse.Content.ReadFromJsonAsync<ReponseCode>())!.CodeSimulation);
     }
 
     [Fact]
@@ -148,10 +147,11 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal("code_connexion", modele);
         Assert.Equal(HttpStatusCode.OK, (await Connexion(client, TelephoneGerant, code)).StatusCode);
 
-        // Numéro inconnu : rien n'est envoyé, et la réponse est la même.
-        var inconnu = await (await DemanderCode(client, "+21699000077")).Content.ReadFromJsonAsync<ReponseCode>();
+        // Inscription ouverte : un numéro nouveau reçoit aussi son code sur WhatsApp, avec la même réponse.
+        var nouveau = NumeroAuHasard();
+        var inconnu = await (await DemanderCode(client, nouveau)).Content.ReadFromJsonAsync<ReponseCode>();
         Assert.Equal(reponse.Message, inconnu!.Message);
-        Assert.Single(envoi.Codes);
+        Assert.Equal(nouveau, envoi.Codes[1].Telephone);
     }
 
     [Fact]
