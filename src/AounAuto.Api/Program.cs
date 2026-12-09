@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api;
+using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
 using AounAuto.Api.Garage;
@@ -101,6 +102,7 @@ app.MapGerant();
 app.MapConversations();
 app.MapAtelier();
 app.MapComptes();
+app.MapCaisse();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
 

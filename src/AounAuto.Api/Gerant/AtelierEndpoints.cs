@@ -4,6 +4,7 @@ using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
@@ -38,7 +39,8 @@ public static class AtelierEndpoints
 
         groupe.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
         {
-            var debutJour = new DateTimeOffset(horloge.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+            // Les voitures payées restent visibles jusqu'à minuit, heure de Tunis.
+            var debutJour = HeureTunisie.DebutJourUtc(HeureTunisie.Jour(horloge.GetUtcNow()));
             var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule)
                 .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
                 .ToListAsync(ct);
