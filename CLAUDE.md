@@ -73,6 +73,18 @@ Conception : `docs/superpowers/specs/2026-12-09-caisse-journaliere-design.md` ; 
 - **Corrections** : une voiture payée ne change plus, sauf par l'admin. Le comptoir modifie les dépenses du jour tant que la caisse est ouverte ; pour un jour passé ou fermé, il envoie une **demande de correction** que l'admin accepte ou refuse (alerte WhatsApp `demande_correction_caisse`).
 - Plus tard : écran de statistiques (les données par poste sont déjà gardées), modes de paiement, comptage du tiroir.
 
+## Décisions du 09/12/2026 (espace client et offres)
+
+Conception : `docs/superpowers/specs/2026-12-09-espace-client-offres-design.md` ; plan : `docs/superpowers/plans/2026-12-09-espace-client-offres.md`.
+
+- **Inscription ouverte** : tout numéro tunisien reçoit un code de connexion **par WhatsApp** (pas de SMS) ; le compte client se crée au premier code bon, puis le client donne son prénom (page `/bienvenue`). Les numéros sans compte sont limités par heure (`LimiteCodesNouveauxParHeure`, 30 au départ).
+- **Espace client** (mobile d'abord) : voiture en cours (montant visible seulement à « prête »), carte fidélité, avantages, 20 dernières visites ; page `/profil` (date de naissance saisie une seule fois, accord pour les offres WhatsApp).
+- **Offres** = déclencheur (carte tous les N passages, premier passage, après un passage, anniversaire, campagne) + cadeau (passage offert ou remise en %) + limites (places, validité, dates, état). Page `/offres` de l'admin.
+- Au départ seule la **carte fidélité** est active : 5 lavages payés, le **6e offert**, pour les **50 premiers clients**. En brouillon : −20 % sur le premier detailing, lavage d'anniversaire (bon dans l'appli + message WhatsApp le jour même), 3 lavages offerts après un detailing (valables 90 jours), promo Aïd −15 % (envoyée sur WhatsApp, une fois par client).
+- **Cumul** : un passage remisé compte quand même et déclenche les autres offres ; un passage à 0 DT ne compte jamais. **Un seul avantage par passage**, appliqué au comptoir (Atelier → « Avantages (n) ») ; avec un avantage, le comptoir saisit le prix normal et la remise est calculée.
+- Annuler un paiement retire les bons nés de ce passage qui ne sont pas encore utilisés ; un bon déjà utilisé reste (l'admin est prévenu).
+- Messages marketing : seulement aux clients qui ont accepté les offres ; « STOP » désinscrit. Coût estimé affiché avant l'envoi (`CoutMessageMarketingUsd`, 0,0225 $ par message, estimation non vérifiée sur la grille officielle de Meta).
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
@@ -89,7 +101,7 @@ Conception : `docs/superpowers/specs/2026-12-09-caisse-journaliere-design.md` ; 
 - Backend, base de données, comptes utilisateurs et rôles (gérant / employé).
 - Intégrations réelles : WhatsApp Business, paiement, Google.
 - Agents réels (LLM) à la place des règles et des messages simulés.
-- Profils et rôles, catalogue modifiable (forfaits, options, abonnements), fidélité, messagerie client, applis mobiles.
+- Abonnements, messagerie client dans l'appli, applis mobiles.
 - Tests, README, structure de projet (package.json, etc.).
 
 ## Conventions de travail

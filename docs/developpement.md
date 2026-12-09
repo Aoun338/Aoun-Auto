@@ -154,6 +154,19 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 
 Et pour la connexion à l'appli en production : `code_connexion`, catégorie **Authentification**, avec le bouton **Copier le code** (Meta fournit le texte). Tant que WhatsApp est simulé, le code est écrit dans le journal du serveur.
 
+### Offres (espace client)
+
+Deux modèles de plus, langue **français**, catégorie **Marketing** (Meta facture ces messages ; ils ne partent qu'aux clients qui ont accepté les offres) :
+
+| Nom | Texte | Paramètres |
+| --- | --- | --- |
+| `offre_promo` | Bonjour {{1}}, {{2}} chez {{3}} jusqu'au {{4}}. Répondez STOP pour ne plus recevoir d'offres. | 1. prénom, 2. description de l'offre, 3. nom du garage, 4. dernier jour (jj/mm) |
+| `anniversaire` | Joyeux anniversaire {{1}} ! {{2}} vous offre : {{3}}, jusqu'au {{4}}. Répondez STOP pour ne plus recevoir d'offres. | 1. prénom, 2. nom du garage, 3. nom de l'offre, 4. fin du mois (jj/mm) |
+
+Un client qui écrit « STOP » (ou « arrêt », « stop offres ») ne reçoit plus d'offres ; l'agent lui répond quand même normalement.
+
+La tâche Hangfire **`anniversaires`** tourne chaque jour à 7 h UTC (8 h à Tunis) : elle crée les bons d'anniversaire du mois et envoie `anniversaire` le jour même. Une promo (campagne) part depuis la page **Offres** (bouton « Envoyer sur WhatsApp », avec le nombre de destinataires et le coût estimé), une seule fois par client.
+
 Les boutons ne sont acceptés que depuis le numéro `Comptes:TelephoneGerant`. En simulation, l'alerte et ses boutons s'affichent dans la console de l'API.
 
 ### Postes
