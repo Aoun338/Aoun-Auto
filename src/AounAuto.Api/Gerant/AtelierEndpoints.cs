@@ -16,7 +16,7 @@ namespace AounAuto.Api.Gerant;
 public sealed record PassageDto(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null);
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null);
@@ -49,7 +49,9 @@ public static class AtelierEndpoints
             var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule).ThenInclude(v => v!.Categorie).Include(p => p.Vehicule).ThenInclude(v => v!.ModeleReference)
                 .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
                 .ToListAsync(ct);
-            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(p => Dto(p, horloge.GetUtcNow())).ToList();
+            var ids = passages.Select(p => p.Id).ToList();
+            var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
+            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(p => Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id))).ToList();
         });
 
         groupe.MapPost("", async (NouveauPassage n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
@@ -216,8 +218,8 @@ public static class AtelierEndpoints
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
 
-    private static PassageDto Dto(Passage p, DateTimeOffset maintenant) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
+    private static PassageDto Dto(Passage p, DateTimeOffset maintenant, bool inspectee) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
         p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
         ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant,
-        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo);
+        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee);
 }

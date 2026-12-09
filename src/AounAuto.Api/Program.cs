@@ -32,6 +32,10 @@ builder.Services.AddOpenApi();
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
 
+// Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
+var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
+builder.Services.AddSingleton<AounAuto.Infrastructure.Atelier.IStockagePhotos>(new AounAuto.Infrastructure.Atelier.StockagePhotosDisque(dossierPhotos));
+
 // Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
 var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
 if (hangfireActif)
@@ -102,6 +106,7 @@ app.MapGarage();
 app.MapGerant();
 app.MapConversations();
 app.MapAtelier();
+app.MapInspection();
 app.MapComptes();
 app.MapCaisse();
 app.MapCorrections();

@@ -20,6 +20,9 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
     /// <summary>Remplacements de services pour un test (modèle d'agent factice, etc.).</summary>
     public Action<IServiceCollection>? Remplacements { get; init; }
 
+    /// <summary>Dossier des photos d'inspection ; un dossier temporaire propre au test par défaut.</summary>
+    public string DossierPhotos { get; init; } = Path.Combine(Path.GetTempPath(), "aoun-photos-" + Guid.NewGuid().ToString("N"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:AounAuto", baseDeTest.ConnectionString);
@@ -31,6 +34,7 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Jwt:DureeJours", "36500");
         builder.UseSetting("Hangfire:Actif", "false"); // la relance est testée directement
         builder.UseSetting("WhatsApp:Simulation", "true");
+        builder.UseSetting("Photos:Dossier", DossierPhotos);
         builder.UseSetting("WhatsApp:SecretApp", SecretAppWhatsApp);
         builder.UseSetting("WhatsApp:JetonVerification", JetonVerificationWhatsApp);
         builder.ConfigureTestServices(services =>
