@@ -10,6 +10,9 @@ namespace AounAuto.Infrastructure.Offres;
 public sealed record AvantageDto(string Ref, int OffreId, string Nom, TypeCadeau Cadeau, decimal? Pourcentage, TypePoste? Poste,
     DateTimeOffset? ExpireLe);
 
+/// <param name="Complete">Plus de place dans l'offre et le client n'y est pas entré.</param>
+public sealed record CarteDto(int OffreId, string Nom, int Tampons, int Sur, bool Inscrit, bool Complete);
+
 public enum ResultatUtilisation
 {
     Ok,
@@ -70,6 +73,33 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     {
         await RetirerBonsNesDuPassageAsync(passageId, ct);
         await AttribuerApresPaiementAsync(passageId, ct);
+    }
+
+    /// <summary>Cartes de fidélité (offres « tous les N passages ») en cours, avec les tampons du client.</summary>
+    public async Task<List<CarteDto>> CartesAsync(Guid clientId, CancellationToken ct)
+    {
+        var maintenant = horloge.GetUtcNow();
+        var cartes = (await db.Offres.AsNoTracking().Where(o => o.Etat == EtatOffre.Active && o.Declencheur == TypeDeclencheur.CumulPassages)
+            .OrderBy(o => o.Id).ToListAsync(ct)).Where(o => o.EstEnCours(maintenant));
+        var resultat = new List<CarteDto>();
+        foreach (var carte in cartes)
+        {
+            var participation = await db.Participations.AsNoTracking()
+                .SingleOrDefaultAsync(p => p.OffreId == carte.Id && p.ClientId == clientId, ct);
+            var tampons = 0;
+            if (participation is not null)
+            {
+                var passages = await db.Passages.AsNoTracking()
+                    .Where(p => p.ClientId == clientId && p.Etape == EtapePassage.Payee && p.PayeeLe >= participation.InscritLe)
+                    .Select(p => new PassageCompte(p.Id, p.Poste, p.MontantTtc ?? 0m, p.PayeeLe!.Value)).ToListAsync(ct);
+                var bons = await db.Bons.CountAsync(b => b.ClientId == clientId && b.OffreId == carte.Id && b.PassageOrigineId != null, ct);
+                tampons = ReglesOffres.Tampons(carte, passages, bons);
+            }
+            var participants = await db.Participations.CountAsync(p => p.OffreId == carte.Id, ct);
+            resultat.Add(new CarteDto(carte.Id, carte.Nom, tampons, carte.NombrePassages ?? 0, participation is not null,
+                participation is null && !ReglesOffres.PeutEntrer(carte, participants, false)));
+        }
+        return resultat;
     }
 
     /// <summary>Avantages disponibles du client, pour un poste donné ou tous.</summary>
@@ -191,6 +221,35 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
 
     public Task<Offre?> OffreDuBonAsync(Guid bonId, CancellationToken ct) =>
         db.Bons.AsNoTracking().Where(b => b.Id == bonId).Select(b => b.Offre).SingleOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Bon d'anniversaire de l'année en cours si le client est dans son mois de naissance (heure de Tunis) et que l'offre est en cours.
+    /// Un seul par an (index unique). Vrai si un bon a été créé.
+    /// </summary>
+    public async Task<bool> CreerBonAnniversaireAsync(Guid clientId, CancellationToken ct)
+    {
+        var maintenant = horloge.GetUtcNow();
+        var naissance = await db.Clients.Where(c => c.Id == clientId).Select(c => c.DateNaissance).SingleOrDefaultAsync(ct);
+        var aujourdhui = Domain.RendezVous.HeureTunisie.Jour(maintenant);
+        if (naissance is not { } date || date.Month != aujourdhui.Month)
+            return false;
+        var offre = (await db.Offres.AsNoTracking().Where(o => o.Etat == EtatOffre.Active && o.Declencheur == TypeDeclencheur.Anniversaire)
+            .OrderBy(o => o.Id).ToListAsync(ct)).FirstOrDefault(o => o.EstEnCours(maintenant));
+        if (offre is null || await db.Bons.AnyAsync(b => b.OffreId == offre.Id && b.ClientId == clientId && b.AnneeAnniversaire == aujourdhui.Year, ct))
+            return false;
+        var (_, fin) = ReglesOffres.MoisAnniversaire(date, aujourdhui.Year);
+        db.Bons.Add(new Bon { OffreId = offre.Id, ClientId = clientId, CreeLe = maintenant, ExpireLe = fin, AnneeAnniversaire = aujourdhui.Year });
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            db.ChangeTracker.Clear(); // créé au même moment par la tâche du matin
+            return false;
+        }
+    }
 
     private static Bon NouveauBon(Offre offre, Guid clientId, DateTimeOffset maintenant, Guid? passageOrigine) => new()
     {
