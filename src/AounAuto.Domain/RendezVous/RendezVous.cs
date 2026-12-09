@@ -46,6 +46,12 @@ public static class HeureTunisie
     public static DateTimeOffset De(DateTimeOffset instant) => instant.ToOffset(Decalage);
 
     public static DateTimeOffset Le(DateOnly jour, TimeOnly heure) => new(jour.ToDateTime(heure), Decalage);
+
+    /// <summary>Date du jour en Tunisie à cet instant.</summary>
+    public static DateOnly Jour(DateTimeOffset instant) => DateOnly.FromDateTime(De(instant).DateTime);
+
+    /// <summary>Minuit à Tunis, en UTC (23:00 UTC la veille).</summary>
+    public static DateTimeOffset DebutJourUtc(DateOnly jour) => Le(jour, TimeOnly.MinValue).ToUniversalTime();
 }
 
 /// <summary>Calcule les créneaux libres selon les horaires, les jours de fermeture et le nombre de postes.</summary>

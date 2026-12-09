@@ -281,4 +281,78 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
 
         Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
     }
+
+    private async Task<Passage> LirePassage(Guid id)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        return await db.Passages.AsNoTracking().SingleAsync(p => p.Id == id);
+    }
+
+    [Fact]
+    public async Task Payee_depuis_recue_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        var passage = await LirePassage(id);
+        Assert.Equal(EtapePassage.Recue, passage.Etape);
+        Assert.Null(passage.PayeeLe);
+    }
+
+    [Fact]
+    public async Task Payee_double_clic_garde_la_premiere_heure()
+    {
+        var horloge = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var factory = new ApiFactory(baseDeTest, horloge) { Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(new EnvoiFactice()) };
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+        var premiere = (await LirePassage(id)).PayeeLe;
+
+        horloge.Advance(TimeSpan.FromMinutes(5));
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        Assert.NotNull(premiere);
+        Assert.Equal(premiere, (await LirePassage(id)).PayeeLe);
+    }
+
+    [Fact]
+    public async Task Payee_ne_revient_pas_en_cours()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "EnCours" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Equal(EtapePassage.Payee, (await LirePassage(id)).Etape);
+    }
+
+    [Fact]
+    public async Task Admin_annule_un_paiement()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+        var envoyesAvant = envoi.Envoyes.Count + envoi.Modeles.Count;
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var passage = await LirePassage(id);
+        Assert.Equal(EtapePassage.Prete, passage.Etape);
+        Assert.Null(passage.PayeeLe);
+        Assert.Equal(envoyesAvant, envoi.Envoyes.Count + envoi.Modeles.Count);
+    }
 }

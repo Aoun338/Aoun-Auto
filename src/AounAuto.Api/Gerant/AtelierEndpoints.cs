@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
@@ -105,7 +106,7 @@ public static class AtelierEndpoints
         });
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
-            TimeProvider horloge, CancellationToken ct) =>
+            TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -122,6 +123,33 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Indiquez le montant avant d'annoncer la voiture prête." });
 
             var maintenant = horloge.GetUtcNow();
+            if (passage.Etape == EtapePassage.Payee)
+            {
+                if (changement.Etape == EtapePassage.Payee)
+                    return Results.Ok(new { envoiWhatsApp = (string?)null }); // double clic : rien ne change
+                // Seul l'admin peut annuler un paiement : la voiture redevient « prête », sans nouveau message au client.
+                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Gerant))
+                    return Results.BadRequest(new { erreur = "Une voiture payée ne change plus." });
+                await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
+                    .ExecuteUpdateAsync(p => p
+                        .SetProperty(x => x.Etape, EtapePassage.Prete)
+                        .SetProperty(x => x.PayeeLe, (DateTimeOffset?)null), ct);
+                return Results.Ok(new { envoiWhatsApp = (string?)null });
+            }
+
+            if (changement.Etape == EtapePassage.Payee)
+            {
+                // En une seule requête SQL : un double clic ne réécrit pas l'heure du paiement.
+                var payee = await db.Passages
+                    .Where(p => p.Id == id && p.Etape == EtapePassage.Prete)
+                    .ExecuteUpdateAsync(p => p
+                        .SetProperty(x => x.Etape, EtapePassage.Payee)
+                        .SetProperty(x => x.PayeeLe, maintenant), ct);
+                if (payee == 0 && passage.Etape != EtapePassage.Prete)
+                    return Results.BadRequest(new { erreur = "La voiture doit être prête avant d'être payée." });
+                return Results.Ok(new { envoiWhatsApp = (string?)null });
+            }
+
             if (changement.Etape == EtapePassage.Prete)
             {
                 // Passage à « prête » en une seule requête SQL : un double clic n'envoie qu'un message.
@@ -139,8 +167,6 @@ public static class AtelierEndpoints
 
             passage.MontantTtc = montant;
             passage.Etape = changement.Etape;
-            if (changement.Etape == EtapePassage.Payee)
-                passage.PayeeLe = maintenant;
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { envoiWhatsApp = (string?)null });
         });
