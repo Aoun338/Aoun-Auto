@@ -27,6 +27,8 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Jwt:Cle", "cle-de-test-uniquement-pour-les-tests-0123456789");
         builder.UseSetting("Comptes:TelephoneGerant", TelephoneGerant);
         builder.UseSetting("Comptes:NomGerant", "Gérant test");
+        // Jetons longs : les tests de la caisse se placent sur des jours passés avec une horloge factice.
+        builder.UseSetting("Jwt:DureeJours", "36500");
         builder.UseSetting("Hangfire:Actif", "false"); // la relance est testée directement
         builder.UseSetting("WhatsApp:Simulation", "true");
         builder.UseSetting("WhatsApp:SecretApp", SecretAppWhatsApp);
@@ -43,6 +45,26 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
 
     public sealed record ReponseCode(string Message, string? CodeSimulation);
     public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles);
+
+    /// <summary>Client HTTP connecté avec ce numéro.</summary>
+    public async Task<HttpClient> ClientConnecteAsync(string telephone)
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", await ConnecterAsync(client, telephone));
+        return client;
+    }
+
+    /// <summary>L'admin crée un compte comptoir ; renvoie son id.</summary>
+    public static async Task<Guid> CreerComptoirAsync(HttpClient admin, string telephone, string nom = "Comptoir test")
+    {
+        var reponse = await admin.PostAsJsonAsync("/api/gerant/comptes", new { telephone, nom });
+        reponse.EnsureSuccessStatusCode();
+        return (await reponse.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("id").GetGuid();
+    }
+
+    /// <summary>Numéro tunisien au hasard (format E.164).</summary>
+    public static string NumeroAuHasard() => $"+2169{Random.Shared.Next(1000000, 9999999)}";
 
     /// <summary>Demande un code puis se connecte ; renvoie le jeton.</summary>
     public static async Task<string> ConnecterAsync(HttpClient client, string telephone)

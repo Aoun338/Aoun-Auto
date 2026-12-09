@@ -204,7 +204,7 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Employe_403()
+    public async Task Employe_comptoir_accede_a_l_atelier()
     {
         using var factory = Factory(new EnvoiFactice());
         const string telephone = "+21699000005";
@@ -221,7 +221,8 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await ApiFactory.ConnecterAsync(client, telephone));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/gerant/passages")).StatusCode);
+        // Le comptoir (rôle employé) tient l'atelier et la caisse depuis la conception de la caisse (09/12/2026).
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/gerant/passages")).StatusCode);
     }
 
     [Fact]

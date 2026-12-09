@@ -10,6 +10,7 @@ using AounAuto.Infrastructure;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using Hangfire;
+using Microsoft.AspNetCore.Authorization;
 using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -53,8 +54,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             RoleClaimType = "role",
         };
     });
+builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant));
+    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant))
+    // Atelier et caisse : l'admin (rôle gérant) et le comptoir (rôle employé), tant que le compte est actif.
+    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()));
 
 var app = builder.Build();
 
@@ -96,6 +100,7 @@ app.MapGarage();
 app.MapGerant();
 app.MapConversations();
 app.MapAtelier();
+app.MapComptes();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
 
