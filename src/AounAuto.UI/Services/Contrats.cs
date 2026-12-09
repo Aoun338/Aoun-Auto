@@ -59,7 +59,16 @@ public sealed record ConversationDetail(ConversationResume Conversation, List<Me
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null);
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
+
+// Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
+public sealed record DegatInspection(string Zone, string Type, string? Note);
+public sealed record PhotoInspection(Guid Id, DateTimeOffset AjouteeLe);
+public sealed record InspectionVehicule(Guid PassageId, int? Kilometrage, string? Carburant, List<DegatInspection> Degats, List<PhotoInspection> Photos,
+    string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
+public sealed record PassageHistorique(Guid Id, DateTimeOffset RecueLe, string Travaux, string Etape, decimal? MontantTtc, InspectionVehicule? Inspection);
+public sealed record HistoriqueVehicule(Guid Id, string Immatriculation, string? Modele, string? Client, string Telephone, string? Photo, string? Silhouette,
+    List<PassageHistorique> Passages);
 
 public sealed class NouveauPassage
 {
