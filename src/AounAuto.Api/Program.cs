@@ -111,6 +111,7 @@ app.MapCorrections();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
+app.MapAvantages();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

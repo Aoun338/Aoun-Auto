@@ -25,7 +25,7 @@ public enum ResultatDecision
 
 /// <summary>Demandes de correction du comptoir sur un jour passé ou fermé, décidées par l'admin.</summary>
 public sealed class ServiceCorrections(AounAutoDbContext db, IEnvoiWhatsApp envoi, IConfiguration configuration, TimeProvider horloge,
-    ILogger<ServiceCorrections> journal)
+    ILogger<ServiceCorrections> journal, Offres.ServiceOffres offres)
 {
     /// <summary>Modèle Meta à faire valider (Utilité) : « {{1}} demande une correction de la caisse du {{2}} : {{3}}. Ouvrez l'appli pour valider. »</summary>
     public const string ModeleDemande = "demande_correction_caisse";
@@ -101,10 +101,14 @@ public sealed class ServiceCorrections(AounAutoDbContext db, IEnvoiWhatsApp envo
             case TypeCorrection.SuppressionDepense:
                 return await db.Depenses.Where(x => x.Id == d.DepenseId).ExecuteDeleteAsync(ct) == 1;
             case TypeCorrection.CorrectionPassage:
-                return await db.Passages.Where(p => p.Id == d.PassageId && p.Etape == EtapePassage.Payee)
-                    .ExecuteUpdateAsync(p => p
-                        .SetProperty(x => x.MontantTtc, d.MontantTtc)
-                        .SetProperty(x => x.Poste, d.Poste!.Value), ct) == 1;
+                if (await db.Passages.Where(p => p.Id == d.PassageId && p.Etape == EtapePassage.Payee)
+                        .ExecuteUpdateAsync(p => p
+                            .SetProperty(x => x.MontantTtc, d.MontantTtc)
+                            .SetProperty(x => x.Poste, d.Poste!.Value), ct) != 1)
+                    return false;
+                // Poste ou montant changé : les bons gagnés par ce paiement sont recalculés.
+                await offres.ReevaluerAsync(d.PassageId!.Value, ct);
+                return true;
             default:
                 return false;
         }
