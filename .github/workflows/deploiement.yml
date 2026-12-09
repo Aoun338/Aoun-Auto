@@ -56,19 +56,39 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
-      - name: Clé SSH du serveur
+      # Tant que le VPS n'existe pas (secrets non renseignés), on s'arrête proprement, sans erreur.
+      - id: verif
+        name: Serveur configuré ?
+        env:
+          SSH_HOTE: ${{ secrets.SSH_HOTE }}
+          SSH_UTILISATEUR: ${{ secrets.SSH_UTILISATEUR }}
+          SSH_CLE: ${{ secrets.SSH_CLE }}
+          SSH_HOTE_CONNU: ${{ secrets.SSH_HOTE_CONNU }}
+          DOMAINE: ${{ vars.DOMAINE }}
+        run: |
+          if [ -n "$SSH_HOTE" ] && [ -n "$SSH_UTILISATEUR" ] && [ -n "$SSH_CLE" ] && [ -n "$SSH_HOTE_CONNU" ] && [ -n "$DOMAINE" ]; then
+            echo "pret=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pret=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Déploiement ignoré::Secrets SSH ou variable DOMAINE absents (voir docs/mise-en-ligne.md). Tests et image faits, serveur non touché."
+          fi
+      - if: steps.verif.outputs.pret == 'true'
+        uses: actions/checkout@v4
+      - if: steps.verif.outputs.pret == 'true'
+        name: Clé SSH du serveur
         run: |
           install -m 700 -d ~/.ssh
           echo "${{ secrets.SSH_CLE }}" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           # Empreinte du serveur enregistrée à l'avance : pas de connexion à un serveur inconnu.
           echo "${{ secrets.SSH_HOTE_CONNU }}" > ~/.ssh/known_hosts
-      - name: Copier les fichiers de déploiement
+      - if: steps.verif.outputs.pret == 'true'
+        name: Copier les fichiers de déploiement
         run: |
           scp deploy/docker-compose.prod.yml deploy/Caddyfile deploy/sauvegarde.sh deploy/restaurer.sh \
             "${{ secrets.SSH_UTILISATEUR }}@${{ secrets.SSH_HOTE }}:/srv/aoun-auto/"
-      - name: Sauvegarder la base, puis mettre à jour
+      - if: steps.verif.outputs.pret == 'true'
+        name: Sauvegarder la base, puis mettre à jour
         env:
           IMAGE: ${{ needs.image.outputs.image }}:${{ github.sha }}
           JETON: ${{ secrets.GITHUB_TOKEN }}
@@ -90,7 +110,8 @@ jobs:
           echo "$IMAGE" >> deploiements.log
           docker image prune -f
           SCRIPT
-      - name: Vérifier que l'appli répond
+      - if: steps.verif.outputs.pret == 'true'
+        name: Vérifier que l'appli répond
         run: |
           for i in $(seq 1 30); do
             if curl -fsS "https://${{ vars.DOMAINE }}/sante"; then exit 0; fi
