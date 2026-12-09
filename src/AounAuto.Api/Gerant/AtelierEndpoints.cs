@@ -1,0 +1,167 @@
+using System.Globalization;
+using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Comptes;
+using AounAuto.Domain.Garage;
+using AounAuto.Domain.Messagerie;
+using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.RendezVous;
+using AounAuto.Infrastructure.WhatsApp;
+using Microsoft.EntityFrameworkCore;
+
+namespace AounAuto.Api.Gerant;
+
+public sealed record PassageDto(
+    Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
+    EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard);
+
+public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
+    TypePoste? Poste, int? DureeMinutes);
+
+/// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
+public sealed record NouvelleDuree(int DureeMinutes);
+
+public sealed record ChangementEtape(EtapePassage Etape, decimal? MontantTtc);
+
+/// <summary>Voitures au garage : réception, avancement, « voiture prête » envoyé au client sur WhatsApp.</summary>
+public static class AtelierEndpoints
+{
+    /// <summary>Modèle Meta à faire valider : « Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. »</summary>
+    public const string ModeleVoiturePrete = "voiture_prete";
+
+    /// <summary>30 jours.</summary>
+    private const int DureeMaximum = 30 * 24 * 60;
+
+    public static IEndpointRouteBuilder MapAtelier(this IEndpointRouteBuilder app)
+    {
+        var groupe = app.MapGroup("/api/gerant/passages").RequireAuthorization("Gerant").WithTags("Atelier");
+
+        groupe.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            var debutJour = new DateTimeOffset(horloge.GetUtcNow().UtcDateTime.Date, TimeSpan.Zero);
+            var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule)
+                .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
+                .ToListAsync(ct);
+            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(p => Dto(p, horloge.GetUtcNow())).ToList();
+        });
+
+        groupe.MapPost("", async (NouveauPassage n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            if (!NumeroTelephone.TryNormaliser(n.Telephone, out var telephone))
+                return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
+            if (string.IsNullOrWhiteSpace(n.Immatriculation) || string.IsNullOrWhiteSpace(n.Travaux))
+                return Results.BadRequest(new { erreur = "L'immatriculation et les travaux sont obligatoires." });
+            if (n.MontantTtc < 0)
+                return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
+
+            if (n.Poste is not { } poste || !Enum.IsDefined(poste))
+                return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });
+            if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
+                return Results.BadRequest(new { erreur = "Indiquez la durée prévue en minutes (30 jours au maximum)." });
+
+            var maintenant = horloge.GetUtcNow();
+            var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
+            if (client is null)
+            {
+                client = new Client { Telephone = telephone, Nom = Nettoyer(n.Nom), CreeLe = maintenant };
+                db.Clients.Add(client);
+            }
+            else if (client.Nom is null)
+            {
+                client.Nom = Nettoyer(n.Nom);
+            }
+
+            var immatriculation = n.Immatriculation.Trim().ToUpperInvariant();
+            var vehicule = await db.Vehicules.SingleOrDefaultAsync(v => v.ClientId == client.Id && v.Immatriculation == immatriculation, ct);
+            if (vehicule is null)
+            {
+                vehicule = new Vehicule { Client = client, Immatriculation = immatriculation, Modele = Nettoyer(n.Modele) };
+                db.Vehicules.Add(vehicule);
+            }
+
+            var passage = new Passage
+            {
+                Client = client,
+                Vehicule = vehicule,
+                Travaux = n.Travaux.Trim(),
+                MontantTtc = n.MontantTtc,
+                Poste = poste,
+                RecueLe = maintenant,
+                FinPrevueLe = maintenant.AddMinutes(n.DureeMinutes.Value),
+            };
+            db.Passages.Add(passage);
+            await db.SaveChangesAsync(ct);
+            return Results.Created($"/api/gerant/passages/{passage.Id}", new { passage.Id });
+        });
+
+        groupe.MapPut("/{id:guid}/fin-prevue", async (Guid id, NouvelleDuree n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
+                return Results.BadRequest(new { erreur = "Indiquez la durée restante en minutes (30 jours au maximum)." });
+            var fin = horloge.GetUtcNow().AddMinutes(n.DureeMinutes);
+            var modifies = await db.Passages
+                .Where(p => p.Id == id && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
+                .ExecuteUpdateAsync(p => p.SetProperty(x => x.FinPrevueLe, fin), ct);
+            return modifies == 0 ? Results.NotFound() : Results.NoContent();
+        });
+
+        groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
+            TimeProvider horloge, CancellationToken ct) =>
+        {
+            if (!Enum.IsDefined(changement.Etape))
+                return Results.BadRequest(new { erreur = "Étape inconnue." });
+            var passage = await db.Passages.Include(p => p.Client).Include(p => p.Vehicule).SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (passage is null)
+                return Results.NotFound();
+            if (changement.MontantTtc <= 0)
+                return Results.BadRequest(new { erreur = "Le montant doit être positif." });
+            // Une fois « prête » annoncée au client, le montant ne change plus : le client a déjà reçu ce prix.
+            if (changement.MontantTtc is { } nouveau && nouveau != passage.MontantTtc && passage.Etape >= EtapePassage.Prete)
+                return Results.BadRequest(new { erreur = "Le montant a déjà été annoncé au client ; il ne peut plus être modifié ici." });
+            var montant = changement.MontantTtc ?? passage.MontantTtc;
+            if (changement.Etape == EtapePassage.Prete && montant is null)
+                return Results.BadRequest(new { erreur = "Indiquez le montant avant d'annoncer la voiture prête." });
+
+            var maintenant = horloge.GetUtcNow();
+            if (changement.Etape == EtapePassage.Prete)
+            {
+                // Passage à « prête » en une seule requête SQL : un double clic n'envoie qu'un message.
+                var annonce = await db.Passages
+                    .Where(p => p.Id == id && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
+                    .ExecuteUpdateAsync(p => p
+                        .SetProperty(x => x.Etape, EtapePassage.Prete)
+                        .SetProperty(x => x.MontantTtc, montant)
+                        .SetProperty(x => x.PreteLe, maintenant), ct);
+                if (annonce == 0)
+                    return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
+                passage.MontantTtc = montant;
+                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, messages, ct) });
+            }
+
+            passage.MontantTtc = montant;
+            passage.Etape = changement.Etape;
+            if (changement.Etape == EtapePassage.Payee)
+                passage.PayeeLe = maintenant;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { envoiWhatsApp = (string?)null });
+        });
+
+        return app;
+    }
+
+    private static async Task<string> AnnoncerVoiturePreteAsync(Passage passage, AounAutoDbContext db, MessagesClient messages, CancellationToken ct)
+    {
+        var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
+        var nom = passage.Client.Nom ?? "cher client";
+        var immatriculation = passage.Vehicule.Immatriculation;
+        var montant = passage.MontantTtc!.Value.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', ',');
+        return await messages.PrevenirAsync(passage.Client,
+            $"Bonjour {nom}, votre voiture {immatriculation} est prête. Montant : {montant} DT. À tout à l'heure chez {nomGarage} !",
+            ModeleVoiturePrete, [nom, immatriculation, montant], AuteurMessage.Gerant, ct);
+    }
+
+    private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
+
+    private static PassageDto Dto(Passage p, DateTimeOffset maintenant) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
+        p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
+        ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant);
+}

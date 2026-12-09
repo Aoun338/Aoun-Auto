@@ -1,0 +1,108 @@
+@page "/catalogue"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Catalogue · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Catalogue</MudText>
+
+@if (_services is null || _options is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var groupe in _services.GroupBy(s => s.Categorie))
+    {
+        <MudText Typo="Typo.h6" Class="mt-4 mb-2">@NomCategorie(groupe.Key)</MudText>
+        @foreach (var service in groupe)
+        {
+            <MudPaper Class="pa-3 mb-2" Elevation="1">
+                <MudTextField @bind-Value="service.Nom" Label="Nom" Variant="Variant.Text" />
+                <MudGrid Spacing="2" Class="mt-1">
+                    <MudItem xs="6">
+                        <MudNumericField @bind-Value="service.PrixTtc" Label="Prix TTC (DT)" Format="0.000"
+                                         Min="0m" HelperText="Vide = sur devis" Clearable="true" />
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudNumericField @bind-Value="service.DureeMinutes" Label="Durée (min)" Min="1" Clearable="true" />
+                    </MudItem>
+                </MudGrid>
+                <div class="d-flex align-center mt-2">
+                    <MudSwitch @bind-Value="service.Actif" Color="Color.Primary" Label="@(service.Actif ? "Proposé" : "Masqué")" />
+                    <MudSpacer />
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                               OnClick="() => EnregistrerAsync(service)">Enregistrer</MudButton>
+                </div>
+            </MudPaper>
+        }
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-6 mb-2">Options</MudText>
+    @foreach (var option in _options)
+    {
+        <MudPaper Class="pa-3 mb-2" Elevation="1">
+            <MudTextField @bind-Value="option.Nom" Label="Nom" Variant="Variant.Text" />
+            <MudGrid Spacing="2" Class="mt-1">
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="option.PrixFixe" Label="Prix fixe (DT)" Format="0.000" Min="0m" Clearable="true" />
+                </MudItem>
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="option.PourcentageSupplement" Label="Ou supplément (%)" Min="0m" Clearable="true" />
+                </MudItem>
+            </MudGrid>
+            <div class="d-flex align-center mt-2">
+                <MudSwitch @bind-Value="option.Actif" Color="Color.Primary" Label="@(option.Actif ? "Proposée" : "Masquée")" />
+                <MudSpacer />
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                           OnClick="() => EnregistrerAsync(option)">Enregistrer</MudButton>
+            </div>
+        </MudPaper>
+    }
+}
+
+@code {
+    private List<ServiceGerant>? _services;
+    private List<OptionGerant>? _options;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _services = await Api.ServicesAsync();
+            _options = await Api.OptionsAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private static string NomCategorie(string categorie) => categorie switch
+    {
+        "Lavage" => "Lavage",
+        "Detailing" => "Detailing",
+        "Mecanique" => "Mécanique rapide",
+        _ => categorie,
+    };
+
+    private async Task EnregistrerAsync(ServiceGerant service) =>
+        await Executer(() => Api.ModifierServiceAsync(service), $"« {service.Nom} » enregistré.");
+
+    private async Task EnregistrerAsync(OptionGerant option) =>
+        await Executer(() => Api.ModifierOptionAsync(option), $"« {option.Nom} » enregistrée.");
+
+    private async Task Executer(Func<Task> action, string succes)
+    {
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+}

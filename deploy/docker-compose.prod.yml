@@ -1,0 +1,67 @@
+# Production sur le VPS OVH : l'appli (API + PWA), PostgreSQL et Caddy (HTTPS automatique).
+# Sur le serveur, dans /srv/aoun-auto : ce fichier, Caddyfile et .env (copié de .env.exemple, jamais dans Git).
+#   docker compose -f docker-compose.prod.yml up -d
+name: aounauto
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: aounauto
+      POSTGRES_USER: aoun
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant dans .env}
+    volumes:
+      - pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aoun -d aounauto"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    # Aucun port publié : la base n'est joignable que par l'appli, à l'intérieur de Docker.
+
+  api:
+    image: ${AOUN_IMAGE:-ghcr.io/aoun338/aoun-auto:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__AounAuto: Host=postgres;Database=aounauto;Username=aoun;Password=${POSTGRES_PASSWORD}
+      Base__MigrerAuDemarrage: "true"
+      Jwt__Cle: ${JWT_CLE:?JWT_CLE manquant dans .env}
+      Comptes__TelephoneGerant: ${TELEPHONE_GERANT:?TELEPHONE_GERANT manquant dans .env}
+      Comptes__NomGerant: ${NOM_GERANT:-Gérant}
+      Connexion__Simulation: "false"
+      # WhatsApp reste simulé tant que WHATSAPP_SIMULATION n'est pas mis à false (validation d'Oussama).
+      WhatsApp__Simulation: ${WHATSAPP_SIMULATION:-true}
+      WhatsApp__IdNumero: ${WHATSAPP_ID_NUMERO:-}
+      WhatsApp__Jeton: ${WHATSAPP_JETON:-}
+      WhatsApp__SecretApp: ${WHATSAPP_SECRET_APP:-}
+      WhatsApp__JetonVerification: ${WHATSAPP_JETON_VERIFICATION:-}
+      Agent__Modele: ${AGENT_MODELE:-claude}
+      Anthropic__CleApi: ${ANTHROPIC_CLE_API:-}
+    volumes:
+      # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
+      - cles:/home/app/.aspnet/DataProtection-Keys
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAINE: ${DOMAINE:?DOMAINE manquant dans .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-donnees:/data
+      - caddy-config:/config
+
+volumes:
+  pg:
+  cles:
+  caddy-donnees:
+  caddy-config:

@@ -1,0 +1,220 @@
+@page "/atelier"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Atelier · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Atelier</MudText>
+
+<MudExpansionPanels Class="mb-4">
+    <MudExpansionPanel Text="Nouvelle voiture">
+        <MudTextField @bind-Value="_nouveau.Telephone" Label="Téléphone du client" Placeholder="53 106 714"
+                      InputType="InputType.Telephone" Adornment="Adornment.Start" AdornmentText="+216" />
+        <MudTextField @bind-Value="_nouveau.Nom" Label="Nom du client" />
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Immatriculation" Label="Immatriculation" Placeholder="123 TU 4567" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Modele" Label="Modèle" Placeholder="Clio" /></MudItem>
+        </MudGrid>
+        <MudTextField @bind-Value="_nouveau.Travaux" Label="Travaux" Placeholder="Lavage complet + désodorisation" Lines="2" />
+        <MudGrid Spacing="2">
+            <MudItem xs="6">
+                <MudSelect T="string" @bind-Value="_nouveau.Poste" Label="Poste">
+                    <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_nouveau.DureeMinutes" Label="Durée prévue (min)" Min="1" Immediate="true" />
+            </MudItem>
+        </MudGrid>
+        <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true" />
+        <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
+                   Disabled="@(string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(_nouveau.Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
+            Enregistrer la voiture
+        </MudButton>
+    </MudExpansionPanel>
+</MudExpansionPanels>
+
+@if (_passages is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_passages.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Aucune voiture au garage.</MudAlert>
+}
+else
+{
+    @foreach (var p in _passages)
+    {
+        <MudPaper Class="pa-3 mb-2" Elevation="1">
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.Immatriculation</b> @p.Modele</MudText>
+                <MudChip T="string" Size="Size.Small" Color="@CouleurEtape(p.Etape)">@NomEtape(p.Etape)</MudChip>
+            </div>
+            <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux</MudText>
+            <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")</MudText>
+            @if (p.Etape is "Recue" or "EnCours")
+            {
+                <MudText Typo="Typo.body2">Poste @NomPoste(p.Poste) · fin prévue @p.FinPrevue</MudText>
+                @if (p.EnRetard)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
+                        Fin prévue dépassée : aucun rendez-vous n'est proposé sur ce poste aujourd'hui. Indiquez le temps restant.
+                    </MudAlert>
+                }
+                <div class="d-flex align-center gap-2 mt-2">
+                    <MudNumericField T="int?" @bind-Value="_durees[p.Id]" Label="Temps restant (min)" Min="1" Immediate="true"
+                                     Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 180px" />
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_enCours || _durees.GetValueOrDefault(p.Id) is not > 0)"
+                               OnClick="@(() => ChangerDureeAsync(p))">Mettre à jour</MudButton>
+                </div>
+            }
+            @if (p.Etape != "Payee")
+            {
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    @if (p.Etape == "Recue")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => ChangerAsync(p, EnCours))">En cours</MudButton>
+                    }
+                    @if (p.Etape is "Recue" or "EnCours")
+                    {
+                        @* Modifiable jusqu'à l'annonce : c'est ce montant que le client reçoit. *@
+                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="Montant (DT)" Format="0.000" Min="0m" Immediate="true"
+                                         Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 160px" />
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
+                                   Disabled="@(_enCours || _montants.GetValueOrDefault(p.Id) is not > 0)" OnClick="@(() => ChangerAsync(p, Prete))">
+                            Prête : prévenir le client
+                        </MudButton>
+                    }
+                    @if (p.Etape == "Prete")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ChangerAsync(p, Payee))">Payée</MudButton>
+                    }
+                </div>
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    private const string EnCours = "EnCours", Prete = "Prete", Payee = "Payee";
+
+    private List<PassageAtelier>? _passages;
+    private NouveauPassage _nouveau = new();
+    private bool _enCours;
+    private readonly Dictionary<Guid, decimal?> _montants = new();
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _passages = await Api.PassagesAsync();
+            foreach (var p in _passages ?? [])
+                {
+                _montants.TryAdd(p.Id, p.MontantTtc);
+                _durees.TryAdd(p.Id, null);
+            }
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task CreerAsync()
+    {
+        try
+        {
+            await Api.CreerPassageAsync(_nouveau);
+            Snackbar.Add($"Voiture {_nouveau.Immatriculation} enregistrée.", Severity.Success);
+            _nouveau = new NouveauPassage();
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private readonly Dictionary<Guid, int?> _durees = new();
+
+    private async Task ChangerDureeAsync(PassageAtelier p)
+    {
+        if (_enCours || _durees.GetValueOrDefault(p.Id) is not { } minutes)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.ChangerDureeAsync(p.Id, minutes);
+            _durees[p.Id] = null;
+            Snackbar.Add("Fin prévue mise à jour.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task ChangerAsync(PassageAtelier p, string etape)
+    {
+        if (_enCours)
+            return; // double clic
+        _enCours = true;
+        try
+        {
+            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" ? _montants.GetValueOrDefault(p.Id) : null);
+            var message = resultat?.EnvoiWhatsApp switch
+            {
+                "texte" => "Client prévenu sur WhatsApp.",
+                "modele" => "Client prévenu sur WhatsApp (message modèle, il n'avait pas écrit depuis 24 h).",
+                { } echec => $"Étape enregistrée, mais WhatsApp n'a pas pu partir ({echec}). Appelez le client.",
+                null => $"Étape « {NomEtape(etape)} » enregistrée.",
+            };
+            Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Mecanique" => "mécanique",
+        "Detailing" => "detailing",
+        _ => "lavage",
+    };
+
+    private static string NomEtape(string etape) => etape switch
+    {
+        "Recue" => "Reçue",
+        "EnCours" => "En cours",
+        "Prete" => "Prête",
+        "Payee" => "Payée",
+        _ => etape,
+    };
+
+    private static Color CouleurEtape(string etape) => etape switch
+    {
+        "Prete" => Color.Success,
+        "EnCours" => Color.Info,
+        "Payee" => Color.Default,
+        _ => Color.Warning,
+    };
+}

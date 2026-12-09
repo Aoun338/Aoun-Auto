@@ -1,0 +1,99 @@
+@page "/connexion"
+@inject ClientApi Api
+@inject EtatConnexion Etat
+@inject NavigationManager Navigation
+
+<PageTitle>Connexion · Aoun Auto</PageTitle>
+
+<MudPaper Class="pa-6 mt-6" Elevation="1">
+    <MudText Typo="Typo.h5" Class="mb-4">Connexion</MudText>
+
+    @if (!_codeDemande)
+    {
+        <MudTextField @bind-Value="_telephone" Label="Numéro de téléphone" Placeholder="22 791 940"
+                      InputType="InputType.Telephone" Variant="Variant.Outlined" Immediate="true"
+                      Adornment="Adornment.Start" AdornmentText="+216" />
+        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                   Disabled="@(_enCours || string.IsNullOrWhiteSpace(_telephone))" OnClick="DemanderCodeAsync">
+            Recevoir le code
+        </MudButton>
+    }
+    else
+    {
+        @if (_codeSimulation is not null)
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-4">Mode test : votre code est <b>@_codeSimulation</b></MudAlert>
+        }
+        else
+        {
+            <MudText Class="mb-4">@_message</MudText>
+        }
+        <MudTextField @bind-Value="_code" Label="Code à 6 chiffres" InputType="InputType.Number"
+                      Variant="Variant.Outlined" Immediate="true" MaxLength="6" />
+        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                   Disabled="@(_enCours || _code?.Length != 6)" OnClick="ConnecterAsync">
+            Se connecter
+        </MudButton>
+        <MudButton Class="mt-2" Variant="Variant.Text" FullWidth="true" OnClick="() => _codeDemande = false">
+            Changer de numéro
+        </MudButton>
+    }
+
+    @if (_erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@_erreur</MudAlert>
+    }
+</MudPaper>
+
+@code {
+    private string? _telephone;
+    private string? _code;
+    private string? _codeSimulation;
+    private string? _message;
+    private string? _erreur;
+    private bool _codeDemande;
+    private bool _enCours;
+
+    private async Task DemanderCodeAsync()
+    {
+        _erreur = null;
+        _enCours = true;
+        try
+        {
+            var reponse = await Api.DemanderCodeAsync(_telephone!);
+            _message = reponse?.Message;
+            _codeSimulation = reponse?.CodeSimulation;
+            _code = null;
+            _codeDemande = true;
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task ConnecterAsync()
+    {
+        _erreur = null;
+        _enCours = true;
+        try
+        {
+            var reponse = await Api.ConnecterAsync(_telephone!, _code!);
+            if (reponse is null)
+            {
+                _erreur = "Code incorrect ou expiré.";
+                return;
+            }
+            await Etat.ConnecterAsync(reponse.Jeton);
+            Navigation.NavigateTo("/");
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

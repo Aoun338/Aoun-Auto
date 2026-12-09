@@ -1,0 +1,43 @@
+namespace AounAuto.Domain.Garage;
+
+/// <summary>Réglages du garage (une seule ligne, Id = 1), modifiables par le gérant.</summary>
+public class ReglagesGarage
+{
+    public int Id { get; set; } = 1;
+    public string Nom { get; set; } = "";
+    public string Adresse { get; set; } = "";
+
+    /// <summary>Faux tant que le gérant n'a pas remplacé le texte de départ « À compléter ».</summary>
+    public bool AdresseRenseignee =>
+        !string.IsNullOrWhiteSpace(Adresse) && !Adresse.Trim().Equals("À compléter", StringComparison.OrdinalIgnoreCase);
+
+    public string? LienGoogleMaps { get; set; }
+    public string? Telephone { get; set; }
+    public TimeOnly Ouverture { get; set; }
+    public TimeOnly Fermeture { get; set; }
+    public DayOfWeek[] JoursFermeture { get; set; } = [];
+
+    /// <summary>Postes pour le lavage (calcul des créneaux).</summary>
+    public int PostesLavage { get; set; }
+
+    /// <summary>Postes pour le detailing (calcul des créneaux).</summary>
+    public int PostesDetailing { get; set; }
+
+    /// <summary>Postes pour la mécanique (calcul des créneaux).</summary>
+    public int PostesMecanique { get; set; }
+
+    public int NombrePostes(TypePoste poste) => poste switch
+    {
+        TypePoste.Lavage => PostesLavage,
+        TypePoste.Detailing => PostesDetailing,
+        TypePoste.Mecanique => PostesMecanique,
+        _ => throw new ArgumentOutOfRangeException(nameof(poste), poste, "Type de poste inconnu."),
+    };
+
+    public decimal TauxTva { get; set; }
+    public decimal TauxMainOeuvreHoraire { get; set; }
+    public decimal MargePieces { get; set; }
+
+    /// <summary>Délai avant de relancer le gérant sur une demande de RDV non traitée.</summary>
+    public int DelaiRelanceMinutes { get; set; }
+}

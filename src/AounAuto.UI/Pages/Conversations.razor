@@ -1,0 +1,71 @@
+@page "/messages"
+@attribute [Authorize(Roles = "gerant")]
+@implements IDisposable
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Messages · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Messages WhatsApp</MudText>
+
+@if (_conversations is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_conversations.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Aucune conversation pour l'instant.</MudAlert>
+}
+else
+{
+    <MudPaper Elevation="1">
+        <MudList T="Guid">
+            @foreach (var c in _conversations)
+            {
+                <MudListItem T="Guid" Href="@($"/messages/{c.Id}")">
+                    <div class="d-flex align-center">
+                        <MudText Typo="Typo.subtitle1" Class="flex-grow-1">@(c.Client ?? c.Telephone)</MudText>
+                        <PuceStatut Statut="@c.Statut" />
+                    </div>
+                    <MudText Typo="Typo.body2" Class="mud-text-secondary">@Extrait(c.DernierMessage)</MudText>
+                    @if (c.RaisonATraiter is not null && c.Statut == "ATraiter")
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Warning">@c.RaisonATraiter</MudText>
+                    }
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@c.DernierMessageLe.ToLocalTime().ToString("dd/MM HH:mm")</MudText>
+                </MudListItem>
+                <MudDivider />
+            }
+        </MudList>
+    </MudPaper>
+}
+
+@code {
+    private List<ConversationResume>? _conversations;
+    private Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        // Rafraîchissement toutes les 5 secondes (le temps réel viendra plus tard).
+        _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _conversations = await Api.ConversationsAsync();
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private static string Extrait(string? texte) =>
+        texte is null ? "" : texte.Length > 80 ? texte[..80] + "…" : texte;
+
+    public void Dispose() => _minuterie?.Dispose();
+}

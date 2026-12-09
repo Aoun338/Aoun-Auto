@@ -1,0 +1,109 @@
+@page "/reglages"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Réglages · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Réglages du garage</MudText>
+
+@if (_reglages is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="pa-4" Elevation="1">
+        <MudTextField @bind-Value="_reglages.Nom" Label="Nom du garage" />
+        <MudTextField @bind-Value="_reglages.Adresse" Label="Adresse" Lines="2" />
+        <MudTextField @bind-Value="_reglages.LienGoogleMaps" Label="Lien Google Maps" />
+        <MudTextField @bind-Value="_reglages.Telephone" Label="Téléphone affiché aux clients" InputType="InputType.Telephone" />
+
+        <MudGrid Spacing="2" Class="mt-2">
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_reglages.Ouverture" Label="Ouverture" InputType="InputType.Time" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudTextField @bind-Value="_reglages.Fermeture" Label="Fermeture" InputType="InputType.Time" />
+            </MudItem>
+        </MudGrid>
+
+        <MudText Typo="Typo.subtitle2" Class="mt-4">Jours de fermeture</MudText>
+        <div class="d-flex flex-wrap">
+            @foreach (var jour in Jours)
+            {
+                <MudCheckBox T="bool" Value="@_reglages.JoursFermeture.Contains(jour.Jour)"
+                             ValueChanged="@(coche => Basculer(jour.Jour, coche))" Label="@jour.Nom" />
+            }
+        </div>
+
+        <MudGrid Spacing="2" Class="mt-2">
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="Postes mécanique" Min="1" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="_reglages.DelaiRelanceMinutes" Label="Relance RDV (min)" Min="1" />
+            </MudItem>
+            <MudItem xs="4">
+                <MudNumericField @bind-Value="_reglages.TauxTva" Label="TVA (%)" Min="0m" />
+            </MudItem>
+            <MudItem xs="4">
+                <MudNumericField @bind-Value="_reglages.TauxMainOeuvreHoraire" Label="Main d'œuvre (DT/h)" Format="0.000" Min="0m" />
+            </MudItem>
+            <MudItem xs="4">
+                <MudNumericField @bind-Value="_reglages.MargePieces" Label="Marge pièces (%)" Min="0m" />
+            </MudItem>
+        </MudGrid>
+
+        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="EnregistrerAsync">
+            Enregistrer
+        </MudButton>
+    </MudPaper>
+}
+
+@code {
+    private ReglagesGarage? _reglages;
+
+    private static readonly (DayOfWeek Jour, string Nom)[] Jours =
+    [
+        (DayOfWeek.Monday, "Lundi"), (DayOfWeek.Tuesday, "Mardi"), (DayOfWeek.Wednesday, "Mercredi"),
+        (DayOfWeek.Thursday, "Jeudi"), (DayOfWeek.Friday, "Vendredi"), (DayOfWeek.Saturday, "Samedi"),
+        (DayOfWeek.Sunday, "Dimanche"),
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _reglages = await Api.ReglagesAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private void Basculer(DayOfWeek jour, bool ferme) =>
+        _reglages!.JoursFermeture = ferme
+            ? _reglages.JoursFermeture.Append(jour).Distinct().ToArray()
+            : _reglages.JoursFermeture.Where(j => j != jour).ToArray();
+
+    private async Task EnregistrerAsync()
+    {
+        try
+        {
+            await Api.ModifierReglagesAsync(_reglages!);
+            Snackbar.Add("Réglages enregistrés.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+}

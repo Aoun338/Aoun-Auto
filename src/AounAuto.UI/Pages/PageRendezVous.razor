@@ -1,0 +1,140 @@
+@page "/rendez-vous"
+@attribute [Authorize(Roles = "gerant")]
+@implements IDisposable
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Rendez-vous · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Rendez-vous</MudText>
+
+@if (_rdv is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_rdv.Count == 0)
+{
+    <MudAlert Severity="Severity.Info">Aucun rendez-vous.</MudAlert>
+}
+else
+{
+    @foreach (var r in _rdv)
+    {
+        <MudPaper @key="r.Id" Class="pa-3 mb-2" Elevation="1">
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@r.Quand</b></MudText>
+                <MudChip T="string" Size="Size.Small" Color="@Couleur(r.Statut)">@Nom(r.Statut)</MudChip>
+            </div>
+            <MudText Typo="Typo.body2">@r.Service</MudText>
+            <MudText Typo="Typo.body2">@(r.Client ?? "Client") · <MudLink Href="@($"tel:{r.Telephone}")">@r.Telephone</MudLink></MudText>
+            @if (r.ClientAPrevenir)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">Le client n'a pas reçu le message. Renvoyez-le ou appelez le client.</MudAlert>
+                <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="@_enCours"
+                           OnClick="@(() => AgirAsync(r, Prevenir))">Renvoyer le message</MudButton>
+            }
+            @if (r.Statut == "EnAttente")
+            {
+                @if (r.Passe)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Créneau passé sans réponse : refusez et appelez le client.</MudAlert>
+                }
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" Disabled="@(_enCours || r.Passe)"
+                               OnClick="@(() => AgirAsync(r, Valider))">Valider</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Error" Disabled="@_enCours"
+                               OnClick="@(() => AgirAsync(r, Refuser))">Refuser</MudButton>
+                </div>
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    private const string Valider = "valider", Refuser = "refuser", Prevenir = "prevenir";
+
+    private List<RdvGerant>? _rdv;
+    private bool _ferme;
+    private bool _enCours;
+    private Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        if (_ferme)
+            return; // page quittée pendant le premier chargement
+        _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10));
+    }
+
+    private async Task ChargerAsync()
+    {
+        if (_enCours)
+            return;
+        try
+        {
+            _rdv = await Api.RendezVousAsync();
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            // Coupure passagère : nouvel essai au prochain rafraîchissement.
+        }
+    }
+
+    private async Task AgirAsync(RdvGerant r, string action)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var resultat = await Api.AgirSurRendezVousAsync(r.Id, action);
+            if (resultat?.EnvoiWhatsApp?.StartsWith("échec") == true)
+                Snackbar.Add($"Décision enregistrée, mais le client n'est pas prévenu ({resultat.EnvoiWhatsApp}). Appelez-le.", Severity.Warning);
+            else
+                Snackbar.Add(action switch
+                {
+                    Valider => "Validé, le client est prévenu.",
+                    Refuser => "Refusé. Appelez le client pour fixer un autre créneau.",
+                    _ => "Message renvoyé au client.",
+                }, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion perdue : vérifiez l'état du rendez-vous avant de recommencer.", Severity.Warning);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+        await ChargerAsync();
+    }
+
+    private static string Nom(string statut) => statut switch
+    {
+        "EnAttente" => "À valider",
+        "ARappeler" => "À rappeler",
+        _ => "Validé",
+    };
+
+    private static Color Couleur(string statut) => statut switch
+    {
+        "EnAttente" => Color.Warning,
+        "ARappeler" => Color.Error,
+        _ => Color.Success,
+    };
+
+    public void Dispose()
+    {
+        _ferme = true;
+        _minuterie?.Dispose();
+    }
+}

@@ -1,0 +1,37 @@
+@inherits LayoutComponentBase
+@inject EtatConnexion Etat
+@inject NavigationManager Navigation
+
+<MudThemeProvider Theme="Theme.Aoun" />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="0" Dense="true">
+        <MudLink Href="/" Color="Color.Inherit" Underline="Underline.None">
+            <MudText Typo="Typo.h6">Aoun Auto</MudText>
+        </MudLink>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2" Class="mr-2">@context.User.Identity?.Name</MudText>
+                <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit"
+                               aria-label="Se déconnecter" OnClick="DeconnecterAsync" />
+            </Authorized>
+        </AuthorizeView>
+    </MudAppBar>
+    <MudMainContent Class="pt-16 px-3 pb-6">
+        <MudContainer MaxWidth="MaxWidth.Medium" Gutters="false">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+@code {
+    private async Task DeconnecterAsync()
+    {
+        await Etat.DeconnecterAsync();
+        Navigation.NavigateTo("/connexion");
+    }
+}

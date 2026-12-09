@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+.git/
+.github/
+tests/
+docs/
+deploy/
+aoun-auto/
+**/*.user
+.env

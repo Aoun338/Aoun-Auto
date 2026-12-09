@@ -1,0 +1,47 @@
+using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Catalogue;
+using AounAuto.Domain.Comptes;
+using AounAuto.Domain.Garage;
+using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
+using AounAuto.Domain.RendezVous;
+using AounAuto.Infrastructure.Comptes;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace AounAuto.Infrastructure.Donnees;
+
+public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
+    : IdentityDbContext<Utilisateur, IdentityRole<Guid>, Guid>(options)
+{
+    public DbSet<Service> Services => Set<Service>();
+    public DbSet<OptionService> Options => Set<OptionService>();
+    public DbSet<ReglagesGarage> Reglages => Set<ReglagesGarage>();
+    public DbSet<CodeConnexion> CodesConnexion => Set<CodeConnexion>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Conversation> Conversations => Set<Conversation>();
+    public DbSet<MessageWhatsApp> Messages => Set<MessageWhatsApp>();
+    public DbSet<JournalAgent> JournalAgent => Set<JournalAgent>();
+    public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
+    public DbSet<Vehicule> Vehicules => Set<Vehicule>();
+    public DbSet<Passage> Passages => Set<Passage>();
+    public DbSet<DemandeRdv> RendezVous => Set<DemandeRdv>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
+        modelBuilder.Entity<CodeConnexion>(code =>
+        {
+            code.ToTable("CodesConnexion");
+            code.Property(c => c.Telephone).HasMaxLength(20);
+            code.Property(c => c.CodeHache).HasMaxLength(64);
+            code.HasIndex(c => c.Telephone);
+        });
+    }
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>
+        // Dinars tunisiens : 3 décimales partout.
+        configurationBuilder.Properties<decimal>().HavePrecision(10, 3);
+}

@@ -1,0 +1,21 @@
+# Base PostgreSQL locale pour le développement (image disponible aussi en ARM64).
+name: aounauto
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: aounauto
+      POSTGRES_USER: aoun
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aoun_dev}
+    ports:
+      - "${POSTGRES_PORT:-5440}:5432"
+    volumes:
+      - aoun-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aoun -d aounauto"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  aoun-pg:
