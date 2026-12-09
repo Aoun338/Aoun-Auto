@@ -25,9 +25,12 @@ else
         <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
             Caisse fermée à @HeureTunis(c.FermeeLe!.Value) par @(c.FermeePar ?? "?").
             Bénéfice à la fermeture : <b>@Dt(c.ALaFermeture!.Benefice)</b>.
-            @if (c.EcartDepuisFermeture is { } ecart && ecart != 0)
+            @if (c.ModifieApresFermeture)
             {
-                <br /><b>Modifié après fermeture : @(ecart > 0 ? "+" : "")@Dt(ecart)</b>
+                var ecart = c.EcartDepuisFermeture ?? 0m;
+                var f = c.ALaFermeture!;
+                <br /><b>Modifié après fermeture : bénéfice @(ecart > 0 ? "+" : "")@Dt(ecart)</b>
+                <br /><span>À la fermeture : recettes @Dt(f.TotalRecettes), dépenses @Dt(f.TotalDepenses).</span>
             }
         </MudAlert>
     }
@@ -154,6 +157,23 @@ else
             </div>
             <MudText Typo="Typo.body1">@Dt(a.Montant)</MudText>
         </MudPaper>
+    }
+
+    @if (c.Demandes.Count > 0)
+    {
+        <MudText Typo="Typo.h6" Class="mt-4">Demandes de correction</MudText>
+        @foreach (var d in c.Demandes)
+        {
+            <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+                <div class="flex-grow-1">
+                    <MudText Typo="Typo.body2">@d.Apres</MudText>
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.DemandeePar · @d.Motif</MudText>
+                </div>
+                <MudChip T="string" Size="Size.Small" Color="@(d.Statut switch { "Acceptee" => Color.Success, "Refusee" => Color.Error, _ => Color.Warning })">
+                    @(d.Statut switch { "Acceptee" => "Acceptée", "Refusee" => "Refusée", _ => "En attente" })
+                </MudChip>
+            </MudPaper>
+        }
     }
 
     @if (!c.Fermee)

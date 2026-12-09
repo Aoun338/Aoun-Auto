@@ -42,25 +42,7 @@ public static class CorrectionsEndpoints
             }
             if (statut is { } s)
                 requete = requete.Where(d => d.Statut == s);
-            var demandes = await requete.OrderByDescending(d => d.DemandeeLe).Take(200).ToListAsync(ct);
-
-            var auteurs = demandes.Select(d => d.DemandeePar).Distinct().ToList();
-            var noms = await db.Users.AsNoTracking().Where(u => auteurs.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.NomAffiche, ct);
-            var depensesIds = demandes.Where(d => d.DepenseId is not null).Select(d => d.DepenseId!.Value).ToList();
-            var depenses = await db.Depenses.AsNoTracking().Where(x => depensesIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
-            var passagesIds = demandes.Where(d => d.PassageId is not null).Select(d => d.PassageId!.Value).ToList();
-            var passages = await db.Passages.AsNoTracking().Include(p => p.Vehicule).Where(p => passagesIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
-
-            return demandes.Select(d =>
-            {
-                string? avant = null;
-                if (d.DepenseId is { } dep && depenses.TryGetValue(dep, out var x))
-                    avant = $"« {x.Libelle} », {ServiceCorrections.Dt(x.Montant)}, {x.Colonne}";
-                if (d.PassageId is { } pas && passages.TryGetValue(pas, out var p))
-                    avant = $"{p.Vehicule.Immatriculation}, {ServiceCorrections.Dt(p.MontantTtc)}, {p.Poste}";
-                return new DemandeDto(d.Id, d.Jour, d.Type, d.Statut, d.Motif, noms.GetValueOrDefault(d.DemandeePar, "?"), d.DemandeeLe,
-                    avant, ServiceCorrections.Resume(d));
-            }).ToList();
+            return await VersDtoAsync(db, await requete.OrderByDescending(d => d.DemandeeLe).Take(200).ToListAsync(ct), ct);
         });
 
         var admin = app.MapGroup("/api/gerant/demandes").RequireAuthorization("Gerant").WithTags("Caisse");
@@ -72,6 +54,28 @@ public static class CorrectionsEndpoints
             Reponse(await corrections.RefuserAsync(id, CaisseEndpoints.IdDe(moi), ct)));
 
         return app;
+    }
+
+    /// <summary>Demandes avec le nom de l'auteur et les valeurs actuelles de ce qu'elles visent.</summary>
+    public static async Task<List<DemandeDto>> VersDtoAsync(AounAutoDbContext db, List<DemandeCorrection> demandes, CancellationToken ct)
+    {
+        var auteurs = demandes.Select(d => d.DemandeePar).Distinct().ToList();
+        var noms = await db.Users.AsNoTracking().Where(u => auteurs.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.NomAffiche, ct);
+        var depensesIds = demandes.Where(d => d.DepenseId is not null).Select(d => d.DepenseId!.Value).ToList();
+        var depenses = await db.Depenses.AsNoTracking().Where(x => depensesIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var passagesIds = demandes.Where(d => d.PassageId is not null).Select(d => d.PassageId!.Value).ToList();
+        var passages = await db.Passages.AsNoTracking().Include(p => p.Vehicule).Where(p => passagesIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, ct);
+
+        return demandes.Select(d =>
+        {
+            string? avant = null;
+            if (d.DepenseId is { } dep && depenses.TryGetValue(dep, out var x))
+                avant = $"« {x.Libelle} », {ServiceCorrections.Dt(x.Montant)}, {x.Colonne}";
+            if (d.PassageId is { } pas && passages.TryGetValue(pas, out var p))
+                avant = $"{p.Vehicule.Immatriculation}, {ServiceCorrections.Dt(p.MontantTtc)}, {p.Poste}";
+            return new DemandeDto(d.Id, d.Jour, d.Type, d.Statut, d.Motif, noms.GetValueOrDefault(d.DemandeePar, "?"), d.DemandeeLe,
+                avant, ServiceCorrections.Resume(d));
+        }).ToList();
     }
 
     private static IResult Reponse(ResultatDecision resultat) => resultat switch

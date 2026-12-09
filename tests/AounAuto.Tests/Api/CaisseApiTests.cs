@@ -243,6 +243,48 @@ public class CaisseApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Paiement_et_depense_egaux_apres_fermeture_restent_visibles()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var id = await VoitureAsync(admin, "Lavage", 45m, "Prete");
+        (await admin.PostAsync($"/api/caisse/{Jour}/fermeture", null)).EnsureSuccessStatusCode();
+        _horloge!.Advance(TimeSpan.FromHours(1));
+
+        (await admin.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" })).EnsureSuccessStatusCode();
+        await AjouterDepense(admin, Jour, "Produits", 45m, "Lavage");
+
+        var caisse = await Caisse(admin);
+        Assert.Equal(0m, D(caisse, "ecartDepuisFermeture"));
+        Assert.True(caisse.GetProperty("modifieApresFermeture").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Changement_de_poste_apres_fermeture_visible()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var id = await VoitureAsync(admin, "Lavage", 45m);
+        (await admin.PostAsync($"/api/caisse/{Jour}/fermeture", null)).EnsureSuccessStatusCode();
+
+        (await admin.PutAsJsonAsync($"/api/gerant/passages/{id}/correction", new { montantTtc = 45m, poste = "Mecanique" })).EnsureSuccessStatusCode();
+
+        Assert.True((await Caisse(admin)).GetProperty("modifieApresFermeture").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Correction_voiture_montant_arrondi_a_zero_400()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var id = await VoitureAsync(admin, "Lavage", 45m);
+
+        var reponse = await admin.PutAsJsonAsync($"/api/gerant/passages/{id}/correction", new { montantTtc = 0.0004m, poste = "Lavage" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
+
+    [Fact]
     public async Task Jour_futur_400()
     {
         using var factory = Factory();

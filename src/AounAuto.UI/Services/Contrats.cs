@@ -88,8 +88,8 @@ public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, str
 public sealed record AEncaisser(Guid PassageId, string Immatriculation, string? Client, string Telephone, decimal Montant, DateTimeOffset? PreteLe);
 
 public sealed record CaisseJour(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
-    ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, List<RecetteCaisse> Recettes, List<DepenseCaisse> Depenses,
-    List<AEncaisser> AEncaisser, bool ModifiableParComptoir);
+    ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, bool ModifieApresFermeture, List<RecetteCaisse> Recettes,
+    List<DepenseCaisse> Depenses, List<AEncaisser> AEncaisser, bool ModifiableParComptoir, List<DemandeCorrection> Demandes);
 
 public sealed class SaisieDepense
 {

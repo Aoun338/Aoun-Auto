@@ -112,9 +112,9 @@ public static class AtelierEndpoints
 
         groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, CancellationToken ct) =>
         {
-            if (c.MontantTtc <= 0 || !Enum.IsDefined(c.Poste))
-                return Results.BadRequest(new { erreur = "Indiquez un montant positif et le poste." });
             var montant = Math.Round(c.MontantTtc, 3, MidpointRounding.AwayFromZero);
+            if (montant <= 0 || !Enum.IsDefined(c.Poste))
+                return Results.BadRequest(new { erreur = "Indiquez un montant positif et le poste." });
             var corriges = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
                 .ExecuteUpdateAsync(p => p.SetProperty(x => x.MontantTtc, montant).SetProperty(x => x.Poste, c.Poste), ct);
             return corriges == 1 ? Results.NoContent() : Results.BadRequest(new { erreur = "Seule une voiture payée se corrige ici." });

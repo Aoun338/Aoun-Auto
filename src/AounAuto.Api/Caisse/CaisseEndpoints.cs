@@ -21,12 +21,12 @@ public static class CaisseEndpoints
     {
         var groupe = app.MapGroup("/api/caisse").RequireAuthorization("Atelier").WithTags("Caisse");
 
-        groupe.MapGet(RouteJour, async (DateOnly jour, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        groupe.MapGet(RouteJour, async (DateOnly jour, AounAutoDbContext db, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             var maintenant = horloge.GetUtcNow();
             if (jour > HeureTunisie.Jour(maintenant))
                 return Results.BadRequest(new { erreur = "Ce jour n'est pas encore arrivé." });
-            return Results.Ok(await LectureCaisse.LireAsync(db, jour, maintenant, ct));
+            return Results.Ok(await LectureCaisse.LireAsync(db, jour, maintenant, Auteur(moi), ct));
         });
 
         groupe.MapPost(RouteJour + "/depenses", async (DateOnly jour, SaisieDepense s, AounAutoDbContext db, TimeProvider horloge,
@@ -106,13 +106,16 @@ public static class CaisseEndpoints
                 // Deux fermetures en même temps : la clé (le jour) n'en garde qu'une.
                 return Results.Conflict(new { erreur = "La caisse de ce jour est déjà fermée." });
             }
-            return Results.Ok(await LectureCaisse.LireAsync(db, jour, maintenant, ct));
+            return Results.Ok(await LectureCaisse.LireAsync(db, jour, maintenant, Auteur(moi), ct));
         });
 
         return app;
     }
 
     public static Guid IdDe(ClaimsPrincipal moi) => Guid.Parse(moi.FindFirstValue("sub")!);
+
+    /// <summary>null pour l'admin (il voit toutes les demandes), sinon l'id du comptoir.</summary>
+    public static Guid? Auteur(ClaimsPrincipal moi) => moi.IsInRole(Roles.Gerant) ? null : IdDe(moi);
 
     /// <summary>L'admin peut toujours ; le comptoir seulement aujourd'hui, caisse ouverte.</summary>
     private static async Task<bool> PeutModifierAsync(AounAutoDbContext db, DateOnly jour, ClaimsPrincipal moi, DateTimeOffset maintenant,

@@ -217,6 +217,42 @@ public class CorrectionsApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Comptoir_voit_le_statut_de_ses_demandes_dans_la_caisse()
+    {
+        using var factory = Factory();
+        var (admin, comptoir) = await ClientsAsync(factory);
+        var autreNumero = ApiFactory.NumeroAuHasard();
+        await ApiFactory.CreerComptoirAsync(admin, autreNumero);
+        var autre = await IdDe(await DemanderAjout(await factory.ClientConnecteAsync(autreNumero), Hier));
+        var id = await IdDe(await DemanderAjout(comptoir, Hier));
+        await admin.PostAsync($"/api/gerant/demandes/{id}/refuser", null);
+
+        var caisse = await comptoir.GetFromJsonAsync<JsonElement>($"/api/caisse/{Hier}");
+
+        var demandes = caisse.GetProperty("demandes").EnumerateArray().ToList();
+        Assert.Equal("Refusee", demandes.Single(d => d.GetProperty("id").GetGuid() == id).GetProperty("statut").GetString());
+        Assert.DoesNotContain(demandes, d => d.GetProperty("id").GetGuid() == autre);
+        var vueAdmin = await admin.GetFromJsonAsync<JsonElement>($"/api/caisse/{Hier}");
+        Assert.Contains(vueAdmin.GetProperty("demandes").EnumerateArray(), d => d.GetProperty("id").GetGuid() == autre);
+    }
+
+    [Fact]
+    public async Task Code_demande_avant_desactivation_ne_connecte_plus()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var numero = ApiFactory.NumeroAuHasard();
+        var compte = await ApiFactory.CreerComptoirAsync(admin, numero);
+        var client = factory.CreateClient();
+        var code = await (await client.PostAsJsonAsync("/api/auth/code", new { telephone = numero })).Content.ReadFromJsonAsync<ApiFactory.ReponseCode>();
+        await admin.PutAsJsonAsync($"/api/gerant/comptes/{compte}/actif", new { actif = false });
+
+        var connexion = await client.PostAsJsonAsync("/api/auth/connexion", new { telephone = numero, code = code!.CodeSimulation });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, connexion.StatusCode);
+    }
+
+    [Fact]
     public async Task Demande_sans_motif_400()
     {
         using var factory = Factory();

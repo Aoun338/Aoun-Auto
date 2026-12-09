@@ -47,7 +47,8 @@ public class Depense
             throw new ArgumentException("Indiquez ce que représente la dépense.");
         if (libelle.Trim().Length > LibelleMaximum)
             throw new ArgumentException($"Le libellé fait {LibelleMaximum} caractères au maximum.");
-        if (montant <= 0)
+        // Vérifié après l'arrondi aux millimes : 0,0004 deviendrait une dépense de 0 DT.
+        if (Math.Round(montant, 3, MidpointRounding.AwayFromZero) <= 0)
             throw new ArgumentException("Le montant d'une dépense doit être positif.");
         if (!Enum.IsDefined(colonne))
             throw new ArgumentException("Choisissez la colonne : lavage, detailing, mécanique ou commun.");
@@ -145,7 +146,8 @@ public class DemandeCorrection
             case TypeCorrection.CorrectionPassage:
                 if (passageId is null)
                     throw new ArgumentException("Indiquez la voiture à corriger.");
-                if (montantTtc is not > 0 || poste is null || !Enum.IsDefined(poste.Value))
+                if (montantTtc is null || Math.Round(montantTtc.Value, 3, MidpointRounding.AwayFromZero) <= 0
+                    || poste is null || !Enum.IsDefined(poste.Value))
                     throw new ArgumentException("Indiquez le bon montant et le bon poste de la voiture.");
                 demande.PassageId = passageId;
                 demande.MontantTtc = Math.Round(montantTtc.Value, 3, MidpointRounding.AwayFromZero);

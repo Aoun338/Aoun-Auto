@@ -6,6 +6,15 @@ public class DepenseTests
 {
     private static readonly DateOnly Jour = new(2026, 12, 9);
 
+    [Fact]
+    public void Montant_arrondi_a_zero_refuse() =>
+        Assert.Throws<ArgumentException>(() => Depense.Creer(Jour, "Presque rien", 0.0004m, ColonneDepense.Lavage, Guid.NewGuid(), DateTimeOffset.UtcNow));
+
+    [Fact]
+    public void Correction_passage_arrondie_a_zero_refusee() =>
+        Assert.Throws<ArgumentException>(() => DemandeCorrection.Creer(Jour, TypeCorrection.CorrectionPassage, null, Guid.NewGuid(),
+            null, null, null, 0.0004m, AounAuto.Domain.Garage.TypePoste.Lavage, "Erreur", Guid.NewGuid(), DateTimeOffset.UtcNow));
+
     [Theory]
     [InlineData(0)]
     [InlineData(-5)]

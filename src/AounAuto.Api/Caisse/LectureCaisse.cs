@@ -16,15 +16,24 @@ public sealed record AEncaisserDto(Guid PassageId, string Immatriculation, strin
 /// <param name="Resume">Toujours les chiffres réels du jour.</param>
 /// <param name="ALaFermeture">Les totaux enregistrés à la fermeture (null si la caisse est ouverte).</param>
 /// <param name="EcartDepuisFermeture">Bénéfice réel − bénéfice à la fermeture : paiement tardif ou correction.</param>
+/// <param name="ModifieApresFermeture">Un chiffre a changé depuis la fermeture, même si le bénéfice est resté le même
+/// (paiement et dépense égaux, voiture changée de poste).</param>
+/// <param name="Demandes">Demandes de correction de ce jour : toutes pour l'admin, les siennes pour le comptoir.</param>
 public sealed record CaisseJourDto(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
-    ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, List<RecetteDto> Recettes, List<DepenseDto> Depenses,
-    List<AEncaisserDto> AEncaisser, bool ModifiableParComptoir);
+    ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, bool ModifieApresFermeture, List<RecetteDto> Recettes,
+    List<DepenseDto> Depenses, List<AEncaisserDto> AEncaisser, bool ModifiableParComptoir, List<DemandeDto> Demandes);
 
 /// <summary>Lecture de la caisse d'un jour : recettes recalculées depuis l'atelier, dépenses, clôture éventuelle.</summary>
 public static class LectureCaisse
 {
-    public static async Task<CaisseJourDto> LireAsync(AounAutoDbContext db, DateOnly jour, DateTimeOffset maintenant, CancellationToken ct)
+    /// <param name="auteur">null pour l'admin (toutes les demandes) ; l'id du comptoir pour ne montrer que les siennes.</param>
+    public static async Task<CaisseJourDto> LireAsync(AounAutoDbContext db, DateOnly jour, DateTimeOffset maintenant, Guid? auteur,
+        CancellationToken ct)
     {
+        var demandes = db.DemandesCorrection.AsNoTracking().Where(d => d.Jour == jour);
+        if (auteur is { } a)
+            demandes = demandes.Where(d => d.DemandeePar == a);
+        var demandesDto = await CorrectionsEndpoints.VersDtoAsync(db, await demandes.OrderByDescending(d => d.DemandeeLe).ToListAsync(ct), ct);
         var tva = await db.Reglages.AsNoTracking().Select(r => r.TauxTva).SingleAsync(ct);
         var recettes = await RecettesAsync(db, jour, ct);
         var depenses = await db.Depenses.AsNoTracking().Where(d => d.Jour == jour).OrderBy(d => d.CreeLe).ToListAsync(ct);
@@ -40,10 +49,13 @@ public static class LectureCaisse
 
         return new CaisseJourDto(jour, cloture is not null, cloture?.FermeeLe, fermeePar, resume, aLaFermeture,
             aLaFermeture is null ? null : resume.Benefice - aLaFermeture.Benefice,
+            // Les records se comparent champ par champ : toute colonne ou le nombre de voitures qui bouge est signalé.
+            aLaFermeture is not null && aLaFermeture != resume,
             recettes,
             depenses.Select(d => new DepenseDto(d.Id, d.Libelle, d.Montant, d.Colonne)).ToList(),
             aEncaisser.Select(p => new AEncaisserDto(p.Id, p.Vehicule.Immatriculation, p.Client.Nom, p.Client.Telephone, p.MontantTtc ?? 0m, p.PreteLe)).ToList(),
-            ModifiableParComptoir(jour, cloture is not null, maintenant));
+            ModifiableParComptoir(jour, cloture is not null, maintenant),
+            demandesDto);
     }
 
     /// <summary>Voitures payées ce jour-là (heure de Tunis).</summary>

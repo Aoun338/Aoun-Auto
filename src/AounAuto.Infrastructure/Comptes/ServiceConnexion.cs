@@ -61,7 +61,9 @@ public sealed class ServiceConnexion(AounAutoDbContext db, TimeProvider horloge)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.Utilise, true), ct);
         if (marque == 0)
             return null;
-        return await db.Users.SingleAsync(u => u.UserName == telephoneE164, ct);
+        // Un code demandé avant la désactivation du compte ne connecte plus.
+        var utilisateur = await db.Users.SingleAsync(u => u.UserName == telephoneE164, ct);
+        return utilisateur.LockoutEnd > horloge.GetUtcNow() ? null : utilisateur;
     }
 
     private static string Hacher(string telephone, string code) =>
