@@ -103,6 +103,7 @@ app.MapConversations();
 app.MapAtelier();
 app.MapComptes();
 app.MapCaisse();
+app.MapCorrections();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
 

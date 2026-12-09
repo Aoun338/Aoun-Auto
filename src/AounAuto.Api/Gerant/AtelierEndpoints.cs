@@ -24,6 +24,9 @@ public sealed record NouvelleDuree(int DureeMinutes);
 
 public sealed record ChangementEtape(EtapePassage Etape, decimal? MontantTtc);
 
+/// <summary>Correction par l'admin d'une voiture déjà payée.</summary>
+public sealed record CorrectionPassage(decimal MontantTtc, TypePoste Poste);
+
 /// <summary>Voitures au garage : réception, avancement, « voiture prête » envoyé au client sur WhatsApp.</summary>
 public static class AtelierEndpoints
 {
@@ -106,6 +109,16 @@ public static class AtelierEndpoints
                 .ExecuteUpdateAsync(p => p.SetProperty(x => x.FinPrevueLe, fin), ct);
             return modifies == 0 ? Results.NotFound() : Results.NoContent();
         });
+
+        groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, CancellationToken ct) =>
+        {
+            if (c.MontantTtc <= 0 || !Enum.IsDefined(c.Poste))
+                return Results.BadRequest(new { erreur = "Indiquez un montant positif et le poste." });
+            var montant = Math.Round(c.MontantTtc, 3, MidpointRounding.AwayFromZero);
+            var corriges = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
+                .ExecuteUpdateAsync(p => p.SetProperty(x => x.MontantTtc, montant).SetProperty(x => x.Poste, c.Poste), ct);
+            return corriges == 1 ? Results.NoContent() : Results.BadRequest(new { erreur = "Seule une voiture payée se corrige ici." });
+        }).RequireAuthorization("Gerant"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
             TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
