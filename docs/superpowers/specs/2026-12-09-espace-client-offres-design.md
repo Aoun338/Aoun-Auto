@@ -18,7 +18,7 @@ Il a choisi un **système d'offres complet dès maintenant** (approche B), parce
 
 ## Objectifs
 
-- Tout client connu du garage peut se connecter avec son numéro et voir **ses avantages** : sa carte (tampons), ses bons, les promos en cours.
+- **Tout le monde peut s'inscrire** avec son numéro tunisien et un code reçu sur WhatsApp, puis et voir **ses avantages** : sa carte (tampons), ses bons, les promos en cours.
 - L'admin crée, modifie, met en pause et arrête des offres **sans toucher au code**, à partir de quelques types de déclencheurs et de cadeaux.
 - Le comptoir voit les avantages d'un client sur sa voiture à l'atelier et en utilise un d'un geste ; le montant et la caisse suivent.
 - L'admin envoie une promo sur WhatsApp aux clients qui ont accepté, en voyant avant l'envoi combien de messages partiront et le coût estimé.
@@ -27,13 +27,13 @@ Il a choisi un **système d'offres complet dès maintenant** (approche B), parce
 
 - Points en dinars, paliers Bronze/Argent/Or, parrainage, abonnements (dans `docs/PROMPT.md`, pas demandés).
 - Prise de rendez-vous depuis l'appli (l'agent WhatsApp le fait), devis, paiement en ligne, messagerie dans l'appli, notifications push.
-- Message WhatsApp automatique d'anniversaire (ce serait un message marketing payant : à décider plus tard).
+- Code de connexion par vrai SMS (plus tard, en secours, pour les clients sans WhatsApp).
 - Écran de statistiques des offres.
 
 ## Anti-objectifs (échec même si « ça marche »)
 
 - Un client voit les données d'un autre client (voitures, bons, numéro).
-- Un code de connexion part vers un numéro que le garage ne connaît pas (coût Meta, abus).
+- Les inscriptions ouvertes servent à envoyer des codes en masse (coût Meta, abus).
 - Un avantage est utilisé deux fois, ou un bon change un montant déjà annoncé au client sans trace.
 - La caisse ne correspond plus à l'argent réellement encaissé.
 - Un message promo part à un client qui n'a pas accepté, ou part sans que l'admin l'ait lancé lui-même.
@@ -54,11 +54,12 @@ Il a choisi un **système d'offres complet dès maintenant** (approche B), parce
 
 ## Conception
 
-### 1. Comptes clients
+### 1. Comptes clients (inscription ouverte, décision d'Oussama du 09/12/2026)
 
-- `DemanderCodeAsync` accepte aussi un numéro qui n'a pas de compte mais qui existe dans `Clients` (venu par WhatsApp ou passé à l'atelier). Un numéro inconnu ne reçoit toujours rien, avec la même réponse qu'aujourd'hui.
-- À la première bonne vérification du code, un `Utilisateur` est créé avec le rôle `client` (nom = `Client.Nom`). Les comptes existants (admin, comptoir) gardent leur rôle.
-- Lien `Client` ↔ `Utilisateur` par le numéro E.164 (déjà la clé des deux). Le jeton porte le numéro (`phone_number`), l'API retrouve le `Client` par ce numéro.
+- **Inscription ouverte** : tout numéro tunisien valide peut demander un code. Le code part **par WhatsApp** (modèle d'authentification `code_connexion`, déjà en place ; choix d'Oussama, pas de SMS).
+- Protection contre les abus : la limite actuelle (3 codes par numéro et par 10 minutes) reste ; *choix de Claude :* une limite globale de codes vers des numéros **sans compte** (réglage, par défaut 30 par heure), au-delà de laquelle la demande répond « réessayez plus tard ».
+- À la première bonne vérification du code pour un numéro sans compte, l'API crée un `Utilisateur` avec le rôle `client` et, si besoin, la fiche `Client` (même numéro). L'écran demande ensuite le prénom (obligatoire) avant d'ouvrir l'espace client. Un client déjà connu (WhatsApp, atelier) retrouve directement ses voitures et ses tampons.
+- Les comptes existants (admin, comptoir) gardent leur rôle. Lien `Client` ↔ `Utilisateur` par le numéro E.164 ; l'API retrouve le `Client` par le `phone_number` du jeton.
 - Politique d'API `Client` (rôle `client`, compte actif). Toutes les routes `/api/client/...` filtrent par ce client.
 - *Choix de Claude :* un numéro d'admin ou de comptoir qui est aussi client ne voit pas l'espace client dans cette version (un seul rôle par numéro).
 
@@ -89,7 +90,7 @@ Nouveaux champs sur `Client` : `DateNaissance` (DateOnly?, saisie une seule fois
 - Au passage à **« payée »** (dans la même transaction que le changement d'étape) : on évalue les offres `CumulPassages`, `ApresPassage` pour ce client et ce poste. **Les offres se cumulent (décision d'Oussama, 09/12/2026)** : un passage payé avec une remise compte comme les autres (un premier detailing à −20 % donne aussi les 3 lavages offerts ; un lavage remisé pendant l'Aïd compte comme tampon). Seul un passage payé **0 DT** (passage offert) ne compte pas comme tampon et ne déclenche rien (sinon un lavage offert en rapporte un autre).
 - Tampons = nombre de passages payés au poste (montant > 0), depuis l'inscription à l'offre, moins ceux déjà convertis en bons. Ils ne sont pas stockés à part : ils se recalculent.
 - `PremierPassage` et `Campagne` ne créent pas de bon à l'avance : ce sont des **avantages disponibles** calculés à la lecture (le client y a droit tant que la condition tient). Utilisés, ils laissent une trace `Bon` utilisé.
-- `Anniversaire` : un travail Hangfire quotidien crée le bon le 1er jour du mois de naissance, valable jusqu'à la fin du mois ; si la date est saisie pendant ce mois, le bon est créé tout de suite. Un seul par an.
+- `Anniversaire` : un travail Hangfire quotidien crée le bon le 1er jour du mois de naissance, valable jusqu'à la fin du mois ; si la date est saisie pendant ce mois, le bon est créé tout de suite. Un seul par an. **Le jour de l'anniversaire, un message WhatsApp automatique** (décision d'Oussama) part aux clients qui ont accepté les offres : modèle marketing `anniversaire` à faire valider par Meta (« Joyeux anniversaire {{1}} ! {{2}} vous offre {{3}} jusqu'au {{4}}. »), environ 0,02 $ par message (estimation non vérifiée). Construit et testé avec l'envoi simulé tant que Meta n'a pas validé le modèle.
 - Si l'admin annule un paiement (payée → prête), les bons nés de ce passage et non utilisés sont supprimés ; s'ils sont déjà utilisés, ils restent (l'admin voit l'avertissement).
 - *Choix de Claude :* une correction d'une voiture payée (route `/correction` ou demande de correction acceptée) qui change le poste ou le montant est traitée comme « annuler puis payer de nouveau » : les bons non utilisés nés du passage sont retirés, puis les offres sont réévaluées. Chaque bon garde `PassageOrigineId` pour ça.
 
