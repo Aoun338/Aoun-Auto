@@ -38,6 +38,25 @@ internal static class DonneesDepart
         Option(8, "Prise et retour du véhicule à domicile", null, null),
     ];
 
+    // Catégories de carrosserie : noms seulement, aucun prix (la grille tarifaire démarre vide).
+    public static readonly object[] CategoriesVehicule =
+    [
+        CategorieVehicule(1, "Petite citadine", "citadine"),
+        CategorieVehicule(2, "Compacte", "compacte"),
+        CategorieVehicule(3, "Berline", "berline"),
+        CategorieVehicule(4, "SUV", "suv"),
+        CategorieVehicule(5, "Grand SUV / 4x4", "grand-suv"),
+        CategorieVehicule(6, "Utilitaire", "utilitaire"),
+    ];
+
+    // Modèles de référence avec photo d'illustration (crédits : /credits-photos).
+    public static readonly object[] ModelesVehicule =
+    [
+        new { Id = 1, Marque = "Volkswagen", Modele = "Golf 8", CategorieVehiculeId = 2, Photo = "img/vehicules/vw-golf-8" },
+        new { Id = 2, Marque = "BMW", Modele = "Série 3", CategorieVehiculeId = 3, Photo = "img/vehicules/bmw-serie-3" },
+        new { Id = 3, Marque = "Mercedes-Benz", Modele = "Classe C", CategorieVehiculeId = 3, Photo = "img/vehicules/mercedes-classe-c" },
+    ];
+
     public static readonly ReglagesGarage Reglages = new()
     {
         Id = 1,
@@ -57,6 +76,9 @@ internal static class DonneesDepart
 
     private static object Service(int id, Categorie categorie, string nom, int? duree, decimal? prix, int ordre, bool estForfait = true) =>
         new { Id = id, Categorie = categorie, Nom = nom, DureeMinutes = duree, PrixTtc = prix, EstForfait = estForfait, Actif = true, Ordre = ordre };
+
+    private static object CategorieVehicule(int id, string nom, string silhouette) =>
+        new { Id = id, Nom = nom, Silhouette = silhouette, Ordre = id, Actif = true };
 
     // Ordre d'affichage = Id pour les options de départ.
     private static object Option(int id, string nom, decimal? prix, decimal? pourcentage) =>

@@ -356,4 +356,40 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         Assert.Null(passage.PayeeLe);
         Assert.Equal(envoyesAvant, envoi.Envoyes.Count + envoi.Modeles.Count);
     }
+
+    [Theory]
+    [InlineData("VW Golf 8", null, "Compacte", "img/vehicules/vw-golf-8")]
+    [InlineData("Golf 8", 4, "SUV", "img/vehicules/vw-golf-8")]
+    [InlineData("Clio", 1, "Petite citadine", null)]
+    [InlineData("Clio", null, null, null)]
+    public async Task Categorie_du_vehicule_choisie_ou_reconnue(string modele, int? categorieVehiculeId, string? categorieAttendue, string? photo)
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var immatriculation = $"{Random.Shared.Next(100, 999)} TU {Random.Shared.Next(1000, 9999)}";
+
+        var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation, modele, categorieVehiculeId, travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+        Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
+
+        var passages = await client.GetFromJsonAsync<JsonElement[]>("/api/gerant/passages");
+        var passage = passages!.Single(p => p.GetProperty("immatriculation").GetString() == immatriculation);
+        Assert.Equal(categorieAttendue, passage.GetProperty("categorieVehicule").GetString());
+        Assert.Equal(photo, passage.GetProperty("photo").GetString());
+    }
+
+    [Fact]
+    public async Task Categorie_inconnue_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+
+        var reponse = await (await ClientGerant(factory)).PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation = "2 TU 2", categorieVehiculeId = 999, travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
 }

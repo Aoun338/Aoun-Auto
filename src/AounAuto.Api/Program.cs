@@ -97,6 +97,7 @@ app.UseAuthorization();
 app.MapGet("/sante", () => new { statut = "ok" });
 app.MapAuth(simulation);
 app.MapCatalogue();
+app.MapTarifs();
 app.MapGarage();
 app.MapGerant();
 app.MapConversations();
