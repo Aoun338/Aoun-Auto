@@ -23,7 +23,8 @@ Le garage n'a pas encore ouvert ; il n'y a pas d'historique à reprendre.
 
 ## Objectifs
 
-1. **Recettes du jour** = voitures dont `PayeeLe` tombe dans la journée (heure de Tunis), montant `MontantTtc`, par poste.
+1. **Recettes du jour** = voitures dont le **jour de caisse** est ce jour, montant `MontantTtc`, par poste. Le jour de caisse est fixé au
+   passage à « payée » : le jour (heure de Tunis) de `PayeeLe`, ou le lendemain si la caisse de ce jour est déjà fermée (voir 6).
 2. **Dépenses du jour** saisies par le gérant : montant TTC, libellé, et une **colonne** : Lavage, Detailing, Mécanique ou **Commun**
    (loyer, électricité, eau, internet…).
 3. **Résumé par colonne affichée** :
@@ -62,7 +63,7 @@ Le garage n'a pas encore ouvert ; il n'y a pas d'historique à reprendre.
 - **B. Calcul direct depuis l'atelier** (**choisie par Oussama**) : recettes recalculées depuis les passages payés du jour, dépenses dans
   leur table, instantané enregistré à la fermeture. Moins de code. Oussama l'a choisie parce qu'un client peut ne pas payer sur place
   et revenir plus tard : il veut que la recette soit celle du jour où il paie, à partir de l'atelier. Le risque de B (jour fermé qui
-  bouge) est couvert par l'instantané + « encaissé après fermeture ».
+  bouge) est couvert par l'instantané + le report au lendemain d'un paiement fait après la fermeture.
 
 ## Règles décidées avec Oussama
 
@@ -90,22 +91,31 @@ Le garage n'a pas encore ouvert ; il n'y a pas d'historique à reprendre.
 `PUT /api/gerant/passages/{id}/etape` avec `Payee` :
 - seulement depuis « prête » (donc montant déjà fixé) ; sinon 400 « La voiture doit être prête avant d'être payée. » ;
 - en une requête SQL conditionnelle (`ExecuteUpdate … where Etape == Prete`), comme « prête » : un double clic ne réécrit pas `PayeeLe` ;
-- une voiture payée ne change plus d'étape (400).
+- la même requête écrit `JourCaisse` (nouvelle colonne `DateOnly?` de `Passage`, indexée) : aujourd'hui (Tunis), ou demain si la caisse
+  d'aujourd'hui est fermée ;
+- une voiture payée ne change plus d'étape (400). Le montant est déjà bloqué après « prête » (code actuel) et le poste n'est
+  modifiable nulle part : une recette ne bouge plus après paiement ;
+- « prête » exige déjà un montant (code actuel) : une voiture payée a toujours un montant.
 
 ### API (`AounAuto.Api/Gerant/CaisseEndpoints.cs`, politique `Gerant`)
 
 - `GET /api/gerant/caisse/{jour}` (`yyyy-MM-dd`) → résumé : colonnes, totaux, TVA incluse, liste des recettes (immatriculation, client,
-  poste, montant, heure), liste des dépenses, état (`ouverte` / `fermee` + `fermeeLe`), encaissé après fermeture, et la liste
+  poste, montant, heure, mention « payée hier après fermeture »), liste des dépenses, état (`ouverte` / `fermee` + `fermeeLe`), et la liste
   **à encaisser** (état actuel). Jour futur → 400.
 - `POST /api/gerant/caisse/{jour}/depenses` `{ libelle, montant, colonne }` → 201. Jour futur ou fermé → 400 / 409.
 - `PUT /api/gerant/caisse/depenses/{id}` et `DELETE /api/gerant/caisse/depenses/{id}` : refusés (409) si le jour de la dépense est fermé.
 - `POST /api/gerant/caisse/{jour}/fermeture` → 200 avec le résumé. Jour futur → 400. Déjà fermé → 409 (rien ne change). Un jour passé
   non fermé peut être fermé (oubli la veille). Deux fermetures simultanées : la clé primaire `Jour` garantit une seule ligne.
-- Jour fermé : colonnes et totaux = instantané ; « encaissé après fermeture » = passages payés ce jour avec `PayeeLe > FermeeLe`.
+- Jour fermé : colonnes et totaux = instantané. Le montant et le poste d'une voiture payée ne changent plus : l'instantané et la liste
+  détaillée restent cohérents, et l'instantané est la source des statistiques futures.
+- Dépenses d'un jour passé encore ouvert (oubli la veille) : autorisées tant qu'il n'est pas fermé.
+- Arrondis : 3 décimales, `MidpointRounding.AwayFromZero`. Colonne « Commun » : recettes affichées « — ».
+- Heure : `TimeProvider` injecté, comme le reste de l'API (tests avec horloge fixe).
 
 ### Base
 
-Tables `Depenses` (index sur `Jour`) et `CloturesCaisse` ; migration EF Core.
+Tables `Depenses` (index sur `Jour`) et `CloturesCaisse`, colonne `Passages.JourCaisse` ; migration EF Core. Le garage n'a pas
+ouvert : la migration remplit `JourCaisse` des passages déjà payés avec le jour (Tunis) de `PayeeLe`.
 
 ### Interface (`AounAuto.UI/Pages/Caisse.razor`, `/caisse`, gérant)
 
@@ -125,7 +135,7 @@ Recettes (5 voitures)
 [ Fermer la caisse ]  (confirmation)
 ```
 
-Jour fermé : bandeau « Caisse fermée à 19:42 », formulaire et boutons de dépense masqués, ligne « Encaissé après fermeture » si non nulle.
+Jour fermé : bandeau « Caisse fermée à 19:42 », formulaire et boutons de dépense masqués.
 Carte « Caisse » ajoutée à l'accueil du gérant.
 
 ## Laissé au constructeur
