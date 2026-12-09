@@ -1,0 +1,31 @@
+@* Photo d'illustration d'un modèle (WebP 480/960) ; silhouette de la catégorie si pas de photo ou en cas d'échec. *@
+<div class="aa-vehicule-photo @(Mini ? "aa-vehicule-photo--mini" : "") @Class">
+    @if (Photo is not null && !_echec)
+    {
+        <img src="@($"{Photo}-480.webp")" srcset="@($"{Photo}-480.webp 480w, {Photo}-960.webp 960w")"
+             sizes="@(Mini ? "88px" : "(min-width: 768px) 360px, 92vw")" alt="@Alt" loading="lazy" decoding="async"
+             width="480" height="270" @onerror="() => _echec = true" />
+        @if (!Mini)
+        {
+            <span class="aa-vehicule-photo__mention">Photo d'illustration</span>
+        }
+    }
+    else
+    {
+        <Silhouette Cle="@Silhouette" Libelle="@Alt" />
+    }
+</div>
+
+@code {
+    /// <summary>Chemin sans suffixe de taille, ex. « img/vehicules/bmw-serie-3 » ; null = silhouette.</summary>
+    [Parameter] public string? Photo { get; set; }
+
+    [Parameter] public string? Silhouette { get; set; }
+    [Parameter] public string Alt { get; set; } = "Véhicule";
+    [Parameter] public bool Mini { get; set; }
+    [Parameter] public string? Class { get; set; }
+
+    private bool _echec;
+
+    protected override void OnParametersSet() => _echec = false;
+}

@@ -42,6 +42,29 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierOptionAsync(OptionGerant o) => PutAsync($"api/gerant/catalogue/options/{o.Id}",
         new { o.Nom, o.PrixFixe, o.PourcentageSupplement, o.Actif });
 
+    public Task<List<CategorieVehicule>?> CategoriesVehiculeAsync() => GetAsync<List<CategorieVehicule>>("api/tarifs/categories");
+
+    public Task<List<ModeleVehicule>?> ModelesVehiculeAsync() => GetAsync<List<ModeleVehicule>>("api/tarifs/modeles");
+
+    public Task<GrilleTarifs?> GrilleGerantAsync() => GetAsync<GrilleTarifs>("api/gerant/tarifs");
+
+    public Task FixerTarifAsync(int serviceId, int categorieId, decimal? prixTtc, bool surDevis) =>
+        PutAsync($"api/gerant/tarifs/{serviceId}/{categorieId}", new { prixTtc, surDevis });
+
+    public async Task EffacerTarifAsync(int serviceId, int categorieId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/gerant/tarifs/{serviceId}/{categorieId}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task<List<CategorieVehicule>?> CategoriesGerantAsync() => GetAsync<List<CategorieVehicule>>("api/gerant/categories-vehicule");
+
+    public Task AjouterCategorieAsync(string nom, string silhouette) =>
+        EnvoyerAsync(HttpMethod.Post, "api/gerant/categories-vehicule", new { nom, silhouette });
+
+    public Task ModifierCategorieAsync(CategorieVehicule c) =>
+        PutAsync($"api/gerant/categories-vehicule/{c.Id}", new { c.Nom, c.Silhouette, c.Ordre, c.Actif });
+
     public Task<ReglagesGarage?> ReglagesAsync() => GetAsync<ReglagesGarage>("api/gerant/reglages");
 
     public Task ModifierReglagesAsync(ReglagesGarage r) => PutAsync("api/gerant/reglages", r);

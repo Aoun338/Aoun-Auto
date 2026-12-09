@@ -1,0 +1,22 @@
+@* Affiche le prix renvoyé par l'API, sans rien calculer : prix, « Sur devis » ou « Prix à confirmer ». *@
+@switch (Statut)
+{
+    case "Prix" when PrixTtc is { } prix:
+        <span class="aa-prix @Class">@prix.ToString("0.000")<span class="aa-prix__devise">DT</span></span>
+        break;
+    case "SurDevis":
+        <span class="aa-prix--devis @Class">Sur devis</span>
+        break;
+    default:
+        <span class="aa-prix--attente @Class">Prix à confirmer</span>
+        break;
+}
+
+@code {
+
+    /// <summary>Statut renvoyé par l'API : Prix, SurDevis ou AConfirmer.</summary>
+    [Parameter] public string? Statut { get; set; }
+
+    [Parameter] public decimal? PrixTtc { get; set; }
+    [Parameter] public string? Class { get; set; }
+}

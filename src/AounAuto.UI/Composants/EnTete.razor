@@ -1,0 +1,20 @@
+@* En-tête de page : petite ligne de contexte, titre (h1, reçoit le focus à la navigation), texte d'aide. *@
+<header class="aa-entete">
+    @if (Sur is not null)
+    {
+        <div class="aa-entete__sur">@Sur</div>
+    }
+    <h1 class="aa-entete__titre" tabindex="-1">@Titre</h1>
+    @if (Texte is not null)
+    {
+        <div class="aa-entete__texte">@Texte</div>
+    }
+    @ChildContent
+</header>
+
+@code {
+    [Parameter] public string? Sur { get; set; }
+    [Parameter, EditorRequired] public string Titre { get; set; } = "";
+    [Parameter] public string? Texte { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

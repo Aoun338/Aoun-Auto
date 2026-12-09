@@ -1,0 +1,266 @@
+@page "/tarifs"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Tarifs · Aoun Auto</PageTitle>
+
+<EnTete Sur="Gérer le garage" Titre="Tarifs par taille de véhicule"
+        Texte="Le prix d'une prestation dépend de la catégorie du véhicule. Une case vide s'affiche « Prix à confirmer » chez le client." />
+
+@if (_grille is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+        @_remplies case(s) remplie(s) sur @_total. Touchez une case pour fixer le prix, la passer « sur devis » ou la vider.
+    </MudAlert>
+
+    @if (_edition is { } e)
+    {
+        <MudPaper Elevation="1" Class="pa-4 mb-3 aa-feuille" Style="border-color:var(--aa-primaire)" role="dialog" aria-label="Modifier le tarif">
+            <MudText Typo="Typo.subtitle1">@e.Service</MudText>
+            <MudText Typo="Typo.body2" Class="mb-3" Style="color:var(--aa-texte-2)">Catégorie : @e.Categorie</MudText>
+            <MudRadioGroup T="string" @bind-Value="e.Mode">
+                <MudRadio T="string" Value="@("Prix")" Color="Color.Primary">Prix fixe</MudRadio>
+                <MudRadio T="string" Value="@("SurDevis")" Color="Color.Primary">Sur devis</MudRadio>
+                <MudRadio T="string" Value="@("AConfirmer")" Color="Color.Primary">À confirmer (vide)</MudRadio>
+            </MudRadioGroup>
+            @if (e.Mode == "Prix")
+            {
+                <MudNumericField T="decimal?" @bind-Value="e.Prix" Label="Prix TTC (DT)" Format="0.000" Min="0m" Class="mt-2"
+                                 HelperText="3 décimales, en dinars tunisiens" AutoFocus="true" />
+            }
+            <div class="d-flex gap-2 mt-4">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="EnregistrerAsync" Disabled="_enCours">Enregistrer</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="() => _edition = null">Annuler</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    @* Téléphone : une catégorie à la fois. Tablette et ordinateur : la grille complète. *@
+    <div class="d-md-none">
+        <div class="aa-choix mb-3" role="radiogroup" aria-label="Catégorie affichée">
+            @foreach (var c in _grille.Categories)
+            {
+                <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(CategorieMobile == c.Id ? "true" : "false")"
+                        @onclick="() => _categorieMobile = c.Id">
+                    <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
+                    <span class="aa-choix__nom">@c.Nom</span>
+                </button>
+            }
+        </div>
+        @foreach (var famille in _grille.Services.GroupBy(s => s.Famille))
+        {
+            <h2 class="aa-section">@famille.Key</h2>
+            <div class="aa-liste">
+                @foreach (var ligne in famille)
+                {
+                    var c = _grille.Categories.Single(x => x.Id == CategorieMobile);
+                    var cellule = ligne.Cellules.Single(x => x.CategorieVehiculeId == c.Id);
+                    <button type="button" class="aa-ligne aa-grille__cellule" style="border-radius:0" @onclick="() => Editer(ligne, c, cellule)"
+                            aria-label="@($"{ligne.Nom}, {c.Nom} : modifier")">
+                        <span class="aa-ligne__corps aa-ligne__titre">@ligne.Nom</span>
+                        <Prix Statut="@cellule.Statut" PrixTtc="@cellule.PrixTtc" />
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="aa-grille d-none d-md-block" role="region" aria-label="Grille des tarifs" tabindex="0">
+        <table>
+            <thead>
+                <tr>
+                    <th scope="col">Prestation</th>
+                    @foreach (var c in _grille.Categories)
+                    {
+                        <th scope="col" class="@(c.Actif ? "" : "aa-ligne--inactive")">
+                            <div style="width:56px;color:var(--aa-texte-2)"><Silhouette Cle="@c.Silhouette" Libelle="@c.Nom" /></div>
+                            @c.Nom
+                        </th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var famille in _grille.Services.GroupBy(s => s.Famille))
+                {
+                    <tr class="aa-grille__famille"><th colspan="@(_grille.Categories.Count + 1)">@famille.Key</th></tr>
+                    @foreach (var ligne in famille)
+                    {
+                        <tr>
+                            <th scope="row">@ligne.Nom</th>
+                            @foreach (var c in _grille.Categories)
+                            {
+                                var cellule = ligne.Cellules.Single(x => x.CategorieVehiculeId == c.Id);
+                                <td>
+                                    <button type="button" class="aa-grille__cellule" @onclick="() => Editer(ligne, c, cellule)"
+                                            aria-label="@($"{ligne.Nom}, {c.Nom} : modifier")">
+                                        <Prix Statut="@cellule.Statut" PrixTtc="@cellule.PrixTtc" />
+                                    </button>
+                                </td>
+                            }
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <h2 class="aa-section">Catégories de véhicules</h2>
+    <div class="aa-liste">
+        @foreach (var c in _categories)
+        {
+            <div class="aa-ligne @(c.Actif ? "" : "aa-ligne--inactive")">
+                <div style="width:64px;color:var(--aa-texte-2)"><Silhouette Cle="@c.Silhouette" Libelle="@c.Nom" /></div>
+                <div class="aa-ligne__corps">
+                    <MudTextField T="string" Value="c.Nom" ValueChanged="v => Renommer(c, v)" Label="Nom" Variant="Variant.Text" Margin="Margin.Dense" />
+                    <div class="aa-ligne__texte">@string.Join(", ", _modeles.Where(m => m.CategorieVehiculeId == c.Id).Select(m => $"{m.Marque} {m.Modele}"))</div>
+                </div>
+                <MudSwitch T="bool" Value="c.Actif" ValueChanged="v => ActiverAsync(c, v)" Color="Color.Success"
+                           aria-label="@($"Proposer la catégorie {c.Nom}")" />
+            </div>
+        }
+        <div class="aa-ligne">
+            <div class="aa-ligne__corps d-flex gap-2 align-center flex-wrap">
+                <MudTextField @bind-Value="_nouvelleCategorie" Label="Nouvelle catégorie" Placeholder="Monospace" Margin="Margin.Dense" Style="min-width:160px" />
+                <MudSelect T="string" @bind-Value="_nouvelleSilhouette" Label="Silhouette" Margin="Margin.Dense" Style="max-width:160px">
+                    @foreach (var s in Silhouettes)
+                    {
+                        <MudSelectItem Value="@s.Cle">@s.Nom</MudSelectItem>
+                    }
+                </MudSelect>
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                           Disabled="@(string.IsNullOrWhiteSpace(_nouvelleCategorie) || _enCours)" OnClick="AjouterAsync">Ajouter</MudButton>
+            </div>
+        </div>
+    </div>
+    <MudText Typo="Typo.caption" Class="mt-2 d-block" Style="color:var(--aa-texte-2)">
+        Une catégorie désactivée n'est plus proposée ; ses prix restent enregistrés. Les modèles de référence (Golf 8, Série 3, Classe C) servent d'exemples et de photos.
+    </MudText>
+}
+
+@code {
+    private static readonly (string Cle, string Nom)[] Silhouettes =
+        [("citadine", "Citadine"), ("compacte", "Compacte"), ("berline", "Berline"), ("suv", "SUV"), ("grand-suv", "Grand SUV"), ("utilitaire", "Utilitaire")];
+
+    private GrilleTarifs? _grille;
+    private List<CategorieVehicule> _categories = [];
+    private List<ModeleVehicule> _modeles = [];
+    private Edition? _edition;
+    private int? _categorieMobile;
+    private int CategorieMobile => _categorieMobile ?? _grille?.Categories.FirstOrDefault(c => c.Nom == "Berline")?.Id ?? _grille?.Categories.FirstOrDefault()?.Id ?? 0;
+    private bool _enCours;
+    private string? _nouvelleCategorie;
+    private string _nouvelleSilhouette = "berline";
+    private int _remplies;
+    private int _total;
+
+    private sealed class Edition
+    {
+        public int ServiceId { get; init; }
+        public int CategorieId { get; init; }
+        public string Service { get; init; } = "";
+        public string Categorie { get; init; } = "";
+        public string Mode { get; set; } = "AConfirmer";
+        public decimal? Prix { get; set; }
+    }
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _grille = await Api.GrilleGerantAsync();
+            _categories = await Api.CategoriesGerantAsync() ?? [];
+            _modeles = await Api.ModelesVehiculeAsync() ?? [];
+            var cellules = _grille?.Services.SelectMany(s => s.Cellules).ToList() ?? [];
+            _total = cellules.Count;
+            _remplies = cellules.Count(c => c.Statut != "AConfirmer");
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private void Editer(LigneGrille ligne, CategorieVehicule c, CelluleTarif cellule) => _edition = new Edition
+    {
+        ServiceId = ligne.ServiceId, CategorieId = c.Id, Service = ligne.Nom, Categorie = c.Nom,
+        Mode = cellule.Statut, Prix = cellule.PrixTtc,
+    };
+
+    private async Task EnregistrerAsync()
+    {
+        if (_edition is not { } e)
+            return;
+        if (e.Mode == "Prix" && e.Prix is null)
+        {
+            Snackbar.Add("Indiquez le prix, ou choisissez « À confirmer ».", Severity.Warning);
+            return;
+        }
+        _enCours = true;
+        try
+        {
+            if (e.Mode == "AConfirmer")
+                await Api.EffacerTarifAsync(e.ServiceId, e.CategorieId);
+            else
+                await Api.FixerTarifAsync(e.ServiceId, e.CategorieId, e.Mode == "Prix" ? e.Prix : null, e.Mode == "SurDevis");
+            Snackbar.Add($"{e.Service} · {e.Categorie} : enregistré.", Severity.Success);
+            _edition = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task Renommer(CategorieVehicule c, string nom)
+    {
+        if (string.IsNullOrWhiteSpace(nom) || nom == c.Nom)
+            return;
+        await ModifierAsync(c with { Nom = nom.Trim() });
+    }
+
+    private Task ActiverAsync(CategorieVehicule c, bool actif) => ModifierAsync(c with { Actif = actif });
+
+    private async Task ModifierAsync(CategorieVehicule c)
+    {
+        try
+        {
+            await Api.ModifierCategorieAsync(c);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task AjouterAsync()
+    {
+        _enCours = true;
+        try
+        {
+            await Api.AjouterCategorieAsync(_nouvelleCategorie!, _nouvelleSilhouette);
+            _nouvelleCategorie = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

@@ -58,7 +58,8 @@ public sealed record ConversationDetail(ConversationResume Conversation, List<Me
 
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
-    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard);
+    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null);
 
 public sealed class NouveauPassage
 {
@@ -70,6 +71,7 @@ public sealed class NouveauPassage
     public decimal? MontantTtc { get; set; }
     public string? Poste { get; set; }
     public int? DureeMinutes { get; set; }
+    public int? CategorieVehiculeId { get; set; }
 }
 
 public sealed record ResultatEtape(string? EnvoiWhatsApp);
@@ -120,3 +122,14 @@ public sealed record CompteEquipe(Guid Id, string Nom, string Telephone, string 
 public sealed record RdvGerant(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
     string Statut, bool Passe, bool ClientAPrevenir);
+
+// Tarifs par catégorie de véhicule : le statut et le prix viennent toujours de l'API.
+public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, int Ordre, bool Actif);
+
+public sealed record ModeleVehicule(int Id, string Marque, string Modele, int CategorieVehiculeId, string? Photo);
+
+public sealed record CelluleTarif(int CategorieVehiculeId, string Statut, decimal? PrixTtc);
+
+public sealed record LigneGrille(int ServiceId, string Famille, string Nom, int? DureeMinutes, List<CelluleTarif> Cellules);
+
+public sealed record GrilleTarifs(List<CategorieVehicule> Categories, List<LigneGrille> Services);
