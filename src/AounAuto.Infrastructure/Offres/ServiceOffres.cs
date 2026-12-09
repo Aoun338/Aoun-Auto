@@ -137,8 +137,10 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
             return ResultatUtilisation.Introuvable;
         if (passage.BonId is not null)
             return ResultatUtilisation.DejaUnAvantage;
-        if (passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours) || passage.MontantTtc is not { } montantAvant)
+        if (passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours))
             return ResultatUtilisation.NonApplicable;
+        // Sans prix connu, la remise est calculée quand le comptoir saisit le prix normal à « prête ».
+        var montantAvant = passage.MontantTtc;
         var avantage = (await AvantagesAsync(passage.ClientId, passage.Poste, ct)).SingleOrDefault(a => a.Ref == reference);
         if (avantage is null)
             return ResultatUtilisation.NonApplicable;
@@ -174,7 +176,7 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
             bonId = trace.Id;
         }
 
-        var montant = ReglesOffres.MontantApres(avantage.Cadeau, avantage.Pourcentage, montantAvant);
+        decimal? montant = montantAvant is { } avant ? ReglesOffres.MontantApres(avantage.Cadeau, avantage.Pourcentage, avant) : null;
         var pose = await db.Passages
             .Where(p => p.Id == passageId && p.BonId == null && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours))
             .ExecuteUpdateAsync(p => p
@@ -191,7 +193,7 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     public async Task<bool> RetirerAsync(Guid passageId, CancellationToken ct)
     {
         var passage = await db.Passages.AsNoTracking().SingleOrDefaultAsync(p => p.Id == passageId, ct);
-        if (passage is not { BonId: { } bonId, MontantAvantRemise: { } avant } || passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours))
+        if (passage is not { BonId: { } bonId } || passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours))
             return false;
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         var libere = await db.Passages
@@ -199,7 +201,7 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
             .ExecuteUpdateAsync(p => p
                 .SetProperty(x => x.BonId, (Guid?)null)
                 .SetProperty(x => x.MontantAvantRemise, (decimal?)null)
-                .SetProperty(x => x.MontantTtc, avant), ct);
+                .SetProperty(x => x.MontantTtc, passage.MontantAvantRemise), ct);
         if (libere == 0)
             return false;
         var bon = await db.Bons.Include(b => b.Offre).SingleAsync(b => b.Id == bonId, ct);

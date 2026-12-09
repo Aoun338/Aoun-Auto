@@ -30,6 +30,8 @@
             </MudItem>
         </MudGrid>
         <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true" />
+        <MudCheckBox T="bool" @bind-Value="_accepteOffres" Color="Color.Primary" Dense="true"
+                     Label="Le client accepte les offres sur WhatsApp" />
         <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
                    Disabled="@(string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(_nouveau.Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
             Enregistrer la voiture
@@ -56,7 +58,45 @@ else
             </div>
             <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux</MudText>
-            <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")</MudText>
+            <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")@(p.MontantAvantRemise is { } avant && avant != p.MontantTtc ? $" (au lieu de {avant:0.000} DT)" : "")</MudText>
+            @if (p.Avantage is not null)
+            {
+                <div class="d-flex align-center gap-2">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Icon="@Icons.Material.Filled.CardGiftcard">@p.Avantage</MudChip>
+                    @if (p.Etape is "Recue" or "EnCours")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                                   OnClick="@(() => RetirerAvantageAsync(p))">Retirer</MudButton>
+                    }
+                </div>
+            }
+            else if (p.NombreAvantages > 0 && p.Etape is "Recue" or "EnCours")
+            {
+                <MudButton Class="mt-1" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.CardGiftcard" OnClick="@(() => BasculerAvantagesAsync(p))">
+                    Avantages (@p.NombreAvantages)
+                </MudButton>
+                @if (_avantagesOuverts == p.Id)
+                {
+                    @if (_avantages is null)
+                    {
+                        <MudProgressLinear Indeterminate="true" Color="Color.Secondary" Class="my-1" />
+                    }
+                    else
+                    {
+                        @foreach (var a in _avantages)
+                        {
+                            <div class="d-flex align-center gap-2 mt-1">
+                                <MudText Typo="Typo.body2" Class="flex-grow-1">
+                                    <b>@a.Nom</b>@(a.ExpireLe is { } e ? $" · jusqu'au {e.ToOffset(TimeSpan.FromHours(1)):dd/MM}" : "")
+                                </MudText>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" Disabled="_enCours"
+                                           OnClick="@(() => UtiliserAvantageAsync(p, a))">Utiliser</MudButton>
+                            </div>
+                        }
+                    }
+                }
+            }
             @if (p.Etape is "Recue" or "EnCours")
             {
                 <MudText Typo="Typo.body2">Poste @NomPoste(p.Poste) · fin prévue @p.FinPrevue</MudText>
@@ -83,7 +123,7 @@ else
                     @if (p.Etape is "Recue" or "EnCours")
                     {
                         @* Modifiable jusqu'à l'annonce : c'est ce montant que le client reçoit. *@
-                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="Montant (DT)" Format="0.000" Min="0m" Immediate="true"
+                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="@(p.Avantage is null ? "Montant (DT)" : "Prix avant remise (DT)")" Format="0.000" Min="0m" Immediate="true"
                                          Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 160px" />
                         <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
                                    Disabled="@(_enCours || _montants.GetValueOrDefault(p.Id) is not > 0)" OnClick="@(() => ChangerAsync(p, Prete))">
@@ -130,7 +170,7 @@ else
             _passages = await Api.PassagesAsync();
             foreach (var p in _passages ?? [])
                 {
-                _montants.TryAdd(p.Id, p.MontantTtc);
+                _montants.TryAdd(p.Id, p.MontantAvantRemise ?? p.MontantTtc);
                 _durees.TryAdd(p.Id, null);
             }
         }
@@ -145,6 +185,10 @@ else
         try
         {
             await Api.CreerPassageAsync(_nouveau);
+            // Seulement s'il a dit oui : une case non cochée ne retire pas un accord donné avant.
+            if (_accepteOffres)
+                await Api.ChangerAccepteOffresAsync(_nouveau.Telephone, true);
+            _accepteOffres = false;
             Snackbar.Add($"Voiture {_nouveau.Immatriculation} enregistrée.", Severity.Success);
             _nouveau = new NouveauPassage();
             await ChargerAsync();
@@ -156,6 +200,72 @@ else
     }
 
     private readonly Dictionary<Guid, int?> _durees = new();
+    private bool _accepteOffres;
+    private Guid? _avantagesOuverts;
+    private List<Avantage>? _avantages;
+
+    private async Task BasculerAvantagesAsync(PassageAtelier p)
+    {
+        if (_avantagesOuverts == p.Id)
+        {
+            _avantagesOuverts = null;
+            return;
+        }
+        _avantagesOuverts = p.Id;
+        _avantages = null;
+        try
+        {
+            _avantages = await Api.AvantagesPassageAsync(p.Id) ?? [];
+        }
+        catch (ErreurApi e)
+        {
+            _avantagesOuverts = null;
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task UtiliserAvantageAsync(PassageAtelier p, Avantage a)
+    {
+        if (_enCours)
+            return; // double clic
+        _enCours = true;
+        try
+        {
+            await Api.UtiliserAvantageAsync(p.Id, a.Ref);
+            _avantagesOuverts = null;
+            Snackbar.Add($"« {a.Nom} » appliqué. Saisissez le prix normal : la remise est calculée.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task RetirerAvantageAsync(PassageAtelier p)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.RetirerAvantageAsync(p.Id);
+            Snackbar.Add("Avantage retiré : il reste disponible pour le client.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
 
     private async Task ChangerDureeAsync(PassageAtelier p)
     {
@@ -195,6 +305,8 @@ else
                 null => $"Étape « {NomEtape(etape)} » enregistrée.",
             };
             Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
+            if (resultat?.BonDejaUtilise == true)
+                Snackbar.Add("Attention : un bon gagné avec ce paiement a déjà été utilisé ; il reste valable.", Severity.Warning);
             await ChargerAsync();
         }
         catch (ErreurApi e)

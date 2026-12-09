@@ -4,7 +4,7 @@ namespace AounAuto.UI.Services;
 
 public sealed record ReponseCode(string Message, string? CodeSimulation);
 
-public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles);
+public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles, bool NomARenseigner = false);
 
 public sealed class ServiceGerant
 {
@@ -58,7 +58,8 @@ public sealed record ConversationDetail(ConversationResume Conversation, List<Me
 
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
-    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard);
+    string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
+    string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0);
 
 public sealed class NouveauPassage
 {
@@ -72,7 +73,7 @@ public sealed class NouveauPassage
     public int? DureeMinutes { get; set; }
 }
 
-public sealed record ResultatEtape(string? EnvoiWhatsApp);
+public sealed record ResultatEtape(string? EnvoiWhatsApp, bool BonDejaUtilise = false);
 
 // Caisse
 
@@ -81,7 +82,8 @@ public sealed record ColonneCaisse(string Nom, decimal Recettes, decimal Depense
 public sealed record ResumeCaisse(ColonneCaisse LavageDetailing, ColonneCaisse Mecanique, ColonneCaisse Commun,
     decimal TotalRecettes, decimal TotalDepenses, decimal Benefice, decimal TvaIncluse, int NombreVoitures);
 
-public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe);
+public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe,
+    string? Avantage = null, decimal? MontantAvantRemise = null);
 
 public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, string Colonne);
 
@@ -89,7 +91,8 @@ public sealed record AEncaisser(Guid PassageId, string Immatriculation, string? 
 
 public sealed record CaisseJour(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
     ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, bool ModifieApresFermeture, List<RecetteCaisse> Recettes,
-    List<DepenseCaisse> Depenses, List<AEncaisser> AEncaisser, bool ModifiableParComptoir, List<DemandeCorrection> Demandes);
+    List<DepenseCaisse> Depenses, List<AEncaisser> AEncaisser, bool ModifiableParComptoir, List<DemandeCorrection> Demandes,
+    decimal TotalRemises = 0m);
 
 public sealed class SaisieDepense
 {
@@ -120,3 +123,52 @@ public sealed record CompteEquipe(Guid Id, string Nom, string Telephone, string 
 public sealed record RdvGerant(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
     string Statut, bool Passe, bool ClientAPrevenir);
+
+// Espace client et offres
+
+public sealed record Avantage(string Ref, int OffreId, string Nom, string Cadeau, decimal? Pourcentage, string? Poste, DateTimeOffset? ExpireLe);
+
+public sealed record CarteFidelite(int OffreId, string Nom, int Tampons, int Sur, bool Inscrit, bool Complete);
+
+public sealed record VoitureEnCours(string Immatriculation, string Etape, DateTimeOffset FinPrevueLe, decimal? Montant);
+
+public sealed record Visite(DateTimeOffset PayeeLe, string Poste, decimal Montant, string? Avantage);
+
+public sealed record AccueilClient(string Nom, List<CarteFidelite> Cartes, List<Avantage> Avantages, List<VoitureEnCours> EnCours, List<Visite> Visites);
+
+public sealed record ProfilDuClient(string Nom, string Telephone, DateOnly? DateNaissance, bool AccepteOffres);
+
+public sealed record NouveauJeton(string Jeton);
+
+public sealed record OffreGerant(int Id, string Nom, string? Description, string Etat, DateTimeOffset? DebutLe, DateTimeOffset? FinLe,
+    string Declencheur, string? PosteDeclencheur, int? NombrePassages, string Cadeau, string? PosteCadeau, int Quantite,
+    decimal? Pourcentage, int? MaxClients, int? ValiditeJours, int Participants, int BonsUtilises, bool Utilisee);
+
+public sealed record ApercuEnvoi(int Destinataires, decimal CoutEstimeUsd);
+
+public sealed record OffreCreee(int Id);
+
+/// <summary>Formulaire d'offre de l'admin (création ou modification).</summary>
+public sealed class SaisieOffre
+{
+    public string? Nom { get; set; }
+    public string? Description { get; set; }
+    public string Declencheur { get; set; } = "Campagne";
+    public string? PosteDeclencheur { get; set; }
+    public int? NombrePassages { get; set; }
+    public string Cadeau { get; set; } = "Remise";
+    public string? PosteCadeau { get; set; }
+    public int? Quantite { get; set; } = 1;
+    public decimal? Pourcentage { get; set; }
+    public int? MaxClients { get; set; }
+    public int? ValiditeJours { get; set; }
+    public DateTimeOffset? DebutLe { get; set; }
+    public DateTimeOffset? FinLe { get; set; }
+
+    public static SaisieOffre Depuis(OffreGerant o) => new()
+    {
+        Nom = o.Nom, Description = o.Description, Declencheur = o.Declencheur, PosteDeclencheur = o.PosteDeclencheur,
+        NombrePassages = o.NombrePassages, Cadeau = o.Cadeau, PosteCadeau = o.PosteCadeau, Quantite = o.Quantite,
+        Pourcentage = o.Pourcentage, MaxClients = o.MaxClients, ValiditeJours = o.ValiditeJours, DebutLe = o.DebutLe, FinLe = o.FinLe,
+    };
+}

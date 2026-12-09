@@ -1,0 +1,275 @@
+@page "/offres"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogues
+
+<PageTitle>Offres · Aoun Auto</PageTitle>
+
+<div class="d-flex align-center my-4">
+    <MudText Typo="Typo.h5" Class="flex-grow-1">Offres</MudText>
+    @if (_edition is null)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="@(() => { _edition = new SaisieOffre(); _editionId = null; })">Nouvelle offre</MudButton>
+    }
+</div>
+
+@if (_edition is { } e)
+{
+    <MudPaper Class="pa-4 mb-4" Elevation="1">
+        <MudText Typo="Typo.h6" Class="mb-2">@(_editionId is null ? "Nouvelle offre (créée en brouillon)" : "Modifier l'offre")</MudText>
+        <MudTextField @bind-Value="e.Nom" Label="Nom" MaxLength="80" Immediate="true" />
+        <MudTextField @bind-Value="e.Description" Label="Description (reprise dans le message WhatsApp)" Lines="2" MaxLength="300" />
+
+        <MudSelect T="string" @bind-Value="e.Declencheur" Label="Quand le client la gagne" Disabled="_regleFigee">
+            <MudSelectItem T="string" Value="@("CumulPassages")">Carte : tous les N passages payés</MudSelectItem>
+            <MudSelectItem T="string" Value="@("PremierPassage")">Premier passage à un poste</MudSelectItem>
+            <MudSelectItem T="string" Value="@("ApresPassage")">Après un passage payé à un poste</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Anniversaire")">Mois de son anniversaire</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Campagne")">Promo envoyée sur WhatsApp (une fois par client)</MudSelectItem>
+        </MudSelect>
+        @if (e.Declencheur is "CumulPassages" or "PremierPassage" or "ApresPassage")
+        {
+            <MudSelect T="string" @bind-Value="e.PosteDeclencheur" Label="Poste qui déclenche" Disabled="_regleFigee">
+                <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
+                <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+            </MudSelect>
+        }
+        @if (e.Declencheur == "CumulPassages")
+        {
+            <MudNumericField @bind-Value="e.NombrePassages" Label="Passages payés pour un bon (2 à 50)" Min="2" Max="50" Disabled="_regleFigee" />
+        }
+
+        <MudSelect T="string" @bind-Value="e.Cadeau" Label="Cadeau" Disabled="_regleFigee">
+            <MudSelectItem T="string" Value="@("PassageOffert")">Passage offert</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Remise")">Remise en %</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" @bind-Value="e.PosteCadeau" Label="Poste du cadeau" Clearable="@(e.Cadeau == "Remise")" Disabled="_regleFigee"
+                   HelperText="@(e.Cadeau == "Remise" ? "Vide : la remise vaut pour tous les postes." : null)">
+            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+        </MudSelect>
+        @if (e.Cadeau == "Remise")
+        {
+            <MudNumericField @bind-Value="e.Pourcentage" Label="Remise (%)" Format="0.##" Min="1m" Max="100m" Disabled="_regleFigee" />
+        }
+        else if (e.Declencheur == "ApresPassage")
+        {
+            <MudNumericField @bind-Value="e.Quantite" Label="Nombre de passages offerts (1 à 10)" Min="1" Max="10" Disabled="_regleFigee" />
+        }
+
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudNumericField @bind-Value="e.MaxClients" Label="Places" HelperText="Vide : illimité" Min="1" Clearable="true" /></MudItem>
+            <MudItem xs="6"><MudNumericField @bind-Value="e.ValiditeJours" Label="Validité (jours)" HelperText="Vide : sans limite" Min="1" Max="365" Clearable="true" /></MudItem>
+        </MudGrid>
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudDatePicker Date="@Jour(e.DebutLe)" DateChanged="@(d => e.DebutLe = Instant(d))" Label="Début" DateFormat="dd/MM/yyyy" Clearable="true" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="@Jour(e.FinLe)" DateChanged="@(d => e.FinLe = Instant(d))" Label="Fin (exclue)" DateFormat="dd/MM/yyyy" Clearable="true" /></MudItem>
+        </MudGrid>
+        @if (e.Declencheur == "Campagne")
+        {
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Une promo a besoin d'un début et d'une fin pour être activée.</MudText>
+        }
+        @if (_regleFigee)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Des clients ont déjà cette offre : seuls le nom, la description, les places, la validité et les dates se modifient.</MudAlert>
+        }
+
+        <div class="d-flex gap-2 mt-4">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(e.Nom))" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _edition = null)">Annuler</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@if (_offres is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var o in _offres)
+    {
+        <MudPaper Class="pa-3 mb-2" Elevation="1">
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@o.Nom</b></MudText>
+                <MudChip T="string" Size="Size.Small" Color="@CouleurEtat(o.Etat)">@NomEtat(o.Etat)</MudChip>
+            </div>
+            @if (o.Description is not null)
+            {
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">@o.Description</MudText>
+            }
+            <MudText Typo="Typo.body2">
+                Clients : @o.Participants@(o.MaxClients is { } max ? $" / {max}" : "") · bons utilisés : @o.BonsUtilises
+                @if (o.DebutLe is not null || o.FinLe is not null)
+                {
+                    <span> · @(o.DebutLe is { } d ? $"du {Jour(d):dd/MM}" : "") @(o.FinLe is { } f ? $"au {Jour(f):dd/MM}" : "")</span>
+                }
+            </MudText>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="_enCours"
+                           OnClick="@(() => { _edition = SaisieOffre.Depuis(o); _editionId = o.Id; _regleFigee = o.Utilisee; })">Modifier</MudButton>
+                @if (o.Etat != "Active")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success" Disabled="_enCours"
+                               OnClick="@(() => ChangerEtatAsync(o, "Active"))">Activer</MudButton>
+                }
+                else
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" Disabled="_enCours"
+                               OnClick="@(() => ChangerEtatAsync(o, "EnPause"))">Mettre en pause</MudButton>
+                    @if (o.Declencheur == "Campagne")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Send"
+                                   Disabled="_enCours" OnClick="@(() => EnvoyerAsync(o))">Envoyer sur WhatsApp</MudButton>
+                    }
+                }
+                @if (o.Etat is "Active" or "EnPause")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                               OnClick="@(() => ChangerEtatAsync(o, "Terminee"))">Terminer</MudButton>
+                }
+            </div>
+        </MudPaper>
+    }
+}
+
+@code {
+    private static readonly TimeSpan Tunis = TimeSpan.FromHours(1);
+
+    private List<OffreGerant>? _offres;
+    private SaisieOffre? _edition;
+    private int? _editionId;
+    private bool _regleFigee;
+    private bool _enCours;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _offres = await Api.OffresAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_enCours || _edition is not { } e)
+            return;
+        _enCours = true;
+        try
+        {
+            // Les champs qui ne servent pas au type choisi ne partent pas.
+            if (e.Declencheur is "Anniversaire" or "Campagne")
+                e.PosteDeclencheur = null;
+            if (e.Declencheur != "CumulPassages")
+                e.NombrePassages = null;
+            if (e.Cadeau == "Remise")
+                e.Quantite = 1;
+            else
+                e.Pourcentage = null;
+            if (_editionId is { } id)
+                await Api.ModifierOffreAsync(id, e);
+            else
+                await Api.CreerOffreAsync(e);
+            Snackbar.Add(_editionId is null ? "Offre créée en brouillon : activez-la quand elle est prête." : "Offre modifiée.", Severity.Success);
+            _edition = null;
+            _regleFigee = false;
+            await ChargerAsync();
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task ChangerEtatAsync(OffreGerant o, string etat)
+    {
+        if (_enCours)
+            return;
+        if (etat == "Terminee" && await Dialogues.ShowMessageBoxAsync("Terminer l'offre",
+                $"Terminer « {o.Nom} » ? Les clients ne la gagneront plus.", "Terminer", cancelText: "Annuler") != true)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.ChangerEtatOffreAsync(o.Id, etat);
+            Snackbar.Add($"« {o.Nom} » : {NomEtat(etat).ToLowerInvariant()}.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task EnvoyerAsync(OffreGerant o)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var apercu = await Api.ApercuEnvoiAsync(o.Id);
+            if (apercu is null || apercu.Destinataires == 0)
+            {
+                Snackbar.Add("Aucun client à prévenir : personne n'a accepté les offres, ou tous l'ont déjà reçue.", Severity.Info);
+                return;
+            }
+            var confirme = await Dialogues.ShowMessageBoxAsync("Envoyer la promo sur WhatsApp",
+                $"« {o.Nom} » part à {apercu.Destinataires} client(s) qui ont accepté les offres. " +
+                $"Coût estimé chez Meta : environ {apercu.CoutEstimeUsd:0.00} $ (estimation, pas le tarif officiel). " +
+                "Chaque client ne la reçoit qu'une fois.", "Envoyer", cancelText: "Annuler");
+            if (confirme != true)
+                return;
+            await Api.EnvoyerOffreAsync(o.Id);
+            Snackbar.Add($"Envoi lancé vers {apercu.Destinataires} client(s).", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static DateTime? Jour(DateTimeOffset? d) => d?.ToOffset(Tunis).DateTime.Date;
+
+    // Minuit à Tunis du jour choisi.
+    private static DateTimeOffset? Instant(DateTime? d) => d is { } j ? new DateTimeOffset(j.Date, Tunis) : null;
+
+    private static string NomEtat(string etat) => etat switch
+    {
+        "Brouillon" => "Brouillon",
+        "Active" => "Active",
+        "EnPause" => "En pause",
+        "Terminee" => "Terminée",
+        _ => etat,
+    };
+
+    private static Color CouleurEtat(string etat) => etat switch
+    {
+        "Active" => Color.Success,
+        "EnPause" => Color.Warning,
+        "Terminee" => Color.Default,
+        _ => Color.Info,
+    };
+}

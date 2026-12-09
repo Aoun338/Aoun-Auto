@@ -252,6 +252,33 @@ public class AvantagesAtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Avantage_sur_voiture_sans_prix_remise_calculee_a_prete()
+    {
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, Campagne());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        // Voiture enregistrée sans prix : le comptoir le saisit à « prête ».
+        var creation = await admin.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NumeroAuHasard(), nom = "Ali", immatriculation = $"{Random.Shared.Next(100, 999)} TU {Random.Shared.Next(1000, 9999)}",
+            travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+        var passage = (await creation.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var reference = Assert.Single(await Avantages(admin, passage)).GetProperty("ref").GetString()!;
+
+        Assert.Equal(HttpStatusCode.OK, (await Utiliser(admin, passage, reference)).StatusCode);
+        Assert.Null(await Montant(passage));
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.DeleteAsync($"/api/gerant/passages/{passage}/avantage")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Utiliser(admin, passage, reference)).StatusCode);
+
+        (await admin.PutAsJsonAsync($"/api/gerant/passages/{passage}/etape", new { etape = "Prete", montantTtc = 40m })).EnsureSuccessStatusCode();
+
+        await using var db = baseDeTest.CreerContexte();
+        var p = await db.Passages.SingleAsync(x => x.Id == passage);
+        Assert.Equal((40m, 34m), (p.MontantAvantRemise!.Value, p.MontantTtc!.Value));
+    }
+
+    [Fact]
     public async Task Prete_a_zero_sans_lavage_offert_refuse()
     {
         using var factory = Factory();

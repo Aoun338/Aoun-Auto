@@ -1,0 +1,142 @@
+@* Accueil du client connecté : sa voiture au garage, sa carte fidélité, ses avantages et ses visites. *@
+@inject ClientApi Api
+@inject NavigationManager Navigation
+
+@if (_erreur is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-4">@_erreur</MudAlert>
+}
+else if (_accueil is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-4" />
+}
+else
+{
+    <MudText Typo="Typo.h5" Class="my-4">Bonjour @_accueil.Nom</MudText>
+
+    @foreach (var v in _accueil.EnCours)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="1">
+            <div class="d-flex align-center">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@v.Immatriculation</b></MudText>
+                <MudChip T="string" Size="Size.Small" Color="@(v.Etape == "Prete" ? Color.Success : Color.Info)">@NomEtape(v.Etape)</MudChip>
+            </div>
+            @if (v.Etape == "Prete")
+            {
+                <MudText Typo="Typo.body2">Votre voiture est prête@(v.Montant is { } m ? $" : {m:0.000} DT" : "").</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2">Fin prévue vers @HeureTunis(v.FinPrevueLe).</MudText>
+            }
+        </MudPaper>
+    }
+
+    @foreach (var c in _accueil.Cartes)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="1">
+            <MudText Typo="Typo.h6">@c.Nom</MudText>
+            @if (c.Inscrit)
+            {
+                <div class="d-flex flex-wrap gap-1 my-2" aria-label="@($"{c.Tampons} tampon(s) sur {c.Sur}")">
+                    @for (var i = 1; i <= c.Sur; i++)
+                    {
+                        <MudIcon Icon="@(i <= c.Tampons ? Icons.Material.Filled.LocalCarWash : Icons.Material.Outlined.Circle)"
+                                 Color="@(i <= c.Tampons ? Color.Primary : Color.Default)" />
+                    }
+                    <MudIcon Icon="@Icons.Material.Filled.CardGiftcard" Color="Color.Success" />
+                </div>
+                <MudText Typo="Typo.body2">
+                    @if (_accueil.Avantages.Any(a => a.OffreId == c.OffreId))
+                    {
+                        <b>Votre prochain lavage est offert !</b><br />
+                    }
+                    <span>@c.Tampons lavage(s) payé(s) sur @c.Sur : encore @(c.Sur - c.Tampons) et le suivant est offert.</span>
+                </MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2">@(c.Complete ? "Toutes les places de la carte sont prises." : "Votre prochain lavage payé vous inscrit sur la carte (places limitées).")</MudText>
+            }
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-4">Mes avantages</MudText>
+    @if (_accueil.Avantages.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Aucun avantage pour l'instant.</MudText>
+    }
+    @foreach (var a in _accueil.Avantages)
+    {
+        <MudPaper Class="pa-3 my-2" Elevation="0" Outlined="true">
+            <MudText Typo="Typo.body1"><b>@a.Nom</b></MudText>
+            <MudText Typo="Typo.body2">@Cadeau(a)@(a.ExpireLe is { } e ? $" · valable jusqu'au {HeureTunis(e, "dd/MM/yyyy")}" : "")</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Dites-le au comptoir à votre prochaine visite.</MudText>
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-4">Mes visites</MudText>
+    @if (_accueil.Visites.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Pas encore de visite payée.</MudText>
+    }
+    @foreach (var v in _accueil.Visites)
+    {
+        <div class="d-flex align-center py-2" style="border-bottom: 1px solid var(--mud-palette-lines-default)">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.body2">@HeureTunis(v.PayeeLe, "dd/MM/yyyy") · @NomPoste(v.Poste)</MudText>
+                @if (v.Avantage is not null)
+                {
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">@v.Avantage</MudText>
+                }
+            </div>
+            <MudText Typo="Typo.body2">@($"{v.Montant:0.000} DT")</MudText>
+        </div>
+    }
+
+    <MudButton Class="mt-6" Href="/profil" Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true">
+        Mon profil et mes offres
+    </MudButton>
+}
+
+@code {
+    private AccueilClient? _accueil;
+    private string? _erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _accueil = await Api.AccueilClientAsync();
+            if (string.IsNullOrWhiteSpace(_accueil?.Nom))
+                Navigation.NavigateTo("/bienvenue"); // prénom pas encore donné
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private static readonly TimeSpan Tunis = TimeSpan.FromHours(1);
+
+    private static string HeureTunis(DateTimeOffset d, string format = "HH:mm") => d.ToOffset(Tunis).ToString(format);
+
+    private static string Cadeau(Avantage a) => a.Cadeau == "PassageOffert"
+        ? $"{NomPoste(a.Poste ?? "Lavage")} offert"
+        : $"-{a.Pourcentage:0.#} %{(a.Poste is { } p ? $" sur le {NomPoste(p).ToLowerInvariant()}" : "")}";
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Mecanique" => "Mécanique",
+        "Detailing" => "Detailing",
+        _ => "Lavage",
+    };
+
+    private static string NomEtape(string etape) => etape switch
+    {
+        "Recue" => "Reçue",
+        "EnCours" => "En cours",
+        "Prete" => "Prête",
+        _ => etape,
+    };
+}
