@@ -30,6 +30,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
     public DbSet<Vehicule> Vehicules => Set<Vehicule>();
     public DbSet<Passage> Passages => Set<Passage>();
+    public DbSet<Inspection> Inspections => Set<Inspection>();
+    public DbSet<PhotoInspection> PhotosInspection => Set<PhotoInspection>();
     public DbSet<DemandeRdv> RendezVous => Set<DemandeRdv>();
     public DbSet<Depense> Depenses => Set<Depense>();
     public DbSet<ClotureCaisse> CloturesCaisse => Set<ClotureCaisse>();
