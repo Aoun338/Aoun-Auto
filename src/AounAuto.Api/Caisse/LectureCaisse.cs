@@ -7,7 +7,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Caisse;
 
-public sealed record RecetteDto(Guid PassageId, string Immatriculation, string? Client, TypePoste Poste, decimal Montant, DateTimeOffset PayeeLe);
+/// <param name="Avantage">Nom de l'offre utilisée sur ce passage ; <paramref name="MontantAvantRemise"/> est le prix avant cet avantage.</param>
+public sealed record RecetteDto(Guid PassageId, string Immatriculation, string? Client, TypePoste Poste, decimal Montant, DateTimeOffset PayeeLe,
+    string? Avantage = null, decimal? MontantAvantRemise = null);
 
 public sealed record DepenseDto(Guid Id, string Libelle, decimal Montant, ColonneDepense Colonne);
 
@@ -21,7 +23,7 @@ public sealed record AEncaisserDto(Guid PassageId, string Immatriculation, strin
 /// <param name="Demandes">Demandes de correction de ce jour : toutes pour l'admin, les siennes pour le comptoir.</param>
 public sealed record CaisseJourDto(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
     ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, bool ModifieApresFermeture, List<RecetteDto> Recettes,
-    List<DepenseDto> Depenses, List<AEncaisserDto> AEncaisser, bool ModifiableParComptoir, List<DemandeDto> Demandes);
+    List<DepenseDto> Depenses, List<AEncaisserDto> AEncaisser, bool ModifiableParComptoir, List<DemandeDto> Demandes, decimal TotalRemises);
 
 /// <summary>Lecture de la caisse d'un jour : recettes recalculées depuis l'atelier, dépenses, clôture éventuelle.</summary>
 public static class LectureCaisse
@@ -55,7 +57,9 @@ public static class LectureCaisse
             depenses.Select(d => new DepenseDto(d.Id, d.Libelle, d.Montant, d.Colonne)).ToList(),
             aEncaisser.Select(p => new AEncaisserDto(p.Id, p.Vehicule.Immatriculation, p.Client.Nom, p.Client.Telephone, p.MontantTtc ?? 0m, p.PreteLe)).ToList(),
             ModifiableParComptoir(jour, cloture is not null, maintenant),
-            demandesDto);
+            demandesDto,
+            // Ce que les offres ont coûté ce jour-là (le bénéfice compte déjà les montants réellement payés).
+            recettes.Sum(r => r.MontantAvantRemise is { } avant ? avant - r.Montant : 0m));
     }
 
     /// <summary>Voitures payées ce jour-là (heure de Tunis).</summary>
@@ -66,7 +70,8 @@ public static class LectureCaisse
         return await db.Passages.AsNoTracking()
             .Where(p => p.Etape == EtapePassage.Payee && p.PayeeLe >= debut && p.PayeeLe < fin)
             .OrderBy(p => p.PayeeLe)
-            .Select(p => new RecetteDto(p.Id, p.Vehicule.Immatriculation, p.Client.Nom, p.Poste, p.MontantTtc ?? 0m, p.PayeeLe!.Value))
+            .Select(p => new RecetteDto(p.Id, p.Vehicule.Immatriculation, p.Client.Nom, p.Poste, p.MontantTtc ?? 0m, p.PayeeLe!.Value,
+                db.Bons.Where(b => b.Id == p.BonId).Select(b => b.Offre.Nom).FirstOrDefault(), p.MontantAvantRemise))
             .ToListAsync(ct);
     }
 
