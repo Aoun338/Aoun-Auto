@@ -1,0 +1,341 @@
+@page "/caisse"
+@attribute [Authorize(Roles = "gerant,employe")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogues
+
+<PageTitle>Caisse · Aoun Auto</PageTitle>
+
+<div class="d-flex align-center my-4">
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" OnClick="@(() => ChangerJourAsync(-1))" />
+    <MudText Typo="Typo.h5" Class="flex-grow-1 text-center">Caisse · @NomJour(_jour)</MudText>
+    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Disabled="@(_jour >= Aujourdhui)"
+                   OnClick="@(() => ChangerJourAsync(1))" />
+</div>
+
+@if (_caisse is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var c = _caisse;
+    @if (c.Fermee)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
+            Caisse fermée à @HeureTunis(c.FermeeLe!.Value) par @(c.FermeePar ?? "?").
+            Bénéfice à la fermeture : <b>@Dt(c.ALaFermeture!.Benefice)</b>.
+            @if (c.EcartDepuisFermeture is { } ecart && ecart != 0)
+            {
+                <br /><b>Modifié après fermeture : @(ecart > 0 ? "+" : "")@Dt(ecart)</b>
+            }
+        </MudAlert>
+    }
+
+    <MudGrid Spacing="2">
+        @foreach (var col in new[] { c.Resume.LavageDetailing, c.Resume.Mecanique, c.Resume.Commun })
+        {
+            <MudItem xs="12" sm="4">
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudText Typo="Typo.subtitle1"><b>@col.Nom</b></MudText>
+                    <MudText Typo="Typo.body2">Recettes : @(col.Nom == "Commun" ? "—" : Dt(col.Recettes))</MudText>
+                    <MudText Typo="Typo.body2">Dépenses : @Dt(col.Depenses)</MudText>
+                    <MudText Typo="Typo.body1" Color="@(col.Benefice < 0 ? Color.Error : Color.Success)">Bénéfice : <b>@Dt(col.Benefice)</b></MudText>
+                </MudPaper>
+            </MudItem>
+        }
+    </MudGrid>
+
+    <MudPaper Class="pa-3 my-3" Elevation="0" Outlined="true">
+        <MudText Typo="Typo.h6">Bénéfice du jour : @Dt(c.Resume.Benefice)</MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+            Recettes @Dt(c.Resume.TotalRecettes) (@c.Resume.NombreVoitures voiture(s)) · dépenses @Dt(c.Resume.TotalDepenses) ·
+            TVA incluse @Dt(c.Resume.TvaIncluse)
+        </MudText>
+    </MudPaper>
+
+    @if (_edition is { } e)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="2">
+            <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@TitreEdition(e)</b></MudText>
+            @if (e.Type is "AjoutDepense" or "ModificationDepense")
+            {
+                <MudTextField @bind-Value="e.Libelle" Label="Libellé" Placeholder="Produits de lavage" />
+                <MudGrid Spacing="2">
+                    <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="e.Montant" Label="Montant (DT)" Format="0.000" Min="0m" /></MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" @bind-Value="e.Colonne" Label="Colonne">
+                            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Commun")">Commun</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                </MudGrid>
+            }
+            @if (e.Type == "CorrectionPassage")
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="e.MontantTtc" Label="Bon montant (DT)" Format="0.000" Min="0m" /></MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" @bind-Value="e.Poste" Label="Poste">
+                            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                </MudGrid>
+            }
+            @if (!Direct)
+            {
+                <MudTextField @bind-Value="e.Motif" Label="Pourquoi cette correction ?" Lines="2" />
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">L'admin doit valider : la caisse ne change qu'après son accord.</MudText>
+            }
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="ValiderEditionAsync">
+                    @(Direct ? "Enregistrer" : "Envoyer la demande")
+                </MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _edition = null)">Annuler</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    <div class="d-flex align-center mt-2">
+        <MudText Typo="Typo.h6" Class="flex-grow-1">Dépenses</MudText>
+        <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="@(() => _edition = new Edition { Type = "AjoutDepense" })">
+            @(Direct ? "Ajouter" : "Demander un ajout")
+        </MudButton>
+    </div>
+    @if (c.Depenses.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Aucune dépense notée.</MudText>
+    }
+    @foreach (var d in c.Depenses)
+    {
+        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.body1">@d.Libelle</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(d.Colonne)</MudText>
+            </div>
+            <MudText Typo="Typo.body1" Class="mr-2">@Dt(d.Montant)</MudText>
+            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Modifier"
+                           OnClick="@(() => _edition = new Edition { Type = "ModificationDepense", Cible = d.Id, Libelle = d.Libelle, Montant = d.Montant, Colonne = d.Colonne })" />
+            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="Supprimer"
+                           OnClick="@(() => SupprimerAsync(d))" />
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-4">Recettes (@c.Recettes.Count voiture(s))</MudText>
+    @foreach (var r in c.Recettes)
+    {
+        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.body1"><b>@r.Immatriculation</b> · @(r.Client ?? "Client")</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(r.Poste) · payée à @HeureTunis(r.PayeeLe)</MudText>
+            </div>
+            <MudText Typo="Typo.body1" Class="mr-2">@Dt(r.Montant)</MudText>
+            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Corriger"
+                           OnClick="@(() => _edition = new Edition { Type = "CorrectionPassage", Cible = r.PassageId, MontantTtc = r.Montant, Poste = r.Poste })" />
+        </MudPaper>
+    }
+
+    <MudText Typo="Typo.h6" Class="mt-4">À encaisser (@c.AEncaisser.Count)</MudText>
+    @if (c.AEncaisser.Count == 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Toutes les voitures prêtes sont payées.</MudText>
+    }
+    @foreach (var a in c.AEncaisser)
+    {
+        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.body1"><b>@a.Immatriculation</b> · @(a.Client ?? "Client") · @a.Telephone</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">prête depuis @(a.PreteLe is { } p ? NomJour(DateOnly.FromDateTime(p.ToOffset(TimeSpan.FromHours(1)).DateTime)) : "?")</MudText>
+            </div>
+            <MudText Typo="Typo.body1">@Dt(a.Montant)</MudText>
+        </MudPaper>
+    }
+
+    @if (!c.Fermee)
+    {
+        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_enCours" OnClick="FermerAsync">
+            Fermer la caisse
+        </MudButton>
+    }
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    private DateOnly _jour = Aujourdhui;
+    private CaisseJour? _caisse;
+    private Edition? _edition;
+    private bool _admin;
+    private bool _enCours;
+
+    /// <summary>L'admin modifie directement ; le comptoir aussi, mais seulement aujourd'hui avant la fermeture.</summary>
+    private bool Direct => _admin || (_caisse?.ModifiableParComptoir ?? false) && _edition?.Type != "CorrectionPassage";
+
+    private sealed class Edition
+    {
+        public string Type { get; set; } = "";
+        public Guid? Cible { get; set; }
+        public string? Libelle { get; set; }
+        public decimal? Montant { get; set; }
+        public string Colonne { get; set; } = "Lavage";
+        public decimal? MontantTtc { get; set; }
+        public string? Poste { get; set; }
+        public string Motif { get; set; } = "";
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _caisse = await Api.CaisseAsync(_jour);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerJourAsync(int decalage)
+    {
+        _jour = _jour.AddDays(decalage);
+        _edition = null;
+        _caisse = null;
+        await ChargerAsync();
+    }
+
+    private async Task ValiderEditionAsync()
+    {
+        if (_edition is not { } e || _enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            if (Direct)
+            {
+                switch (e.Type)
+                {
+                    case "AjoutDepense":
+                        await Api.AjouterDepenseAsync(_jour, Saisie(e));
+                        break;
+                    case "ModificationDepense":
+                        await Api.ModifierDepenseAsync(e.Cible!.Value, Saisie(e));
+                        break;
+                    case "CorrectionPassage":
+                        await Api.CorrigerPassageAsync(e.Cible!.Value, e.MontantTtc ?? 0m, e.Poste ?? "Lavage");
+                        break;
+                }
+                Snackbar.Add("Enregistré.", Severity.Success);
+            }
+            else
+            {
+                await Api.DemanderCorrectionAsync(Demande(e));
+                Snackbar.Add("Demande envoyée à l'admin.", Severity.Success);
+            }
+            _edition = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task SupprimerAsync(DepenseCaisse d)
+    {
+        if (!_admin && !_caisse!.ModifiableParComptoir)
+        {
+            _edition = new Edition { Type = "SuppressionDepense", Cible = d.Id, Libelle = d.Libelle };
+            return;
+        }
+        if (await Dialogues.ShowMessageBoxAsync("Supprimer la dépense", $"Supprimer « {d.Libelle} » ({Dt(d.Montant)}) ?", "Supprimer", cancelText: "Annuler") != true)
+            return;
+        try
+        {
+            await Api.SupprimerDepenseAsync(d.Id);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task FermerAsync()
+    {
+        var confirme = await Dialogues.ShowMessageBoxAsync("Fermer la caisse",
+            $"Fermer la caisse du {NomJour(_jour)} avec un bénéfice de {Dt(_caisse!.Resume.Benefice)} ? Après la fermeture, seul l'admin peut corriger.",
+            "Fermer", cancelText: "Annuler");
+        if (confirme != true || _enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.FermerCaisseAsync(_jour);
+            Snackbar.Add("Caisse fermée.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static SaisieDepense Saisie(Edition e) => new() { Libelle = e.Libelle ?? "", Montant = e.Montant ?? 0m, Colonne = e.Colonne };
+
+    private NouvelleDemande Demande(Edition e) => new()
+    {
+        Jour = _jour, Type = e.Type, Motif = e.Motif,
+        DepenseId = e.Type is "ModificationDepense" or "SuppressionDepense" ? e.Cible : null,
+        PassageId = e.Type == "CorrectionPassage" ? e.Cible : null,
+        Libelle = e.Libelle, Montant = e.Type is "AjoutDepense" or "ModificationDepense" ? e.Montant : null,
+        Colonne = e.Type is "AjoutDepense" or "ModificationDepense" ? e.Colonne : null,
+        MontantTtc = e.MontantTtc, Poste = e.Poste,
+    };
+
+    private string TitreEdition(Edition e) => e.Type switch
+    {
+        "AjoutDepense" => "Nouvelle dépense",
+        "ModificationDepense" => "Modifier la dépense",
+        "SuppressionDepense" => $"Demander la suppression de « {e.Libelle} »",
+        "CorrectionPassage" => "Corriger une voiture payée",
+        _ => e.Type,
+    };
+
+    private static string Dt(decimal montant) => $"{montant:0.000} DT";
+
+    private static string HeureTunis(DateTimeOffset instant) => instant.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm");
+
+    private static readonly string[] Jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+    // Sans culture : l'appli WebAssembly n'embarque pas forcément les données de culture française.
+    private static string NomJour(DateOnly jour) => $"{Jours[(int)jour.DayOfWeek]} {jour.Day:00}/{jour.Month:00}";
+
+    private static string NomColonne(string colonne) => colonne switch
+    {
+        "Mecanique" => "Mécanique",
+        "Detailing" => "Detailing",
+        "Commun" => "Commun",
+        _ => "Lavage",
+    };
+}

@@ -1,5 +1,5 @@
 @page "/atelier"
-@attribute [Authorize(Roles = "gerant")]
+@attribute [Authorize(Roles = "gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 
@@ -96,6 +96,12 @@ else
                     }
                 </div>
             }
+            else if (_admin)
+            {
+                @* Seul l'admin annule un paiement : la voiture redevient « prête » et sort de la caisse du jour. *@
+                <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                           OnClick="@(() => ChangerAsync(p, Prete))">Annuler le paiement</MudButton>
+            }
         </MudPaper>
     }
 }
@@ -108,7 +114,14 @@ else
     private bool _enCours;
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
-    protected override Task OnInitializedAsync() => ChargerAsync();
+    [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
+    private bool _admin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
+        await ChargerAsync();
+    }
 
     private async Task ChargerAsync()
     {

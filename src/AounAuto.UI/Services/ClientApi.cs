@@ -80,6 +80,42 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
     }
 
+    // Caisse
+
+    public Task<CaisseJour?> CaisseAsync(DateOnly jour) => GetAsync<CaisseJour>($"api/caisse/{jour:yyyy-MM-dd}");
+
+    public Task AjouterDepenseAsync(DateOnly jour, SaisieDepense d) => EnvoyerAsync(HttpMethod.Post, $"api/caisse/{jour:yyyy-MM-dd}/depenses", d);
+
+    public Task ModifierDepenseAsync(Guid id, SaisieDepense d) => PutAsync($"api/caisse/depenses/{id}", d);
+
+    public async Task SupprimerDepenseAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/caisse/depenses/{id}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task FermerCaisseAsync(DateOnly jour) => EnvoyerAsync(HttpMethod.Post, $"api/caisse/{jour:yyyy-MM-dd}/fermeture", new { });
+
+    public Task DemanderCorrectionAsync(NouvelleDemande d) => EnvoyerAsync(HttpMethod.Post, "api/caisse/demandes", d);
+
+    public Task<List<DemandeCorrection>?> DemandesAsync(string? statut = null) =>
+        GetAsync<List<DemandeCorrection>>(statut is null ? "api/caisse/demandes" : $"api/caisse/demandes?statut={statut}");
+
+    public Task AccepterDemandeAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/demandes/{id}/accepter", new { });
+
+    public Task RefuserDemandeAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/demandes/{id}/refuser", new { });
+
+    public Task CorrigerPassageAsync(Guid id, decimal montantTtc, string poste) =>
+        PutAsync($"api/gerant/passages/{id}/correction", new { montantTtc, poste });
+
+    // Comptes
+
+    public Task<List<CompteEquipe>?> ComptesAsync() => GetAsync<List<CompteEquipe>>("api/gerant/comptes");
+
+    public Task CreerCompteAsync(string telephone, string nom) => EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom });
+
+    public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
+
     private async Task<T?> GetAsync<T>(string url)
     {
         using var requete = await RequeteAsync(HttpMethod.Get, url);
@@ -114,10 +150,18 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
             await etat.DeconnecterAsync();
             throw new ErreurApi("Session expirée : reconnectez-vous.");
         }
-        if (reponse.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict)
+        if (reponse.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.Forbidden)
         {
-            var detail = await reponse.Content.ReadFromJsonAsync<ErreurDetail>(Json);
-            throw new ErreurApi(detail?.Erreur ?? "Valeurs refusées.");
+            ErreurDetail? detail = null;
+            try
+            {
+                detail = await reponse.Content.ReadFromJsonAsync<ErreurDetail>(Json);
+            }
+            catch (JsonException)
+            {
+                // 403 sans corps : accès refusé par le rôle.
+            }
+            throw new ErreurApi(detail?.Erreur ?? (reponse.StatusCode == HttpStatusCode.Forbidden ? "Accès réservé à l'admin." : "Valeurs refusées."));
         }
         throw new ErreurApi($"Erreur du serveur ({(int)reponse.StatusCode}).");
     }

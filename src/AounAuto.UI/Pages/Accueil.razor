@@ -58,6 +58,38 @@
                     </MudCardActions>
                 </MudCard>
             </MudItem>
+            <MudItem xs="12">
+                <MudCard Elevation="1">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6">Caisse</MudText>
+                        <MudText Typo="Typo.body2">
+                            Recettes, dépenses et bénéfice du jour par service.
+                            @if (_demandes > 0)
+                            {
+                                <br /><b>@_demandes demande(s) de correction à valider</b>
+                            }
+                        </MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Href="/caisse" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                        @if (_demandes > 0)
+                        {
+                            <MudButton Href="/demandes" Variant="Variant.Outlined" Color="Color.Primary">Demandes</MudButton>
+                        }
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudCard Elevation="1">
+                    <MudCardContent>
+                        <MudText Typo="Typo.h6">Comptes</MudText>
+                        <MudText Typo="Typo.body2">Comptes comptoir de l'équipe.</MudText>
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Href="/comptes" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
             <MudItem xs="12" sm="6">
                 <MudCard Elevation="1">
                     <MudCardContent>
@@ -83,7 +115,38 @@
         </MudGrid>
     </Authorized>
     <NotAuthorized>
-        <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+        <AuthorizeView Roles="employe" Context="comptoir">
+            <Authorized>
+                <MudText Typo="Typo.h5" Class="my-4">Bonjour @comptoir.User.Identity?.Name</MudText>
+                <MudGrid Spacing="3">
+                    <MudItem xs="12">
+                        <MudCard Elevation="1">
+                            <MudCardContent>
+                                <MudText Typo="Typo.h6">Atelier</MudText>
+                                <MudText Typo="Typo.body2">Voitures au garage ; « prête » prévient le client sur WhatsApp.</MudText>
+                            </MudCardContent>
+                            <MudCardActions>
+                                <MudButton Href="/atelier" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudCard Elevation="1">
+                            <MudCardContent>
+                                <MudText Typo="Typo.h6">Caisse</MudText>
+                                <MudText Typo="Typo.body2">Dépenses du jour et fermeture de la caisse.</MudText>
+                            </MudCardContent>
+                            <MudCardActions>
+                                <MudButton Href="/caisse" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
+                            </MudCardActions>
+                        </MudCard>
+                    </MudItem>
+                </MudGrid>
+            </Authorized>
+            <NotAuthorized>
+                <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+            </NotAuthorized>
+        </AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
 
@@ -93,6 +156,7 @@
 
     private int _aTraiter;
     private int _rdvAValider;
+    private int _demandes;
 
     protected override async Task OnInitializedAsync()
     {
@@ -103,6 +167,7 @@
         {
             _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
             _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0;
+            _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0;
         }
         catch (ErreurApi)
         {

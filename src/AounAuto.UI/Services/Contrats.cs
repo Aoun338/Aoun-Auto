@@ -74,6 +74,49 @@ public sealed class NouveauPassage
 
 public sealed record ResultatEtape(string? EnvoiWhatsApp);
 
+// Caisse
+
+public sealed record ColonneCaisse(string Nom, decimal Recettes, decimal Depenses, decimal Benefice);
+
+public sealed record ResumeCaisse(ColonneCaisse LavageDetailing, ColonneCaisse Mecanique, ColonneCaisse Commun,
+    decimal TotalRecettes, decimal TotalDepenses, decimal Benefice, decimal TvaIncluse, int NombreVoitures);
+
+public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe);
+
+public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, string Colonne);
+
+public sealed record AEncaisser(Guid PassageId, string Immatriculation, string? Client, string Telephone, decimal Montant, DateTimeOffset? PreteLe);
+
+public sealed record CaisseJour(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
+    ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, List<RecetteCaisse> Recettes, List<DepenseCaisse> Depenses,
+    List<AEncaisser> AEncaisser, bool ModifiableParComptoir);
+
+public sealed class SaisieDepense
+{
+    public string Libelle { get; set; } = "";
+    public decimal Montant { get; set; }
+    public string Colonne { get; set; } = "Lavage";
+}
+
+public sealed class NouvelleDemande
+{
+    public DateOnly Jour { get; set; }
+    public string Type { get; set; } = "AjoutDepense";
+    public Guid? DepenseId { get; set; }
+    public Guid? PassageId { get; set; }
+    public string? Libelle { get; set; }
+    public decimal? Montant { get; set; }
+    public string? Colonne { get; set; }
+    public decimal? MontantTtc { get; set; }
+    public string? Poste { get; set; }
+    public string Motif { get; set; } = "";
+}
+
+public sealed record DemandeCorrection(Guid Id, DateOnly Jour, string Type, string Statut, string Motif, string DemandeePar,
+    DateTimeOffset DemandeeLe, string? Avant, string Apres);
+
+public sealed record CompteEquipe(Guid Id, string Nom, string Telephone, string Role, bool Actif);
+
 public sealed record RdvGerant(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
     string Statut, bool Passe, bool ClientAPrevenir);
