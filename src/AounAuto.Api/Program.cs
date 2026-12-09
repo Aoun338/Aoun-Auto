@@ -120,6 +120,10 @@ app.MapFallbackToFile("index.html");
 if (hangfireActif)
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<RelanceRendezVous>(
         "relance-rendez-vous", r => r.ExecuterAsync(CancellationToken.None), Cron.Minutely());
+if (hangfireActif)
+    // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
+        "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
 
 app.Run();
 

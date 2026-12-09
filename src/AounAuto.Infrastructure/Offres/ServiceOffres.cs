@@ -238,7 +238,7 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
         if (offre is null || await db.Bons.AnyAsync(b => b.OffreId == offre.Id && b.ClientId == clientId && b.AnneeAnniversaire == aujourdhui.Year, ct))
             return false;
         var (_, fin) = ReglesOffres.MoisAnniversaire(date, aujourdhui.Year);
-        db.Bons.Add(new Bon { OffreId = offre.Id, ClientId = clientId, CreeLe = maintenant, ExpireLe = fin, AnneeAnniversaire = aujourdhui.Year });
+        db.Bons.Add(new Bon { OffreId = offre.Id, ClientId = clientId, CreeLe = maintenant, ExpireLe = fin.ToUniversalTime(), AnneeAnniversaire = aujourdhui.Year });
         try
         {
             await db.SaveChangesAsync(ct);
