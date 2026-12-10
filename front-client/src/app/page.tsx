@@ -36,10 +36,7 @@ export default function Accueil() {
           sizes="(max-width: 448px) 100vw, 448px" className="object-cover object-[55%_50%]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.55)_0%,rgba(11,12,14,0)_28%,rgba(11,12,14,.35)_55%,#0b0c0e_100%)]" />
         <header className="absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="titre grid size-[34px] place-items-center rounded-[10px] bg-rouge text-sm font-extrabold">AA</span>
-            <span className="titre text-[15px] font-bold tracking-[.12em]">AOUN <span className="font-medium text-gris">AUTO</span></span>
-          </div>
+          <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={130} height={40} priority unoptimized className="h-10 w-auto" />
           <button type="button" onClick={session.deconnecter} aria-label="Se déconnecter"
             className="grid size-10 place-items-center rounded-full border border-creme/30 bg-nuit/40 font-semibold">
             {(prenom || "?").charAt(0).toUpperCase()}
