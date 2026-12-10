@@ -1,0 +1,166 @@
+﻿@page "/vehicules/{VehiculeId:guid}"
+@attribute [Authorize(Roles = "gerant,employe")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Historique du vÃ©hicule Â· Aoun Auto</PageTitle>
+
+@if (_historique is null)
+{
+    <EnTete Sur="VÃ©hicule" Titre="Historique" />
+    @if (_erreur is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error">@_erreur</MudAlert>
+    }
+}
+else
+{
+    <EnTete Sur="Historique du vÃ©hicule" Titre="@_historique.Immatriculation" Texte="@($"{_historique.Modele ?? "ModÃ¨le non renseignÃ©"} Â· {_historique.Client ?? "Client"} Â· {_historique.Telephone}")" />
+    <PhotoVehicule Photo="@_historique.Photo" Silhouette="@_historique.Silhouette" Alt="@($"{_historique.Modele ?? "VÃ©hicule"} (illustration)")" Class="mb-4" />
+
+    <MudText Typo="Typo.subtitle2" Class="mb-2">@_historique.Passages.Count passage@(_historique.Passages.Count > 1 ? "s" : "") au garage</MudText>
+
+    @foreach (var p in _historique.Passages)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="1">
+            <div class="d-flex align-center gap-2">
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.RecueLe.ToLocalTime().ToString("dd/MM/yyyy")</b> Â· @p.RecueLe.ToLocalTime().ToString("HH:mm")</MudText>
+                <MudChip T="string" Size="Size.Small">@NomEtape(p.Etape)</MudChip>
+            </div>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux@(p.MontantTtc is { } m ? $" Â· {m:0.000} DT" : "")</MudText>
+
+            @if (p.Inspection is not { } i)
+            {
+                <MudText Typo="Typo.body2" Class="mt-2" Style="color:var(--aa-alerte)">Pas d'inspection Ã  la rÃ©ception.</MudText>
+            }
+            else
+            {
+                <dl class="aa-inspection__resume">
+                    <dt>KilomÃ©trage</dt><dd>@(i.Kilometrage is { } km ? $"{km:N0} km".Replace(',', ' ') : "â€”")</dd>
+                    <dt>Carburant</dt><dd>@(i.Carburant is { } c ? PageInspection.NomCarburant(c) : "â€”")</dd>
+                    <dt>DÃ©gÃ¢ts</dt>
+                    <dd>
+                        @if (i.Degats.Count == 0)
+                        {
+                            <span>aucun</span>
+                        }
+                        else
+                        {
+                            <ul>
+                                @foreach (var d in i.Degats)
+                                {
+                                    <li>@PageInspection.NomZone(d.Zone) Â· @PageInspection.NomType(d.Type)@(d.Note is null ? "" : $" ({d.Note})")</li>
+                                }
+                            </ul>
+                        }
+                    </dd>
+                    @if (i.ObjetsLaisses is not null)
+                    {
+                        <dt>Objets laissÃ©s</dt><dd>@i.ObjetsLaisses</dd>
+                    }
+                    @if (i.Remarque is not null)
+                    {
+                        <dt>Remarque</dt><dd>@i.Remarque</dd>
+                    }
+                </dl>
+                @if (i.Photos.Count > 0)
+                {
+                    @if (_ouvertes.Contains(p.Id))
+                    {
+                        <div class="aa-inspection__photos mt-2">
+                            @foreach (var photo in i.Photos)
+                            {
+                                <div class="aa-inspection__photo">
+                                    @if (_images.GetValueOrDefault(photo.Id) is { } src)
+                                    {
+                                        <img src="@src" alt="Photo de rÃ©ception" @onclick="() => _agrandie = src" />
+                                    }
+                                    else
+                                    {
+                                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.PhotoLibrary" Class="mt-2"
+                                   OnClick="() => VoirPhotosAsync(p.Id, i.Photos)">@(i.Photos.Count == 1 ? "Voir la photo" : $"Voir les {i.Photos.Count} photos")</MudButton>
+                    }
+                }
+                <MudText Typo="Typo.caption" Class="d-block mt-2" Style="color:var(--aa-texte-2)">
+                    Faite le @i.FaiteLe.ToLocalTime().ToString("dd/MM/yyyy Ã  HH:mm")@(i.FaitePar is null ? "" : $" par {i.FaitePar}")
+                </MudText>
+            }
+            @if (p.Etape is "Recue" or "EnCours")
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Primary" Href="@($"/atelier/{p.Id}/inspection")" Class="mt-1">
+                    @(p.Inspection is null ? "Faire l'inspection" : "Modifier l'inspection")
+                </MudButton>
+            }
+        </MudPaper>
+    }
+}
+
+<MudOverlay Visible="@(_agrandie is not null)" OnClick="() => _agrandie = null" DarkBackground="true" AutoClose="true">
+    @if (_agrandie is not null)
+    {
+        <img src="@_agrandie" alt="Photo agrandie" style="max-width:96vw;max-height:90vh;border-radius:var(--aa-rayon-petit)" />
+    }
+</MudOverlay>
+
+@code {
+    [Parameter] public Guid VehiculeId { get; set; }
+
+    private HistoriqueVehicule? _historique;
+    private string? _erreur, _agrandie;
+    private readonly HashSet<Guid> _ouvertes = [];
+    private readonly Dictionary<Guid, string> _images = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _historique = await Api.HistoriqueVehiculeAsync(VehiculeId);
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private async Task VoirPhotosAsync(Guid passageId, List<PhotoInspection> photos)
+    {
+        _ouvertes.Add(passageId);
+        foreach (var photo in photos.Where(p => !_images.ContainsKey(p.Id)))
+        {
+            try
+            {
+                if (await Api.PhotoAsync(photo.Id) is { } src)
+                {
+                    _images[photo.Id] = src;
+                    StateHasChanged();
+                }
+            }
+            catch (ErreurApi e)
+            {
+                Snackbar.Add(e.Message, Severity.Error);
+                return;
+            }
+        }
+    }
+
+    private static string NomEtape(string etape) => etape switch
+    {
+        "Recue" => "ReÃ§ue",
+        "EnCours" => "En cours",
+        "Prete" => "PrÃªte",
+        "Payee" => "PayÃ©e",
+        _ => etape,
+    };
+}

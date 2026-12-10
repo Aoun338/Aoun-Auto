@@ -73,6 +73,16 @@ Conception : `docs/superpowers/specs/2026-12-09-caisse-journaliere-design.md` ; 
 - **Corrections** : une voiture payée ne change plus, sauf par l'admin. Le comptoir modifie les dépenses du jour tant que la caisse est ouverte ; pour un jour passé ou fermé, il envoie une **demande de correction** que l'admin accepte ou refuse (alerte WhatsApp `demande_correction_caisse`).
 - Plus tard : écran de statistiques (les données par poste sont déjà gardées), modes de paiement, comptage du tiroir.
 
+## Décisions du 09/12/2026 (refonte visuelle et tarifs par taille de véhicule)
+
+Conception : `docs/superpowers/specs/2026-12-09-refonte-visuelle-design.md` ; état et suite : `docs/refonte-tarifs-et-reservation.md`.
+
+- **Design** guidé par le skill UI UX Pro Max (2.15.0) : DM Sans (police hébergée dans `wwwroot/fonts`), ardoise nuit `#1E293B` / `#0F172A`, rouge d'action `#DC2626` (un seul appel à l'action par écran), coins 14 px, cibles ≥ 44 px, focus visible, `prefers-reduced-motion`. Jetons CSS `--aa-*` dans `app.css`, mêmes valeurs dans `MiseEnPage/Theme.cs`. Composants partagés dans `AounAuto.UI/Composants` (EnTete, Tuile, PhotoVehicule, Silhouette, Prix).
+- **Prix = prestation × catégorie de véhicule**, calculé par le serveur (`GrilleTarifaire`). La grille démarre **vide** : l'appli affiche « Prix à confirmer ». Aucun prix inventé, même en exemple. Les prix uniques du catalogue restent pour l'agent WhatsApp (décision d'Oussama).
+- **Catégories configurables** en base (6 au départ), modèles de référence Golf 8 (Compacte), Série 3 et Classe C (Berline).
+- **Photos** : Wikimedia Commons (BMW et Mercedes en CC BY-SA 4.0, Golf en CC0), plaques floutées (règle de la marque), marquées « Photo d'illustration », crédits sur `/credits-photos`. Sans photo : silhouette SVG de la catégorie.
+- **Réservation dans l'appli** (phase 2, après `espace-client`) : crée une demande de rendez-vous que le gérant valide, comme celles de WhatsApp.
+
 ## Décisions du 09/12/2026 (espace client et offres)
 
 Conception : `docs/superpowers/specs/2026-12-09-espace-client-offres-design.md` ; plan : `docs/superpowers/plans/2026-12-09-espace-client-offres.md`.

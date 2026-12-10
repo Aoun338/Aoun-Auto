@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
@@ -17,10 +18,11 @@ namespace AounAuto.Api.Gerant;
 public sealed record PassageDto(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
-    string? Avantage, decimal? MontantAvantRemise, int NombreAvantages);
+    string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -47,9 +49,11 @@ public static class AtelierEndpoints
         {
             // Les voitures payées restent visibles jusqu'à minuit, heure de Tunis.
             var debutJour = HeureTunisie.DebutJourUtc(HeureTunisie.Jour(horloge.GetUtcNow()));
-            var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule)
+            var passages = await db.Passages.AsNoTracking().Include(p => p.Client).Include(p => p.Vehicule).ThenInclude(v => v!.Categorie).Include(p => p.Vehicule).ThenInclude(v => v!.ModeleReference)
                 .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
                 .ToListAsync(ct);
+            var ids = passages.Select(p => p.Id).ToList();
+            var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
             var bonIds = passages.Where(p => p.BonId != null).Select(p => p.BonId!.Value).ToList();
             var nomsAvantages = await db.Bons.AsNoTracking().Where(b => bonIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Offre.Nom }).ToDictionaryAsync(b => b.Id, b => b.Nom, ct);
@@ -60,7 +64,7 @@ public static class AtelierEndpoints
                 var nombre = p.BonId is null && p.Etape is EtapePassage.Recue or EtapePassage.EnCours
                     ? (await offres.AvantagesAsync(p.ClientId, p.Poste, ct)).Count
                     : 0;
-                resultat.Add(Dto(p, horloge.GetUtcNow(), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre));
+                resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre));
             }
             return resultat;
         });
@@ -78,6 +82,9 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });
             if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
                 return Results.BadRequest(new { erreur = "Indiquez la durée prévue en minutes (30 jours au maximum)." });
+
+            if (n.CategorieVehiculeId is { } idCategorie && !await db.CategoriesVehicule.AnyAsync(c => c.Id == idCategorie && c.Actif, ct))
+                return Results.BadRequest(new { erreur = "Catégorie de véhicule inconnue." });
 
             var maintenant = horloge.GetUtcNow();
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
@@ -98,6 +105,15 @@ public static class AtelierEndpoints
                 vehicule = new Vehicule { Client = client, Immatriculation = immatriculation, Modele = Nettoyer(n.Modele) };
                 db.Vehicules.Add(vehicule);
             }
+            // Modèle de référence reconnu (photo d'illustration) ; sa catégorie sert si le comptoir n'en choisit pas.
+            if (vehicule.ModeleVehiculeId is null
+                && ReconnaissanceModele.Trouver(vehicule.Modele, await db.ModelesVehicule.AsNoTracking().ToListAsync(ct)) is { } reference)
+            {
+                vehicule.ModeleVehiculeId = reference.Id;
+                vehicule.CategorieVehiculeId ??= reference.CategorieVehiculeId;
+            }
+            if (n.CategorieVehiculeId is not null)
+                vehicule.CategorieVehiculeId = n.CategorieVehiculeId;
 
             var passage = new Passage
             {
@@ -148,7 +164,7 @@ public static class AtelierEndpoints
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
-            var passage = await db.Passages.Include(p => p.Client).Include(p => p.Vehicule).SingleOrDefaultAsync(p => p.Id == id, ct);
+            var passage = await db.Passages.Include(p => p.Client).Include(p => p.Vehicule).ThenInclude(v => v!.Categorie).Include(p => p.Vehicule).ThenInclude(v => v!.ModeleReference).SingleOrDefaultAsync(p => p.Id == id, ct);
             if (passage is null)
                 return Results.NotFound();
             if (changement.MontantTtc <= 0)
@@ -251,8 +267,9 @@ public static class AtelierEndpoints
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
 
-    private static PassageDto Dto(Passage p, DateTimeOffset maintenant, string? avantage, int nombreAvantages) => new(p.Id, p.Client.Nom,
-        p.Client.Telephone, p.Vehicule.Immatriculation, p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
+    private static PassageDto Dto(Passage p, DateTimeOffset maintenant, bool inspectee, string? avantage, int nombreAvantages) => new(p.Id,
+        p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation, p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
         ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant,
-        avantage, p.MontantAvantRemise, nombreAvantages);
+        avantage, p.MontantAvantRemise, nombreAvantages,
+        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee);
 }

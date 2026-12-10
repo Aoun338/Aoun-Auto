@@ -20,6 +20,9 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Service> Services => Set<Service>();
     public DbSet<OptionService> Options => Set<OptionService>();
     public DbSet<ReglagesGarage> Reglages => Set<ReglagesGarage>();
+    public DbSet<CategorieVehicule> CategoriesVehicule => Set<CategorieVehicule>();
+    public DbSet<ModeleVehicule> ModelesVehicule => Set<ModeleVehicule>();
+    public DbSet<TarifService> Tarifs => Set<TarifService>();
     public DbSet<CodeConnexion> CodesConnexion => Set<CodeConnexion>();
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
@@ -28,6 +31,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
     public DbSet<Vehicule> Vehicules => Set<Vehicule>();
     public DbSet<Passage> Passages => Set<Passage>();
+    public DbSet<Inspection> Inspections => Set<Inspection>();
+    public DbSet<PhotoInspection> PhotosInspection => Set<PhotoInspection>();
     public DbSet<DemandeRdv> RendezVous => Set<DemandeRdv>();
     public DbSet<Depense> Depenses => Set<Depense>();
     public DbSet<ClotureCaisse> CloturesCaisse => Set<ClotureCaisse>();

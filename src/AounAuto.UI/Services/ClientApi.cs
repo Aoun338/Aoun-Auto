@@ -42,6 +42,29 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierOptionAsync(OptionGerant o) => PutAsync($"api/gerant/catalogue/options/{o.Id}",
         new { o.Nom, o.PrixFixe, o.PourcentageSupplement, o.Actif });
 
+    public Task<List<CategorieVehicule>?> CategoriesVehiculeAsync() => GetAsync<List<CategorieVehicule>>("api/tarifs/categories");
+
+    public Task<List<ModeleVehicule>?> ModelesVehiculeAsync() => GetAsync<List<ModeleVehicule>>("api/tarifs/modeles");
+
+    public Task<GrilleTarifs?> GrilleGerantAsync() => GetAsync<GrilleTarifs>("api/gerant/tarifs");
+
+    public Task FixerTarifAsync(int serviceId, int categorieId, decimal? prixTtc, bool surDevis) =>
+        PutAsync($"api/gerant/tarifs/{serviceId}/{categorieId}", new { prixTtc, surDevis });
+
+    public async Task EffacerTarifAsync(int serviceId, int categorieId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/gerant/tarifs/{serviceId}/{categorieId}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task<List<CategorieVehicule>?> CategoriesGerantAsync() => GetAsync<List<CategorieVehicule>>("api/gerant/categories-vehicule");
+
+    public Task AjouterCategorieAsync(string nom, string silhouette) =>
+        EnvoyerAsync(HttpMethod.Post, "api/gerant/categories-vehicule", new { nom, silhouette });
+
+    public Task ModifierCategorieAsync(CategorieVehicule c) =>
+        PutAsync($"api/gerant/categories-vehicule/{c.Id}", new { c.Nom, c.Silhouette, c.Ordre, c.Actif });
+
     public Task<ReglagesGarage?> ReglagesAsync() => GetAsync<ReglagesGarage>("api/gerant/reglages");
 
     public Task ModifierReglagesAsync(ReglagesGarage r) => PutAsync("api/gerant/reglages", r);
@@ -56,7 +79,58 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<PassageAtelier>?> PassagesAsync() => GetAsync<List<PassageAtelier>>("api/gerant/passages");
 
-    public Task CreerPassageAsync(NouveauPassage p) => EnvoyerAsync(HttpMethod.Post, "api/gerant/passages", p);
+    /// <summary>Enregistre la voiture ; renvoie l'id du passage (pour ouvrir son inspection).</summary>
+    public async Task<Guid> CreerPassageAsync(NouveauPassage p)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, "api/gerant/passages");
+        requete.Content = JsonContent.Create(p, options: Json);
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return (await reponse.Content.ReadFromJsonAsync<IdCree>(Json))!.Id;
+    }
+
+    // Inspection
+
+    /// <summary>L'inspection du passage, ou null si elle n'est pas encore faite.</summary>
+    public async Task<InspectionVehicule?> InspectionAsync(Guid passageId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/gerant/passages/{passageId}/inspection");
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return reponse.StatusCode == HttpStatusCode.NoContent ? null : await reponse.Content.ReadFromJsonAsync<InspectionVehicule>(Json);
+    }
+
+    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses, string? remarque) =>
+        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque });
+
+    public async Task AjouterPhotoAsync(Guid passageId, Stream contenu, string type)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/gerant/passages/{passageId}/inspection/photos");
+        var fichier = new StreamContent(contenu);
+        fichier.Headers.ContentType = new MediaTypeHeaderValue(type);
+        requete.Content = new MultipartFormDataContent { { fichier, "photo", "photo.jpg" } };
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public async Task SupprimerPhotoAsync(Guid photoId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/gerant/inspections/photos/{photoId}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    /// <summary>La photo en adresse « data: » : une balise img ne sait pas envoyer le jeton.</summary>
+    public async Task<string?> PhotoAsync(Guid photoId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/gerant/inspections/photos/{photoId}");
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        await VerifierAsync(reponse);
+        var type = reponse.Content.Headers.ContentType?.MediaType ?? "image/jpeg";
+        return $"data:{type};base64,{Convert.ToBase64String(await reponse.Content.ReadAsByteArrayAsync())}";
+    }
+
+    public Task<HistoriqueVehicule?> HistoriqueVehiculeAsync(Guid vehiculeId) => GetAsync<HistoriqueVehicule>($"api/gerant/vehicules/{vehiculeId}/historique");
 
     public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
 
@@ -217,6 +291,8 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     }
 
     private sealed record ErreurDetail(string? Erreur);
+
+    private sealed record IdCree(Guid Id);
 }
 
 public sealed class ErreurApi(string message) : Exception(message);

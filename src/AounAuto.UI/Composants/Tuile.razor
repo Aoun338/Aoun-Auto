@@ -1,0 +1,21 @@
+@* Tuile de navigation de l'accueil : icône, titre, une ligne d'état, pastille si quelque chose attend. *@
+<a href="@Href" class="aa-tuile @(Accent ? "aa-tuile--accent" : "")">
+    <span class="aa-tuile__icone" aria-hidden="true"><MudIcon Icon="@Icone" /></span>
+    <span>
+        <span class="aa-tuile__titre d-block">@Titre</span>
+        <span class="aa-tuile__texte d-block">@Texte</span>
+    </span>
+    @if (Pastille > 0)
+    {
+        <span class="aa-tuile__pastille" aria-label="@($"{Pastille} en attente")">@Pastille</span>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "/";
+    [Parameter, EditorRequired] public string Icone { get; set; } = "";
+    [Parameter, EditorRequired] public string Titre { get; set; } = "";
+    [Parameter] public string? Texte { get; set; }
+    [Parameter] public int Pastille { get; set; }
+    [Parameter] public bool Accent { get; set; }
+}

@@ -15,7 +15,8 @@ ENV ASPNETCORE_URLS=http://+:8080 \
     TZ=Africa/Tunis
 EXPOSE 8080
 # Dossier des clés ASP.NET Core (volume Docker) : il doit appartenir à l'utilisateur app.
-RUN mkdir -p /home/app/.aspnet/DataProtection-Keys && chown -R $APP_UID /home/app/.aspnet
+# Idem pour le dossier des photos d'inspection (volume Docker « photos »).
+RUN mkdir -p /home/app/.aspnet/DataProtection-Keys /home/app/photos && chown -R $APP_UID /home/app/.aspnet /home/app/photos
 # Utilisateur sans droits d'administration, fourni par l'image Microsoft.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "AounAuto.Api.dll"]

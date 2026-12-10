@@ -11,6 +11,14 @@ public class Vehicule
     public Client Client { get; set; } = null!;
     public string Immatriculation { get; set; } = "";
     public string? Modele { get; set; }
+
+    /// <summary>Taille de carrosserie : le prix des prestations en dépend. Null = pas encore renseignée.</summary>
+    public int? CategorieVehiculeId { get; set; }
+    public Catalogue.CategorieVehicule? Categorie { get; set; }
+
+    /// <summary>Modèle de référence reconnu (photo d'illustration), facultatif.</summary>
+    public int? ModeleVehiculeId { get; set; }
+    public Catalogue.ModeleVehicule? ModeleReference { get; set; }
 }
 
 public enum EtapePassage
