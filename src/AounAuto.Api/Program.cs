@@ -102,6 +102,8 @@ await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
 // Fichiers de l'appli PWA du gérant (projet AounAuto.Web).
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles();
+// Fichiers renommés avec empreinte (ex. js/inspection3d.4jt5j4f4rp.js) : l'importmap de index.html y renvoie les modules JS.
+app.MapStaticAssets();
 
 app.UseAuthentication();
 app.UseAuthorization();
