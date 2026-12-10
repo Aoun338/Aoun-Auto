@@ -489,7 +489,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 4,
                             CategorieVehiculeId = 1,
                             Marque = "Kia",
-                            Modele = "Picanto"
+                            Modele = "Picanto",
+                            Photo = "img/vehicules/kia-picanto"
                         },
                         new
                         {
@@ -503,7 +504,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 6,
                             CategorieVehiculeId = 1,
                             Marque = "Hyundai",
-                            Modele = "Grand i10"
+                            Modele = "Grand i10",
+                            Photo = "img/vehicules/hyundai-grand-i10"
                         },
                         new
                         {
@@ -531,14 +533,16 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 10,
                             CategorieVehiculeId = 1,
                             Marque = "Peugeot",
-                            Modele = "208"
+                            Modele = "208",
+                            Photo = "img/vehicules/peugeot-208"
                         },
                         new
                         {
                             Id = 11,
                             CategorieVehiculeId = 1,
                             Marque = "Renault",
-                            Modele = "Clio"
+                            Modele = "Clio",
+                            Photo = "img/vehicules/renault-clio"
                         },
                         new
                         {
@@ -573,14 +577,16 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 16,
                             CategorieVehiculeId = 1,
                             Marque = "Volkswagen",
-                            Modele = "Polo"
+                            Modele = "Polo",
+                            Photo = "img/vehicules/vw-polo"
                         },
                         new
                         {
                             Id = 17,
                             CategorieVehiculeId = 1,
                             Marque = "Dacia",
-                            Modele = "Sandero"
+                            Modele = "Sandero",
+                            Photo = "img/vehicules/dacia-sandero"
                         },
                         new
                         {
@@ -636,14 +642,16 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 25,
                             CategorieVehiculeId = 2,
                             Marque = "Volkswagen",
-                            Modele = "Golf 7"
+                            Modele = "Golf 7",
+                            Photo = "img/vehicules/vw-golf-7"
                         },
                         new
                         {
                             Id = 26,
                             CategorieVehiculeId = 2,
                             Marque = "Peugeot",
-                            Modele = "308"
+                            Modele = "308",
+                            Photo = "img/vehicules/peugeot-308"
                         },
                         new
                         {
@@ -720,42 +728,48 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 37,
                             CategorieVehiculeId = 2,
                             Marque = "Renault",
-                            Modele = "Symbol"
+                            Modele = "Symbol",
+                            Photo = "img/vehicules/renault-symbol"
                         },
                         new
                         {
                             Id = 38,
                             CategorieVehiculeId = 2,
                             Marque = "Dacia",
-                            Modele = "Logan"
+                            Modele = "Logan",
+                            Photo = "img/vehicules/dacia-logan"
                         },
                         new
                         {
                             Id = 39,
                             CategorieVehiculeId = 2,
                             Marque = "Fiat",
-                            Modele = "Tipo"
+                            Modele = "Tipo",
+                            Photo = "img/vehicules/fiat-tipo"
                         },
                         new
                         {
                             Id = 40,
                             CategorieVehiculeId = 2,
                             Marque = "Peugeot",
-                            Modele = "301"
+                            Modele = "301",
+                            Photo = "img/vehicules/peugeot-301"
                         },
                         new
                         {
                             Id = 41,
                             CategorieVehiculeId = 2,
                             Marque = "Citroën",
-                            Modele = "C-Elysée"
+                            Modele = "C-Elysée",
+                            Photo = "img/vehicules/citroen-c-elysee"
                         },
                         new
                         {
                             Id = 42,
                             CategorieVehiculeId = 2,
                             Marque = "Hyundai",
-                            Modele = "Accent"
+                            Modele = "Accent",
+                            Photo = "img/vehicules/hyundai-accent"
                         },
                         new
                         {
@@ -860,7 +874,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 57,
                             CategorieVehiculeId = 4,
                             Marque = "Peugeot",
-                            Modele = "3008"
+                            Modele = "3008",
+                            Photo = "img/vehicules/peugeot-3008"
                         },
                         new
                         {
@@ -881,14 +896,16 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 60,
                             CategorieVehiculeId = 4,
                             Marque = "Dacia",
-                            Modele = "Duster"
+                            Modele = "Duster",
+                            Photo = "img/vehicules/dacia-duster"
                         },
                         new
                         {
                             Id = 61,
                             CategorieVehiculeId = 4,
                             Marque = "Kia",
-                            Modele = "Sportage"
+                            Modele = "Sportage",
+                            Photo = "img/vehicules/kia-sportage"
                         },
                         new
                         {
@@ -902,7 +919,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 63,
                             CategorieVehiculeId = 4,
                             Marque = "Hyundai",
-                            Modele = "Tucson"
+                            Modele = "Tucson",
+                            Photo = "img/vehicules/hyundai-tucson"
                         },
                         new
                         {
@@ -1112,7 +1130,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 93,
                             CategorieVehiculeId = 5,
                             Marque = "Isuzu",
-                            Modele = "D-Max"
+                            Modele = "D-Max",
+                            Photo = "img/vehicules/isuzu-d-max"
                         },
                         new
                         {
@@ -1147,7 +1166,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 98,
                             CategorieVehiculeId = 6,
                             Marque = "Renault",
-                            Modele = "Kangoo"
+                            Modele = "Kangoo",
+                            Photo = "img/vehicules/renault-kangoo"
                         },
                         new
                         {
