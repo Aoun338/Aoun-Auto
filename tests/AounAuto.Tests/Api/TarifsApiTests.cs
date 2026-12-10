@@ -56,8 +56,8 @@ public class TarifsApiTests(BaseDeTestFixture baseDeTest)
         var golf = modeles!.Single(m => m.GetProperty("modele").GetString() == "Golf 8");
         Assert.Equal(2, golf.GetProperty("categorieVehiculeId").GetInt32());
         Assert.Equal("img/vehicules/vw-golf-8", golf.GetProperty("photo").GetString());
-        // Trois modèles ont une photo d'illustration, les autres une silhouette.
-        Assert.Equal(3, modeles!.Count(m => m.GetProperty("photo").GetString() is not null));
+        // 23 modèles ont une photo d'illustration (3 d'origine + 20 modèles courants), les autres une silhouette.
+        Assert.Equal(23, modeles!.Count(m => m.GetProperty("photo").GetString() is not null));
     }
 
     [Fact]
