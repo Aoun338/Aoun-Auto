@@ -88,7 +88,7 @@ else
                         {
                             <div class="d-flex align-center gap-2 mt-1">
                                 <MudText Typo="Typo.body2" Class="flex-grow-1">
-                                    <b>@a.Nom</b>@(a.ExpireLe is { } e ? $" · jusqu'au {e.ToOffset(TimeSpan.FromHours(1)):dd/MM}" : "")
+                                    <b>@a.Nom</b>@(a.ExpireLe is { } e ? $" · jusqu'au {e.AddTicks(-1).ToOffset(TimeSpan.FromHours(1)):dd/MM}" : "")
                                 </MudText>
                                 <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" Disabled="_enCours"
                                            OnClick="@(() => UtiliserAvantageAsync(p, a))">Utiliser</MudButton>
@@ -296,7 +296,8 @@ else
         _enCours = true;
         try
         {
-            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" ? _montants.GetValueOrDefault(p.Id) : null);
+            // Annuler un paiement n'envoie pas de montant : il reste celui annoncé au client.
+            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null);
             var message = resultat?.EnvoiWhatsApp switch
             {
                 "texte" => "Client prévenu sur WhatsApp.",

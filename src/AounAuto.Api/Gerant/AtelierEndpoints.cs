@@ -154,7 +154,9 @@ public static class AtelierEndpoints
             if (changement.MontantTtc <= 0)
                 return Results.BadRequest(new { erreur = "Le montant doit être positif." });
             // Une fois « prête » annoncée au client, le montant ne change plus : le client a déjà reçu ce prix.
-            if (changement.MontantTtc is { } nouveau && nouveau != passage.MontantTtc && passage.Etape >= EtapePassage.Prete)
+            // Avec un avantage, l'écran renvoie le prix normal (avant remise) : c'est lui qu'on compare.
+            var montantSaisi = passage.BonId is not null ? passage.MontantAvantRemise : passage.MontantTtc;
+            if (changement.MontantTtc is { } nouveau && nouveau != montantSaisi && passage.Etape >= EtapePassage.Prete)
                 return Results.BadRequest(new { erreur = "Le montant a déjà été annoncé au client ; il ne peut plus être modifié ici." });
             var montant = changement.MontantTtc ?? passage.MontantTtc;
             var avantRemise = passage.MontantAvantRemise;

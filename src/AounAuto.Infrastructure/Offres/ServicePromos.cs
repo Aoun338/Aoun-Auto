@@ -34,7 +34,7 @@ public sealed class ServicePromos(AounAutoDbContext db, MessagesClient messages,
         if (offre is not { Declencheur: TypeDeclencheur.Campagne } || !offre.EstEnCours(maintenant))
             return;
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
-        var fin = offre.FinLe is { } f ? HeureTunisie.De(f).ToString("dd/MM", CultureInfo.InvariantCulture) : "";
+        var fin = offre.FinLe is { } f ? HeureTunisie.DernierJour(f).ToString("dd/MM", CultureInfo.InvariantCulture) : "";
         var description = offre.Description ?? offre.Nom;
         foreach (var client in await Destinataires(offreId).AsNoTracking().ToListAsync(ct))
         {

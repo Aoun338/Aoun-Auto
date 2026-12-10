@@ -3,6 +3,7 @@ using AounAuto.Domain.Garage;
 using AounAuto.Domain.Offres;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace AounAuto.Infrastructure.Offres;
 
@@ -54,7 +55,10 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
             else
                 db.Participations.Add(new Participation { OffreId = offre.Id, ClientId = passage.ClientId, InscritLe = payeeLe });
 
-            var nombre = ReglesOffres.BonsACreer(offre, paye, avant, peutEntrer: true, maintenant);
+            var bonsExistants = offre.Declencheur == TypeDeclencheur.CumulPassages
+                ? await db.Bons.CountAsync(b => b.ClientId == passage.ClientId && b.OffreId == offre.Id && b.PassageOrigineId != null, ct)
+                : await db.Bons.CountAsync(b => b.OffreId == offre.Id && b.PassageOrigineId == passage.Id, ct);
+            var nombre = ReglesOffres.BonsACreer(offre, paye, avant, peutEntrer: true, maintenant, bonsExistants);
             for (var i = 0; i < nombre; i++)
                 db.Bons.Add(NouveauBon(offre, passage.ClientId, maintenant, passage.Id));
         }
@@ -151,8 +155,16 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
         if (reference.StartsWith("bon:", StringComparison.Ordinal))
         {
             bonId = Guid.Parse(reference["bon:".Length..]);
-            var pris = await db.Bons.Where(b => b.Id == bonId && b.UtiliseLe == null)
-                .ExecuteUpdateAsync(b => b.SetProperty(x => x.UtiliseLe, maintenant).SetProperty(x => x.PassageUtiliseId, passageId), ct);
+            int pris;
+            try
+            {
+                pris = await db.Bons.Where(b => b.Id == bonId && b.UtiliseLe == null)
+                    .ExecuteUpdateAsync(b => b.SetProperty(x => x.UtiliseLe, maintenant).SetProperty(x => x.PassageUtiliseId, passageId), ct);
+            }
+            catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.UniqueViolation)
+            {
+                return ResultatUtilisation.DejaUnAvantage; // un autre bon vient d'être posé sur ce passage (index unique)
+            }
             if (pris == 0)
                 return ResultatUtilisation.DejaUnAvantage;
         }

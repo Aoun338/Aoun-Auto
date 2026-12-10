@@ -28,7 +28,16 @@ public class ReglesOffresTests
     {
         Assert.Equal(1, ReglesOffres.BonsACreer(Carte(), Paye(TypePoste.Lavage, 20m), 4, true, Maintenant));
         Assert.Equal(0, ReglesOffres.BonsACreer(Carte(), Paye(TypePoste.Lavage, 20m), 3, true, Maintenant));
-        Assert.Equal(1, ReglesOffres.BonsACreer(Carte(), Paye(TypePoste.Lavage, 20m), 9, true, Maintenant));
+        Assert.Equal(1, ReglesOffres.BonsACreer(Carte(), Paye(TypePoste.Lavage, 20m), 9, true, Maintenant, bonsExistants: 1));
+    }
+
+    [Fact]
+    public void Bons_existants_comptent_comme_les_tampons()
+    {
+        // 5e lavage payé de nouveau alors que son bon (déjà utilisé) existe toujours : pas de second bon.
+        Assert.Equal(0, ReglesOffres.BonsACreer(Carte(), Paye(TypePoste.Lavage, 20m), 4, true, Maintenant, bonsExistants: 1));
+        // Detailing corrigé alors qu'un des 3 lavages offerts est déjà utilisé : il n'en manque que 2.
+        Assert.Equal(2, ReglesOffres.BonsACreer(ApresDetailing(), Paye(TypePoste.Detailing, 180m), 0, true, Maintenant, bonsExistants: 1));
     }
 
     [Fact]

@@ -50,6 +50,9 @@ public static class HeureTunisie
     /// <summary>Date du jour en Tunisie à cet instant.</summary>
     public static DateOnly Jour(DateTimeOffset instant) => DateOnly.FromDateTime(De(instant).DateTime);
 
+    /// <summary>Dernier jour valable (heure de Tunis) d'une fin exclue : une fin à minuit annonce la veille.</summary>
+    public static DateOnly DernierJour(DateTimeOffset finExclue) => Jour(finExclue.AddTicks(-1));
+
     /// <summary>Minuit à Tunis, en UTC (23:00 UTC la veille).</summary>
     public static DateTimeOffset DebutJourUtc(DateOnly jour) => Le(jour, TimeOnly.MinValue).ToUniversalTime();
 }

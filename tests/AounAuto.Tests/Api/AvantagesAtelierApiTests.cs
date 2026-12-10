@@ -206,6 +206,29 @@ public class AvantagesAtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Deux_bons_en_meme_temps_un_seul_pose_sans_erreur()
+    {
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, ApresDetailing());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        var tel = NumeroAuHasard();
+        await VoitureAsync(admin, tel, TypePoste.Detailing, 180m);
+        for (var essai = 0; essai < 5; essai++)
+        {
+            var lavage = await VoitureAsync(admin, tel, TypePoste.Lavage, 20m, "Recue");
+            var refs = (await Avantages(admin, lavage)).Select(a => a.GetProperty("ref").GetString()!).Take(2).ToList();
+            if (refs.Count < 2)
+                break;
+
+            var reponses = await Task.WhenAll(Utiliser(admin, lavage, refs[0]), Utiliser(admin, lavage, refs[1]));
+
+            Assert.Single(reponses, r => r.StatusCode == HttpStatusCode.OK);
+            Assert.Single(reponses, r => r.StatusCode == HttpStatusCode.Conflict);
+            await admin.DeleteAsync($"/api/gerant/passages/{lavage}/avantage"); // rend le bon pour l'essai suivant
+        }
+    }
+
+    [Fact]
     public async Task Avantage_d_un_autre_poste_refuse()
     {
         await using var offres = await OffresIsolees.CreerAsync(baseDeTest, PremierDetailing());
@@ -276,6 +299,69 @@ public class AvantagesAtelierApiTests(BaseDeTestFixture baseDeTest)
         await using var db = baseDeTest.CreerContexte();
         var p = await db.Passages.SingleAsync(x => x.Id == passage);
         Assert.Equal((40m, 34m), (p.MontantAvantRemise!.Value, p.MontantTtc!.Value));
+    }
+
+    private async Task<int> BonsTotal(string telephone, int offreId)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var client = await db.Clients.SingleAsync(c => c.Telephone == telephone);
+        return await db.Bons.CountAsync(b => b.ClientId == client.Id && b.OffreId == offreId);
+    }
+
+    [Fact]
+    public async Task Correction_apres_un_lavage_utilise_garde_trois_lavages()
+    {
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, ApresDetailing());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        var tel = NumeroAuHasard();
+        var detailing = await VoitureAsync(admin, tel, TypePoste.Detailing, 18m);
+        var lavage = await VoitureAsync(admin, tel, TypePoste.Lavage, 20m, "Recue");
+        Assert.Equal(HttpStatusCode.OK, (await Utiliser(admin, lavage, (await Avantages(admin, lavage))[0].GetProperty("ref").GetString()!)).StatusCode);
+        await AvancerAsync(admin, lavage, "Payee");
+
+        // L'admin corrige une faute de frappe sur le prix du detailing.
+        (await admin.PutAsJsonAsync($"/api/gerant/passages/{detailing}/correction", new { montantTtc = 180m, poste = "Detailing" })).EnsureSuccessStatusCode();
+
+        Assert.Equal(3, await BonsTotal(tel, offres.Offres[0].Id));
+        Assert.Equal(2, await BonsDisponibles(tel, offres.Offres[0].Id));
+    }
+
+    [Fact]
+    public async Task Repayer_le_cinquieme_apres_bon_utilise_pas_de_second_bon()
+    {
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, Carte());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        var tel = NumeroAuHasard();
+        var lavages = new List<Guid>();
+        for (var i = 0; i < 5; i++)
+            lavages.Add(await VoitureAsync(admin, tel, TypePoste.Lavage, 20m));
+        var sixieme = await VoitureAsync(admin, tel, TypePoste.Lavage, 20m, "Recue");
+        await Utiliser(admin, sixieme, Assert.Single(await Avantages(admin, sixieme)).GetProperty("ref").GetString()!);
+        await AvancerAsync(admin, sixieme, "Payee");
+
+        await AvancerAsync(admin, lavages[4], "Prete"); // annule le paiement du 5e
+        await AvancerAsync(admin, lavages[4], "Payee");
+
+        Assert.Equal(1, await BonsTotal(tel, offres.Offres[0].Id));
+    }
+
+    [Fact]
+    public async Task Annuler_paiement_d_une_voiture_remisee_avec_le_prix_normal()
+    {
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, Campagne());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        var passage = await VoitureAsync(admin, NumeroAuHasard(), TypePoste.Lavage, 40m, "Recue");
+        await Utiliser(admin, passage, Assert.Single(await Avantages(admin, passage)).GetProperty("ref").GetString()!);
+        await AvancerAsync(admin, passage, "Payee");
+
+        // L'écran Atelier renvoie le prix normal saisi (40), pas le montant remisé (34).
+        var annulation = await admin.PutAsJsonAsync($"/api/gerant/passages/{passage}/etape", new { etape = "Prete", montantTtc = 40m });
+
+        Assert.Equal(HttpStatusCode.OK, annulation.StatusCode);
+        Assert.Equal(34m, await Montant(passage));
     }
 
     [Fact]

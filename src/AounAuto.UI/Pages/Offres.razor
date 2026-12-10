@@ -67,11 +67,11 @@
         </MudGrid>
         <MudGrid Spacing="2">
             <MudItem xs="6"><MudDatePicker Date="@Jour(e.DebutLe)" DateChanged="@(d => e.DebutLe = Instant(d))" Label="Début" DateFormat="dd/MM/yyyy" Clearable="true" /></MudItem>
-            <MudItem xs="6"><MudDatePicker Date="@Jour(e.FinLe)" DateChanged="@(d => e.FinLe = Instant(d))" Label="Fin (exclue)" DateFormat="dd/MM/yyyy" Clearable="true" /></MudItem>
+            <MudItem xs="6"><MudDatePicker Date="@Jour(e.FinLe?.AddTicks(-1))" DateChanged="@(d => e.FinLe = Instant(d?.AddDays(1)))" Label="Dernier jour" DateFormat="dd/MM/yyyy" Clearable="true" /></MudItem>
         </MudGrid>
         @if (e.Declencheur == "Campagne")
         {
-            <MudText Typo="Typo.caption" Class="mud-text-secondary">Une promo a besoin d'un début et d'une fin pour être activée.</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Une promo a besoin d'un début et d'un dernier jour pour être activée.</MudText>
         }
         @if (_regleFigee)
         {
@@ -106,7 +106,7 @@ else
                 Clients : @o.Participants@(o.MaxClients is { } max ? $" / {max}" : "") · bons utilisés : @o.BonsUtilises
                 @if (o.DebutLe is not null || o.FinLe is not null)
                 {
-                    <span> · @(o.DebutLe is { } d ? $"du {Jour(d):dd/MM}" : "") @(o.FinLe is { } f ? $"au {Jour(f):dd/MM}" : "")</span>
+                    <span> · @(o.DebutLe is { } d ? $"du {Jour(d):dd/MM}" : "") @(o.FinLe is { } f ? $"au {Jour(f.AddTicks(-1)):dd/MM}" : "")</span>
                 }
             </MudText>
             <div class="d-flex flex-wrap gap-2 mt-2">

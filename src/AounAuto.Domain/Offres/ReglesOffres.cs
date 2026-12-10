@@ -18,15 +18,19 @@ public static class ReglesOffres
 
     /// <summary>Nombre de bons que ce paiement fait naître pour cette offre.</summary>
     /// <param name="passagesComptesAvant">Passages déjà comptés pour cette offre (carte), sans celui-ci.</param>
+    /// <param name="bonsExistants">Carte : bons déjà nés de passages du client. Après un passage : bons de ce passage encore là
+    /// (un bon utilisé survit à une correction ou à un paiement annulé, il ne doit pas être recréé).</param>
     public static int BonsACreer(Offre offre, PassageCompte paye, int passagesComptesAvant, bool peutEntrer,
-        DateTimeOffset maintenant)
+        DateTimeOffset maintenant, int bonsExistants = 0)
     {
         if (!peutEntrer || !offre.EstEnCours(maintenant) || !Compte(offre, paye))
             return 0;
         return offre.Declencheur switch
         {
-            TypeDeclencheur.CumulPassages when offre.NombrePassages is > 0 and var n => (passagesComptesAvant + 1) % n == 0 ? 1 : 0,
-            TypeDeclencheur.ApresPassage => offre.Quantite,
+            // Même calcul que les tampons : un bon dès que les passages non convertis atteignent N.
+            TypeDeclencheur.CumulPassages when offre.NombrePassages is > 0 and var n =>
+                passagesComptesAvant + 1 - bonsExistants * n >= n ? 1 : 0,
+            TypeDeclencheur.ApresPassage => Math.Max(0, offre.Quantite - bonsExistants),
             _ => 0,
         };
     }

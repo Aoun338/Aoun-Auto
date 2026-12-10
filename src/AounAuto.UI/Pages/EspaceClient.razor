@@ -70,7 +70,7 @@ else
     {
         <MudPaper Class="pa-3 my-2" Elevation="0" Outlined="true">
             <MudText Typo="Typo.body1"><b>@a.Nom</b></MudText>
-            <MudText Typo="Typo.body2">@Cadeau(a)@(a.ExpireLe is { } e ? $" · valable jusqu'au {HeureTunis(e, "dd/MM/yyyy")}" : "")</MudText>
+            <MudText Typo="Typo.body2">@Cadeau(a)@(a.ExpireLe is { } e ? $" · valable jusqu'au {HeureTunis(e.AddTicks(-1), "dd/MM/yyyy")}" : "")</MudText>
             <MudText Typo="Typo.caption" Class="mud-text-secondary">Dites-le au comptoir à votre prochaine visite.</MudText>
         </MudPaper>
     }

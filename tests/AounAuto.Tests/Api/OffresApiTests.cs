@@ -150,7 +150,11 @@ public class OffresApiTests(BaseDeTestFixture baseDeTest)
     [Fact]
     public async Task Envoi_une_fois_par_client()
     {
-        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, Campagne());
+        // Fin à minuit (heure de Tunis), exclue : le message annonce la veille comme dernier jour.
+        var dernierJour = AounAuto.Domain.RendezVous.HeureTunisie.Jour(DateTimeOffset.UtcNow).AddDays(10);
+        var aid = Campagne();
+        aid.FinLe = AounAuto.Domain.RendezVous.HeureTunisie.DebutJourUtc(dernierJour.AddDays(1));
+        await using var offres = await OffresIsolees.CreerAsync(baseDeTest, aid);
         using var factory = Factory();
         var admin = await factory.ClientConnecteAsync(TelephoneGerant);
         await using (var db = baseDeTest.CreerContexte())
@@ -170,6 +174,7 @@ public class OffresApiTests(BaseDeTestFixture baseDeTest)
         var (_, modele, parametres) = Assert.Single(_envoi.Modeles, m => m.Telephone == oui.Telephone);
         Assert.Equal("offre_promo", modele);
         Assert.Equal("Nour", parametres[0]);
+        Assert.Equal(dernierJour.ToString("dd/MM", System.Globalization.CultureInfo.InvariantCulture), parametres[3]);
         Assert.DoesNotContain(_envoi.Modeles, m => m.Telephone == non.Telephone);
         Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>($"/api/gerant/offres/{offres.Offres[0].Id}/envoi"))
             .GetProperty("destinataires").GetInt32());
