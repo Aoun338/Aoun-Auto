@@ -150,6 +150,7 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 | `rdv_confirme` | Bonjour {{1}}, votre rendez-vous du {{2}} est confirmé. Adresse : {{3}}. À bientôt ! | aucun |
 | `rdv_a_rappeler` | Bonjour {{1}}, le créneau du {{2}} n'est pas possible. Le garage va vous appeler. | aucun |
 | `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
+| `demande_correction_caisse` | {{1}} demande une correction de la caisse du {{2}} : {{3}}. Ouvrez l'appli pour valider. | aucun |
 
 Et pour la connexion à l'appli en production : `code_connexion`, catégorie **Authentification**, avec le bouton **Copier le code** (Meta fournit le texte). Tant que WhatsApp est simulé, le code est écrit dans le journal du serveur.
 

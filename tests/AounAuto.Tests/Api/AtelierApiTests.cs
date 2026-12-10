@@ -204,7 +204,7 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task Employe_403()
+    public async Task Employe_comptoir_accede_a_l_atelier()
     {
         using var factory = Factory(new EnvoiFactice());
         const string telephone = "+21699000005";
@@ -221,7 +221,8 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", await ApiFactory.ConnecterAsync(client, telephone));
 
-        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/gerant/passages")).StatusCode);
+        // Le comptoir (rôle employé) tient l'atelier et la caisse depuis la conception de la caisse (09/12/2026).
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/gerant/passages")).StatusCode);
     }
 
     [Fact]
@@ -278,6 +279,116 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
         var id = await CreerPassage(client, NouveauNumero(), 35m);
 
         var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = 7 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+    }
+
+    private async Task<Passage> LirePassage(Guid id)
+    {
+        await using var db = baseDeTest.CreerContexte();
+        return await db.Passages.AsNoTracking().SingleAsync(p => p.Id == id);
+    }
+
+    [Fact]
+    public async Task Payee_depuis_recue_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        var passage = await LirePassage(id);
+        Assert.Equal(EtapePassage.Recue, passage.Etape);
+        Assert.Null(passage.PayeeLe);
+    }
+
+    [Fact]
+    public async Task Payee_double_clic_garde_la_premiere_heure()
+    {
+        var horloge = new Microsoft.Extensions.Time.Testing.FakeTimeProvider(DateTimeOffset.UtcNow);
+        using var factory = new ApiFactory(baseDeTest, horloge) { Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(new EnvoiFactice()) };
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+        var premiere = (await LirePassage(id)).PayeeLe;
+
+        horloge.Advance(TimeSpan.FromMinutes(5));
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        Assert.NotNull(premiere);
+        Assert.Equal(premiere, (await LirePassage(id)).PayeeLe);
+    }
+
+    [Fact]
+    public async Task Payee_ne_revient_pas_en_cours()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "EnCours" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Equal(EtapePassage.Payee, (await LirePassage(id)).Etape);
+    }
+
+    [Fact]
+    public async Task Admin_annule_un_paiement()
+    {
+        var envoi = new EnvoiFactice();
+        using var factory = Factory(envoi);
+        var client = await ClientGerant(factory);
+        var id = await CreerPassage(client, NouveauNumero(), 30m);
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+        await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Payee" });
+        var envoyesAvant = envoi.Envoyes.Count + envoi.Modeles.Count;
+
+        var reponse = await client.PutAsJsonAsync($"/api/gerant/passages/{id}/etape", new { etape = "Prete" });
+
+        Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+        var passage = await LirePassage(id);
+        Assert.Equal(EtapePassage.Prete, passage.Etape);
+        Assert.Null(passage.PayeeLe);
+        Assert.Equal(envoyesAvant, envoi.Envoyes.Count + envoi.Modeles.Count);
+    }
+
+    [Theory]
+    [InlineData("VW Golf 8", null, "Compacte", "img/vehicules/vw-golf-8")]
+    [InlineData("Golf 8", 4, "SUV", "img/vehicules/vw-golf-8")]
+    [InlineData("Clio", 1, "Petite citadine", null)]
+    [InlineData("Clio", null, null, null)]
+    public async Task Categorie_du_vehicule_choisie_ou_reconnue(string modele, int? categorieVehiculeId, string? categorieAttendue, string? photo)
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+        var immatriculation = $"{Random.Shared.Next(100, 999)} TU {Random.Shared.Next(1000, 9999)}";
+
+        var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation, modele, categorieVehiculeId, travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+        Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
+
+        var passages = await client.GetFromJsonAsync<JsonElement[]>("/api/gerant/passages");
+        var passage = passages!.Single(p => p.GetProperty("immatriculation").GetString() == immatriculation);
+        Assert.Equal(categorieAttendue, passage.GetProperty("categorieVehicule").GetString());
+        Assert.Equal(photo, passage.GetProperty("photo").GetString());
+    }
+
+    [Fact]
+    public async Task Categorie_inconnue_400()
+    {
+        using var factory = Factory(new EnvoiFactice());
+
+        var reponse = await (await ClientGerant(factory)).PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation = "2 TU 2", categorieVehiculeId = 999, travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
 
         Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
     }

@@ -1,11 +1,11 @@
 @page "/atelier"
-@attribute [Authorize(Roles = "gerant")]
+@attribute [Authorize(Roles = "gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 
 <PageTitle>Atelier · Aoun Auto</PageTitle>
 
-<MudText Typo="Typo.h5" Class="my-4">Atelier</MudText>
+<EnTete Sur="Au garage" Titre="Atelier" Texte="Voitures reçues, en cours et prêtes. « Prête » prévient le client sur WhatsApp." />
 
 <MudExpansionPanels Class="mb-4">
     <MudExpansionPanel Text="Nouvelle voiture">
@@ -14,8 +14,27 @@
         <MudTextField @bind-Value="_nouveau.Nom" Label="Nom du client" />
         <MudGrid Spacing="2">
             <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Immatriculation" Label="Immatriculation" Placeholder="123 TU 4567" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Modele" Label="Modèle" Placeholder="Clio" /></MudItem>
+            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Modele" Label="Modèle" Placeholder="Golf 8" /></MudItem>
         </MudGrid>
+        <fieldset class="mt-3" style="border:0;padding:0;margin:0">
+            <legend class="mb-2" style="font-weight:600;font-size:.9375rem">Taille du véhicule <span style="color:var(--aa-texte-2);font-weight:400">(le prix en dépend)</span></legend>
+            <div class="aa-choix" role="radiogroup" aria-label="Taille du véhicule">
+                @foreach (var c in _categories)
+                {
+                    var exemples = _modeles.Where(m => m.CategorieVehiculeId == c.Id).Select(m => m.Modele).ToList();
+                    <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(_nouveau.CategorieVehiculeId == c.Id ? "true" : "false")"
+                            @onclick="() => _nouveau.CategorieVehiculeId = _nouveau.CategorieVehiculeId == c.Id ? null : c.Id">
+                        <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
+                        <span class="aa-choix__nom">@c.Nom</span>
+                        @if (exemples.Count > 0)
+                        {
+                            <span class="aa-choix__exemple">ex. @string.Join(", ", exemples)</span>
+                        }
+                    </button>
+                }
+            </div>
+            <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">En cas de doute, laissez vide : un modèle connu (Golf 8, Série 3, Classe C) est classé automatiquement.</MudText>
+        </fieldset>
         <MudTextField @bind-Value="_nouveau.Travaux" Label="Travaux" Placeholder="Lavage complet + désodorisation" Lines="2" />
         <MudGrid Spacing="2">
             <MudItem xs="6">
@@ -50,8 +69,12 @@ else
     @foreach (var p in _passages)
     {
         <MudPaper Class="pa-3 mb-2" Elevation="1">
-            <div class="d-flex align-center">
-                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.Immatriculation</b> @p.Modele</MudText>
+            <div class="d-flex align-center gap-3">
+                <PhotoVehicule Mini="true" Photo="@p.Photo" Silhouette="@p.Silhouette" Alt="@($"{p.Modele ?? "Véhicule"} (illustration)")" />
+                <div class="flex-grow-1" style="min-width:0">
+                    <MudText Typo="Typo.subtitle1"><b>@p.Immatriculation</b> @p.Modele</MudText>
+                    <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">@(p.CategorieVehicule ?? "Taille non renseignée")</MudText>
+                </div>
                 <MudChip T="string" Size="Size.Small" Color="@CouleurEtape(p.Etape)">@NomEtape(p.Etape)</MudChip>
             </div>
             <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
@@ -96,6 +119,12 @@ else
                     }
                 </div>
             }
+            else if (_admin)
+            {
+                @* Seul l'admin annule un paiement : la voiture redevient « prête » et sort de la caisse du jour. *@
+                <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                           OnClick="@(() => ChangerAsync(p, Prete))">Annuler le paiement</MudButton>
+            }
         </MudPaper>
     }
 }
@@ -104,11 +133,29 @@ else
     private const string EnCours = "EnCours", Prete = "Prete", Payee = "Payee";
 
     private List<PassageAtelier>? _passages;
+    private List<CategorieVehicule> _categories = [];
+    private List<ModeleVehicule> _modeles = [];
     private NouveauPassage _nouveau = new();
     private bool _enCours;
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
-    protected override Task OnInitializedAsync() => ChargerAsync();
+    [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
+    private bool _admin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
+        try
+        {
+            _categories = await Api.CategoriesVehiculeAsync() ?? [];
+            _modeles = await Api.ModelesVehiculeAsync() ?? [];
+        }
+        catch (ErreurApi)
+        {
+            // Sans la liste, la voiture s'enregistre quand même (taille non renseignée).
+        }
+        await ChargerAsync();
+    }
 
     private async Task ChargerAsync()
     {

@@ -5,85 +5,48 @@
 
 <AuthorizeView Roles="gerant">
     <Authorized>
-        <MudText Typo="Typo.h5" Class="my-4">Bonjour @context.User.Identity?.Name</MudText>
-        <MudGrid Spacing="3">
-            <MudItem xs="12">
-                <MudCard Elevation="1">
-                    <MudCardContent>
-                        <MudText Typo="Typo.h6">Messages WhatsApp</MudText>
-                        <MudText Typo="Typo.body2">
-                            @if (_aTraiter > 0)
-                            {
-                                <b>@_aTraiter conversation(s) à traiter</b>
-                            }
-                            else
-                            {
-                                <span>L'agent répond aux clients ; rien à traiter.</span>
-                            }
-                        </MudText>
-                    </MudCardContent>
-                    <MudCardActions>
-                        <MudButton Href="/messages" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
-                    </MudCardActions>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12">
-                <MudCard Elevation="1">
-                    <MudCardContent>
-                        <MudText Typo="Typo.h6">Rendez-vous</MudText>
-                        <MudText Typo="Typo.body2">
-                            @if (_rdvAValider > 0)
-                            {
-                                <b>@_rdvAValider demande(s) à valider</b>
-                            }
-                            else
-                            {
-                                <span>Aucune demande à valider.</span>
-                            }
-                        </MudText>
-                    </MudCardContent>
-                    <MudCardActions>
-                        <MudButton Href="/rendez-vous" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
-                    </MudCardActions>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12">
-                <MudCard Elevation="1">
-                    <MudCardContent>
-                        <MudText Typo="Typo.h6">Atelier</MudText>
-                        <MudText Typo="Typo.body2">Voitures au garage ; « prête » prévient le client sur WhatsApp.</MudText>
-                    </MudCardContent>
-                    <MudCardActions>
-                        <MudButton Href="/atelier" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
-                    </MudCardActions>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudCard Elevation="1">
-                    <MudCardContent>
-                        <MudText Typo="Typo.h6">Catalogue</MudText>
-                        <MudText Typo="Typo.body2">Services, prix, durées et options.</MudText>
-                    </MudCardContent>
-                    <MudCardActions>
-                        <MudButton Href="/catalogue" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
-                    </MudCardActions>
-                </MudCard>
-            </MudItem>
-            <MudItem xs="12" sm="6">
-                <MudCard Elevation="1">
-                    <MudCardContent>
-                        <MudText Typo="Typo.h6">Réglages</MudText>
-                        <MudText Typo="Typo.body2">Adresse, horaires, postes et relances.</MudText>
-                    </MudCardContent>
-                    <MudCardActions>
-                        <MudButton Href="/reglages" Variant="Variant.Filled" Color="Color.Primary">Ouvrir</MudButton>
-                    </MudCardActions>
-                </MudCard>
-            </MudItem>
-        </MudGrid>
+        <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
+            <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
+            <span class="aa-bandeau__mention">Photo d'illustration</span>
+            <div class="aa-bandeau__contenu">
+                <div class="aa-bandeau__texte">Bonjour @context.User.Identity?.Name</div>
+                <h1 class="aa-bandeau__titre" tabindex="-1">Votre journée au garage</h1>
+            </div>
+        </section>
+
+        <h2 class="aa-section">À traiter</h2>
+        <nav class="aa-tuiles" aria-label="À traiter">
+            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
+                   Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
+            <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
+                   Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
+            <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+            <Tuile Href="@(_demandes > 0 ? "/demandes" : "/caisse")" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Pastille="_demandes"
+                   Texte="@(_demandes > 0 ? $"{_demandes} correction(s) à valider" : "Recettes, dépenses, bénéfice")" />
+        </nav>
+
+        <h2 class="aa-section">Gérer le garage</h2>
+        <nav class="aa-tuiles" aria-label="Gérer le garage">
+            <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
+                   Texte="Prix par prestation et taille de véhicule" />
+            <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
+            <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Comptes comptoir de l'équipe" />
+            <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes" />
+        </nav>
     </Authorized>
     <NotAuthorized>
-        <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+        <AuthorizeView Roles="employe" Context="comptoir">
+            <Authorized>
+                <EnTete Sur="Comptoir" Titre="@($"Bonjour {comptoir.User.Identity?.Name}")" />
+                <nav class="aa-tuiles" aria-label="Comptoir">
+                    <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+                    <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Dépenses du jour et fermeture" />
+                </nav>
+            </Authorized>
+            <NotAuthorized>
+                <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+            </NotAuthorized>
+        </AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
 
@@ -93,6 +56,7 @@
 
     private int _aTraiter;
     private int _rdvAValider;
+    private int _demandes;
 
     protected override async Task OnInitializedAsync()
     {
@@ -103,6 +67,7 @@
         {
             _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
             _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0;
+            _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0;
         }
         catch (ErreurApi)
         {

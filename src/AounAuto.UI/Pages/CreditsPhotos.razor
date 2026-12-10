@@ -1,0 +1,40 @@
+@page "/credits-photos"
+
+<PageTitle>Crédits photos · Aoun Auto</PageTitle>
+
+<EnTete Sur="Aoun Auto" Titre="Crédits photos"
+        Texte="Les photos de véhicules de l'appli sont des photos d'illustration de modèles de référence. Ce ne sont pas des voitures de nos clients." />
+
+<div class="d-flex flex-column gap-3">
+    @foreach (var c in Credits)
+    {
+        <MudPaper Elevation="1" Class="pa-3">
+            <PhotoVehicule Photo="@c.Photo" Silhouette="berline" Alt="@c.Modele" />
+            <MudText Typo="Typo.subtitle1" Class="mt-3">@c.Modele</MudText>
+            <MudText Typo="Typo.body2">
+                Photo : @c.Auteur, <a href="@c.Source" target="_blank" rel="noopener">« @c.Titre »</a>, Wikimedia Commons.
+            </MudText>
+            <MudText Typo="Typo.body2">
+                Licence : <a href="@c.LienLicence" target="_blank" rel="noopener">@c.Licence</a>.
+                Modifications : plaque floutée, conversion WebP.@(c.Licence.StartsWith("CC BY-SA") ? " La version modifiée est diffusée sous la même licence." : "")
+            </MudText>
+        </MudPaper>
+    }
+</div>
+
+@code {
+    private sealed record Credit(string Modele, string Photo, string Titre, string Auteur, string Source, string Licence, string LienLicence);
+
+    private static readonly Credit[] Credits =
+    [
+        new("BMW Série 3 (G20)", "img/vehicules/bmw-serie-3", "2019 BMW 318d SE Automatic 2.0 Front", "Vauxford",
+            "https://commons.wikimedia.org/wiki/File:2019_BMW_318d_SE_Automatic_2.0_Front.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Mercedes-Benz Classe C (W206)", "img/vehicules/mercedes-classe-c", "Mercedes-Benz W206 IMG 5796", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_W206_IMG_5796.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Volkswagen Golf 8", "img/vehicules/vw-golf-8", "2024 Volkswagen Golf R-Line TSI, Grey, Front", "Harvey Bold",
+            "https://commons.wikimedia.org/wiki/File:2024_Volkswagen_Golf_R-Line_TSI_-_1498cc_1.5_(150PS)_Petrol_-_Grey_-_03-2025,_Front.jpg",
+            "CC0 1.0 (domaine public)", "https://creativecommons.org/publicdomain/zero/1.0/deed.fr"),
+    ];
+}

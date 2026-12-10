@@ -9,10 +9,11 @@ namespace AounAuto.Infrastructure.Comptes;
 /// <summary>Connexion par code à usage unique envoyé au téléphone.</summary>
 public sealed class ServiceConnexion(AounAutoDbContext db, TimeProvider horloge)
 {
-    /// <summary>Crée un code pour un utilisateur inscrit ; renvoie null (sans rien créer) si le numéro est inconnu.</summary>
+    /// <summary>Crée un code pour un utilisateur inscrit et actif ; renvoie null (sans rien créer) si le numéro est inconnu ou désactivé.</summary>
     public async Task<string?> DemanderCodeAsync(string telephoneE164, CancellationToken ct)
     {
-        if (!await db.Users.AnyAsync(u => u.UserName == telephoneE164, ct))
+        var maintenant = horloge.GetUtcNow();
+        if (!await db.Users.AnyAsync(u => u.UserName == telephoneE164 && (u.LockoutEnd == null || u.LockoutEnd <= maintenant), ct))
             return null;
 
         // Un seul code valable à la fois : les précédents sont invalidés.
@@ -60,7 +61,9 @@ public sealed class ServiceConnexion(AounAutoDbContext db, TimeProvider horloge)
             .ExecuteUpdateAsync(c => c.SetProperty(x => x.Utilise, true), ct);
         if (marque == 0)
             return null;
-        return await db.Users.SingleAsync(u => u.UserName == telephoneE164, ct);
+        // Un code demandé avant la désactivation du compte ne connecte plus.
+        var utilisateur = await db.Users.SingleAsync(u => u.UserName == telephoneE164, ct);
+        return utilisateur.LockoutEnd > horloge.GetUtcNow() ? null : utilisateur;
     }
 
     private static string Hacher(string telephone, string code) =>

@@ -63,6 +63,26 @@ Conception et plan : document « Aoun Auto — Conception et plan de l'étape 1 
 - **Hébergement (choix du 02/12/2026, Oracle abandonné)** : **VPS-1 OVHcloud** (2 vCores, 4 Go, 40 Go, x86) à Gravelines, Ubuntu 24.04, **sans engagement** (4,49 € HT/mois lu sur le configurateur OVH le 01/12/2026), payé avec la carte BNP d'Oussama. Docker Compose (API, PostgreSQL, Caddy), image construite et déployée par GitHub Actions, sauvegarde chaque nuit sur le serveur et copie sur le PC. Guide : `docs/mise-en-ligne.md`. Le 01/12/2026, OVH ne proposait aucun lieu en Europe pour le VPS-2 ni le VPS-3 : passer à plus grand n'est pas garanti.
 - **Développement local** : PostgreSQL via `deploy/docker-compose.dev.yml` sur le port **5440** (5432 et 5433 sont déjà pris sur le PC d'Oussama). SDK .NET 10 ; VS Code + C# Dev Kit.
 
+## Décisions du 09/12/2026 (caisse journalière)
+
+Conception : `docs/superpowers/specs/2026-12-09-caisse-journaliere-design.md` ; plan : `docs/superpowers/plans/2026-12-09-caisse-journaliere.md`.
+
+- **Caisse du jour** : recettes = voitures passées à « payée » ce jour-là (heure de Tunis), le jour où le client paie vraiment ; dépenses notées une par une (TTC) dans une colonne Lavage, Detailing, Mécanique ou **Commun**. Écran en deux services (lavage + detailing / mécanique) + commun, bénéfice par service, liste « à encaisser » (voitures prêtes non payées).
+- **Fermeture** : enregistre les totaux du jour. Une voiture payée après la fermeture compte quand même le jour J ; l'écran montre « modifié après fermeture ».
+- **Rôles** : le rôle `gerant` est l'**admin** (Oussama) ; le rôle `employe` est le **Comptoir** (comptes créés par l'admin, page Comptes) : atelier + caisse seulement. Politique d'API `Atelier` (gérant ou employé, compte actif).
+- **Corrections** : une voiture payée ne change plus, sauf par l'admin. Le comptoir modifie les dépenses du jour tant que la caisse est ouverte ; pour un jour passé ou fermé, il envoie une **demande de correction** que l'admin accepte ou refuse (alerte WhatsApp `demande_correction_caisse`).
+- Plus tard : écran de statistiques (les données par poste sont déjà gardées), modes de paiement, comptage du tiroir.
+
+## Décisions du 09/12/2026 (refonte visuelle et tarifs par taille de véhicule)
+
+Conception : `docs/superpowers/specs/2026-12-09-refonte-visuelle-design.md` ; état et suite : `docs/refonte-tarifs-et-reservation.md`.
+
+- **Design** guidé par le skill UI UX Pro Max (2.15.0) : DM Sans (police hébergée dans `wwwroot/fonts`), ardoise nuit `#1E293B` / `#0F172A`, rouge d'action `#DC2626` (un seul appel à l'action par écran), coins 14 px, cibles ≥ 44 px, focus visible, `prefers-reduced-motion`. Jetons CSS `--aa-*` dans `app.css`, mêmes valeurs dans `MiseEnPage/Theme.cs`. Composants partagés dans `AounAuto.UI/Composants` (EnTete, Tuile, PhotoVehicule, Silhouette, Prix).
+- **Prix = prestation × catégorie de véhicule**, calculé par le serveur (`GrilleTarifaire`). La grille démarre **vide** : l'appli affiche « Prix à confirmer ». Aucun prix inventé, même en exemple. Les prix uniques du catalogue restent pour l'agent WhatsApp (décision d'Oussama).
+- **Catégories configurables** en base (6 au départ), modèles de référence Golf 8 (Compacte), Série 3 et Classe C (Berline).
+- **Photos** : Wikimedia Commons (BMW et Mercedes en CC BY-SA 4.0, Golf en CC0), plaques floutées (règle de la marque), marquées « Photo d'illustration », crédits sur `/credits-photos`. Sans photo : silhouette SVG de la catégorie.
+- **Réservation dans l'appli** (phase 2, après `espace-client`) : crée une demande de rendez-vous que le gérant valide, comme celles de WhatsApp.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

@@ -1,0 +1,99 @@
+@page "/comptes"
+@attribute [Authorize(Roles = "gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Comptes · Aoun Auto</PageTitle>
+
+<EnTete Sur="Gérer le garage" Titre="Comptes de l'équipe" />
+
+<MudPaper Class="pa-3 mb-4" Elevation="1">
+    <MudText Typo="Typo.subtitle1"><b>Nouveau compte comptoir</b></MudText>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Accès à l'atelier et à la caisse. Connexion avec un code reçu sur WhatsApp.</MudText>
+    <MudTextField @bind-Value="_telephone" Label="Téléphone" Placeholder="53 106 714" InputType="InputType.Telephone"
+                  Adornment="Adornment.Start" AdornmentText="+216" />
+    <MudTextField @bind-Value="_nom" Label="Nom" />
+    <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
+               Disabled="@(_enCours || string.IsNullOrWhiteSpace(_telephone) || string.IsNullOrWhiteSpace(_nom))">Créer le compte</MudButton>
+</MudPaper>
+
+@if (_comptes is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var c in _comptes)
+    {
+        <MudPaper Class="pa-3 mb-2 d-flex align-center" Elevation="0" Outlined="true">
+            <div class="flex-grow-1">
+                <MudText Typo="Typo.body1"><b>@c.Nom</b> · @c.Role</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@c.Telephone</MudText>
+            </div>
+            @if (c.Role == "Comptoir")
+            {
+                <MudSwitch T="bool" Value="c.Actif" ValueChanged="@(v => ChangerActifAsync(c, v))" Color="Color.Success"
+                           Label="@(c.Actif ? "Actif" : "Désactivé")" Disabled="_enCours" />
+            }
+        </MudPaper>
+    }
+}
+
+@code {
+    private List<CompteEquipe>? _comptes;
+    private string _telephone = "";
+    private string _nom = "";
+    private bool _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _comptes = await Api.ComptesAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task CreerAsync()
+    {
+        _enCours = true;
+        try
+        {
+            await Api.CreerCompteAsync(_telephone, _nom);
+            Snackbar.Add($"Compte de {_nom} créé.", Severity.Success);
+            _telephone = _nom = "";
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private async Task ChangerActifAsync(CompteEquipe c, bool actif)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.ChangerActifAsync(c.Id, actif);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

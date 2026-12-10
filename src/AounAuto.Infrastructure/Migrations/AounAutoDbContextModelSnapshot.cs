@@ -17,7 +17,7 @@ namespace AounAuto.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -71,6 +71,8 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.HasIndex("ClientId", "Etape");
 
+                    b.HasIndex("Etape", "PayeeLe");
+
                     b.ToTable("Passages");
                 });
 
@@ -79,6 +81,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
+
+                    b.Property<int?>("CategorieVehiculeId")
+                        .HasColumnType("integer");
 
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
@@ -92,12 +97,311 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("ModeleVehiculeId")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CategorieVehiculeId");
+
+                    b.HasIndex("ModeleVehiculeId");
 
                     b.HasIndex("ClientId", "Immatriculation")
                         .IsUnique();
 
                     b.ToTable("Vehicules");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Caisse.ClotureCaisse", b =>
+                {
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("DepensesCommunes")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("DepensesDetailing")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("DepensesLavage")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("DepensesMecanique")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<DateTimeOffset>("FermeeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FermeePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("NombreVoitures")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("RecettesDetailing")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("RecettesLavage")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("RecettesMecanique")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("Jour");
+
+                    b.ToTable("CloturesCaisse", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Caisse.DemandeCorrection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Colonne")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("DemandeeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("DemandeePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DepenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Libelle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal?>("Montant")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal?>("MontantTtc")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Poste")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("TraiteeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("TraiteePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Statut");
+
+                    b.ToTable("DemandesCorrection", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Caisse.Depense", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Colonne")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreeePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<decimal>("Montant")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jour");
+
+                    b.ToTable("Depenses", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Catalogue.CategorieVehicule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Silhouette")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CategoriesVehicule", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Actif = true,
+                            Nom = "Petite citadine",
+                            Ordre = 1,
+                            Silhouette = "citadine"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Actif = true,
+                            Nom = "Compacte",
+                            Ordre = 2,
+                            Silhouette = "compacte"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Actif = true,
+                            Nom = "Berline",
+                            Ordre = 3,
+                            Silhouette = "berline"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Actif = true,
+                            Nom = "SUV",
+                            Ordre = 4,
+                            Silhouette = "suv"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Actif = true,
+                            Nom = "Grand SUV / 4x4",
+                            Ordre = 5,
+                            Silhouette = "grand-suv"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Actif = true,
+                            Nom = "Utilitaire",
+                            Ordre = 6,
+                            Silhouette = "utilitaire"
+                        });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Catalogue.ModeleVehicule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategorieVehiculeId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Marque")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Modele")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Photo")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategorieVehiculeId");
+
+                    b.HasIndex("Marque", "Modele")
+                        .IsUnique();
+
+                    b.ToTable("ModelesVehicule", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CategorieVehiculeId = 2,
+                            Marque = "Volkswagen",
+                            Modele = "Golf 8",
+                            Photo = "img/vehicules/vw-golf-8"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CategorieVehiculeId = 3,
+                            Marque = "BMW",
+                            Modele = "Série 3",
+                            Photo = "img/vehicules/bmw-serie-3"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CategorieVehiculeId = 3,
+                            Marque = "Mercedes-Benz",
+                            Modele = "Classe C",
+                            Photo = "img/vehicules/mercedes-classe-c"
+                        });
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Catalogue.OptionService", b =>
@@ -351,6 +655,37 @@ namespace AounAuto.Infrastructure.Migrations
                             Nom = "Autres travaux",
                             Ordre = 4
                         });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Catalogue.TarifService", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CategorieVehiculeId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("PrixTtc")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<int>("ServiceId")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("SurDevis")
+                        .HasColumnType("boolean");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CategorieVehiculeId");
+
+                    b.HasIndex("ServiceId", "CategorieVehiculeId")
+                        .IsUnique();
+
+                    b.ToTable("TarifsServices", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Comptes.CodeConnexion", b =>
@@ -892,13 +1227,53 @@ namespace AounAuto.Infrastructure.Migrations
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Vehicule", b =>
                 {
+                    b.HasOne("AounAuto.Domain.Catalogue.CategorieVehicule", "Categorie")
+                        .WithMany()
+                        .HasForeignKey("CategorieVehiculeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("AounAuto.Domain.Messagerie.Client", "Client")
                         .WithMany()
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AounAuto.Domain.Catalogue.ModeleVehicule", "ModeleReference")
+                        .WithMany()
+                        .HasForeignKey("ModeleVehiculeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Categorie");
+
                     b.Navigation("Client");
+
+                    b.Navigation("ModeleReference");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Catalogue.ModeleVehicule", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Catalogue.CategorieVehicule", "Categorie")
+                        .WithMany()
+                        .HasForeignKey("CategorieVehiculeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Categorie");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Catalogue.TarifService", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Catalogue.CategorieVehicule", null)
+                        .WithMany()
+                        .HasForeignKey("CategorieVehiculeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Catalogue.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Messagerie.Conversation", b =>

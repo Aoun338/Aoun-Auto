@@ -5,8 +5,18 @@
 
 <PageTitle>Connexion · Aoun Auto</PageTitle>
 
-<MudPaper Class="pa-6 mt-6" Elevation="1">
-    <MudText Typo="Typo.h5" Class="mb-4">Connexion</MudText>
+<section class="aa-bandeau mt-4" aria-label="Aoun Auto">
+    <img src="img/vehicules/bmw-serie-3-960.webp" alt="" aria-hidden="true" />
+    <span class="aa-bandeau__mention">Photo d'illustration</span>
+    <div class="aa-bandeau__contenu">
+        <div class="aa-bandeau__titre">Lavage et detailing</div>
+        <div class="aa-bandeau__texte">Le suivi de votre voiture et de vos rendez-vous.</div>
+    </div>
+</section>
+
+<MudPaper Class="pa-5 mt-4" Elevation="1">
+    <h1 class="aa-entete__titre mb-1" tabindex="-1">Connexion</h1>
+    <MudText Typo="Typo.body2" Class="mb-4" Style="color:var(--aa-texte-2)">Un code à 6 chiffres vous est envoyé sur WhatsApp.</MudText>
 
     @if (!_codeDemande)
     {

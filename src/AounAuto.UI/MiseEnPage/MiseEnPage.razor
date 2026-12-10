@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject EtatConnexion Etat
 @inject NavigationManager Navigation
+@implements IDisposable
 
 <MudThemeProvider Theme="Theme.Aoun" />
 <MudPopoverProvider />
@@ -9,26 +10,51 @@
 
 <MudLayout>
     <MudAppBar Elevation="0" Dense="true">
-        <MudLink Href="/" Color="Color.Inherit" Underline="Underline.None">
-            <MudText Typo="Typo.h6">Aoun Auto</MudText>
-        </MudLink>
+        @if (Parent is { } parent)
+        {
+            <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Inherit" Edge="Edge.Start"
+                           aria-label="Retour" Href="@parent" />
+        }
+        <a href="/" class="aa-marque" aria-label="Aoun Auto, accueil">
+            <span class="aa-marque__logo" aria-hidden="true">AA</span>
+            <span class="aa-marque__nom">Aoun<span> Auto</span></span>
+        </a>
         <MudSpacer />
         <AuthorizeView>
             <Authorized>
-                <MudText Typo="Typo.body2" Class="mr-2">@context.User.Identity?.Name</MudText>
+                <MudText Typo="Typo.body2" Class="mr-1 d-none d-sm-flex" Style="opacity:.8">@context.User.Identity?.Name</MudText>
                 <MudIconButton Icon="@Icons.Material.Filled.Logout" Color="Color.Inherit"
                                aria-label="Se déconnecter" OnClick="DeconnecterAsync" />
             </Authorized>
         </AuthorizeView>
     </MudAppBar>
-    <MudMainContent Class="pt-16 px-3 pb-6">
+    <MudMainContent Class="pt-14 px-4 pb-10">
         <MudContainer MaxWidth="MaxWidth.Medium" Gutters="false">
             @Body
+            <footer class="mt-10 mb-2" style="text-align:center;font-size:.75rem;color:var(--aa-texte-2)">
+                Aoun Auto · <a href="/credits-photos" style="color:inherit">Crédits photos</a>
+            </footer>
         </MudContainer>
     </MudMainContent>
 </MudLayout>
 
 @code {
+    // Page parente pour le bouton retour : /messages/{id} → /messages, toute autre page → accueil.
+    private string? Parent
+    {
+        get
+        {
+            var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            if (chemin is "/" or "/connexion") return null;
+            var dernier = chemin.LastIndexOf('/');
+            return dernier > 0 ? chemin[..dernier] : "/";
+        }
+    }
+
+    protected override void OnInitialized() => Navigation.LocationChanged += Rafraichir;
+    private void Rafraichir(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
+    public void Dispose() => Navigation.LocationChanged -= Rafraichir;
+
     private async Task DeconnecterAsync()
     {
         await Etat.DeconnecterAsync();
