@@ -8,9 +8,11 @@ import { GLTFLoader } from '../lib/three/GLTFLoader.js';
 import { RoomEnvironment } from '../lib/three/RoomEnvironment.js';
 import { MeshoptDecoder } from '../lib/three/meshopt_decoder.module.js';
 
-// Vrais modèles 3D (facultatifs) : wwwroot/modeles3d/modeles.json associe une catégorie à un fichier .glb
-// { "berline": { "fichier": "berline.glb", "rotationY": 0, "peinture": ["Paint"] } }. La voiture est mise à la taille
-// de la catégorie, la peinture prend la couleur du véhicule. Sans fichier (ou s'il ne charge pas), la voiture dessinée reste.
+// Vrais modèles 3D (facultatifs) : wwwroot/modeles3d/modeles.json associe un fichier .glb à un modèle du catalogue
+// (clé "modele-<Id>", ex. "modele-10" = Peugeot 208) ou, à défaut, à une catégorie ("berline", "suv"…) :
+// { "modele-10": { "fichier": "peugeot-208.glb", "rotationY": 0, "peinture": ["Paint"] }, "berline": { … } }.
+// La voiture est mise à la taille de la catégorie, la peinture prend la couleur du véhicule.
+// Sans fichier (ou s'il ne charge pas), la voiture dessinée reste. Crédits : page /credits-photos.
 let manifeste = null;
 function chargerManifeste() {
     manifeste ??= fetch('modeles3d/modeles.json', { cache: 'no-cache' })
@@ -90,6 +92,7 @@ export function creer(element, dotnet, options) {
     construireVoiture(vue, options.gabarit, options.couleur);
     poserReperes(vue, options.degats || []);
     cadrer(vue);
+    vue.modele = options.modele;
     remplacerParModele(vue);
 
     // Toucher sans glisser = poser un point.
@@ -142,7 +145,8 @@ export function mettreAJour(id, options) {
     const vue = vues.get(id);
     if (!vue) return;
     vue.degats = options.degats || [];
-    if (options.gabarit !== vue.cle) {
+    if (options.gabarit !== vue.cle || options.modele !== vue.modele) {
+        vue.modele = options.modele;
         construireVoiture(vue, options.gabarit, options.couleur);
         cadrer(vue);
         remplacerParModele(vue);
@@ -327,11 +331,12 @@ function peindre(vue, couleur) {
 
 // Remplace la voiture dessinée par le vrai modèle de la catégorie, s'il existe.
 async function remplacerParModele(vue) {
-    const cle = vue.cle;
-    const reglage = (await chargerManifeste())[cle];
+    const cle = vue.cle, modele3d = vue.modele;
+    const liste = await chargerManifeste();
+    const reglage = (modele3d != null && liste['modele-' + modele3d]) || liste[cle];
     if (!reglage?.fichier) return;
     const source = await chargerModele(reglage.fichier);
-    if (!source || !vues.has(vue.id) || vue.cle !== cle) return;
+    if (!source || !vues.has(vue.id) || vue.cle !== cle || vue.modele !== modele3d) return;
 
     const modele = source.clone(true);
     modele.rotation.y = (reglage.rotationY || 0) * Math.PI / 180;

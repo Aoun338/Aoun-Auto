@@ -20,7 +20,7 @@ public sealed record PassageDto(
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null);
+    string? Couleur = null, int? ModeleId = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null);
@@ -277,5 +277,5 @@ public static class AtelierEndpoints
         ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant,
         avantage, p.MontantAvantRemise, nombreAvantages,
         p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee,
-        p.Vehicule.Couleur);
+        p.Vehicule.Couleur, p.Vehicule.ModeleVehiculeId);
 }
