@@ -122,6 +122,7 @@ app.MapCorrections();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
+app.MapReservation();
 app.MapAvantages();
 app.MapOffres();
 
