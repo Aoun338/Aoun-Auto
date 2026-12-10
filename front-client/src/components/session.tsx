@@ -1,0 +1,76 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { jeton } from "@/lib/api";
+
+interface EtatSession {
+  pret: boolean;
+  nom: string;
+  client: boolean;
+  connecter: (valeur: string) => void;
+  deconnecter: () => void;
+}
+
+const Contexte = createContext<EtatSession | null>(null);
+
+interface Charge { name?: string; role?: string | string[]; exp?: number }
+
+function lire(valeur: string | null): Charge | null {
+  if (!valeur) return null;
+  try {
+    const partie = valeur.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const texte = decodeURIComponent(
+      Array.from(atob(partie), (c) => `%${c.charCodeAt(0).toString(16).padStart(2, "0")}`).join(""),
+    );
+    const charge = JSON.parse(texte) as Charge;
+    if (charge.exp && charge.exp * 1000 < Date.now()) return null;
+    return charge;
+  } catch {
+    return null;
+  }
+}
+
+export function Session({ children }: { children: React.ReactNode }) {
+  const [charge, setCharge] = useState<Charge | null>(null);
+  const [pret, setPret] = useState(false);
+
+  useEffect(() => {
+    // Le jeton n'existe que dans le navigateur : on le lit après le premier rendu.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setCharge(lire(jeton.lire()));
+    setPret(true);
+  }, []);
+
+  const connecter = useCallback((valeur: string) => {
+    jeton.ecrire(valeur);
+    setCharge(lire(valeur));
+  }, []);
+  const deconnecter = useCallback(() => {
+    jeton.effacer();
+    setCharge(null);
+  }, []);
+
+  const valeur = useMemo<EtatSession>(() => {
+    const roles = charge?.role ? ([] as string[]).concat(charge.role) : [];
+    return { pret, nom: charge?.name ?? "", client: roles.includes("client"), connecter, deconnecter };
+  }, [charge, pret, connecter, deconnecter]);
+
+  return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
+}
+
+export function useSession() {
+  const valeur = useContext(Contexte);
+  if (!valeur) throw new Error("useSession hors de <Session>");
+  return valeur;
+}
+
+/** Page réservée au client connecté : renvoie vers la connexion sinon. */
+export function useClient() {
+  const session = useSession();
+  const router = useRouter();
+  useEffect(() => {
+    if (session.pret && !session.client) router.replace("/connexion");
+  }, [session.pret, session.client, router]);
+  return session;
+}
