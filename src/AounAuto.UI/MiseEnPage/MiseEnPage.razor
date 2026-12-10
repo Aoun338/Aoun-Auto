@@ -39,15 +39,18 @@
 </MudLayout>
 
 @code {
-    // Page parente pour le bouton retour : /messages/{id} → /messages, toute autre page → accueil.
+    // Page parente pour le bouton retour : toujours une page qui existe.
+    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; toute autre page → accueil.
     private string? Parent
     {
         get
         {
             var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
             if (chemin is "/" or "/connexion") return null;
-            var dernier = chemin.LastIndexOf('/');
-            return dernier > 0 ? chemin[..dernier] : "/";
+            if (chemin.StartsWith("/messages/")) return "/messages";
+            if (chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "/atelier";
+            if (chemin == "/demandes") return "/caisse";
+            return "/";
         }
     }
 

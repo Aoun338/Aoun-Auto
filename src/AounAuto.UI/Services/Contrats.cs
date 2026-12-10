@@ -140,6 +140,11 @@ public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, in
 
 public sealed record ModeleVehicule(int Id, string Marque, string Modele, int CategorieVehiculeId, string? Photo);
 
+/// <summary>Prestation du catalogue ; Categorie = Lavage, Detailing ou Mecanique (c'est aussi le poste).</summary>
+public sealed record ServiceCatalogue(int Id, string Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis);
+
+public sealed record PrixTarif(string Statut, decimal? PrixTtc);
+
 public sealed record CelluleTarif(int CategorieVehiculeId, string Statut, decimal? PrixTtc);
 
 public sealed record LigneGrille(int ServiceId, string Famille, string Nom, int? DureeMinutes, List<CelluleTarif> Cellules);

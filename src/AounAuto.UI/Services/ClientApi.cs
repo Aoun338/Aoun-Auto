@@ -46,6 +46,13 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<ModeleVehicule>?> ModelesVehiculeAsync() => GetAsync<List<ModeleVehicule>>("api/tarifs/modeles");
 
+    /// <summary>Catalogue public (prestations actives) : la liste « Travaux » de l'atelier.</summary>
+    public Task<List<ServiceCatalogue>?> CatalogueServicesAsync() => GetAsync<List<ServiceCatalogue>>("api/catalogue/services");
+
+    /// <summary>Prix d'une prestation pour une taille de véhicule (grille des tarifs) ; PrixTtc null = à confirmer.</summary>
+    public Task<PrixTarif?> PrixAsync(int serviceId, int? categorieId) =>
+        GetAsync<PrixTarif>($"api/tarifs/prix?serviceId={serviceId}" + (categorieId is { } c ? $"&categorieId={c}" : ""));
+
     public Task<GrilleTarifs?> GrilleGerantAsync() => GetAsync<GrilleTarifs>("api/gerant/tarifs");
 
     public Task FixerTarifAsync(int serviceId, int categorieId, decimal? prixTtc, bool surDevis) =>

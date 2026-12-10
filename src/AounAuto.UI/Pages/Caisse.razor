@@ -1,17 +1,24 @@
 @page "/caisse"
-@attribute [Authorize(Roles = "gerant,employe")]
+@attribute [Authorize(Roles = "admin,gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogues
 
 <PageTitle>Caisse · Aoun Auto</PageTitle>
 
-<div class="d-flex align-center my-4">
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" OnClick="@(() => ChangerJourAsync(-1))" />
-    <MudText Typo="Typo.h5" Class="flex-grow-1 text-center">Caisse · @NomJour(_jour)</MudText>
-    <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Disabled="@(_jour >= Aujourdhui)"
-                   OnClick="@(() => ChangerJourAsync(1))" />
-</div>
+<EnTete Sur="Caisse" Titre="@NomJour(_jour)">
+    <div class="aa-caisse__barre">
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" Variant="Variant.Outlined" OnClick="@(() => ChangerJourAsync(-1))" />
+        @if (_caisse is { } etat)
+        {
+            <span class="aa-statut @(etat.Fermee ? "aa-statut--fermee" : "aa-statut--ouverte")" role="status">
+                @(etat.Fermee ? "Caisse fermée" : _jour == Aujourdhui ? "Caisse ouverte" : "Pas fermée")
+            </span>
+        }
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Variant="Variant.Outlined" Disabled="@(_jour >= Aujourdhui)"
+                       OnClick="@(() => ChangerJourAsync(1))" />
+    </div>
+</EnTete>
 
 @if (_caisse is null)
 {
@@ -22,9 +29,8 @@ else
     var c = _caisse;
     @if (c.Fermee)
     {
-        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">
-            Caisse fermée à @HeureTunis(c.FermeeLe!.Value) par @(c.FermeePar ?? "?").
-            Bénéfice à la fermeture : <b>@Dt(c.ALaFermeture!.Benefice)</b>.
+        <div class="aa-bandeau-info mb-3">
+            Fermée à <b>@HeureTunis(c.FermeeLe!.Value)</b> par @(c.FermeePar ?? "?"), bénéfice à la fermeture <b>@Dt(c.ALaFermeture!.Benefice)</b>.
             @if (c.ModifieApresFermeture)
             {
                 var ecart = c.EcartDepuisFermeture ?? 0m;
@@ -32,30 +38,51 @@ else
                 <br /><b>Modifié après fermeture : bénéfice @(ecart > 0 ? "+" : "")@Dt(ecart)</b>
                 <br /><span>À la fermeture : recettes @Dt(f.TotalRecettes), dépenses @Dt(f.TotalDepenses).</span>
             }
-        </MudAlert>
+            @if (!_admin)
+            {
+                <br /><span>Pour corriger ce jour, envoyez une demande à l'admin.</span>
+            }
+        </div>
     }
 
-    <MudGrid Spacing="2">
+    <section class="aa-caisse__total" aria-label="Bénéfice du jour">
+        <div class="aa-caisse__total-libelle">Bénéfice du jour</div>
+        <div class="aa-caisse__total-montant">@Dt(c.Resume.Benefice)</div>
+        <div class="aa-caisse__total-detail">
+            Recettes @Dt(c.Resume.TotalRecettes) · @c.Resume.NombreVoitures voiture(s) · dépenses @Dt(c.Resume.TotalDepenses) · TVA incluse @Dt(c.Resume.TvaIncluse)
+        </div>
+    </section>
+
+    <div class="aa-caisse__colonnes">
         @foreach (var col in new[] { c.Resume.LavageDetailing, c.Resume.Mecanique, c.Resume.Commun })
         {
-            <MudItem xs="12" sm="4">
-                <MudPaper Class="pa-3" Elevation="1">
-                    <MudText Typo="Typo.subtitle1"><b>@col.Nom</b></MudText>
-                    <MudText Typo="Typo.body2">Recettes : @(col.Nom == "Commun" ? "—" : Dt(col.Recettes))</MudText>
-                    <MudText Typo="Typo.body2">Dépenses : @Dt(col.Depenses)</MudText>
-                    <MudText Typo="Typo.body1" Color="@(col.Benefice < 0 ? Color.Error : Color.Success)">Bénéfice : <b>@Dt(col.Benefice)</b></MudText>
-                </MudPaper>
-            </MudItem>
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">@col.Nom</div>
+                <div class="aa-caisse__colonne-benef @(col.Benefice < 0 ? "aa-negatif" : "")">@Dt(col.Benefice)</div>
+                <div class="aa-caisse__colonne-detail">Recettes @(col.Nom == "Commun" ? "—" : Dt(col.Recettes))<br />Dépenses @Dt(col.Depenses)</div>
+            </div>
         }
-    </MudGrid>
+    </div>
 
-    <MudPaper Class="pa-3 my-3" Elevation="0" Outlined="true">
-        <MudText Typo="Typo.h6">Bénéfice du jour : @Dt(c.Resume.Benefice)</MudText>
-        <MudText Typo="Typo.body2" Class="mud-text-secondary">
-            Recettes @Dt(c.Resume.TotalRecettes) (@c.Resume.NombreVoitures voiture(s)) · dépenses @Dt(c.Resume.TotalDepenses) ·
-            TVA incluse @Dt(c.Resume.TvaIncluse)
-        </MudText>
-    </MudPaper>
+    <h2 class="aa-section">À encaisser <span class="aa-inspection__compte">@c.AEncaisser.Count</span></h2>
+    @if (c.AEncaisser.Count == 0)
+    {
+        <p class="aa-vide">Toutes les voitures prêtes sont payées.</p>
+    }
+    @foreach (var a in c.AEncaisser)
+    {
+        <div class="aa-ligne">
+            <div class="aa-ligne__texte">
+                <b>@a.Immatriculation</b> · @(a.Client ?? "Client")
+                <div class="aa-ligne__detail">@a.Telephone · prête @(a.PreteLe is { } p ? NomJour(DateOnly.FromDateTime(p.ToOffset(TimeSpan.FromHours(1)).DateTime)) : "")</div>
+            </div>
+            <div class="aa-ligne__montant">@Dt(a.Montant)</div>
+            @if (_jour == Aujourdhui)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EncaisserAsync(a))">Encaisser</MudButton>
+            }
+        </div>
+    }
 
     @if (_edition is { } e)
     {
@@ -103,8 +130,8 @@ else
         </MudPaper>
     }
 
-    <div class="d-flex align-center mt-2">
-        <MudText Typo="Typo.h6" Class="flex-grow-1">Dépenses</MudText>
+    <div class="d-flex align-center">
+        <h2 class="aa-section flex-grow-1">Dépenses</h2>
         <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add"
                    OnClick="@(() => _edition = new Edition { Type = "AjoutDepense" })">
             @(Direct ? "Ajouter" : "Demander un ajout")
@@ -112,11 +139,11 @@ else
     </div>
     @if (c.Depenses.Count == 0)
     {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Aucune dépense notée.</MudText>
+        <p class="aa-vide">Aucune dépense notée.</p>
     }
     @foreach (var d in c.Depenses)
     {
-        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+        <div class="aa-ligne">
             <div class="flex-grow-1">
                 <MudText Typo="Typo.body1">@d.Libelle</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(d.Colonne)</MudText>
@@ -126,17 +153,17 @@ else
                            OnClick="@(() => _edition = new Edition { Type = "ModificationDepense", Cible = d.Id, Libelle = d.Libelle, Montant = d.Montant, Colonne = d.Colonne })" />
             <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="Supprimer"
                            OnClick="@(() => SupprimerAsync(d))" />
-        </MudPaper>
+        </div>
     }
 
-    <MudText Typo="Typo.h6" Class="mt-4">Recettes (@c.Recettes.Count voiture(s))</MudText>
+    <h2 class="aa-section">Recettes <span class="aa-inspection__compte">@c.Recettes.Count</span></h2>
     @if (c.TotalRemises > 0)
     {
         <MudText Typo="Typo.body2" Class="mud-text-secondary">Remises du jour (avantages clients) : @Dt(c.TotalRemises)</MudText>
     }
     @foreach (var r in c.Recettes)
     {
-        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+        <div class="aa-ligne">
             <div class="flex-grow-1">
                 <MudText Typo="Typo.body1"><b>@r.Immatriculation</b> · @(r.Client ?? "Client")</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(r.Poste) · payée à @HeureTunis(r.PayeeLe)</MudText>
@@ -148,31 +175,15 @@ else
             <MudText Typo="Typo.body1" Class="mr-2">@Dt(r.Montant)</MudText>
             <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Corriger"
                            OnClick="@(() => _edition = new Edition { Type = "CorrectionPassage", Cible = r.PassageId, MontantTtc = r.Montant, Poste = r.Poste })" />
-        </MudPaper>
-    }
-
-    <MudText Typo="Typo.h6" Class="mt-4">À encaisser (@c.AEncaisser.Count)</MudText>
-    @if (c.AEncaisser.Count == 0)
-    {
-        <MudText Typo="Typo.body2" Class="mud-text-secondary my-2">Toutes les voitures prêtes sont payées.</MudText>
-    }
-    @foreach (var a in c.AEncaisser)
-    {
-        <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
-            <div class="flex-grow-1">
-                <MudText Typo="Typo.body1"><b>@a.Immatriculation</b> · @(a.Client ?? "Client") · @a.Telephone</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">prête depuis @(a.PreteLe is { } p ? NomJour(DateOnly.FromDateTime(p.ToOffset(TimeSpan.FromHours(1)).DateTime)) : "?")</MudText>
-            </div>
-            <MudText Typo="Typo.body1">@Dt(a.Montant)</MudText>
-        </MudPaper>
+        </div>
     }
 
     @if (c.Demandes.Count > 0)
     {
-        <MudText Typo="Typo.h6" Class="mt-4">Demandes de correction</MudText>
+        <h2 class="aa-section">Demandes de correction</h2>
         @foreach (var d in c.Demandes)
         {
-            <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
+            <div class="aa-ligne">
                 <div class="flex-grow-1">
                     <MudText Typo="Typo.body2">@d.Apres</MudText>
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.DemandeePar · @d.Motif</MudText>
@@ -180,14 +191,15 @@ else
                 <MudChip T="string" Size="Size.Small" Color="@(d.Statut switch { "Acceptee" => Color.Success, "Refusee" => Color.Error, _ => Color.Warning })">
                     @(d.Statut switch { "Acceptee" => "Acceptée", "Refusee" => "Refusée", _ => "En attente" })
                 </MudChip>
-            </MudPaper>
+            </div>
         }
     }
 
     @if (!c.Fermee)
     {
-        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_enCours" OnClick="FermerAsync">
-            Fermer la caisse
+        <MudButton Class="mt-6" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_enCours" OnClick="FermerAsync"
+                   StartIcon="@Icons.Material.Filled.Lock">
+            Fermer la caisse du @NomJour(_jour)
         </MudButton>
     }
 }
@@ -305,8 +317,32 @@ else
         }
     }
 
+    /// <summary>Le client paie au comptoir : la voiture passe à « payée » et entre dans les recettes du jour.</summary>
+    private async Task EncaisserAsync(AEncaisser a)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.ChangerEtapeAsync(a.PassageId, "Payee", null);
+            Snackbar.Add($"{a.Immatriculation} encaissée : {Dt(a.Montant)}.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
     private async Task FermerAsync()
     {
+        if (_enCours)
+            return;
         var confirme = await Dialogues.ShowMessageBoxAsync("Fermer la caisse",
             $"Fermer la caisse du {NomJour(_jour)} avec un bénéfice de {Dt(_caisse!.Resume.Benefice)} ? Après la fermeture, seul l'admin peut corriger.",
             "Fermer", cancelText: "Annuler");
