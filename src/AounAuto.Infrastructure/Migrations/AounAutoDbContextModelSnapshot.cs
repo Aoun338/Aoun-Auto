@@ -608,6 +608,10 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<int>("Ordre")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PrestationCle")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<decimal?>("PrixTtc")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
@@ -626,6 +630,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Lavage simple extérieur",
                             Ordre = 1,
+                            PrestationCle = "lavage-exterieur",
                             PrixTtc = 20.000m
                         },
                         new
@@ -637,6 +642,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Lavage complet (intérieur + extérieur)",
                             Ordre = 2,
+                            PrestationCle = "lavage-complet",
                             PrixTtc = 35.000m
                         },
                         new
@@ -648,6 +654,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Lavage premium (complet + cire + pneus brillants)",
                             Ordre = 3,
+                            PrestationCle = "lavage-complet",
                             PrixTtc = 60.000m
                         },
                         new
@@ -659,6 +666,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Nettoyage intérieur approfondi",
                             Ordre = 1,
+                            PrestationCle = "detailing-interieur",
                             PrixTtc = 120.000m
                         },
                         new
@@ -670,6 +678,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Detailing intérieur complet (shampoing sièges, tapis, plastiques)",
                             Ordre = 2,
+                            PrestationCle = "detailing-interieur",
                             PrixTtc = 180.000m
                         },
                         new
@@ -681,6 +690,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Polissage 1 étape (brillance)",
                             Ordre = 3,
+                            PrestationCle = "polissage",
                             PrixTtc = 300.000m
                         },
                         new
@@ -692,6 +702,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Polissage complet (correction multi-étapes + protection)",
                             Ordre = 4,
+                            PrestationCle = "polissage",
                             PrixTtc = 500.000m
                         },
                         new
@@ -702,6 +713,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Diagnostic",
                             Ordre = 1,
+                            PrestationCle = "mecanique-rapide",
                             PrixTtc = 30.000m
                         },
                         new
@@ -712,6 +724,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Vidange + filtres (main d'œuvre, hors pièces)",
                             Ordre = 2,
+                            PrestationCle = "mecanique-rapide",
                             PrixTtc = 40.000m
                         },
                         new
@@ -722,6 +735,7 @@ namespace AounAuto.Infrastructure.Migrations
                             EstForfait = true,
                             Nom = "Plaquettes de frein (main d'œuvre)",
                             Ordre = 3,
+                            PrestationCle = "mecanique-rapide",
                             PrixTtc = 60.000m
                         },
                         new
@@ -731,7 +745,8 @@ namespace AounAuto.Infrastructure.Migrations
                             Categorie = "Mecanique",
                             EstForfait = false,
                             Nom = "Autres travaux",
-                            Ordre = 4
+                            Ordre = 4,
+                            PrestationCle = "mecanique-rapide"
                         });
                 });
 
@@ -1294,6 +1309,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("CategorieVehiculeId")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
 
@@ -1313,6 +1331,21 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<DateTimeOffset?>("NotificationLe")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("Options")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Origine")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("WhatsApp");
+
+                    b.Property<decimal?>("PrixAnnonceTtc")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
                     b.Property<DateTimeOffset?>("ProchaineAlerteLe")
                         .HasColumnType("timestamp with time zone");
 
@@ -1324,14 +1357,29 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<string>("StatutPrixAnnonce")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTimeOffset?>("TraiteLe")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("VehiculeDescription")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("VehiculeId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("CategorieVehiculeId");
 
                     b.HasIndex("ClientId");
 
                     b.HasIndex("ServiceId");
+
+                    b.HasIndex("VehiculeId");
 
                     b.HasIndex("Statut", "Debut");
 
@@ -1706,6 +1754,11 @@ namespace AounAuto.Infrastructure.Migrations
 
             modelBuilder.Entity("AounAuto.Domain.RendezVous.DemandeRdv", b =>
                 {
+                    b.HasOne("AounAuto.Domain.Catalogue.CategorieVehicule", null)
+                        .WithMany()
+                        .HasForeignKey("CategorieVehiculeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("AounAuto.Domain.Messagerie.Client", "Client")
                         .WithMany()
                         .HasForeignKey("ClientId")
@@ -1717,6 +1770,11 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasForeignKey("ServiceId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Atelier.Vehicule", null)
+                        .WithMany()
+                        .HasForeignKey("VehiculeId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Client");
 

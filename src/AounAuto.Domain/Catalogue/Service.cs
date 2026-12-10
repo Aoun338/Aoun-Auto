@@ -19,5 +19,8 @@ public class Service
     /// <summary>Ordre d'affichage dans sa catégorie.</summary>
     public int Ordre { get; set; }
 
+    /// <summary>Prestation de l'appli à laquelle ce service appartient (<see cref="Prestations"/>) ; null = non réservable en ligne.</summary>
+    public string? PrestationCle { get; set; }
+
     public bool EstSurDevis => PrixTtc is null;
 }

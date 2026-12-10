@@ -76,7 +76,50 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         var (trouve, erreur) = await TrouverServiceAsync(service, ct);
         if (trouve is null)
             return new ResultatDemande(null, erreur);
+        return await EnregistrerAsync(clientId, trouve, debut, null, ct);
+    }
 
+    /// <summary>Service réservable dans l'appli : actif et rattaché à une prestation.</summary>
+    public async Task<Service?> ServiceReservableAsync(int id, CancellationToken ct) =>
+        await db.Services.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.Actif && s.PrestationCle != null, ct);
+
+    /// <summary>Durée réservée pour ce service (60 min si elle n'est pas encore renseignée).</summary>
+    public static TimeSpan DureeDe(Service service) => Duree(service);
+
+    /// <summary>Tous les départs d'une journée, libres ou pris, calculés sur les vraies occupations.</summary>
+    public async Task<List<(DateTimeOffset Debut, bool Libre)>> JourneeAsync(Service service, DateOnly jour, CancellationToken ct)
+    {
+        var poste = Postes.Pour(service.Categorie);
+        var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
+        var maintenant = horloge.GetUtcNow();
+        return CalculCreneaux.Journee(reglages, poste, await OccupesAsync(db, poste, maintenant, ct), Duree(service), AuPlusTot(reglages, maintenant), jour);
+    }
+
+    /// <summary>Nombre de départs libres par jour, du jour donné au dernier jour réservable (calendrier de l'appli).</summary>
+    public async Task<List<(DateOnly Jour, bool Ferme, int Libres)>> DisponibilitesAsync(Service service, DateOnly du, int jours, CancellationToken ct)
+    {
+        var poste = Postes.Pour(service.Categorie);
+        var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
+        var maintenant = horloge.GetUtcNow();
+        var occupes = await OccupesAsync(db, poste, maintenant, ct);
+        var auPlusTot = AuPlusTot(reglages, maintenant);
+        var resultat = new List<(DateOnly, bool, int)>();
+        for (var jour = du; jour < du.AddDays(jours); jour = jour.AddDays(1))
+        {
+            var ferme = reglages.JoursFermeture.Contains(jour.DayOfWeek);
+            var libres = ferme ? 0 : CalculCreneaux.Journee(reglages, poste, occupes, Duree(service), auPlusTot, jour).Count(c => c.Libre);
+            resultat.Add((jour, ferme, libres));
+        }
+        return resultat;
+    }
+
+    /// <summary>Demande faite dans l'appli : mêmes règles que WhatsApp, avec le véhicule et le prix annoncé.</summary>
+    public Task<ResultatDemande> DemanderEnLigneAsync(Guid clientId, Service service, DateTimeOffset debut, Action<DemandeRdv> completer,
+        CancellationToken ct) => EnregistrerAsync(clientId, service, debut, completer, ct);
+
+    private async Task<ResultatDemande> EnregistrerAsync(Guid clientId, Service trouve, DateTimeOffset debut, Action<DemandeRdv>? completer,
+        CancellationToken ct)
+    {
         var debutUtc = debut.ToUniversalTime();
         DemandeRdv demande;
         // Contexte à part : si l'enregistrement échoue, la boucle de l'agent ne peut pas le rejouer sans le verrou.
@@ -110,6 +153,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
                 CreeLe = maintenant,
                 ProchaineAlerteLe = maintenant + RepriseAlerte, // si le serveur s'arrête avant l'alerte, elle repartira
             };
+            completer?.Invoke(demande);
             db.RendezVous.Add(demande);
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
@@ -272,7 +316,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         try
         {
             await envoi.EnvoyerModeleAvecBoutonsAsync(gerant, ModeleAlerte, "fr",
-                [$"{demande.Client.Nom ?? "Client"} ({demande.Client.Telephone})", demande.Service.Nom, Format(demande.Debut)],
+                [$"{demande.Client.Nom ?? "Client"} ({demande.Client.Telephone})", DescriptionPourGerant(demande), Format(demande.Debut)],
                 [PrefixeValider + id, PrefixeRefuser + id], ct);
             // Alerte partie : la suivante attend le délai complet réglé par le gérant.
             var delai = await db.Reglages.AsNoTracking().Select(r => r.DelaiRelanceMinutes).SingleAsync(ct);
@@ -330,6 +374,12 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
             _ => (null, $"Plusieurs services correspondent : {string.Join(" ; ", proches.Select(s => s.Nom))}. Demande au client lequel."),
         };
     }
+
+    /// <summary>Le service, et pour une demande de l'appli le véhicule (même paramètre du modèle WhatsApp, rien à faire approuver).</summary>
+    private static string DescriptionPourGerant(DemandeRdv demande) =>
+        demande.Origine == OrigineRdv.Application && !string.IsNullOrWhiteSpace(demande.VehiculeDescription)
+            ? $"{demande.Service.Nom} – {demande.VehiculeDescription} (appli)"
+            : demande.Service.Nom;
 
     private static TimeSpan Duree(Service service) =>
         service.DureeMinutes is { } minutes ? TimeSpan.FromMinutes(minutes) : DureeParDefaut;

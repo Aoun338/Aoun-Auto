@@ -12,19 +12,19 @@ internal static class DonneesDepart
 {
     public static readonly object[] Services =
     [
-        Service(1, Categorie.Lavage, "Lavage simple extérieur", 30, 20.000m, 1),
-        Service(2, Categorie.Lavage, "Lavage complet (intérieur + extérieur)", 60, 35.000m, 2),
-        Service(3, Categorie.Lavage, "Lavage premium (complet + cire + pneus brillants)", 90, 60.000m, 3),
-        Service(4, Categorie.Detailing, "Nettoyage intérieur approfondi", 120, 120.000m, 1),
-        Service(5, Categorie.Detailing, "Detailing intérieur complet (shampoing sièges, tapis, plastiques)", 180, 180.000m, 2),
-        Service(6, Categorie.Detailing, "Polissage 1 étape (brillance)", 240, 300.000m, 3),
+        Service(1, Categorie.Lavage, "Lavage simple extérieur", 30, 20.000m, 1, Prestations.LavageExterieur),
+        Service(2, Categorie.Lavage, "Lavage complet (intérieur + extérieur)", 60, 35.000m, 2, Prestations.LavageComplet),
+        Service(3, Categorie.Lavage, "Lavage premium (complet + cire + pneus brillants)", 90, 60.000m, 3, Prestations.LavageComplet),
+        Service(4, Categorie.Detailing, "Nettoyage intérieur approfondi", 120, 120.000m, 1, Prestations.DetailingInterieur),
+        Service(5, Categorie.Detailing, "Detailing intérieur complet (shampoing sièges, tapis, plastiques)", 180, 180.000m, 2, Prestations.DetailingInterieur),
+        Service(6, Categorie.Detailing, "Polissage 1 étape (brillance)", 240, 300.000m, 3, Prestations.Polissage),
         // « 1 jour » = journée d'ouverture complète, 8 h à 18 h.
-        Service(7, Categorie.Detailing, "Polissage complet (correction multi-étapes + protection)", 600, 500.000m, 4),
+        Service(7, Categorie.Detailing, "Polissage complet (correction multi-étapes + protection)", 600, 500.000m, 4, Prestations.Polissage),
         // Durées de mécanique à confirmer par Oussama.
-        Service(8, Categorie.Mecanique, "Diagnostic", null, 30.000m, 1),
-        Service(9, Categorie.Mecanique, "Vidange + filtres (main d'œuvre, hors pièces)", null, 40.000m, 2),
-        Service(10, Categorie.Mecanique, "Plaquettes de frein (main d'œuvre)", null, 60.000m, 3),
-        Service(11, Categorie.Mecanique, "Autres travaux", null, null, 4, estForfait: false),
+        Service(8, Categorie.Mecanique, "Diagnostic", null, 30.000m, 1, Prestations.MecaniqueRapide),
+        Service(9, Categorie.Mecanique, "Vidange + filtres (main d'œuvre, hors pièces)", null, 40.000m, 2, Prestations.MecaniqueRapide),
+        Service(10, Categorie.Mecanique, "Plaquettes de frein (main d'œuvre)", null, 60.000m, 3, Prestations.MecaniqueRapide),
+        Service(11, Categorie.Mecanique, "Autres travaux", null, null, 4, Prestations.MecaniqueRapide, estForfait: false),
     ];
 
     public static readonly object[] Options =
@@ -105,8 +105,10 @@ internal static class DonneesDepart
             MaxClients = (int?)null, ValiditeJours = (int?)null, CreeLe = Depart },
     ];
 
-    private static object Service(int id, Categorie categorie, string nom, int? duree, decimal? prix, int ordre, bool estForfait = true) =>
-        new { Id = id, Categorie = categorie, Nom = nom, DureeMinutes = duree, PrixTtc = prix, EstForfait = estForfait, Actif = true, Ordre = ordre };
+    private static object Service(int id, Categorie categorie, string nom, int? duree, decimal? prix, int ordre, string prestation,
+        bool estForfait = true, bool actif = true) =>
+        new { Id = id, Categorie = categorie, Nom = nom, DureeMinutes = duree, PrixTtc = prix, EstForfait = estForfait, Actif = actif, Ordre = ordre,
+            PrestationCle = (string?)prestation };
 
     private static object CategorieVehicule(int id, string nom, string silhouette) =>
         new { Id = id, Nom = nom, Silhouette = silhouette, Ordre = id, Actif = true };

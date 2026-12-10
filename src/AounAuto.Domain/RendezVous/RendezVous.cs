@@ -13,6 +13,13 @@ public enum StatutRdv
     ARappeler = 3,
 }
 
+/// <summary>Canal par lequel la demande est arrivée.</summary>
+public enum OrigineRdv
+{
+    WhatsApp = 1,
+    Application = 2,
+}
+
 /// <summary>Demande de rendez-vous prise par l'agent ; confirmée au client seulement après validation du gérant.</summary>
 public class DemandeRdv
 {
@@ -33,6 +40,23 @@ public class DemandeRdv
     public string? NotificationClient { get; set; }
     public DateTimeOffset? NotificationLe { get; set; }
     public DateTimeOffset? TraiteLe { get; set; }
+
+    public OrigineRdv Origine { get; set; } = OrigineRdv.WhatsApp;
+
+    /// <summary>Véhicule enregistré du client, s'il l'a choisi dans l'appli.</summary>
+    public Guid? VehiculeId { get; set; }
+
+    /// <summary>Véhicule tel que le client l'a décrit (« BMW Série 3 »).</summary>
+    public string? VehiculeDescription { get; set; }
+
+    public int? CategorieVehiculeId { get; set; }
+
+    /// <summary>Prix affiché au client au moment de la demande, recalculé par le serveur (jamais envoyé par le client).</summary>
+    public StatutTarif? StatutPrixAnnonce { get; set; }
+    public decimal? PrixAnnonceTtc { get; set; }
+
+    /// <summary>Options demandées (noms du catalogue, séparés par « ; »), à confirmer sur place.</summary>
+    public string? Options { get; set; }
 }
 
 /// <summary>Période pendant laquelle un poste est occupé.</summary>
@@ -79,6 +103,23 @@ public static class CalculCreneaux
                     libres.Add(debut);
         }
         return libres;
+    }
+
+    /// <summary>
+    /// Tous les départs possibles d'une journée (pas de 30 min, dans les horaires), libres ou non :
+    /// l'appli affiche les créneaux pris comme indisponibles. Jour fermé ou hors délai : liste vide.
+    /// </summary>
+    public static List<(DateTimeOffset Debut, bool Libre)> Journee(ReglagesGarage reglages, TypePoste poste, IReadOnlyCollection<Creneau> occupes,
+        TimeSpan duree, DateTimeOffset maintenant, DateOnly jour)
+    {
+        var aujourdhui = HeureTunisie.Jour(maintenant);
+        var creneaux = new List<(DateTimeOffset, bool)>();
+        if (reglages.JoursFermeture.Contains(jour.DayOfWeek) || jour < aujourdhui || jour > aujourdhui.AddDays(JoursMaximum) || duree <= TimeSpan.Zero)
+            return creneaux;
+        var fermeture = HeureTunisie.Le(jour, reglages.Fermeture);
+        for (var debut = HeureTunisie.Le(jour, reglages.Ouverture); debut + duree <= fermeture; debut += Pas)
+            creneaux.Add((debut, EstLibre(reglages, poste, occupes, debut, duree, maintenant)));
+        return creneaux;
     }
 
     public static bool EstLibre(ReglagesGarage reglages, TypePoste poste, IReadOnlyCollection<Creneau> occupes, DateTimeOffset debut,
