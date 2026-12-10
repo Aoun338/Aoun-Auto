@@ -1,1 +1,8 @@
-{}
+{
+  "citadine":   { "fichier": "citadine.glb",   "rotationY": 180, "peinture": ["primary", "primary.001"] },
+  "compacte":   { "fichier": "compacte.glb",   "rotationY": 0,   "peinture": ["Carro_Pintura"] },
+  "berline":    { "fichier": "berline.glb",    "rotationY": -90, "peinture": ["peinture"] },
+  "suv":        { "fichier": "suv.glb",        "rotationY": 0,   "peinture": ["varnish"] },
+  "grand-suv":  { "fichier": "grand-suv.glb",  "rotationY": 90,  "peinture": ["Meshpart6Mtl.001"] },
+  "utilitaire": { "fichier": "utilitaire.glb", "rotationY": 0,   "peinture": ["CarPaint"] }
+}
