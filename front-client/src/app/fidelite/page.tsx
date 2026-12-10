@@ -42,7 +42,8 @@ export default function Fidelite() {
                 <circle cx="110" cy="110" r="100" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="70" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="40" stroke="#f5f3ef" strokeWidth="2" />
               </svg>
               <div className="flex items-center justify-between">
-                <span className="titre text-[13px] font-bold tracking-[.12em]">AOUN <span className="font-medium text-[#d8a9b1]">AUTO</span></span>
+                {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG léger, sans optimisation */}
+                <img src="/logo/aoun-auto-logo-blanc.svg" alt="Aoun Auto" width={104} height={32} className="h-8 w-auto" />
                 <span className="text-xs text-[#f2c9d0]">{c.nom}</span>
               </div>
               <p className="titre mt-6 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#d8a9b1]"> / {c.sur} lavages</span></p>
