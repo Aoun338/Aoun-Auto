@@ -196,7 +196,7 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
         try
         {
             _categories = await Api.CategoriesVehiculeAsync() ?? [];

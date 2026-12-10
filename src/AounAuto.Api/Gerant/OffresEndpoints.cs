@@ -25,7 +25,7 @@ public static class OffresEndpoints
 {
     public static IEndpointRouteBuilder MapOffres(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant/offres").RequireAuthorization("Gerant").WithTags("Offres");
+        var groupe = app.MapGroup("/api/gerant/offres").RequireAuthorization("Admin").WithTags("Offres");
 
         groupe.MapGet("", async (AounAutoDbContext db, CancellationToken ct) =>
         {

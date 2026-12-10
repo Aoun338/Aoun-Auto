@@ -186,7 +186,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<CompteEquipe>?> ComptesAsync() => GetAsync<List<CompteEquipe>>("api/gerant/comptes");
 
-    public Task CreerCompteAsync(string telephone, string nom) => EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom });
+    /// <summary>role : « gerant » ou « employe » (comptoir).</summary>
+    public Task CreerCompteAsync(string telephone, string nom, string role) =>
+        EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom, role });
 
     public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
 

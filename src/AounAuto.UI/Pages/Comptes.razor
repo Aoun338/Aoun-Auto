@@ -1,5 +1,5 @@
 @page "/comptes"
-@attribute [Authorize(Roles = "gerant")]
+@attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 
@@ -8,8 +8,12 @@
 <EnTete Sur="Gérer le garage" Titre="Comptes de l'équipe" />
 
 <MudPaper Class="pa-3 mb-4" Elevation="1">
-    <MudText Typo="Typo.subtitle1"><b>Nouveau compte comptoir</b></MudText>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">Accès à l'atelier et à la caisse. Connexion avec un code reçu sur WhatsApp.</MudText>
+    <MudText Typo="Typo.subtitle1"><b>Nouveau compte</b></MudText>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Connexion avec un code reçu sur WhatsApp.</MudText>
+    <MudRadioGroup T="string" @bind-Value="_role" Class="d-flex flex-column mt-2">
+        <MudRadio T="string" Value="@("employe")" Color="Color.Primary">Comptoir : atelier et caisse du jour</MudRadio>
+        <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : en plus, rendez-vous et messages WhatsApp (ni prix, ni comptes, ni corrections de caisse)</MudRadio>
+    </MudRadioGroup>
     <MudTextField @bind-Value="_telephone" Label="Téléphone" Placeholder="53 106 714" InputType="InputType.Telephone"
                   Adornment="Adornment.Start" AdornmentText="+216" />
     <MudTextField @bind-Value="_nom" Label="Nom" />
@@ -30,7 +34,7 @@ else
                 <MudText Typo="Typo.body1"><b>@c.Nom</b> · @c.Role</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@c.Telephone</MudText>
             </div>
-            @if (c.Role == "Comptoir")
+            @if (c.Role != "Admin")
             {
                 <MudSwitch T="bool" Value="c.Actif" ValueChanged="@(v => ChangerActifAsync(c, v))" Color="Color.Success"
                            Label="@(c.Actif ? "Actif" : "Désactivé")" Disabled="_enCours" />
@@ -43,6 +47,7 @@ else
     private List<CompteEquipe>? _comptes;
     private string _telephone = "";
     private string _nom = "";
+    private string _role = "employe";
     private bool _enCours;
 
     protected override Task OnInitializedAsync() => ChargerAsync();
@@ -64,9 +69,10 @@ else
         _enCours = true;
         try
         {
-            await Api.CreerCompteAsync(_telephone, _nom);
+            await Api.CreerCompteAsync(_telephone, _nom, _role);
             Snackbar.Add($"Compte de {_nom} créé.", Severity.Success);
             _telephone = _nom = "";
+            _role = "employe";
             await ChargerAsync();
         }
         catch (ErreurApi e)

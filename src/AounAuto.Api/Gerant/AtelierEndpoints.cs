@@ -157,7 +157,7 @@ public static class AtelierEndpoints
             await offres.ReevaluerAsync(id, ct);
             await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("Gerant"); // l'admin seulement ; le comptoir passe par une demande de correction
+        }).RequireAuthorization("Admin"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
             ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
@@ -195,7 +195,7 @@ public static class AtelierEndpoints
                 if (changement.Etape == EtapePassage.Payee)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // double clic : rien ne change
                 // Seul l'admin peut annuler un paiement : la voiture redevient « prête », sans nouveau message au client.
-                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Gerant))
+                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Admin))
                     return Results.BadRequest(new { erreur = "Une voiture payée ne change plus." });
                 await using var annulation = await db.Database.BeginTransactionAsync(ct);
                 var annulee = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
