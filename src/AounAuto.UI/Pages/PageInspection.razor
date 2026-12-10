@@ -277,13 +277,15 @@ else
         await MettreAJour3dAsync();
     }
 
-    /// <summary>Une zone choisie dans la liste n'a pas de point sur la 3D.</summary>
-    private void ChoisirZone(string cle)
+    /// <summary>Une zone choisie dans la liste n'a pas de point sur la 3D : la voiture tourne pour la montrer.</summary>
+    private async Task ChoisirZone(string cle)
     {
         if (_zone != cle)
             _point = null;
         _zone = cle;
-        _ = MettreAJour3dAsync();
+        await MettreAJour3dAsync();
+        if (_module3d is not null && _vue3d != 0)
+            await _module3d.InvokeVoidAsync("montrerZone", _vue3d, cle);
     }
 
     private async Task ChangerCouleurAsync(string? couleur)
@@ -304,6 +306,7 @@ else
     private object Options3d => new
     {
         gabarit = _passage?.Silhouette,
+        modele = _passage?.ModeleId,
         couleur = CouleursVehicule.Hex(_couleur),
         modifiable = _modifiable,
         point = _point is not null,

@@ -61,7 +61,7 @@ public sealed record PassageAtelier(
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null);
+    string? Couleur = null, int? ModeleId = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);

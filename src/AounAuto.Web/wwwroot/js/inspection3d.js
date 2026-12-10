@@ -4,6 +4,36 @@
 // Repère : x = largeur (+x = côté gauche du conducteur), y = hauteur, z = longueur (+z = avant).
 import * as THREE from '../lib/three/three.module.min.js';
 import { OrbitControls } from '../lib/three/OrbitControls.js';
+import { GLTFLoader } from '../lib/three/GLTFLoader.js';
+import { RoomEnvironment } from '../lib/three/RoomEnvironment.js';
+import { MeshoptDecoder } from '../lib/three/meshopt_decoder.module.js';
+
+// Vrais modèles 3D (facultatifs) : wwwroot/modeles3d/modeles.json associe un fichier .glb à un modèle du catalogue
+// (clé "modele-<Id>", ex. "modele-10" = Peugeot 208) ou, à défaut, à une catégorie ("berline", "suv"…) :
+// { "modele-10": { "fichier": "peugeot-208.glb", "rotationY": 0, "peinture": ["Paint"] }, "berline": { … } }.
+// La voiture est mise à la taille de la catégorie, la peinture prend la couleur du véhicule.
+// Sans fichier (ou s'il ne charge pas), la voiture dessinée reste. Crédits : page /credits-photos.
+let manifeste = null;
+function chargerManifeste() {
+    manifeste ??= fetch('modeles3d/modeles.json', { cache: 'no-cache' })
+        .then(r => r.ok ? r.json() : {})
+        .catch(() => ({}));
+    return manifeste;
+}
+const chargeur = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder); // fichiers compressés avec gltf-transform (meshopt)
+const modelesCharges = new Map();
+function chargerModele(fichier) {
+    if (!modelesCharges.has(fichier))
+        modelesCharges.set(fichier, chargeur.loadAsync('modeles3d/' + fichier).then(g => g.scene).catch(() => null));
+    return modelesCharges.get(fichier);
+}
+
+// Directions de caméra pour montrer une zone choisie dans la liste.
+const DIRECTIONS = {
+    Avant: [0.45, 0.45, 1], Arriere: [-0.45, 0.45, -1],
+    CoteGauche: [1, 0.35, 0.05], CoteDroit: [-1, 0.35, 0.05],
+    Toit: [0.35, 1.6, 0.45], Jantes: [1, 0.12, 0.55], Vitres: [0.55, 0.55, 1],
+};
 
 // Dimensions (m) et profil par catégorie : longueur du capot, du pare-brise, de la lunette et du coffre en part de la longueur.
 const GABARITS = {
@@ -27,15 +57,22 @@ export function creer(element, dotnet, options) {
     const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
     const rendu = new THREE.WebGLRenderer({ antialias: true });
     rendu.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    rendu.toneMapping = THREE.ACESFilmicToneMapping;
+    rendu.toneMappingExposure = 1.0;
+    // Reflets d'un studio : c'est ce qui donne l'aspect d'une vraie peinture de carrosserie.
+    const pmrem = new THREE.PMREMGenerator(rendu);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
     element.appendChild(rendu.domElement);
     rendu.domElement.style.touchAction = 'none';
 
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x94A3B8, 1.6));
-    const soleil = new THREE.DirectionalLight(0xffffff, 1.6);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x94A3B8, 0.6));
+    const soleil = new THREE.DirectionalLight(0xffffff, 1.2);
     soleil.position.set(4, 8, 6);
     scene.add(soleil);
     const contre = new THREE.DirectionalLight(0xffffff, 0.6);
     contre.position.set(-5, 4, -6);
+    contre.intensity = 0.4;
     scene.add(contre);
 
     const ombre = new THREE.Mesh(new THREE.CircleGeometry(1, 48), new THREE.MeshBasicMaterial({ color: 0x0F172A, transparent: true, opacity: 0.12 }));
@@ -48,17 +85,19 @@ export function creer(element, dotnet, options) {
     controles.enablePan = false;
     controles.maxPolarAngle = Math.PI * 0.49;
 
-    const vue = { id, element, dotnet, scene, camera, rendu, controles, ombre, voiture: null, gabarit: null, reperes: new THREE.Group(), choix: null };
+    const vue = { id, element, dotnet, scene, camera, rendu, controles, ombre, voiture: null, gabarit: null, reperes: new THREE.Group(), choix: null, anim: null, degats: options.degats || [] };
     scene.add(vue.reperes);
     vues.set(id, vue);
 
     construireVoiture(vue, options.gabarit, options.couleur);
     poserReperes(vue, options.degats || []);
     cadrer(vue);
+    vue.modele = options.modele;
+    remplacerParModele(vue);
 
     // Toucher sans glisser = poser un point.
     let depart = null;
-    rendu.domElement.addEventListener('pointerdown', e => { depart = { x: e.clientX, y: e.clientY }; });
+    rendu.domElement.addEventListener('pointerdown', e => { depart = { x: e.clientX, y: e.clientY }; vue.anim = null; });
     rendu.domElement.addEventListener('pointerup', e => {
         if (!depart || !options.modifiable) return;
         const bouge = Math.hypot(e.clientX - depart.x, e.clientY - depart.y);
@@ -69,18 +108,52 @@ export function creer(element, dotnet, options) {
     vue.redim = new ResizeObserver(() => redimensionner(vue));
     vue.redim.observe(element);
     redimensionner(vue);
-    rendu.setAnimationLoop(() => { controles.update(); rendu.render(scene, camera); });
+    rendu.setAnimationLoop(() => { animer(vue); controles.update(); rendu.render(scene, camera); });
     return id;
+}
+
+// Tourne la voiture (la caméra) pour montrer une zone choisie dans la liste « Où ? ».
+export function montrerZone(id, zone) {
+    const vue = vues.get(id);
+    const d = DIRECTIONS[zone];
+    if (!vue || !d) return;
+    const cible = vue.controles.target;
+    const distance = vue.camera.position.distanceTo(cible);
+    const direction = new THREE.Vector3(...d).normalize();
+    if (zone === 'Jantes' && vue.camera.position.x < 0) direction.x = -direction.x; // garder le côté déjà visible
+    const arrivee = cible.clone().addScaledVector(direction, distance);
+    arrivee.y = Math.max(arrivee.y, 0.35);
+    const reduit = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduit) { vue.camera.position.copy(arrivee); return; }
+    vue.anim = { depart: vue.camera.position.clone().sub(cible), arrivee: arrivee.sub(cible), t0: performance.now(), duree: 700 };
+}
+
+function animer(vue) {
+    const a = vue.anim;
+    if (!a) return;
+    const t = Math.min(1, (performance.now() - a.t0) / a.duree);
+    const k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    // Interpolation sur la sphère autour de la voiture, pour tourner autour et non passer au travers.
+    const r = a.depart.length() + (a.arrivee.length() - a.depart.length()) * k;
+    const dir = new THREE.Vector3().copy(a.depart).normalize().lerp(a.arrivee.clone().normalize(), k);
+    if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+    vue.camera.position.copy(vue.controles.target).addScaledVector(dir.normalize(), r);
+    if (t >= 1) vue.anim = null;
 }
 
 export function mettreAJour(id, options) {
     const vue = vues.get(id);
     if (!vue) return;
-    if (options.gabarit !== vue.gabarit || options.couleur !== vue.couleur) {
+    vue.degats = options.degats || [];
+    if (options.gabarit !== vue.cle || options.modele !== vue.modele) {
+        vue.modele = options.modele;
         construireVoiture(vue, options.gabarit, options.couleur);
         cadrer(vue);
+        remplacerParModele(vue);
+    } else if (options.couleur !== vue.couleur) {
+        peindre(vue, options.couleur);
     }
-    poserReperes(vue, options.degats || []);
+    poserReperes(vue, vue.degats);
     if (!options.point) poserChoix(vue, null);
 }
 
@@ -132,11 +205,14 @@ function construireVoiture(vue, cle, couleur) {
     }
     const g = { ...(GABARITS[cle] || GABARITS['berline']) };
     vue.gabarit = g;
+    vue.cle = cle;
     vue.couleur = couleur;
+    vue.peintures = [];
     const { L, W, H } = g;
     const voiture = new THREE.Group();
 
-    const peinture = new THREE.MeshStandardMaterial({ color: new THREE.Color(couleur || '#C0C4CA'), metalness: 0.35, roughness: 0.38 });
+    const peinture = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(couleur || '#C0C4CA'), metalness: 0.45, roughness: 0.35, clearcoat: 1, clearcoatRoughness: 0.06 });
+    vue.peintures.push(peinture);
     const verre = new THREE.MeshStandardMaterial({ color: 0x1E293B, metalness: 0.1, roughness: 0.15, transparent: true, opacity: 0.85 });
     const noir = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
     const jante = new THREE.MeshStandardMaterial({ color: 0x9CA3AF, metalness: 0.7, roughness: 0.3 });
@@ -248,11 +324,70 @@ function construireVoiture(vue, cle, couleur) {
     vue.scene.add(voiture);
 }
 
+function peindre(vue, couleur) {
+    vue.couleur = couleur;
+    for (const m of vue.peintures) m.color.set(couleur || '#C0C4CA');
+}
+
+// Remplace la voiture dessinée par le vrai modèle de la catégorie, s'il existe.
+async function remplacerParModele(vue) {
+    const cle = vue.cle, modele3d = vue.modele;
+    const liste = await chargerManifeste();
+    const reglage = (modele3d != null && liste['modele-' + modele3d]) || liste[cle];
+    if (!reglage?.fichier) return;
+    const source = await chargerModele(reglage.fichier);
+    if (!source || !vues.has(vue.id) || vue.cle !== cle || vue.modele !== modele3d) return;
+
+    const modele = source.clone(true);
+    modele.rotation.y = (reglage.rotationY || 0) * Math.PI / 180;
+    modele.updateMatrixWorld(true);
+    // Mise à la taille de la catégorie (longueur sur z), posée au sol et centrée.
+    const g = vue.gabarit;
+    let boite = new THREE.Box3().setFromObject(modele);
+    const taille = boite.getSize(new THREE.Vector3());
+    modele.scale.setScalar(g.L / taille.z);
+    modele.updateMatrixWorld(true);
+    boite = new THREE.Box3().setFromObject(modele);
+    const centre = boite.getCenter(new THREE.Vector3());
+    modele.position.x -= centre.x;
+    modele.position.z -= centre.z;
+    modele.position.y -= boite.min.y;
+    const enveloppe = new THREE.Group();
+    enveloppe.add(modele);
+    enveloppe.updateMatrixWorld(true);
+    boite = new THREE.Box3().setFromObject(enveloppe);
+    g.W = boite.max.x - boite.min.x;
+    g.H = boite.max.y;
+
+    const noms = (reglage.peinture || []).map(n => n.toLowerCase());
+    const peintures = [];
+    modele.traverse(o => {
+        if (!o.isMesh) return;
+        const nom = `${o.name} ${o.material?.name || ''}`.toLowerCase();
+        o.userData.zone = /glass|window|vitre|windshield|verre/.test(nom) ? 'Vitres'
+            : /wheel|tire|tyre|rim|jante|pneu/.test(nom) ? 'Jantes' : 'Caisse';
+        if (o.material && noms.includes((o.material.name || '').toLowerCase())) {
+            o.material = o.material.clone();
+            o.material.map = null;
+            peintures.push(o.material);
+        }
+    });
+
+    vue.scene.remove(vue.voiture);
+    vue.voiture.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); });
+    vue.voiture = enveloppe;
+    vue.peintures = peintures;
+    vue.scene.add(enveloppe);
+    peindre(vue, vue.couleur);
+    cadrer(vue);
+}
+
 // Zone d'un point touché sur la caisse : avant et arrière selon la longueur, sinon le côté.
 function zoneDe(vue, objet, point, normale) {
     const z = objet.userData.zone;
     if (z && z !== 'Caisse') return z;
-    const { L } = vue.gabarit;
+    const { L, H } = vue.gabarit;
+    if (normale && normale.y > 0.8 && point.y > H * 0.88) return 'Toit';
     if (point.z > L / 2 - L * 0.22) return 'Avant';
     if (point.z < -L / 2 + L * 0.2) return 'Arriere';
     if (normale && normale.y > 0.8) return point.z > 0 ? 'Avant' : 'Arriere';
