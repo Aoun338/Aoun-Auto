@@ -479,6 +479,783 @@ namespace AounAuto.Infrastructure.Migrations
                             Marque = "Mercedes-Benz",
                             Modele = "Classe C",
                             Photo = "img/vehicules/mercedes-classe-c"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CategorieVehiculeId = 1,
+                            Marque = "Kia",
+                            Modele = "Picanto"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CategorieVehiculeId = 1,
+                            Marque = "Hyundai",
+                            Modele = "i10"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CategorieVehiculeId = 1,
+                            Marque = "Hyundai",
+                            Modele = "Grand i10"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CategorieVehiculeId = 1,
+                            Marque = "Suzuki",
+                            Modele = "Celerio"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CategorieVehiculeId = 1,
+                            Marque = "Suzuki",
+                            Modele = "Swift"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CategorieVehiculeId = 1,
+                            Marque = "Peugeot",
+                            Modele = "108"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            CategorieVehiculeId = 1,
+                            Marque = "Peugeot",
+                            Modele = "208"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            CategorieVehiculeId = 1,
+                            Marque = "Renault",
+                            Modele = "Clio"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            CategorieVehiculeId = 1,
+                            Marque = "Fiat",
+                            Modele = "500"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            CategorieVehiculeId = 1,
+                            Marque = "Fiat",
+                            Modele = "Panda"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            CategorieVehiculeId = 1,
+                            Marque = "Toyota",
+                            Modele = "Yaris"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            CategorieVehiculeId = 1,
+                            Marque = "Citroën",
+                            Modele = "C3"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            CategorieVehiculeId = 1,
+                            Marque = "Volkswagen",
+                            Modele = "Polo"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            CategorieVehiculeId = 1,
+                            Marque = "Dacia",
+                            Modele = "Sandero"
+                        },
+                        new
+                        {
+                            Id = 18,
+                            CategorieVehiculeId = 1,
+                            Marque = "Seat",
+                            Modele = "Ibiza"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            CategorieVehiculeId = 1,
+                            Marque = "Opel",
+                            Modele = "Corsa"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            CategorieVehiculeId = 1,
+                            Marque = "Ford",
+                            Modele = "Fiesta"
+                        },
+                        new
+                        {
+                            Id = 21,
+                            CategorieVehiculeId = 1,
+                            Marque = "Kia",
+                            Modele = "Rio"
+                        },
+                        new
+                        {
+                            Id = 22,
+                            CategorieVehiculeId = 1,
+                            Marque = "Hyundai",
+                            Modele = "i20"
+                        },
+                        new
+                        {
+                            Id = 23,
+                            CategorieVehiculeId = 1,
+                            Marque = "Chery",
+                            Modele = "QQ"
+                        },
+                        new
+                        {
+                            Id = 24,
+                            CategorieVehiculeId = 1,
+                            Marque = "Mahindra",
+                            Modele = "KUV100"
+                        },
+                        new
+                        {
+                            Id = 25,
+                            CategorieVehiculeId = 2,
+                            Marque = "Volkswagen",
+                            Modele = "Golf 7"
+                        },
+                        new
+                        {
+                            Id = 26,
+                            CategorieVehiculeId = 2,
+                            Marque = "Peugeot",
+                            Modele = "308"
+                        },
+                        new
+                        {
+                            Id = 27,
+                            CategorieVehiculeId = 2,
+                            Marque = "Renault",
+                            Modele = "Mégane"
+                        },
+                        new
+                        {
+                            Id = 28,
+                            CategorieVehiculeId = 2,
+                            Marque = "Seat",
+                            Modele = "Leon"
+                        },
+                        new
+                        {
+                            Id = 29,
+                            CategorieVehiculeId = 2,
+                            Marque = "Ford",
+                            Modele = "Focus"
+                        },
+                        new
+                        {
+                            Id = 30,
+                            CategorieVehiculeId = 2,
+                            Marque = "Opel",
+                            Modele = "Astra"
+                        },
+                        new
+                        {
+                            Id = 31,
+                            CategorieVehiculeId = 2,
+                            Marque = "Kia",
+                            Modele = "Ceed"
+                        },
+                        new
+                        {
+                            Id = 32,
+                            CategorieVehiculeId = 2,
+                            Marque = "Hyundai",
+                            Modele = "i30"
+                        },
+                        new
+                        {
+                            Id = 33,
+                            CategorieVehiculeId = 2,
+                            Marque = "Citroën",
+                            Modele = "C4"
+                        },
+                        new
+                        {
+                            Id = 34,
+                            CategorieVehiculeId = 2,
+                            Marque = "Audi",
+                            Modele = "A3"
+                        },
+                        new
+                        {
+                            Id = 35,
+                            CategorieVehiculeId = 2,
+                            Marque = "Mercedes-Benz",
+                            Modele = "Classe A"
+                        },
+                        new
+                        {
+                            Id = 36,
+                            CategorieVehiculeId = 2,
+                            Marque = "BMW",
+                            Modele = "Série 1"
+                        },
+                        new
+                        {
+                            Id = 37,
+                            CategorieVehiculeId = 2,
+                            Marque = "Renault",
+                            Modele = "Symbol"
+                        },
+                        new
+                        {
+                            Id = 38,
+                            CategorieVehiculeId = 2,
+                            Marque = "Dacia",
+                            Modele = "Logan"
+                        },
+                        new
+                        {
+                            Id = 39,
+                            CategorieVehiculeId = 2,
+                            Marque = "Fiat",
+                            Modele = "Tipo"
+                        },
+                        new
+                        {
+                            Id = 40,
+                            CategorieVehiculeId = 2,
+                            Marque = "Peugeot",
+                            Modele = "301"
+                        },
+                        new
+                        {
+                            Id = 41,
+                            CategorieVehiculeId = 2,
+                            Marque = "Citroën",
+                            Modele = "C-Elysée"
+                        },
+                        new
+                        {
+                            Id = 42,
+                            CategorieVehiculeId = 2,
+                            Marque = "Hyundai",
+                            Modele = "Accent"
+                        },
+                        new
+                        {
+                            Id = 43,
+                            CategorieVehiculeId = 3,
+                            Marque = "Audi",
+                            Modele = "A4"
+                        },
+                        new
+                        {
+                            Id = 44,
+                            CategorieVehiculeId = 3,
+                            Marque = "Volkswagen",
+                            Modele = "Passat"
+                        },
+                        new
+                        {
+                            Id = 45,
+                            CategorieVehiculeId = 3,
+                            Marque = "Volkswagen",
+                            Modele = "Jetta"
+                        },
+                        new
+                        {
+                            Id = 46,
+                            CategorieVehiculeId = 3,
+                            Marque = "Peugeot",
+                            Modele = "508"
+                        },
+                        new
+                        {
+                            Id = 47,
+                            CategorieVehiculeId = 3,
+                            Marque = "Toyota",
+                            Modele = "Corolla"
+                        },
+                        new
+                        {
+                            Id = 48,
+                            CategorieVehiculeId = 3,
+                            Marque = "Hyundai",
+                            Modele = "Elantra"
+                        },
+                        new
+                        {
+                            Id = 49,
+                            CategorieVehiculeId = 3,
+                            Marque = "Hyundai",
+                            Modele = "Sonata"
+                        },
+                        new
+                        {
+                            Id = 50,
+                            CategorieVehiculeId = 3,
+                            Marque = "Kia",
+                            Modele = "Cerato"
+                        },
+                        new
+                        {
+                            Id = 51,
+                            CategorieVehiculeId = 3,
+                            Marque = "Skoda",
+                            Modele = "Octavia"
+                        },
+                        new
+                        {
+                            Id = 52,
+                            CategorieVehiculeId = 3,
+                            Marque = "Mercedes-Benz",
+                            Modele = "Classe E"
+                        },
+                        new
+                        {
+                            Id = 53,
+                            CategorieVehiculeId = 3,
+                            Marque = "BMW",
+                            Modele = "Série 5"
+                        },
+                        new
+                        {
+                            Id = 54,
+                            CategorieVehiculeId = 3,
+                            Marque = "Audi",
+                            Modele = "A6"
+                        },
+                        new
+                        {
+                            Id = 55,
+                            CategorieVehiculeId = 3,
+                            Marque = "Chery",
+                            Modele = "Arrizo 5"
+                        },
+                        new
+                        {
+                            Id = 56,
+                            CategorieVehiculeId = 4,
+                            Marque = "Peugeot",
+                            Modele = "2008"
+                        },
+                        new
+                        {
+                            Id = 57,
+                            CategorieVehiculeId = 4,
+                            Marque = "Peugeot",
+                            Modele = "3008"
+                        },
+                        new
+                        {
+                            Id = 58,
+                            CategorieVehiculeId = 4,
+                            Marque = "Renault",
+                            Modele = "Captur"
+                        },
+                        new
+                        {
+                            Id = 59,
+                            CategorieVehiculeId = 4,
+                            Marque = "Renault",
+                            Modele = "Kadjar"
+                        },
+                        new
+                        {
+                            Id = 60,
+                            CategorieVehiculeId = 4,
+                            Marque = "Dacia",
+                            Modele = "Duster"
+                        },
+                        new
+                        {
+                            Id = 61,
+                            CategorieVehiculeId = 4,
+                            Marque = "Kia",
+                            Modele = "Sportage"
+                        },
+                        new
+                        {
+                            Id = 62,
+                            CategorieVehiculeId = 4,
+                            Marque = "Kia",
+                            Modele = "Seltos"
+                        },
+                        new
+                        {
+                            Id = 63,
+                            CategorieVehiculeId = 4,
+                            Marque = "Hyundai",
+                            Modele = "Tucson"
+                        },
+                        new
+                        {
+                            Id = 64,
+                            CategorieVehiculeId = 4,
+                            Marque = "Hyundai",
+                            Modele = "Creta"
+                        },
+                        new
+                        {
+                            Id = 65,
+                            CategorieVehiculeId = 4,
+                            Marque = "Volkswagen",
+                            Modele = "T-Roc"
+                        },
+                        new
+                        {
+                            Id = 66,
+                            CategorieVehiculeId = 4,
+                            Marque = "Volkswagen",
+                            Modele = "Tiguan"
+                        },
+                        new
+                        {
+                            Id = 67,
+                            CategorieVehiculeId = 4,
+                            Marque = "Nissan",
+                            Modele = "Qashqai"
+                        },
+                        new
+                        {
+                            Id = 68,
+                            CategorieVehiculeId = 4,
+                            Marque = "Seat",
+                            Modele = "Ateca"
+                        },
+                        new
+                        {
+                            Id = 69,
+                            CategorieVehiculeId = 4,
+                            Marque = "Ford",
+                            Modele = "Kuga"
+                        },
+                        new
+                        {
+                            Id = 70,
+                            CategorieVehiculeId = 4,
+                            Marque = "Toyota",
+                            Modele = "RAV4"
+                        },
+                        new
+                        {
+                            Id = 71,
+                            CategorieVehiculeId = 4,
+                            Marque = "Haval",
+                            Modele = "Jolion"
+                        },
+                        new
+                        {
+                            Id = 72,
+                            CategorieVehiculeId = 4,
+                            Marque = "Chery",
+                            Modele = "Tiggo 4"
+                        },
+                        new
+                        {
+                            Id = 73,
+                            CategorieVehiculeId = 4,
+                            Marque = "Chery",
+                            Modele = "Tiggo 7"
+                        },
+                        new
+                        {
+                            Id = 74,
+                            CategorieVehiculeId = 4,
+                            Marque = "MG",
+                            Modele = "ZS"
+                        },
+                        new
+                        {
+                            Id = 75,
+                            CategorieVehiculeId = 4,
+                            Marque = "Suzuki",
+                            Modele = "Vitara"
+                        },
+                        new
+                        {
+                            Id = 76,
+                            CategorieVehiculeId = 4,
+                            Marque = "Citroën",
+                            Modele = "C5 Aircross"
+                        },
+                        new
+                        {
+                            Id = 77,
+                            CategorieVehiculeId = 4,
+                            Marque = "BMW",
+                            Modele = "X1"
+                        },
+                        new
+                        {
+                            Id = 78,
+                            CategorieVehiculeId = 4,
+                            Marque = "Mercedes-Benz",
+                            Modele = "GLA"
+                        },
+                        new
+                        {
+                            Id = 79,
+                            CategorieVehiculeId = 4,
+                            Marque = "Audi",
+                            Modele = "Q3"
+                        },
+                        new
+                        {
+                            Id = 80,
+                            CategorieVehiculeId = 4,
+                            Marque = "Geely",
+                            Modele = "Coolray"
+                        },
+                        new
+                        {
+                            Id = 81,
+                            CategorieVehiculeId = 5,
+                            Marque = "Toyota",
+                            Modele = "Land Cruiser"
+                        },
+                        new
+                        {
+                            Id = 82,
+                            CategorieVehiculeId = 5,
+                            Marque = "Hyundai",
+                            Modele = "Santa Fe"
+                        },
+                        new
+                        {
+                            Id = 83,
+                            CategorieVehiculeId = 5,
+                            Marque = "Kia",
+                            Modele = "Sorento"
+                        },
+                        new
+                        {
+                            Id = 84,
+                            CategorieVehiculeId = 5,
+                            Marque = "Volkswagen",
+                            Modele = "Touareg"
+                        },
+                        new
+                        {
+                            Id = 85,
+                            CategorieVehiculeId = 5,
+                            Marque = "BMW",
+                            Modele = "X5"
+                        },
+                        new
+                        {
+                            Id = 86,
+                            CategorieVehiculeId = 5,
+                            Marque = "Mercedes-Benz",
+                            Modele = "GLE"
+                        },
+                        new
+                        {
+                            Id = 87,
+                            CategorieVehiculeId = 5,
+                            Marque = "Audi",
+                            Modele = "Q7"
+                        },
+                        new
+                        {
+                            Id = 88,
+                            CategorieVehiculeId = 5,
+                            Marque = "Land Rover",
+                            Modele = "Range Rover"
+                        },
+                        new
+                        {
+                            Id = 89,
+                            CategorieVehiculeId = 5,
+                            Marque = "Mitsubishi",
+                            Modele = "Pajero"
+                        },
+                        new
+                        {
+                            Id = 90,
+                            CategorieVehiculeId = 5,
+                            Marque = "Nissan",
+                            Modele = "Patrol"
+                        },
+                        new
+                        {
+                            Id = 91,
+                            CategorieVehiculeId = 5,
+                            Marque = "Mahindra",
+                            Modele = "Scorpio"
+                        },
+                        new
+                        {
+                            Id = 92,
+                            CategorieVehiculeId = 5,
+                            Marque = "Toyota",
+                            Modele = "Hilux"
+                        },
+                        new
+                        {
+                            Id = 93,
+                            CategorieVehiculeId = 5,
+                            Marque = "Isuzu",
+                            Modele = "D-Max"
+                        },
+                        new
+                        {
+                            Id = 94,
+                            CategorieVehiculeId = 5,
+                            Marque = "Mitsubishi",
+                            Modele = "L200"
+                        },
+                        new
+                        {
+                            Id = 95,
+                            CategorieVehiculeId = 5,
+                            Marque = "Nissan",
+                            Modele = "Navara"
+                        },
+                        new
+                        {
+                            Id = 96,
+                            CategorieVehiculeId = 5,
+                            Marque = "Ford",
+                            Modele = "Ranger"
+                        },
+                        new
+                        {
+                            Id = 97,
+                            CategorieVehiculeId = 5,
+                            Marque = "Volkswagen",
+                            Modele = "Amarok"
+                        },
+                        new
+                        {
+                            Id = 98,
+                            CategorieVehiculeId = 6,
+                            Marque = "Renault",
+                            Modele = "Kangoo"
+                        },
+                        new
+                        {
+                            Id = 99,
+                            CategorieVehiculeId = 6,
+                            Marque = "Peugeot",
+                            Modele = "Partner"
+                        },
+                        new
+                        {
+                            Id = 100,
+                            CategorieVehiculeId = 6,
+                            Marque = "Citroën",
+                            Modele = "Berlingo"
+                        },
+                        new
+                        {
+                            Id = 101,
+                            CategorieVehiculeId = 6,
+                            Marque = "Dacia",
+                            Modele = "Dokker"
+                        },
+                        new
+                        {
+                            Id = 102,
+                            CategorieVehiculeId = 6,
+                            Marque = "Volkswagen",
+                            Modele = "Caddy"
+                        },
+                        new
+                        {
+                            Id = 103,
+                            CategorieVehiculeId = 6,
+                            Marque = "Fiat",
+                            Modele = "Doblo"
+                        },
+                        new
+                        {
+                            Id = 104,
+                            CategorieVehiculeId = 6,
+                            Marque = "Peugeot",
+                            Modele = "Expert"
+                        },
+                        new
+                        {
+                            Id = 105,
+                            CategorieVehiculeId = 6,
+                            Marque = "Renault",
+                            Modele = "Trafic"
+                        },
+                        new
+                        {
+                            Id = 106,
+                            CategorieVehiculeId = 6,
+                            Marque = "Mercedes-Benz",
+                            Modele = "Vito"
+                        },
+                        new
+                        {
+                            Id = 107,
+                            CategorieVehiculeId = 6,
+                            Marque = "Renault",
+                            Modele = "Master"
+                        },
+                        new
+                        {
+                            Id = 108,
+                            CategorieVehiculeId = 6,
+                            Marque = "Peugeot",
+                            Modele = "Boxer"
+                        },
+                        new
+                        {
+                            Id = 109,
+                            CategorieVehiculeId = 6,
+                            Marque = "Citroën",
+                            Modele = "Jumper"
+                        },
+                        new
+                        {
+                            Id = 110,
+                            CategorieVehiculeId = 6,
+                            Marque = "Fiat",
+                            Modele = "Ducato"
+                        },
+                        new
+                        {
+                            Id = 111,
+                            CategorieVehiculeId = 6,
+                            Marque = "Ford",
+                            Modele = "Transit"
+                        },
+                        new
+                        {
+                            Id = 112,
+                            CategorieVehiculeId = 6,
+                            Marque = "Mercedes-Benz",
+                            Modele = "Sprinter"
+                        },
+                        new
+                        {
+                            Id = 113,
+                            CategorieVehiculeId = 6,
+                            Marque = "Toyota",
+                            Modele = "Hiace"
+                        },
+                        new
+                        {
+                            Id = 114,
+                            CategorieVehiculeId = 6,
+                            Marque = "Iveco",
+                            Modele = "Daily"
                         });
                 });
 

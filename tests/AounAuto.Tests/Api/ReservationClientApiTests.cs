@@ -217,6 +217,25 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
     }
 
     [Fact]
+    public async Task Le_gabarit_vient_du_modele_choisi()
+    {
+        using var factory = Factory();
+        var client = factory.CreateClient();
+        var modeles = (await client.GetFromJsonAsync<JsonElement>("/api/tarifs/modeles")).EnumerateArray().ToList();
+        Assert.True(modeles.Count > 100);
+        // Chaque gabarit a des modèles, du petit citadin à l'utilitaire.
+        Assert.Equal(6, modeles.Select(m => m.GetProperty("categorieVehiculeId").GetInt32()).Distinct().Count());
+
+        var moi = await factory.ClientConnecteAsync(NumeroAuHasard());
+        foreach (var (modele, gabarit) in new[] { ("Peugeot 3008", "SUV"), ("Kia Picanto", "Petite citadine"), ("Renault Master", "Utilitaire"), ("Toyota Hilux", "Grand SUV / 4x4") })
+        {
+            var cree = await moi.PostAsJsonAsync("/api/client/vehicules", new { immatriculation = $"{Random.Shared.Next(100, 999)} TU {Random.Shared.Next(1000, 9999)}", modele });
+            Assert.Equal(HttpStatusCode.Created, cree.StatusCode);
+            Assert.Equal(gabarit, (await cree.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("categorie").GetString());
+        }
+    }
+
+    [Fact]
     public async Task Vehicules_du_client_seulement()
     {
         using var factory = Factory();
