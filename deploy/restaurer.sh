@@ -14,3 +14,15 @@ read -r -p "Remplacer TOUTES les données actuelles par $fichier ? Taper oui : "
 "${compose[@]}" exec -T postgres pg_restore -U aoun -d aounauto --clean --if-exists --no-owner < "$fichier"
 "${compose[@]}" start api
 echo "Base restaurée depuis $fichier."
+
+# Photos des inspections : les archives mensuelles de sauvegardes/photos remettent les fichiers manquants.
+archives=("$DOSSIER"/sauvegardes/photos/photos-*.tar.gz)
+if [ -e "${archives[0]}" ]; then
+  read -r -p "Remettre aussi les photos des inspections (${#archives[@]} archives) ? Taper oui : " reponse
+  if [ "$reponse" = "oui" ]; then
+    for archive in "${archives[@]}"; do
+      "${compose[@]}" exec -T api tar -C /home/app/photos -xzf - < "$archive"
+    done
+    echo "Photos remises."
+  fi
+fi

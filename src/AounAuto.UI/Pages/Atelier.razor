@@ -2,6 +2,7 @@
 @attribute [Authorize(Roles = "gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 
 <PageTitle>Atelier · Aoun Auto</PageTitle>
 
@@ -51,7 +52,7 @@
         <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true" />
         <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
                    Disabled="@(string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(_nouveau.Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
-            Enregistrer la voiture
+            Enregistrer et faire l'inspection
         </MudButton>
     </MudExpansionPanel>
 </MudExpansionPanels>
@@ -80,6 +81,17 @@ else
             <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux</MudText>
             <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")</MudText>
+            <div class="d-flex flex-wrap align-center gap-2 mt-2">
+                @if (p.Inspectee)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection</MudButton>
+                }
+                else if (p.Etape is "Recue" or "EnCours")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection à faire</MudButton>
+                }
+                <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Href="@($"/vehicules/{p.VehiculeId}")">Historique</MudButton>
+            </div>
             @if (p.Etape is "Recue" or "EnCours")
             {
                 <MudText Typo="Typo.body2">Poste @NomPoste(p.Poste) · fin prévue @p.FinPrevue</MudText>
@@ -178,10 +190,9 @@ else
     {
         try
         {
-            await Api.CreerPassageAsync(_nouveau);
+            var id = await Api.CreerPassageAsync(_nouveau);
             Snackbar.Add($"Voiture {_nouveau.Immatriculation} enregistrée.", Severity.Success);
-            _nouveau = new NouveauPassage();
-            await ChargerAsync();
+            Navigation.NavigateTo($"/atelier/{id}/inspection");
         }
         catch (ErreurApi e)
         {

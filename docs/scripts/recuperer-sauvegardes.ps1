@@ -21,6 +21,22 @@ foreach ($distant in $fichiers) {
     }
 }
 
-# Garde les $Garder plus récentes sur le PC.
+# Photos des inspections : une archive par mois. Celles du mois en cours et du précédent changent encore : recopiées à chaque fois.
+$dossierPhotos = Join-Path $Destination 'photos'
+New-Item -ItemType Directory -Force $dossierPhotos | Out-Null
+$moisRecents = @((Get-Date).ToString('yyyy-MM'), (Get-Date).AddMonths(-1).ToString('yyyy-MM'))
+$archives = ssh $Serveur 'ls -1 /srv/aoun-auto/sauvegardes/photos/photos-*.tar.gz 2>/dev/null; true'
+foreach ($distant in $archives) {
+    $nom = Split-Path $distant -Leaf
+    $local = Join-Path $dossierPhotos $nom
+    $recent = $moisRecents | Where-Object { $nom -eq "photos-$_.tar.gz" }
+    if ($recent -or -not (Test-Path $local)) {
+        scp "${Serveur}:$distant" $local
+        if ($LASTEXITCODE -ne 0) { throw "Copie impossible : $nom" }
+        Write-Output "Photos copiées : $nom"
+    }
+}
+
+# Garde les $Garder plus récentes sur le PC (les archives de photos sont toutes gardées).
 Get-ChildItem $Destination -Filter 'aounauto-*.dump' | Sort-Object Name -Descending |
     Select-Object -Skip $Garder | Remove-Item

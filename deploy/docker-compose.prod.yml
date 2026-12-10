@@ -40,9 +40,12 @@ services:
       WhatsApp__JetonVerification: ${WHATSAPP_JETON_VERIFICATION:-}
       Agent__Modele: ${AGENT_MODELE:-claude}
       Anthropic__CleApi: ${ANTHROPIC_CLE_API:-}
+      Photos__Dossier: /home/app/photos
     volumes:
       # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
       - cles:/home/app/.aspnet/DataProtection-Keys
+      # Photos des inspections à la réception (copiées par sauvegarde.sh, une archive par mois).
+      - photos:/home/app/photos
 
   caddy:
     image: caddy:2
@@ -63,5 +66,6 @@ services:
 volumes:
   pg:
   cles:
+  photos:
   caddy-donnees:
   caddy-config:

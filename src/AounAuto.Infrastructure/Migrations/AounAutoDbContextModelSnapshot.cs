@@ -22,6 +22,45 @@ namespace AounAuto.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Carburant")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("FaiteLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FaitePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("Kilometrage")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ObjetsLaisses")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Remarque")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId")
+                        .IsUnique();
+
+                    b.ToTable("Inspections", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Atelier.Passage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -74,6 +113,38 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("Etape", "PayeeLe");
 
                     b.ToTable("Passages");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Atelier.PhotoInspection", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AjouteeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Fichier")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<Guid>("InspectionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Octets")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TypeContenu")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InspectionId");
+
+                    b.ToTable("PhotosInspection", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Vehicule", b =>
@@ -1206,6 +1277,54 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", "Passage")
+                        .WithOne()
+                        .HasForeignKey("AounAuto.Domain.Atelier.Inspection", "PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("AounAuto.Domain.Atelier.Degat", "Degats", b1 =>
+                        {
+                            b1.Property<int>("Id")
+                                .ValueGeneratedOnAdd()
+                                .HasColumnType("integer");
+
+                            NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b1.Property<int>("Id"));
+
+                            b1.Property<Guid>("InspectionId")
+                                .HasColumnType("uuid");
+
+                            b1.Property<string>("Note")
+                                .HasMaxLength(200)
+                                .HasColumnType("character varying(200)");
+
+                            b1.Property<string>("Type")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.Property<string>("Zone")
+                                .IsRequired()
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
+                            b1.HasKey("Id");
+
+                            b1.HasIndex("InspectionId");
+
+                            b1.ToTable("DegatsInspection", (string)null);
+
+                            b1.WithOwner()
+                                .HasForeignKey("InspectionId");
+                        });
+
+                    b.Navigation("Degats");
+
+                    b.Navigation("Passage");
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Atelier.Passage", b =>
                 {
                     b.HasOne("AounAuto.Domain.Messagerie.Client", "Client")
@@ -1223,6 +1342,15 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Vehicule");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Atelier.PhotoInspection", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Inspection", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("InspectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Vehicule", b =>
@@ -1364,6 +1492,11 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
+                {
+                    b.Navigation("Photos");
                 });
 #pragma warning restore 612, 618
         }

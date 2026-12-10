@@ -136,6 +136,7 @@ Sur l'iPhone : Safari → `https://DOMAINE` → Partager → **Sur l'écran d'ac
 ## 8. Sauvegardes
 
 - **Sur le serveur** : chaque nuit à 3 h (heure de Tunis), et avant chaque déploiement, dans `/srv/aoun-auto/sauvegardes` (14 gardées). Lancer à la main : `/srv/aoun-auto/sauvegarde.sh`.
+- **Photos des inspections** : elles ne sont pas dans la base mais dans le volume Docker `photos`. La même sauvegarde en fait une archive par mois dans `/srv/aoun-auto/sauvegardes/photos` (toutes gardées) ; le script du PC les copie aussi, dans `sauvegardes\photos`. Compter environ 1 à 2 Go par mois pour 20 voitures inspectées par jour.
 - **Hors du serveur (obligatoire)** : si le VPS est perdu, ses sauvegardes le sont aussi. Le PC les copie avec `docs/scripts/recuperer-sauvegardes.ps1`, par défaut dans OneDrive (donc aussi dans le cloud de Microsoft) :
 
 ```powershell
