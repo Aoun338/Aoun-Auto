@@ -99,10 +99,9 @@ if (app.Environment.IsDevelopment())
 }
 await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
 
-// Fichiers de l'appli PWA du gérant (projet AounAuto.Web).
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
-// Fichiers renommés avec empreinte (ex. js/inspection3d.4jt5j4f4rp.js) : l'importmap de index.html y renvoie les modules JS.
+// Fichiers de l'appli PWA du gérant (projet AounAuto.Web), y compris _framework et les noms à empreinte
+// (ex. js/inspection3d.4jt5j4f4rp.js) vers lesquels l'importmap de index.html renvoie les modules JS.
+// MapStaticAssets remplace UseBlazorFrameworkFiles + UseStaticFiles : mélangés, les fichiers _framework répondaient 500.
 app.MapStaticAssets();
 
 app.UseAuthentication();
