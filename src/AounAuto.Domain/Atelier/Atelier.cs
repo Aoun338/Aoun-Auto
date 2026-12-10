@@ -19,6 +19,22 @@ public class Vehicule
     /// <summary>Modèle de référence reconnu (photo d'illustration), facultatif.</summary>
     public int? ModeleVehiculeId { get; set; }
     public Catalogue.ModeleVehicule? ModeleReference { get; set; }
+
+    /// <summary>Couleur de carrosserie, une clé de <see cref="CouleursVehicule"/> ; null = pas encore notée.</summary>
+    public string? Couleur { get; set; }
+}
+
+/// <summary>Couleurs proposées à la réception (la vue 3D de l'inspection prend cette teinte).</summary>
+public static class CouleursVehicule
+{
+    public static readonly IReadOnlyList<(string Cle, string Nom, string Hex)> Toutes =
+    [
+        ("blanc", "Blanc", "#F4F5F7"), ("noir", "Noir", "#16181D"), ("gris", "Gris", "#6B7280"), ("argent", "Argent", "#C0C4CA"),
+        ("bleu", "Bleu", "#1D4ED8"), ("rouge", "Rouge", "#B91C1C"), ("vert", "Vert", "#166534"), ("beige", "Beige", "#D6C7A1"),
+        ("marron", "Marron", "#6B4226"), ("jaune", "Jaune", "#EAB308"), ("orange", "Orange", "#EA580C"),
+    ];
+
+    public static bool Existe(string? cle) => cle is null || Toutes.Any(c => c.Cle == cle);
 }
 
 public enum EtapePassage

@@ -166,6 +166,10 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Couleur")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<string>("Immatriculation")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2389,6 +2393,15 @@ namespace AounAuto.Infrastructure.Migrations
                                 .IsRequired()
                                 .HasMaxLength(20)
                                 .HasColumnType("character varying(20)");
+
+                            b1.Property<double?>("X")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double?>("Y")
+                                .HasColumnType("double precision");
+
+                            b1.Property<double?>("Z")
+                                .HasColumnType("double precision");
 
                             b1.Property<string>("Zone")
                                 .IsRequired()

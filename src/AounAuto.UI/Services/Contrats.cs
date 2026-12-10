@@ -60,10 +60,11 @@ public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
+    string? Couleur = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
-public sealed record DegatInspection(string Zone, string Type, string? Note);
+public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
 public sealed record PhotoInspection(Guid Id, DateTimeOffset AjouteeLe);
 public sealed record InspectionVehicule(Guid PassageId, int? Kilometrage, string? Carburant, List<DegatInspection> Degats, List<PhotoInspection> Photos,
     string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
@@ -82,6 +83,21 @@ public sealed class NouveauPassage
     public string? Poste { get; set; }
     public int? DureeMinutes { get; set; }
     public int? CategorieVehiculeId { get; set; }
+    public string? Couleur { get; set; }
+}
+
+/// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
+public static class CouleursVehicule
+{
+    public static readonly (string Cle, string Nom, string Hex)[] Toutes =
+    [
+        ("blanc", "Blanc", "#F4F5F7"), ("noir", "Noir", "#16181D"), ("gris", "Gris", "#6B7280"), ("argent", "Argent", "#C0C4CA"),
+        ("bleu", "Bleu", "#1D4ED8"), ("rouge", "Rouge", "#B91C1C"), ("vert", "Vert", "#166534"), ("beige", "Beige", "#D6C7A1"),
+        ("marron", "Marron", "#6B4226"), ("jaune", "Jaune", "#EAB308"), ("orange", "Orange", "#EA580C"),
+    ];
+
+    public static string? Hex(string? cle) => Toutes.FirstOrDefault(c => c.Cle == cle).Hex;
+    public static string? Nom(string? cle) => Toutes.FirstOrDefault(c => c.Cle == cle).Nom;
 }
 
 public sealed record ResultatEtape(string? EnvoiWhatsApp, bool BonDejaUtilise = false);

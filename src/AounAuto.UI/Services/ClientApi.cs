@@ -107,8 +107,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return reponse.StatusCode == HttpStatusCode.NoContent ? null : await reponse.Content.ReadFromJsonAsync<InspectionVehicule>(Json);
     }
 
-    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses, string? remarque) =>
-        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque });
+    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses,
+        string? remarque, string? couleur = null) =>
+        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque, couleur });
 
     public async Task AjouterPhotoAsync(Guid passageId, Stream contenu, string type)
     {

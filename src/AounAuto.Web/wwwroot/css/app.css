@@ -317,3 +317,19 @@ html, body {
 .aa-ligne__detail { font-size: .8125rem; color: var(--aa-texte-2); }
 .aa-ligne__montant { font-weight: 700; white-space: nowrap; }
 .aa-vide { color: var(--aa-texte-2); font-size: .875rem; margin: 4px 2px 8px; }
+
+/* Couleur de carrosserie */
+.aa-couleurs { display: flex; flex-wrap: wrap; gap: 8px; }
+.aa-couleurs__pastille {
+    width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--aa-bordure); background: var(--teinte); cursor: pointer;
+    box-shadow: inset 0 -6px 10px rgba(0, 0, 0, .15); transition: transform var(--aa-transition), box-shadow var(--aa-transition);
+}
+.aa-couleurs__pastille[aria-checked="true"] { box-shadow: 0 0 0 3px var(--aa-carte), 0 0 0 5px var(--aa-action); transform: scale(1.05); }
+.aa-couleurs__pastille:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 3px; }
+.aa-couleurs__pastille:disabled { cursor: default; opacity: .7; }
+
+/* Vue 3D de l'inspection */
+.aa-vue3d { position: relative; height: 340px; border-radius: var(--aa-rayon-petit); overflow: hidden; background: #F1F5F9; }
+@media (min-width: 600px) { .aa-vue3d { height: 400px; } }
+.aa-vue3d__aide { position: absolute; left: 10px; bottom: 8px; right: 10px; font-size: .75rem; color: var(--aa-texte-2); pointer-events: none; }
+.aa-vue3d__zone { position: absolute; top: 10px; left: 10px; background: var(--aa-nuit); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8125rem; font-weight: 600; }

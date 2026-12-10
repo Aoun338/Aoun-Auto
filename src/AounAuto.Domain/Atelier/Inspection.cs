@@ -65,6 +65,11 @@ public class Degat
     public ZoneVehicule Zone { get; set; }
     public TypeDegat Type { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Point touché sur la vue 3D (repère de la voiture : x = largeur, y = hauteur, z = longueur, avant vers +z) ; null = placé sans la 3D.</summary>
+    public double? X { get; set; }
+    public double? Y { get; set; }
+    public double? Z { get; set; }
 }
 
 /// <summary>Photo prise à la réception ; le fichier est sur le disque du serveur, sous un nom généré.</summary>

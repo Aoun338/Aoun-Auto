@@ -74,6 +74,10 @@
             </fieldset>
         }
 
+        <div class="mt-3 mb-1" id="couleur" style="font-weight:600;font-size:.9375rem">Couleur
+            <span style="color:var(--aa-texte-2);font-weight:400">@(CouleursVehicule.Nom(_nouveau.Couleur) ?? "")</span></div>
+        <CouleurVehicule @bind-Valeur="_nouveau.Couleur" Etiquette="couleur" />
+
         <h3 class="aa-form__titre">Travaux</h3>
         <MudSelect T="int?" Value="_serviceId" ValueChanged="ChoisirServiceAsync" Label="Prestation" AnchorOrigin="Origin.BottomCenter">
             @foreach (var service in _services)
