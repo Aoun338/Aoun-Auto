@@ -3,6 +3,7 @@ using AounAuto.Api;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
+using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
 using AounAuto.Api.WhatsApp;
@@ -31,6 +32,9 @@ builder.Services.AddOpenApi();
 // Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
+builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
+builder.Services.AddScoped<EnvoiPromo>();
+builder.Services.AddScoped<AnniversairesDuJour>();
 
 // Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
 var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
@@ -63,7 +67,9 @@ builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant))
     // Atelier et caisse : l'admin (rôle gérant) et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()));
+    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
+    // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
+    .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 
 var app = builder.Build();
 
@@ -112,6 +118,9 @@ app.MapCaisse();
 app.MapCorrections();
 app.MapRendezVous();
 app.MapWebhookWhatsApp();
+app.MapEspaceClient();
+app.MapAvantages();
+app.MapOffres();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
@@ -120,6 +129,10 @@ app.MapFallbackToFile("index.html");
 if (hangfireActif)
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<RelanceRendezVous>(
         "relance-rendez-vous", r => r.ExecuterAsync(CancellationToken.None), Cron.Minutely());
+if (hangfireActif)
+    // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
+        "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
 
 app.Run();
 

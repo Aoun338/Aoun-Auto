@@ -29,6 +29,7 @@
         <nav class="aa-tuiles" aria-label="Gérer le garage">
             <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
                    Texte="Prix par prestation et taille de véhicule" />
+            <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres" Texte="Carte fidélité, bons, promos WhatsApp" />
             <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
             <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Comptes comptoir de l'équipe" />
             <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes" />
@@ -44,7 +45,14 @@
                 </nav>
             </Authorized>
             <NotAuthorized>
-                <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+                <AuthorizeView Roles="client" Context="client">
+                    <Authorized>
+                        <EspaceClient />
+                    </Authorized>
+                    <NotAuthorized>
+                        <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
+                    </NotAuthorized>
+                </AuthorizeView>
             </NotAuthorized>
         </AuthorizeView>
     </NotAuthorized>

@@ -130,12 +130,20 @@ else
     }
 
     <MudText Typo="Typo.h6" Class="mt-4">Recettes (@c.Recettes.Count voiture(s))</MudText>
+    @if (c.TotalRemises > 0)
+    {
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">Remises du jour (avantages clients) : @Dt(c.TotalRemises)</MudText>
+    }
     @foreach (var r in c.Recettes)
     {
         <MudPaper Class="pa-2 my-1 d-flex align-center" Elevation="0" Outlined="true">
             <div class="flex-grow-1">
                 <MudText Typo="Typo.body1"><b>@r.Immatriculation</b> · @(r.Client ?? "Client")</MudText>
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(r.Poste) · payée à @HeureTunis(r.PayeeLe)</MudText>
+                @if (r.Avantage is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Secondary">@r.Avantage@(r.MontantAvantRemise is { } avant ? $" (prix normal {Dt(avant)})" : "")</MudText>
+                }
             </div>
             <MudText Typo="Typo.body1" Class="mr-2">@Dt(r.Montant)</MudText>
             <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Corriger"

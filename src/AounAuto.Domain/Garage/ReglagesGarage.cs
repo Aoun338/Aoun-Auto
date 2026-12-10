@@ -40,4 +40,10 @@ public class ReglagesGarage
 
     /// <summary>Délai avant de relancer le gérant sur une demande de RDV non traitée.</summary>
     public int DelaiRelanceMinutes { get; set; }
+
+    /// <summary>Coût estimé d'un message WhatsApp marketing, en dollars (affiché avant l'envoi d'une promo).</summary>
+    public decimal CoutMessageMarketingUsd { get; set; }
+
+    /// <summary>Codes de connexion par heure vers des numéros sans compte (protège l'inscription ouverte).</summary>
+    public int LimiteCodesNouveauxParHeure { get; set; }
 }

@@ -1,0 +1,86 @@
+@page "/profil"
+@attribute [Authorize(Roles = "client")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Mon profil · Aoun Auto</PageTitle>
+
+<MudText Typo="Typo.h5" Class="my-4">Mon profil</MudText>
+
+@if (_profil is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudPaper Class="pa-4" Elevation="1">
+        <MudText Typo="Typo.body1"><b>@_profil.Nom</b></MudText>
+        <MudText Typo="Typo.body2" Class="mud-text-secondary mb-4">@_profil.Telephone</MudText>
+
+        @if (_profil.DateNaissance is { } naissance)
+        {
+            <MudText Typo="Typo.body2">Date de naissance : @naissance.ToString("dd/MM/yyyy")</MudText>
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Une erreur ? Demandez au garage de la corriger.</MudText>
+        }
+        else
+        {
+            <MudDatePicker @bind-Date="_naissance" Label="Date de naissance"
+                           DateFormat="dd/MM/yyyy" MaxDate="DateTime.Today" OpenTo="OpenTo.Year" Editable="true"
+                           Variant="Variant.Outlined" />
+            <MudText Typo="Typo.caption" Class="mud-text-secondary">Un lavage offert le mois de votre anniversaire. Elle ne se saisit qu'une fois.</MudText>
+        }
+
+        <MudCheckBox T="bool" @bind-Value="_accepteOffres" Color="Color.Primary" Class="mt-4"
+                     Label="Recevoir les offres d'Aoun Auto sur WhatsApp" />
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">Vous pouvez aussi répondre STOP à tout moment sur WhatsApp.</MudText>
+
+        <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_enCours" OnClick="EnregistrerAsync">
+            Enregistrer
+        </MudButton>
+    </MudPaper>
+}
+
+@code {
+    private ProfilDuClient? _profil;
+    private DateTime? _naissance;
+    private bool _accepteOffres;
+    private bool _enCours;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _profil = await Api.ProfilAsync();
+            _accepteOffres = _profil?.AccepteOffres ?? false;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var date = _profil?.DateNaissance ?? (_naissance is { } n ? DateOnly.FromDateTime(n) : null);
+            await Api.ModifierProfilAsync(date, _accepteOffres);
+            Snackbar.Add("Profil enregistré.", Severity.Success);
+            _naissance = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

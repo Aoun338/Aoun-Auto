@@ -190,6 +190,56 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
 
+    // Espace client
+
+    public Task<AccueilClient?> AccueilClientAsync() => GetAsync<AccueilClient>("api/client/accueil");
+
+    public Task<NouveauJeton?> RenseignerNomAsync(string nom) => EnvoyerLireAsync<NouveauJeton>(HttpMethod.Put, "api/client/nom", new { nom });
+
+    public Task<ProfilDuClient?> ProfilAsync() => GetAsync<ProfilDuClient>("api/client/profil");
+
+    public Task ModifierProfilAsync(DateOnly? dateNaissance, bool accepteOffres) =>
+        PutAsync("api/client/profil", new { dateNaissance, accepteOffres });
+
+    // Avantages à l'atelier
+
+    public Task<List<Avantage>?> AvantagesPassageAsync(Guid id) => GetAsync<List<Avantage>>($"api/gerant/passages/{id}/avantages");
+
+    public Task UtiliserAvantageAsync(Guid id, string reference) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/gerant/passages/{id}/avantage", new { reference });
+
+    public async Task RetirerAvantageAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/gerant/passages/{id}/avantage");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task ChangerAccepteOffresAsync(string telephone, bool accepte) =>
+        PutAsync($"api/gerant/clients/{Uri.EscapeDataString(telephone)}/accepte-offres", new { accepte });
+
+    // Offres (admin)
+
+    public Task<List<OffreGerant>?> OffresAsync() => GetAsync<List<OffreGerant>>("api/gerant/offres");
+
+    public Task<OffreCreee?> CreerOffreAsync(SaisieOffre o) => EnvoyerLireAsync<OffreCreee>(HttpMethod.Post, "api/gerant/offres", o);
+
+    public Task ModifierOffreAsync(int id, SaisieOffre o) => PutAsync($"api/gerant/offres/{id}", o);
+
+    public Task ChangerEtatOffreAsync(int id, string etat) => PutAsync($"api/gerant/offres/{id}/etat", new { etat });
+
+    public Task<ApercuEnvoi?> ApercuEnvoiAsync(int id) => GetAsync<ApercuEnvoi>($"api/gerant/offres/{id}/envoi");
+
+    public Task EnvoyerOffreAsync(int id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/offres/{id}/envoi", new { });
+
+    private async Task<T?> EnvoyerLireAsync<T>(HttpMethod methode, string url, object corps)
+    {
+        using var requete = await RequeteAsync(methode, url);
+        requete.Content = JsonContent.Create(corps, options: Json);
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return await reponse.Content.ReadFromJsonAsync<T>(Json);
+    }
+
     private async Task<T?> GetAsync<T>(string url)
     {
         using var requete = await RequeteAsync(HttpMethod.Get, url);
