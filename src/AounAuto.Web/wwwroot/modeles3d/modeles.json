@@ -1,8 +1,21 @@
 {
-  "citadine":   { "fichier": "citadine.glb",   "rotationY": 180, "peinture": ["primary", "primary.001"] },
-  "compacte":   { "fichier": "compacte.glb",   "rotationY": 0,   "peinture": ["Carro_Pintura"] },
-  "berline":    { "fichier": "berline.glb",    "rotationY": -90, "peinture": ["peinture"] },
-  "suv":        { "fichier": "suv.glb",        "rotationY": 0,   "peinture": ["varnish"] },
-  "grand-suv":  { "fichier": "grand-suv.glb",  "rotationY": 90,  "peinture": ["Meshpart6Mtl.001"] },
-  "utilitaire": { "fichier": "utilitaire.glb", "rotationY": 0,   "peinture": ["CarPaint"] }
+  "citadine": {"fichier": "citadine.glb", "rotationY": 180, "peinture": ["primary", "primary.001"]},
+  "compacte": {"fichier": "compacte.glb", "rotationY": 0, "peinture": ["Carro_Pintura"]},
+  "berline": {"fichier": "berline.glb", "rotationY": -90, "peinture": ["peinture"]},
+  "suv": {"fichier": "suv.glb", "rotationY": 0, "peinture": ["varnish"]},
+  "grand-suv": {"fichier": "grand-suv.glb", "rotationY": 90, "peinture": ["Meshpart6Mtl.001"]},
+  "utilitaire": {"fichier": "utilitaire.glb", "rotationY": 0, "peinture": ["CarPaint"]},
+  "modele-6": {"fichier": "modele-6.glb", "rotationY": 0, "peinture": ["M_2020_Hyundai_Grand_i10_NIOS_Carpaint_Mix_Body", "M_2020_Hyundai_Grand_i10_NIOS_Carpaint_Mix_Roof", "M_2020_Hyundai_Grand_i10_NIOS_Carpaint_Mix_Rear"]},
+  "modele-10": {"fichier": "modele-10.glb", "rotationY": 0, "peinture": ["Carro_Pintura"]},
+  "modele-17": {"fichier": "modele-17.glb", "rotationY": 0, "peinture": ["primary"]},
+  "modele-25": {"fichier": "modele-25.glb", "rotationY": 0, "peinture": ["Color_B06"]},
+  "modele-26": {"fichier": "modele-26.glb", "rotationY": 0, "peinture": ["vehicle_paint1", "vehicle_paint1_001-material"]},
+  "modele-38": {"fichier": "modele-38.glb", "rotationY": 180, "peinture": ["body"]},
+  "modele-39": {"fichier": "modele-39.glb", "rotationY": 0, "peinture": ["body"]},
+  "modele-41": {"fichier": "modele-41.glb", "rotationY": 90, "peinture": ["body"]},
+  "modele-42": {"fichier": "modele-42.glb", "rotationY": 0, "peinture": ["body"]},
+  "modele-57": {"fichier": "modele-57.glb", "rotationY": 90, "peinture": ["47__47__car_paint", "48__48__UniqueID_385", "49__49__UniqueID_385", "50__50__UniqueID_385"]},
+  "modele-60": {"fichier": "modele-60.glb", "rotationY": -90, "peinture": ["UV_body", "UV_body_mir_cap"]},
+  "modele-61": {"fichier": "modele-61.glb", "rotationY": 0, "peinture": ["M_2022_Kia_Sportage__WO_Wheels__Wolf_Gray.001"]},
+  "modele-63": {"fichier": "modele-63.glb", "rotationY": 0, "peinture": ["tucsonMI_1402060001_008"]}
 }

@@ -22,7 +22,50 @@
     }
 </div>
 
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Modèles 3D de l'inspection</MudText>
+<MudText Typo="Typo.body2" Class="mb-3">
+    Les voitures en 3D de l'écran d'inspection viennent de Sketchfab, sous licence
+    <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>.
+    Modifications : simplifié, compressé, plaque d'immatriculation rendue vierge, couleur de carrosserie changée dans l'appli.
+</MudText>
+<div class="d-flex flex-column gap-2">
+    @foreach (var m in Modeles3d)
+    {
+        <MudPaper Elevation="1" Class="pa-3">
+            <MudText Typo="Typo.subtitle1">@m.Vehicule</MudText>
+            <MudText Typo="Typo.body2">
+                Modèle 3D : @m.Auteur, <a href="@m.Source" target="_blank" rel="noopener">« @m.Titre »</a>, Sketchfab, CC BY 4.0.
+            </MudText>
+        </MudPaper>
+    }
+</div>
+
 @code {
+    private sealed record Modele3d(string Vehicule, string Titre, string Auteur, string Source);
+
+    private static readonly Modele3d[] Modeles3d =
+    [
+        new("Citadine (toutes marques)", "2016 Volkswagen Polo", "BHP3D", "https://sketchfab.com/3d-models/2016-volkswagen-polo-bab77902c638427bb85e68b6762a481f"),
+        new("Compacte (toutes marques)", "2018 Peugeot 308", "tonielpro520", "https://sketchfab.com/3d-models/2018-peugeot-308-4676332e370b4333b76ddc9910ceae7e"),
+        new("Berline (toutes marques)", "Dacia Logan Low Poly", "Dan", "https://sketchfab.com/3d-models/dacia-logan-low-poly-aedc2d2f43fb40639d17b77f3f5c8d47"),
+        new("SUV (toutes marques)", "2015 Hyundai Tucson", "razor24", "https://sketchfab.com/3d-models/2015-hyundai-tucson-7674a3bd168a451daf73fc0a33d39589"),
+        new("Grand SUV (toutes marques)", "2017 Toyota Land Cruiser", "Romanov_13", "https://sketchfab.com/3d-models/2017-toyota-land-cruiser-a7a0f6803c1448e895a655f174d1476a"),
+        new("Utilitaire (toutes marques)", "Simple european Compact van", "MaG80", "https://sketchfab.com/3d-models/simple-european-compact-van-794dd0d59d7d4eae9a15a87802546619"),
+        new("Hyundai Grand i10", "2020 Hyundai Grand i10 NIOS", "tonielpro520", "https://sketchfab.com/3d-models/2020-hyundai-grand-i10-nios-1635e9b0f7254e1d8688f4316498bfad"),
+        new("Peugeot 208", "2021 Peugeot 208", "tonielpro520", "https://sketchfab.com/3d-models/2021-peugeot-208-c3a458884cf7434fa99b2172c96061a4"),
+        new("Dacia Sandero", "Dacia Sandero 2018", "🇷🇴シRuletăシ🇷🇴", "https://sketchfab.com/3d-models/dacia-sandero-2018-8ee1188f4d694d4c9b648c8dd5b471da"),
+        new("Volkswagen Golf 7", "Volkswagen Golf 7.", "Car2022", "https://sketchfab.com/3d-models/volkswagen-golf-7-364f56c79e9a4bfbb0bfa981b9abb6a3"),
+        new("Peugeot 308", "2022 | Peugeot 308", "kevin (ケビン)", "https://sketchfab.com/3d-models/2022-peugeot-308-0d9c9c265bec42678bfc269c1a8cebc3"),
+        new("Dacia Logan", "dacia logan 2023", "claveranass", "https://sketchfab.com/3d-models/dacia-logan-2023-79c761d9b43e4fba935c0b33e63c3ceb"),
+        new("Fiat Tipo", "Fiat Tipo Sedan", "Nieve5677", "https://sketchfab.com/3d-models/fiat-tipo-sedan-c70f3955a9cd442f8c719f8c198ec3df"),
+        new("Citroën C-Elysée", "Citroen C-elysee", "Nieve5677", "https://sketchfab.com/3d-models/citroen-c-elysee-365c36efd01f4ab094a61484de40b4a7"),
+        new("Hyundai Accent", "2013 Hyundai Accent", "Dave Bored SketchFab", "https://sketchfab.com/3d-models/2013-hyundai-accent-8270bf067a5247f687b2d38b3b1eae39"),
+        new("Peugeot 3008", "Peugeot 3008", "Nieve5677", "https://sketchfab.com/3d-models/peugeot-3008-03bb3202bcfc4a1bae4e2ecb421f8c90"),
+        new("Dacia Duster", "Dacia Duster Low Poly", "Danut_Stanciu", "https://sketchfab.com/3d-models/dacia-duster-low-poly-ea275644cd634593b6a97eacf0ede405"),
+        new("Kia Sportage", "Kia Sportage", "karaman.arman", "https://sketchfab.com/3d-models/kia-sportage-98a84407998a4bc6b4dee912b289f15b"),
+        new("Hyundai Tucson", "2025 Hyundai Tucson Plug- In Hybrid", "007", "https://sketchfab.com/3d-models/2025-hyundai-tucson-plug-in-hybrid-d475600c7ede4ff1ad2c2e7315c869b8"),
+    ];
+
     private sealed record Credit(string Modele, string Photo, string Titre, string Auteur, string Source, string Licence, string LienLicence);
 
     private static readonly Credit[] Credits =
