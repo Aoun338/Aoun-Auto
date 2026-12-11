@@ -327,3 +327,94 @@ html, body {
 @media (min-width: 600px) { .aa-vue3d { height: 400px; } }
 .aa-vue3d__aide { position: absolute; left: 10px; bottom: 8px; right: 10px; font-size: .75rem; color: var(--aa-texte-2); pointer-events: none; }
 .aa-vue3d__zone { position: absolute; top: 10px; left: 10px; background: var(--aa-nuit); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8125rem; font-weight: 600; }
+
+/* ---- Page du matin (gérant) ---- */
+.aa-matin__entete { margin: 20px 2px 16px; }
+.aa-matin__date { font-size: .875rem; color: var(--aa-texte-2); }
+.aa-matin__titre { margin: 4px 0 0; font-size: 1.625rem; font-weight: 700; line-height: 1.2; color: var(--aa-texte); }
+@media (min-width: 768px) { .aa-matin__titre { font-size: 2rem; } }
+.aa-matin__titre:focus { outline: none; }
+
+.aa-matin__chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 768px) { .aa-matin__chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } }
+.aa-matin__chiffre {
+    display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; min-height: 44px; text-decoration: none; color: var(--aa-texte);
+    background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre);
+    transition: border-color var(--aa-transition), box-shadow var(--aa-transition);
+}
+.aa-matin__chiffre:hover { border-color: #94A3B8; box-shadow: var(--aa-ombre-haute); }
+.aa-matin__nombre { font-size: 1.875rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.aa-matin__libelle { font-size: .875rem; color: var(--aa-texte-2); }
+
+.aa-matin__decisions {
+    margin-top: 16px; padding: 18px; border-radius: 16px; background: var(--aa-nuit); color: #F1F5F9;
+    display: flex; flex-direction: column; gap: 12px;
+}
+@media (min-width: 768px) { .aa-matin__decisions { padding: 20px 24px; } }
+.aa-matin__decisions-titre { margin: 0; font-size: 1.125rem; font-weight: 700; }
+.aa-matin__calme { margin: 0; color: #CBD5E1; font-size: .9375rem; line-height: 1.45; }
+.aa-matin__decisions-liste { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+@media (min-width: 768px) { .aa-matin__decisions-liste { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.aa-matin__decision { background: var(--aa-primaire); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; justify-content: space-between; }
+.aa-matin__decision-texte { margin: 0; font-size: .9375rem; line-height: 1.45; }
+
+.aa-matin__boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.aa-matin__bouton {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 16px; flex: 1 1 auto;
+    border-radius: var(--aa-rayon-petit); font: inherit; font-weight: 600; font-size: .9375rem; text-decoration: none; cursor: pointer;
+    transition: background var(--aa-transition), border-color var(--aa-transition);
+}
+.aa-matin__bouton:disabled { opacity: .6; cursor: default; }
+.aa-matin__bouton:focus-visible, .aa-matin__chiffre:focus-visible, .aa-matin__voiture:focus-visible, .aa-matin__lien:focus-visible {
+    outline: 3px solid #93C5FD; outline-offset: 2px;
+}
+.aa-matin__bouton--action { background: var(--aa-action); border: 0; color: #fff; }
+.aa-matin__bouton--action:hover { background: var(--aa-action-fonce); }
+.aa-matin__bouton--clair { background: #F1F5F9; border: 0; color: var(--aa-nuit); }
+.aa-matin__bouton--clair:hover { background: #fff; }
+.aa-matin__bouton--sombre { background: transparent; border: 1px solid #475569; color: #F1F5F9; }
+.aa-matin__bouton--sombre:hover { border-color: #94A3B8; }
+.aa-matin__bouton--plein { background: var(--aa-primaire); border: 0; color: #fff; }
+.aa-matin__bouton--plein:hover { background: var(--aa-nuit); }
+.aa-matin__bouton--contour { background: var(--aa-carte); border: 1px solid var(--aa-bordure); color: var(--aa-texte); }
+.aa-matin__bouton--contour:hover { border-color: #94A3B8; }
+
+.aa-matin__colonnes { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (min-width: 900px) { .aa-matin__colonnes { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.aa-matin__carte {
+    background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: 16px; padding: 16px; box-shadow: var(--aa-ombre);
+    display: flex; flex-direction: column; gap: 10px; min-width: 0;
+}
+.aa-matin__carte-haut { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.aa-matin__carte-titre { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.aa-matin__lien { display: inline-flex; align-items: center; min-height: 44px; font-size: .875rem; font-weight: 700; color: var(--aa-action-fonce); text-decoration: none; }
+.aa-matin__lien:hover { text-decoration: underline; }
+.aa-matin__detail { font-size: .8125rem; color: var(--aa-texte-2); }
+
+/* Voitures du jour : tableau sur grand écran, cartes sur téléphone. */
+.aa-matin__table-boite { display: none; overflow-x: auto; }
+.aa-matin__table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.aa-matin__table th { text-align: left; font-weight: 500; color: var(--aa-texte-2); padding: 8px; }
+.aa-matin__table td { padding: 10px 8px; border-top: 1px solid var(--aa-discret); vertical-align: top; }
+.aa-matin__heure { font-weight: 700; font-variant-numeric: tabular-nums; }
+.aa-matin__cartes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 700px) { .aa-matin__table-boite { display: block; } .aa-matin__cartes { display: none; } }
+.aa-matin__voiture {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; padding: 10px 12px;
+    border: 1px solid var(--aa-bordure); border-radius: 12px; color: var(--aa-texte); text-decoration: none;
+}
+.aa-matin__voiture-texte { display: flex; flex-direction: column; min-width: 0; }
+.aa-matin__voiture-nom { font-weight: 700; font-size: .9375rem; }
+.aa-matin__voiture-etape { flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-end; }
+
+.aa-matin__etape { display: inline-block; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.aa-matin__etape--attendue { background: var(--aa-discret); color: #334155; }
+.aa-matin__etape--recue { background: var(--aa-info-fond); color: #3730A3; }
+.aa-matin__etape--poste { background: var(--aa-alerte-fond); color: #92400E; }
+.aa-matin__etape--prete { background: var(--aa-succes-fond); color: #166534; }
+.aa-matin__etape--payee { background: transparent; border: 1px solid var(--aa-bordure); color: var(--aa-texte-2); }
+.aa-matin__retard { display: block; margin-top: 4px; font-size: .75rem; font-weight: 700; color: var(--aa-action-fonce); }
+
+.aa-matin__demande { border-top: 1px solid var(--aa-discret); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.aa-matin__carte-haut + .aa-matin__demande { border-top: 0; padding-top: 0; }
+.aa-matin__demande-qui { font-weight: 700; font-size: .9375rem; }

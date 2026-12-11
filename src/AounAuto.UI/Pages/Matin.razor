@@ -1,0 +1,270 @@
+@page "/matin"
+@attribute [Authorize(Roles = "admin,gerant")]
+@implements IDisposable
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+@* Page du matin : la journée du garage en un écran et les 2 décisions qui ne peuvent pas attendre.
+   C'est l'accueil du gérant ; l'admin l'ouvre depuis son accueil. *@
+
+<PageTitle>Page du matin · Aoun Auto</PageTitle>
+
+@if (_matin is null)
+{
+    <EnTete Sur="Page du matin" Titre="Votre journée" />
+    @if (_erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_erreur</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    var m = _matin;
+    <header class="aa-matin__entete">
+        <div>
+            <div class="aa-matin__date">@m.Date · @m.Horaires</div>
+            <h1 class="aa-matin__titre" tabindex="-1">Bonjour, voici votre journée</h1>
+        </div>
+    </header>
+
+    <nav class="aa-matin__chiffres" aria-label="La journée en chiffres">
+        <a class="aa-matin__chiffre" href="/atelier">
+            <span class="aa-matin__nombre">@m.Compteurs.VoituresDuJour</span>
+            <span class="aa-matin__libelle">@Pluriel(m.Compteurs.VoituresDuJour, "voiture du jour", "voitures du jour")</span>
+        </a>
+        <a class="aa-matin__chiffre" href="/rendez-vous">
+            <span class="aa-matin__nombre">@m.Compteurs.RdvAValider</span>
+            <span class="aa-matin__libelle">RDV à valider</span>
+        </a>
+        <a class="aa-matin__chiffre" href="/messages">
+            <span class="aa-matin__nombre">@m.Compteurs.MessagesATraiter</span>
+            <span class="aa-matin__libelle">@Pluriel(m.Compteurs.MessagesATraiter, "message à traiter", "messages à traiter")</span>
+        </a>
+        <a class="aa-matin__chiffre" href="/caisse">
+            <span class="aa-matin__nombre">@m.Compteurs.AEncaisser</span>
+            <span class="aa-matin__libelle">@Pluriel(m.Compteurs.AEncaisser, "voiture à encaisser", "voitures à encaisser")</span>
+        </a>
+    </nav>
+
+    <section class="aa-matin__decisions" aria-labelledby="titre-decisions">
+        <h2 id="titre-decisions" class="aa-matin__decisions-titre">
+            @(m.Decisions.Count switch { 0 => "Décisions du jour", 1 => "La décision du jour", _ => $"Les {m.Decisions.Count} décisions du jour" })
+        </h2>
+        @if (m.Decisions.Count == 0)
+        {
+            <p class="aa-matin__calme">Rien d'urgent pour l'instant. Les demandes de rendez-vous, les messages et les voitures en retard apparaîtront ici.</p>
+        }
+        else
+        {
+            <div class="aa-matin__decisions-liste">
+                @for (var i = 0; i < m.Decisions.Count; i++)
+                {
+                    var d = m.Decisions[i];
+                    var principale = i == 0; // un seul appel à l'action rouge par écran
+                    <article class="aa-matin__decision" @key="@($"{d.Sorte}-{d.RdvId}-{i}")">
+                        <p class="aa-matin__decision-texte">@d.Texte</p>
+                        <div class="aa-matin__boutons">
+                            @if (d.RdvId is { } rdv)
+                            {
+                                <button type="button" class="@(principale ? "aa-matin__bouton aa-matin__bouton--action" : "aa-matin__bouton aa-matin__bouton--clair")"
+                                        disabled="@_enCours" @onclick="@(() => DeciderAsync(rdv, Valider))">Valider</button>
+                                <button type="button" class="aa-matin__bouton aa-matin__bouton--sombre"
+                                        disabled="@_enCours" @onclick="@(() => DeciderAsync(rdv, Refuser))">Refuser</button>
+                            }
+                            else
+                            {
+                                <a class="@(principale ? "aa-matin__bouton aa-matin__bouton--action" : "aa-matin__bouton aa-matin__bouton--clair")"
+                                   href="@d.Lien">@d.Action</a>
+                            }
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+
+    <div class="aa-matin__colonnes">
+        <section class="aa-matin__carte" aria-labelledby="titre-voitures">
+            <div class="aa-matin__carte-haut">
+                <h2 id="titre-voitures" class="aa-matin__carte-titre">Voitures du jour</h2>
+                <a class="aa-matin__lien" href="/atelier">Voir l'atelier</a>
+            </div>
+            @if (m.Voitures.Count == 0)
+            {
+                <p class="aa-vide">@(m.Ferme ? "Le garage est fermé aujourd'hui." : "Aucune voiture prévue ni à l'atelier pour l'instant.")</p>
+            }
+            else
+            {
+                <div class="aa-matin__table-boite">
+                    <table class="aa-matin__table">
+                        <thead>
+                            <tr><th scope="col">Heure</th><th scope="col">Voiture</th><th scope="col">Prestation</th><th scope="col">Poste</th><th scope="col">Étape</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in m.Voitures)
+                            {
+                                <tr @key="@(v.PassageId ?? v.RdvId)">
+                                    <td class="aa-matin__heure">@v.Heure</td>
+                                    <td>
+                                        @(v.Voiture ?? "Voiture")
+                                        <div class="aa-matin__detail">@(string.Join(" · ", new[] { v.Plaque, v.Client }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
+                                    </td>
+                                    <td>@v.Prestation</td>
+                                    <td>@NomPoste(v.Poste)</td>
+                                    <td><EtapeMatin Etape="@v.Etape" EnRetard="@v.EnRetard" /></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <ul class="aa-matin__cartes" aria-label="Voitures du jour">
+                    @foreach (var v in m.Voitures)
+                    {
+                        <li @key="@(v.PassageId ?? v.RdvId)">
+                            <a class="aa-matin__voiture" href="@(v.PassageId is null ? "/rendez-vous" : "/atelier")">
+                                <span class="aa-matin__voiture-texte">
+                                    <span class="aa-matin__voiture-nom">@v.Heure · @(v.Voiture ?? "Voiture")@(v.Plaque is null ? "" : $" · {v.Plaque}")</span>
+                                    <span class="aa-matin__detail">@v.Prestation · @NomPoste(v.Poste)</span>
+                                </span>
+                                <span class="aa-matin__voiture-etape"><EtapeMatin Etape="@v.Etape" EnRetard="@v.EnRetard" /></span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+
+        <section class="aa-matin__carte" aria-labelledby="titre-demandes">
+            <div class="aa-matin__carte-haut">
+                <h2 id="titre-demandes" class="aa-matin__carte-titre">Demandes de RDV</h2>
+                @if (m.Demandes.Count > DemandesAffichees)
+                {
+                    <a class="aa-matin__lien" href="/rendez-vous">Tout voir (@m.Demandes.Count)</a>
+                }
+            </div>
+            @if (m.Demandes.Count == 0)
+            {
+                <p class="aa-vide">Aucune demande en attente.</p>
+            }
+            else
+            {
+                @foreach (var d in m.Demandes.Take(DemandesAffichees))
+                {
+                    <div class="aa-matin__demande" @key="d.Id">
+                        <div class="aa-matin__demande-qui">@d.Qui</div>
+                        <div class="aa-matin__detail">@d.Prestation, @d.Quand (@(d.Origine == "Application" ? "appli" : "WhatsApp"))</div>
+                        <div class="aa-matin__boutons">
+                            <button type="button" class="aa-matin__bouton aa-matin__bouton--plein" disabled="@_enCours"
+                                    @onclick="@(() => DeciderAsync(d.Id, Valider))">Valider</button>
+                            <button type="button" class="aa-matin__bouton aa-matin__bouton--contour" disabled="@_enCours"
+                                    @onclick="@(() => DeciderAsync(d.Id, Refuser))">Refuser</button>
+                        </div>
+                    </div>
+                }
+            }
+        </section>
+    </div>
+
+    <h2 class="aa-section">Aller à</h2>
+    <nav class="aa-tuiles" aria-label="Aller à">
+        <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+        <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="m.Compteurs.RdvAValider"
+               Texte="Demandes et rendez-vous validés" />
+        <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="m.Compteurs.MessagesATraiter"
+               Texte="Conversations avec les clients" />
+        <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
+    </nav>
+}
+
+@code {
+    private const string Valider = "valider";
+    private const string Refuser = "refuser";
+
+    /// <summary>Les autres demandes sont sur l'écran Rendez-vous.</summary>
+    private const int DemandesAffichees = 3;
+
+    private JourneeMatin? _matin;
+    private string? _erreur;
+    private bool _enCours;
+    private bool _ferme;
+    private Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        if (_ferme)
+            return; // page quittée pendant le premier chargement
+        // La page reste souvent ouverte au comptoir : elle se met à jour toute seule.
+        _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task ChargerAsync()
+    {
+        if (_enCours)
+            return;
+        try
+        {
+            _matin = await Api.MatinAsync();
+            _erreur = null;
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+            StateHasChanged();
+        }
+        catch (HttpRequestException)
+        {
+            // Coupure passagère : nouvel essai au prochain rafraîchissement.
+            _erreur ??= _matin is null ? "Connexion impossible pour l'instant. Nouvel essai dans 30 secondes." : null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task DeciderAsync(Guid id, string action)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var resultat = await Api.AgirSurRendezVousAsync(id, action);
+            if (resultat?.EnvoiWhatsApp?.StartsWith("échec") == true)
+                Snackbar.Add($"Décision enregistrée, mais le client n'est pas prévenu ({resultat.EnvoiWhatsApp}). Appelez-le.", Severity.Warning);
+            else
+                Snackbar.Add(action == Valider ? "Validé, le client est prévenu." : "Refusé. Appelez le client pour fixer un autre créneau.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion perdue : vérifiez l'état du rendez-vous avant de recommencer.", Severity.Warning);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+        await ChargerAsync();
+    }
+
+    private static string Pluriel(int n, string un, string plusieurs) => n > 1 ? plusieurs : un;
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Mecanique" => "Mécanique",
+        "Detailing" => "Detailing",
+        _ => "Lavage",
+    };
+
+    public void Dispose()
+    {
+        _ferme = true;
+        _minuterie?.Dispose();
+    }
+}

@@ -215,3 +215,18 @@ public sealed class SaisieOffre
         Pourcentage = o.Pourcentage, MaxClients = o.MaxClients, ValiditeJours = o.ValiditeJours, DebutLe = o.DebutLe, FinLe = o.FinLe,
     };
 }
+
+// Page du matin du gérant : tout est calculé par l'API (GET api/gerant/matin).
+public sealed record CompteursMatin(int VoituresDuJour, int RdvAValider, int MessagesATraiter, int AEncaisser, decimal MontantAEncaisser);
+
+public sealed record DecisionMatin(string Sorte, string Texte, string Action, string Lien, Guid? RdvId);
+
+public sealed record VoitureDuJour(
+    string Heure, DateTimeOffset Le, string? Voiture, string? Plaque, string? Client, string Prestation, string Poste,
+    string Etape, bool EnRetard, Guid? PassageId, Guid? RdvId);
+
+public sealed record DemandeMatin(Guid Id, string Qui, string Prestation, string Quand, string Origine);
+
+public sealed record JourneeMatin(
+    string Date, string Horaires, bool Ferme, CompteursMatin Compteurs, List<DecisionMatin> Decisions,
+    List<VoitureDuJour> Voitures, List<DemandeMatin> Demandes);

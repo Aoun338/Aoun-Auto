@@ -142,6 +142,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
 
+    /// <summary>Page du matin : la journée du garage et les 2 décisions du jour.</summary>
+    public Task<JourneeMatin?> MatinAsync() => GetAsync<JourneeMatin>("api/gerant/matin");
+
     /// <param name="action">« valider », « refuser » ou « prevenir » (renvoyer le message au client).</param>
     public async Task<ResultatEtape?> AgirSurRendezVousAsync(Guid id, string action)
     {
