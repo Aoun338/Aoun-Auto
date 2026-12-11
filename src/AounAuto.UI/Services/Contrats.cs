@@ -230,3 +230,19 @@ public sealed record DemandeMatin(Guid Id, string Qui, string Prestation, string
 public sealed record JourneeMatin(
     string Date, string Horaires, bool Ferme, CompteursMatin Compteurs, List<DecisionMatin> Decisions,
     List<VoitureDuJour> Voitures, List<DemandeMatin> Demandes);
+
+// Tableau de bord de l'admin
+
+public sealed record BilanServiceAdmin(string Nom, decimal Recettes, decimal Depenses, decimal Benefice, int NombreVoitures, decimal? Marge);
+
+public sealed record BilanAdmin(List<BilanServiceAdmin> Services, decimal DepensesCommunes, decimal TotalRecettes, decimal TotalDepenses,
+    decimal Benefice, decimal? Marge, int NombreVoitures, decimal? PanierMoyen, decimal Remises);
+
+public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRecettes, decimal Benefice, int NombreVoitures,
+    decimal? EvolutionRecettes, decimal? EvolutionBenefice);
+
+public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
+    int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+
+public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
+    int NouveauxClients, AValiderAdmin AValider);

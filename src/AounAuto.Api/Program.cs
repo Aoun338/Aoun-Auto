@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api;
+using AounAuto.Api.Admin;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
@@ -127,6 +128,7 @@ app.MapEspaceClient();
 app.MapReservation();
 app.MapAvantages();
 app.MapOffres();
+app.MapTableauDeBord();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
