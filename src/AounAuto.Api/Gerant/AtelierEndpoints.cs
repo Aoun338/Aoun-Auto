@@ -78,6 +78,9 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "L'immatriculation et les travaux sont obligatoires." });
             if (n.MontantTtc < 0)
                 return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
+            // Longueurs des colonnes : au-delà, la base refusait et l'écran recevait une erreur 500 sans explication.
+            if (n.Immatriculation.Trim().Length > 30 || n.Modele?.Trim().Length > 100 || n.Nom?.Trim().Length > 200 || n.Travaux.Trim().Length > 500)
+                return Results.BadRequest(new { erreur = "Texte trop long : immatriculation 30 caractères, modèle 100, nom 200, travaux 500 au maximum." });
 
             if (n.Poste is not { } poste || !Enum.IsDefined(poste))
                 return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });

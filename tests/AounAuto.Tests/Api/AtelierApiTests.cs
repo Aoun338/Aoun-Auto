@@ -68,6 +68,21 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Texte_trop_long_refuse_avec_un_message_et_pas_une_erreur_500()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+
+        var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation = new string('A', 31), travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Contains("trop long", (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erreur").GetString());
+    }
+
+    [Fact]
     public async Task Poste_et_fin_prevue_enregistres_puis_prolonges()
     {
         using var factory = Factory(new EnvoiFactice());

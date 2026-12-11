@@ -1,0 +1,645 @@
+@* Formulaire « Nouvelle voiture » de l'atelier : trois blocs (client, véhicule, prestations), validation qui dit
+   exactement ce qui manque et mène au champ, puis enregistrement et ouverture de l'inspection. *@
+@inject ClientApi Api
+@using Microsoft.JSInterop
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<form class="aa-nv" novalidate @onsubmit="EnregistrerAsync" aria-labelledby="nv-titre">
+    <div class="aa-nv__tete">
+        <h2 id="nv-titre" class="aa-nv__titre">Nouvelle voiture</h2>
+        <p class="aa-nv__intro">Client, voiture et travaux : l'inspection s'ouvre juste après l'enregistrement.</p>
+        <ol class="aa-nv__progression" aria-label="Avancement">
+            @foreach (var section in Sections)
+            {
+                var etat = S.Etat(section, _erreurs);
+                <li>
+                    <button type="button" class="aa-nv__etape aa-nv__etape--@ClasseEtat(etat)" @onclick="() => AllerALaSectionAsync(section)">
+                        <span class="aa-nv__etape-num" aria-hidden="true">@(etat == EtatSection.Complete ? "✓" : Numero(section))</span>
+                        <span class="aa-nv__etape-texte">
+                            <span class="aa-nv__etape-nom">@NomSection(section)</span>
+                            <span class="aa-nv__etape-etat">@NomEtat(etat)</span>
+                        </span>
+                    </button>
+                </li>
+            }
+        </ol>
+        <p class="aa-nv__legende"><span class="aa-nv__requis" aria-hidden="true">*</span> Champs obligatoires</p>
+    </div>
+
+    @if (_chargementRate)
+    {
+        <div class="aa-nv__bandeau aa-nv__bandeau--alerte" role="status">
+            <span>Les listes (marques, prestations) n'ont pas pu être chargées. Vous pouvez quand même écrire la voiture et les travaux à la main.</span>
+            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="ChargerListesAsync">Réessayer</MudButton>
+        </div>
+    }
+
+    @if (_tentative && _erreurs.Count > 0)
+    {
+        <div class="aa-nv__resume" role="alert" tabindex="-1" id="nv-resume">
+            <p class="aa-nv__resume-titre">
+                @(_erreurs.Count == 1 ? "1 information est nécessaire avant de continuer" : $"{_erreurs.Count} informations sont nécessaires avant de continuer")
+            </p>
+            <ul>
+                @foreach (var e in _erreurs)
+                {
+                    <li><button type="button" class="aa-nv__resume-lien" @onclick="() => AllerAuChampAsync(e.Champ, e.Section)"><b>@e.Libelle</b> : @e.Message</button></li>
+                }
+            </ul>
+        </div>
+    }
+    @if (_erreurServeur is not null)
+    {
+        <div class="aa-nv__resume" role="alert" id="nv-erreur-serveur" tabindex="-1">
+            <p class="aa-nv__resume-titre">L'enregistrement n'a pas abouti</p>
+            <p class="aa-nv__resume-texte">@_erreurServeur Vos saisies sont gardées : corrigez si besoin puis enregistrez à nouveau.</p>
+        </div>
+    }
+
+    @* 01 — Client *@
+    <section class="aa-nv__bloc" id="nv-bloc-Client" aria-labelledby="nv-bloc-Client-titre">
+        @EnTeteBloc(SectionVoiture.Client, Icons.Material.Outlined.Person, "Qui nous confie la voiture : il reçoit le suivi sur WhatsApp.")
+        @if (!_replies.Contains(SectionVoiture.Client))
+        {
+            <div class="aa-nv__champs">
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampTelephone">
+                    <label class="aa-nv__label" for="nv-telephone-saisie">Téléphone du client <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                    <MudTextField T="string" InputId="nv-telephone-saisie" Value="S.Telephone" ValueChanged="v => { S.Telephone = v; Modifie(); }"
+                                  Immediate="true" OnBlur="() => _telephoneQuitte = true" InputType="InputType.Telephone"
+                                  Variant="Variant.Outlined" Placeholder="53 106 714" Adornment="Adornment.Start" AdornmentText="+216"
+                                  MaxLength="20" Required="true" autocomplete="off"
+                                  Error="@(Erreur(SaisieNouvelleVoiture.ChampTelephone) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampTelephone)"
+                                  HelperText="8 chiffres, sans le +216." />
+                </div>
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampNom">
+                    <label class="aa-nv__label" for="nv-nom-saisie">Nom du client <span class="aa-nv__facultatif">Facultatif</span></label>
+                    <MudTextField T="string" InputId="nv-nom-saisie" Value="S.Nom" ValueChanged="v => { S.Nom = v; Modifie(); }" Immediate="true"
+                                  Variant="Variant.Outlined" Placeholder="Sami Ben Ali" MaxLength="SaisieNouvelleVoiture.NomMax" autocomplete="off"
+                                  Error="@(Erreur(SaisieNouvelleVoiture.ChampNom) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampNom)"
+                                  HelperText="Un client déjà connu garde le nom déjà enregistré." />
+                </div>
+                <div class="aa-nv__champ aa-nv__champ--large">
+                    <MudCheckBox T="bool" Value="S.AccepteOffres" ValueChanged="v => { S.AccepteOffres = v; Modifie(); }" Color="Color.Primary"
+                                 Label="Le client accepte les offres sur WhatsApp (facultatif)" />
+                </div>
+            </div>
+        }
+    </section>
+
+    @* 02 — Véhicule *@
+    <section class="aa-nv__bloc" id="nv-bloc-Vehicule" aria-labelledby="nv-bloc-Vehicule-titre">
+        @EnTeteBloc(SectionVoiture.Vehicule, Icons.Material.Outlined.DirectionsCar, "La plaque, puis la marque et le modèle : la taille (et donc le prix) en découle.")
+        @if (!_replies.Contains(SectionVoiture.Vehicule))
+        {
+            <div class="aa-nv__champs">
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampImmatriculation">
+                    <label class="aa-nv__label" for="nv-immatriculation-saisie">Immatriculation <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                    <MudTextField T="string" InputId="nv-immatriculation-saisie" Value="S.Immatriculation" ValueChanged="v => { S.Immatriculation = v; Modifie(); }"
+                                  Immediate="true" Variant="Variant.Outlined" Placeholder="123 TU 4567" Class="aa-nv__plaque"
+                                  MaxLength="SaisieNouvelleVoiture.ImmatriculationMax" Required="true" autocomplete="off"
+                                  Error="@(Erreur(SaisieNouvelleVoiture.ChampImmatriculation) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampImmatriculation)" />
+                </div>
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampMarque">
+                    <label class="aa-nv__label" for="nv-marque-saisie">Marque <span class="aa-nv__facultatif">Facultatif</span></label>
+                    <MudSelect T="string" InputId="nv-marque-saisie" Value="S.Marque" ValueChanged="ChoisirMarqueAsync" Variant="Variant.Outlined"
+                               Placeholder="Choisir la marque" AnchorOrigin="Origin.BottomCenter" Clearable="true">
+                        @foreach (var m in Marques)
+                        {
+                            <MudSelectItem T="string" Value="@m">@m</MudSelectItem>
+                        }
+                        <MudSelectItem T="string" Value="@SaisieNouvelleVoiture.AutreMarque">Autre marque</MudSelectItem>
+                    </MudSelect>
+                </div>
+                @if (S.Marque == SaisieNouvelleVoiture.AutreMarque)
+                {
+                    <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampModeleLibre">
+                        <label class="aa-nv__label" for="nv-modele-libre-saisie">Marque et modèle <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                        <MudTextField T="string" InputId="nv-modele-libre-saisie" Value="S.ModeleLibre" ValueChanged="v => { S.ModeleLibre = v; Modifie(); }"
+                                      Immediate="true" Variant="Variant.Outlined" Placeholder="Dacia Logan" MaxLength="SaisieNouvelleVoiture.ModeleMax" autocomplete="off"
+                                      Error="@(Erreur(SaisieNouvelleVoiture.ChampModeleLibre) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampModeleLibre)" />
+                    </div>
+                }
+                else
+                {
+                    <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampModele">
+                        <label class="aa-nv__label" for="nv-modele-saisie">
+                            Modèle
+                            @if (S.MarqueConnue)
+                            {
+                                <span class="aa-nv__requis" aria-hidden="true">*</span>
+                            }
+                            else
+                            {
+                                <span class="aa-nv__facultatif">Après la marque</span>
+                            }
+                        </label>
+                        <MudSelect T="int?" InputId="nv-modele-saisie" Value="S.ModeleId" ValueChanged="ChoisirModeleAsync" Variant="Variant.Outlined"
+                                   Placeholder="@(S.MarqueConnue ? "Choisir le modèle" : "Choisissez d'abord la marque")" Disabled="@(!S.MarqueConnue)"
+                                   AnchorOrigin="Origin.BottomCenter"
+                                   Error="@(Erreur(SaisieNouvelleVoiture.ChampModele) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampModele)">
+                            @foreach (var m in ModelesDeLaMarque)
+                            {
+                                <MudSelectItem T="int?" Value="@m.Id">@m.Modele</MudSelectItem>
+                            }
+                            <MudSelectItem T="int?" Value="@SaisieNouvelleVoiture.Autre">Autre modèle</MudSelectItem>
+                        </MudSelect>
+                    </div>
+                    @if (S.MarqueConnue && S.ModeleId == SaisieNouvelleVoiture.Autre)
+                    {
+                        <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampModeleLibre">
+                            <label class="aa-nv__label" for="nv-modele-libre-saisie">Modèle (@S.Marque) <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                            <MudTextField T="string" InputId="nv-modele-libre-saisie" Value="S.ModeleLibre" ValueChanged="v => { S.ModeleLibre = v; Modifie(); }"
+                                          Immediate="true" Variant="Variant.Outlined" Placeholder="Passat" MaxLength="SaisieNouvelleVoiture.ModeleMax" autocomplete="off"
+                                          Error="@(Erreur(SaisieNouvelleVoiture.ChampModeleLibre) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampModeleLibre)" />
+                        </div>
+                    }
+                }
+
+                <div class="aa-nv__champ aa-nv__champ--large">
+                    @if (ModeleConnu is { } connu)
+                    {
+                        var categorie = Categorie(connu.CategorieVehiculeId);
+                        <div class="aa-nv__taille" role="status">
+                            <span class="aa-nv__taille-dessin"><Silhouette Cle="@(categorie?.Silhouette ?? "")" Libelle="" /></span>
+                            <span>
+                                <span class="aa-nv__taille-libelle">Taille de carrosserie</span>
+                                <b class="aa-nv__taille-nom">@(categorie?.Nom ?? "Inconnue")</b>
+                                <span class="aa-nv__taille-note">déduite de @connu.Marque @connu.Modele</span>
+                            </span>
+                        </div>
+                    }
+                    else if (S.ModeleSaisiALaMain)
+                    {
+                        <fieldset class="aa-nv__groupe">
+                            <legend class="aa-nv__label">Taille de carrosserie <span class="aa-nv__facultatif">Facultatif · le prix en dépend</span></legend>
+                            <div class="aa-choix" role="radiogroup" aria-label="Taille de carrosserie">
+                                @foreach (var c in _categories.Where(c => c.Actif).OrderBy(c => c.Ordre))
+                                {
+                                    var exemples = _modeles.Where(m => m.CategorieVehiculeId == c.Id).Take(3).Select(m => m.Modele).ToList();
+                                    <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(S.CategorieVehiculeId == c.Id ? "true" : "false")"
+                                            @onclick="() => ChoisirTailleAsync(c.Id)">
+                                        <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
+                                        <span class="aa-choix__nom">@c.Nom</span>
+                                        @if (exemples.Count > 0)
+                                        {
+                                            <span class="aa-choix__exemple">ex. @string.Join(", ", exemples)</span>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        </fieldset>
+                    }
+                    else
+                    {
+                        <div class="aa-nv__taille aa-nv__taille--attente" role="status">
+                            <span class="aa-nv__taille-dessin" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.DirectionsCar" /></span>
+                            <span>
+                                <span class="aa-nv__taille-libelle">Taille de carrosserie</span>
+                                <span class="aa-nv__taille-note">Déduite automatiquement dès que le modèle est choisi.</span>
+                            </span>
+                        </div>
+                    }
+                </div>
+
+                <div class="aa-nv__champ aa-nv__champ--large">
+                    <div class="aa-nv__label" id="nv-couleur">Couleur <span class="aa-nv__facultatif">@(CouleursVehicule.Nom(S.Couleur) ?? "Facultatif")</span></div>
+                    <CouleurVehicule Valeur="@S.Couleur" ValeurChanged="v => { S.Couleur = v; Modifie(); }" Etiquette="nv-couleur" />
+                </div>
+            </div>
+        }
+    </section>
+
+    @* 03 — Prestations *@
+    <section class="aa-nv__bloc" id="nv-bloc-Prestations" aria-labelledby="nv-bloc-Prestations-titre">
+        @EnTeteBloc(SectionVoiture.Prestations, Icons.Material.Outlined.Build, "Ce qu'il faut faire, sur quel poste et en combien de temps.")
+        @if (!_replies.Contains(SectionVoiture.Prestations))
+        {
+            <div class="aa-nv__champs">
+                <div class="aa-nv__champ aa-nv__champ--large" id="@SaisieNouvelleVoiture.ChampPrestation">
+                    <label class="aa-nv__label" for="nv-prestation-saisie">Type de prestation <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                    <MudSelect T="int?" InputId="nv-prestation-saisie" Value="S.ServiceId" ValueChanged="ChoisirPrestationAsync" Variant="Variant.Outlined"
+                               Placeholder="Choisir la prestation" AnchorOrigin="Origin.BottomCenter"
+                               Error="@(Erreur(SaisieNouvelleVoiture.ChampPrestation) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampPrestation)"
+                               HelperText="Le poste et la durée se remplissent tout seuls (modifiables).">
+                        @foreach (var service in _services)
+                        {
+                            <MudSelectItem T="int?" Value="@service.Id">@($"{NomPoste(service.Categorie)} · {service.Nom}")</MudSelectItem>
+                        }
+                        <MudSelectItem T="int?" Value="@SaisieNouvelleVoiture.Autre">Autre (préciser)</MudSelectItem>
+                    </MudSelect>
+                </div>
+                @if (S.ServiceId == SaisieNouvelleVoiture.Autre)
+                {
+                    <div class="aa-nv__champ aa-nv__champ--large" id="@SaisieNouvelleVoiture.ChampTravaux">
+                        <label class="aa-nv__label" for="nv-travaux-saisie">Travaux à faire <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                        <MudTextField T="string" InputId="nv-travaux-saisie" Value="S.TravauxLibres" ValueChanged="v => { S.TravauxLibres = v; Modifie(); }"
+                                      Immediate="true" Variant="Variant.Outlined" Lines="2" MaxLength="SaisieNouvelleVoiture.TravauxMax"
+                                      Placeholder="Changement d'ampoule, nettoyage des jantes…"
+                                      Error="@(Erreur(SaisieNouvelleVoiture.ChampTravaux) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampTravaux)" />
+                    </div>
+                }
+                else
+                {
+                    <div class="aa-nv__champ aa-nv__champ--large">
+                        <label class="aa-nv__label" for="nv-precision-saisie">Précision <span class="aa-nv__facultatif">Facultatif</span></label>
+                        <MudTextField T="string" InputId="nv-precision-saisie" Value="S.Precision" ValueChanged="v => { S.Precision = v; Modifie(); }"
+                                      Immediate="true" Variant="Variant.Outlined" Placeholder="désodorisation, sièges en cuir…" MaxLength="200" />
+                    </div>
+                }
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampPoste">
+                    <label class="aa-nv__label" for="nv-poste-saisie">Poste <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                    <MudSelect T="string" InputId="nv-poste-saisie" Value="S.Poste" ValueChanged="v => { S.Poste = v; Modifie(); }" Variant="Variant.Outlined"
+                               Placeholder="Choisir le poste" AnchorOrigin="Origin.BottomCenter"
+                               Error="@(Erreur(SaisieNouvelleVoiture.ChampPoste) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampPoste)">
+                        @foreach (var poste in SaisieNouvelleVoiture.Postes)
+                        {
+                            <MudSelectItem T="string" Value="@poste">@NomPoste(poste)</MudSelectItem>
+                        }
+                    </MudSelect>
+                </div>
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampDuree">
+                    <label class="aa-nv__label" for="nv-duree-saisie">Durée estimée <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                    <MudNumericField T="int?" InputId="nv-duree-saisie" Value="S.DureeMinutes" ValueChanged="v => { S.DureeMinutes = v; Modifie(); }"
+                                     Immediate="true" Variant="Variant.Outlined" HideSpinButtons="true"
+                                     Adornment="Adornment.End" AdornmentText="min" Placeholder="45"
+                                     Error="@(Erreur(SaisieNouvelleVoiture.ChampDuree) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampDuree)"
+                                     HelperText="@(SaisieNouvelleVoiture.DureeLisible(S.DureeMinutes) is { } d ? $"Soit {d}" : "En minutes")" />
+                </div>
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampMontant">
+                    <label class="aa-nv__label" for="nv-montant-saisie">Montant TTC <span class="aa-nv__facultatif">Facultatif</span></label>
+                    <MudNumericField T="decimal?" InputId="nv-montant-saisie" Value="S.MontantTtc" ValueChanged="SaisirMontant"
+                                     Variant="Variant.Outlined" Format="0.000" HideSpinButtons="true" Clearable="true"
+                                     Adornment="Adornment.End" AdornmentText="DT" Placeholder="si connu"
+                                     Error="@(Erreur(SaisieNouvelleVoiture.ChampMontant) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampMontant)"
+                                     HelperText="@(_aideMontant ?? "À fixer plus tard si besoin, au plus tard à « Prête ».")" />
+                </div>
+            </div>
+        }
+    </section>
+
+    <div class="aa-nv__actions">
+        <p class="aa-nv__actions-etat" aria-live="polite">
+            @if (_enCours)
+            {
+                <span>Enregistrement…</span>
+            }
+            else if (_tentative && _erreurs.Count > 0)
+            {
+                <span class="aa-nv__actions-manque">@(_erreurs.Count == 1 ? "1 information manque" : $"{_erreurs.Count} informations manquent")</span>
+            }
+            else if (_erreurs.Count == 0)
+            {
+                <span class="aa-nv__actions-pret">Tout est prêt</span>
+            }
+            else
+            {
+                <span><span class="aa-nv__requis">*</span> obligatoires</span>
+            }
+        </p>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Large" Class="aa-nv__envoyer"
+                   Disabled="_enCours" aria-busy="@(_enCours ? "true" : "false")">
+            @if (_enCours)
+            {
+                <MudProgressCircular Indeterminate="true" Size="Size.Small" Class="mr-2" Style="color:inherit" />
+                <span>Enregistrement…</span>
+            }
+            else
+            {
+                <span>Enregistrer et faire l'inspection</span>
+            }
+        </MudButton>
+    </div>
+</form>
+
+@code {
+    private static readonly SectionVoiture[] Sections = [SectionVoiture.Client, SectionVoiture.Vehicule, SectionVoiture.Prestations];
+
+    /// <summary>Toute la saisie : une seule source d'état, gardée telle quelle pendant la validation et après une erreur.</summary>
+    private readonly SaisieNouvelleVoiture S = new();
+
+    private List<CategorieVehicule> _categories = [];
+    private List<ModeleVehicule> _modeles = [];
+    private List<ServiceCatalogue> _services = [];
+    private bool _chargementRate;
+
+    private List<ErreurChamp> _erreurs = [];
+    // Les erreurs ne s'affichent qu'après un premier essai d'enregistrement (pas dès l'ouverture),
+    // sauf un téléphone mal tapé quand on quitte le champ.
+    private bool _tentative;
+    private bool _telephoneQuitte;
+    private string? _erreurServeur;
+    private bool _enCours;
+    private string? _aideMontant;
+    private int _versionPrix;
+    private readonly HashSet<SectionVoiture> _replies = [];
+
+    // Après le rendu : défiler jusqu'à ce champ (ou ce bloc) et lui donner le focus.
+    private string? _allerA;
+    private IJSObjectReference? _module;
+
+    private IEnumerable<string> Marques => _modeles.Select(m => m.Marque).Distinct().OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<ModeleVehicule> ModelesDeLaMarque => _modeles.Where(m => m.Marque == S.Marque).OrderBy(m => m.Modele);
+    private ModeleVehicule? ModeleConnu => S.ModeleId is > 0 ? _modeles.FirstOrDefault(m => m.Id == S.ModeleId) : null;
+    private CategorieVehicule? Categorie(int id) => _categories.FirstOrDefault(c => c.Id == id);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerListesAsync();
+    }
+
+    private async Task ChargerListesAsync()
+    {
+        try
+        {
+            _categories = await Api.CategoriesVehiculeAsync() ?? [];
+            _modeles = await Api.ModelesVehiculeAsync() ?? [];
+            _services = await Api.CatalogueServicesAsync() ?? [];
+            _chargementRate = false;
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            // Sans les listes, la voiture s'enregistre quand même (modèle et travaux écrits à la main).
+            _chargementRate = true;
+        }
+        Modifie();
+    }
+
+    /// <summary>Recalcule les erreurs après chaque changement : celles corrigées disparaissent, les autres restent.</summary>
+    private void Modifie()
+    {
+        _erreurs = S.Valider(_modeles, _services);
+    }
+
+    private string? Erreur(string champ)
+    {
+        var erreur = _erreurs.FirstOrDefault(e => e.Champ == champ);
+        if (erreur is null)
+            return null;
+        if (_tentative)
+            return erreur.Message;
+        // Avant le premier essai, seul un téléphone tapé mais incomplet est signalé, en quittant le champ.
+        return champ == SaisieNouvelleVoiture.ChampTelephone && _telephoneQuitte && !string.IsNullOrWhiteSpace(S.Telephone) ? erreur.Message : null;
+    }
+
+    private async Task ChoisirMarqueAsync(string? marque)
+    {
+        S.ChoisirMarque(marque);
+        Modifie();
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirModeleAsync(int? id)
+    {
+        S.ChoisirModele(id, _modeles);
+        Modifie();
+        if (id == SaisieNouvelleVoiture.Autre)
+            _allerA = SaisieNouvelleVoiture.ChampModeleLibre;
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirTailleAsync(int id)
+    {
+        S.CategorieVehiculeId = S.CategorieVehiculeId == id ? null : id;
+        Modifie();
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirPrestationAsync(int? id)
+    {
+        S.ChoisirPrestation(id, _services);
+        Modifie();
+        if (id == SaisieNouvelleVoiture.Autre)
+            _allerA = SaisieNouvelleVoiture.ChampTravaux;
+        await MettreAJourPrixAsync();
+    }
+
+    private void SaisirMontant(decimal? montant)
+    {
+        S.SaisirMontant(montant);
+        _aideMontant = montant is null ? null : "Montant saisi à la main.";
+        Modifie();
+    }
+
+    /// <summary>
+    /// Le montant vient de la grille des tarifs (prestation × taille). Un montant tapé à la main n'est jamais remplacé,
+    /// et seule la dernière demande compte (changer vite de modèle ne laisse pas un ancien prix).
+    /// </summary>
+    private async Task MettreAJourPrixAsync()
+    {
+        var version = ++_versionPrix;
+        if (S.ServiceId is not > 0 || _services.FirstOrDefault(s => s.Id == S.ServiceId) is not { } service)
+        {
+            if (S.MontantDeLaGrille)
+            {
+                S.MontantTtc = null;
+                S.MontantDeLaGrille = false;
+            }
+            if (S.MontantTtc is null)
+                _aideMontant = null;
+            return;
+        }
+        PrixTarif? prix;
+        try
+        {
+            prix = await Api.PrixAsync(service.Id, S.CategorieVehiculeId);
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            return;
+        }
+        if (version != _versionPrix)
+            return;
+        var manuel = S.MontantTtc is not null && !S.MontantDeLaGrille;
+        if (prix?.PrixTtc is { } p)
+        {
+            if (!manuel)
+            {
+                S.MontantTtc = p;
+                S.MontantDeLaGrille = true;
+                _aideMontant = "Prix de la grille des tarifs, modifiable.";
+            }
+            else
+            {
+                _aideMontant = $"Montant saisi à la main (grille : {p:0.000} DT).";
+            }
+        }
+        else
+        {
+            if (!manuel)
+            {
+                S.MontantTtc = null;
+                S.MontantDeLaGrille = false;
+                _aideMontant = prix?.Statut == "SurDevis" ? "Sur devis : indiquez le montant quand il est connu."
+                    : S.CategorieVehiculeId is null ? "Choisissez la voiture pour avoir le prix de la grille."
+                    : "Prix à confirmer (pas encore dans la grille).";
+            }
+        }
+        Modifie();
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (_enCours)
+            return; // double clic : un seul envoi
+        _tentative = true;
+        _erreurServeur = null;
+        Modifie();
+        if (_erreurs.Count > 0)
+        {
+            var premiere = _erreurs[0];
+            _replies.Remove(premiere.Section);
+            foreach (var e in _erreurs)
+                _replies.Remove(e.Section);
+            _allerA = premiere.Champ;
+            return;
+        }
+
+        _enCours = true;
+        StateHasChanged();
+        Guid id;
+        var passage = S.VersPassage(_modeles, _services);
+        try
+        {
+            id = await Api.CreerPassageAsync(passage);
+        }
+        catch (ErreurApi e)
+        {
+            _erreurServeur = e.Message.EndsWith('.') ? e.Message : e.Message + ".";
+            _allerA = "nv-erreur-serveur";
+            _enCours = false;
+            return;
+        }
+        catch (HttpRequestException)
+        {
+            _erreurServeur = "Le serveur ne répond pas : vérifiez la connexion internet.";
+            _allerA = "nv-erreur-serveur";
+            _enCours = false;
+            return;
+        }
+
+        // La voiture est enregistrée : la suite ne doit plus bloquer (sinon un nouvel essai créerait un doublon).
+        if (S.AccepteOffres)
+        {
+            try
+            {
+                // Seulement s'il a dit oui : une case non cochée ne retire pas un accord donné avant.
+                await Api.ChangerAccepteOffresAsync(passage.Telephone, true);
+            }
+            catch (Exception e) when (e is ErreurApi or HttpRequestException)
+            {
+                Snackbar.Add("Voiture enregistrée, mais l'accord pour les offres n'a pas été noté. Refaites-le depuis la fiche du client.", Severity.Warning);
+            }
+        }
+        Snackbar.Add($"Voiture {passage.Immatriculation.ToUpperInvariant()} enregistrée. Place à l'inspection.", Severity.Success);
+        Navigation.NavigateTo($"/atelier/{id}/inspection");
+    }
+
+    private async Task AllerAuChampAsync(string champ, SectionVoiture section)
+    {
+        _replies.Remove(section);
+        _allerA = champ;
+        StateHasChanged();
+        await Task.CompletedTask;
+    }
+
+    private Task AllerALaSectionAsync(SectionVoiture section)
+    {
+        _replies.Remove(section);
+        // Le premier champ à compléter du bloc, sinon le bloc lui-même.
+        _allerA = _erreurs.FirstOrDefault(e => e.Section == section)?.Champ ?? $"nv-bloc-{section}";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private void Basculer(SectionVoiture section)
+    {
+        if (!_replies.Remove(section))
+            _replies.Add(section);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_allerA is not { } cible)
+            return;
+        _allerA = null;
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/formulaire.js");
+            await _module.InvokeVoidAsync("allerAuChamp", cible);
+        }
+        catch (JSException)
+        {
+            // Sans le script, le résumé reste affiché : le formulaire marche quand même.
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+            }
+        }
+    }
+
+    private RenderFragment EnTeteBloc(SectionVoiture section, string icone, string sousTitre) => __builder =>
+    {
+        var etat = S.Etat(section, _erreurs);
+        var replie = _replies.Contains(section);
+        var nbErreurs = _tentative ? _erreurs.Count(e => e.Section == section) : 0;
+        <button type="button" class="aa-nv__bloc-tete" aria-expanded="@(replie ? "false" : "true")" @onclick="() => Basculer(section)">
+            <span class="aa-nv__bloc-icone aa-nv__bloc-icone--@ClasseEtat(etat)" aria-hidden="true"><MudIcon Icon="@icone" /></span>
+            <span class="aa-nv__bloc-textes">
+                <span class="aa-nv__bloc-titre" id="nv-bloc-@(section)-titre"><span class="aa-nv__bloc-num">@Numero(section)</span> @NomSection(section)</span>
+                <span class="aa-nv__bloc-sous">@sousTitre</span>
+            </span>
+            <span class="aa-nv__pastille aa-nv__pastille--@(nbErreurs > 0 ? "erreur" : ClasseEtat(etat))">
+                @(nbErreurs > 0 ? (nbErreurs == 1 ? "1 à corriger" : $"{nbErreurs} à corriger") : NomEtat(etat))
+            </span>
+            <span class="aa-nv__chevron" aria-hidden="true"><MudIcon Icon="@(replie ? Icons.Material.Filled.ExpandMore : Icons.Material.Filled.ExpandLess)" /></span>
+        </button>
+    };
+
+    private static string Numero(SectionVoiture s) => s switch
+    {
+        SectionVoiture.Client => "01",
+        SectionVoiture.Vehicule => "02",
+        _ => "03",
+    };
+
+    private static string NomSection(SectionVoiture s) => s switch
+    {
+        SectionVoiture.Client => "Client",
+        SectionVoiture.Vehicule => "Véhicule",
+        _ => "Prestations",
+    };
+
+    private static string NomEtat(EtatSection e) => e switch
+    {
+        EtatSection.Complete => "Complété",
+        EtatSection.EnCours => "En cours",
+        _ => "À compléter",
+    };
+
+    private static string ClasseEtat(EtatSection e) => e switch
+    {
+        EtatSection.Complete => "complete",
+        EtatSection.EnCours => "encours",
+        _ => "acompleter",
+    };
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Mecanique" => "Mécanique",
+        "Detailing" => "Detailing",
+        _ => "Lavage",
+    };
+}
