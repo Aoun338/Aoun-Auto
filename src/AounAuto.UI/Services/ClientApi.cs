@@ -180,6 +180,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task DemanderCorrectionAsync(NouvelleDemande d) => EnvoyerAsync(HttpMethod.Post, "api/caisse/demandes", d);
 
+    /// <summary>Le garage en chiffres pour l'admin : Jour, Semaine ou Mois autour de <paramref name="jour"/> (aujourd'hui par défaut).</summary>
+    public Task<TableauDeBordAdmin?> TableauDeBordAsync(string periode, DateOnly? jour = null) =>
+        GetAsync<TableauDeBordAdmin>($"api/admin/tableau-de-bord?periode={periode}" + (jour is { } j ? $"&jour={j:yyyy-MM-dd}" : ""));
+
     public Task<List<DemandeCorrection>?> DemandesAsync(string? statut = null) =>
         GetAsync<List<DemandeCorrection>>(statut is null ? "api/caisse/demandes" : $"api/caisse/demandes?statut={statut}");
 
