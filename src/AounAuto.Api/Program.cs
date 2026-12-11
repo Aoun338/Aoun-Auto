@@ -121,6 +121,7 @@ app.MapComptes();
 app.MapCaisse();
 app.MapCorrections();
 app.MapRendezVous();
+app.MapMatin();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
 app.MapReservation();

@@ -16,6 +16,8 @@
 
         <h2 class="aa-section">À traiter</h2>
         <nav class="aa-tuiles" aria-label="À traiter">
+            <Tuile Href="/matin" Icone="@Icons.Material.Outlined.WbSunny" Titre="Page du matin"
+                   Texte="Voitures du jour et les 2 décisions du jour" />
             <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
                    Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
             <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
@@ -38,24 +40,8 @@
     <NotAuthorized>
       <AuthorizeView Roles="gerant" Context="gerant">
         <Authorized>
-            <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-                <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
-                <span class="aa-bandeau__mention">Photo d'illustration</span>
-                <div class="aa-bandeau__contenu">
-                    <div class="aa-bandeau__texte">Bonjour @gerant.User.Identity?.Name</div>
-                    <h1 class="aa-bandeau__titre" tabindex="-1">Votre journée au garage</h1>
-                </div>
-            </section>
-
-            <h2 class="aa-section">À traiter</h2>
-            <nav class="aa-tuiles" aria-label="À traiter">
-                <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
-                       Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
-                <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
-                       Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
-                <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-                <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
-            </nav>
+            @* Le gérant (chef d'atelier) arrive directement sur sa page du matin. *@
+            <Matin />
         </Authorized>
         <NotAuthorized>
         <AuthorizeView Roles="employe" Context="comptoir">
@@ -94,8 +80,8 @@
     {
         var etat = Etat is null ? null : await Etat;
         var admin = etat?.User.IsInRole("admin") == true;
-        if (!admin && etat?.User.IsInRole("gerant") != true)
-            return;
+        if (!admin)
+            return; // le gérant voit la page du matin, qui charge ses propres chiffres
         try
         {
             _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
