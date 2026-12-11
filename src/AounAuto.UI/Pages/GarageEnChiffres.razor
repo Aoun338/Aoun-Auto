@@ -1,0 +1,281 @@
+@* Accueil de l'admin : le garage en chiffres (jour, semaine, mois), ce qui attend sa décision, et les réglages. *@
+@inject ClientApi Api
+
+<section class="aa-bandeau mt-4" aria-label="Aoun Auto">
+    <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
+    <span class="aa-bandeau__mention">Photo d'illustration</span>
+    <div class="aa-bandeau__contenu">
+        <div class="aa-bandeau__texte">Bonjour @Nom</div>
+        <h1 class="aa-bandeau__titre" tabindex="-1">Le garage en chiffres</h1>
+    </div>
+</section>
+
+<div class="aa-admin__periode mt-4">
+    <div class="aa-segments aa-admin__segments" role="radiogroup" aria-label="Période">
+        @foreach (var (cle, nom) in Periodes)
+        {
+            <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_periode == cle ? "true" : "false")"
+                    @onclick="() => ChoisirPeriodeAsync(cle)">@nom</button>
+        }
+    </div>
+    <div class="aa-admin__navigation">
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Période précédente" Variant="Variant.Outlined"
+                       OnClick="@(() => DecalerAsync(-1))" />
+        <span class="aa-admin__libelle" role="status">@Libelle</span>
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Période suivante" Variant="Variant.Outlined"
+                       Disabled="@(_tableau is null || _tableau.Au >= Aujourdhui)" OnClick="@(() => DecalerAsync(1))" />
+    </div>
+</div>
+
+@if (_erreur is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mt-3">@_erreur</MudAlert>
+}
+else if (_tableau is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-3" />
+}
+else
+{
+    var t = _tableau;
+    var b = t.Bilan;
+    var avant = t.Precedente;
+
+    <div class="aa-admin__chiffres mt-3">
+        <div class="aa-admin__chiffre aa-admin__chiffre--fonce">
+            <div class="aa-admin__chiffre-nom">Bénéfice</div>
+            <div class="aa-admin__chiffre-valeur @(b.Benefice < 0 ? "aa-negatif" : "")">@Dt(b.Benefice)</div>
+            <div class="aa-admin__chiffre-detail">
+                @(b.Marge is { } margeTotale ? $"marge {margeTotale:0} %" : "aucune recette")@Evolution(avant.EvolutionBenefice)
+            </div>
+        </div>
+        <div class="aa-admin__chiffre">
+            <div class="aa-admin__chiffre-nom">Recettes</div>
+            <div class="aa-admin__chiffre-valeur">@Dt(b.TotalRecettes)</div>
+            <div class="aa-admin__chiffre-detail">
+                @DetailRecettes(avant)
+            </div>
+        </div>
+        <div class="aa-admin__chiffre">
+            <div class="aa-admin__chiffre-nom">Dépenses</div>
+            <div class="aa-admin__chiffre-valeur">@Dt(b.TotalDepenses)</div>
+            <div class="aa-admin__chiffre-detail">dont communes @Dt(b.DepensesCommunes)</div>
+        </div>
+        <div class="aa-admin__chiffre">
+            <div class="aa-admin__chiffre-nom">Voitures payées</div>
+            <div class="aa-admin__chiffre-valeur">@b.NombreVoitures</div>
+            <div class="aa-admin__chiffre-detail">
+                @t.NouveauxClients nouveau(x) client(s)@(b.PanierMoyen is { } panier ? $" · panier {Dt(panier)}" : "")
+            </div>
+        </div>
+    </div>
+
+    <div class="aa-admin__colonnes">
+        <section class="aa-admin__carte" aria-labelledby="titre-services">
+            <h2 id="titre-services" class="aa-admin__titre">Bénéfice par service</h2>
+            @foreach (var s in b.Services)
+            {
+                <div class="aa-admin__service">
+                    <div class="aa-admin__service-ligne">
+                        <span class="aa-admin__service-nom">@s.Nom</span>
+                        <span>
+                            <b class="@(s.Benefice < 0 ? "aa-negatif" : "")">@Dt(s.Benefice)</b>
+                            <span class="aa-admin__discret">sur @Dt(s.Recettes)</span>
+                        </span>
+                    </div>
+                    <div class="aa-admin__barre" role="img"
+                         aria-label="@DescriptionService(s)">
+                        <div class="aa-admin__barre-remplie aa-admin__barre--@Cle(s.Nom)" style="width:@Largeur(s.Marge)"></div>
+                    </div>
+                    <div class="aa-admin__discret">
+                        @s.NombreVoitures voiture(s) · dépenses @Dt(s.Depenses)@(s.Marge is { } mg ? $" · marge {mg:0} %" : "")
+                    </div>
+                </div>
+            }
+            <p class="aa-admin__note">
+                Dépenses communes (loyer, eau, électricité…) : @Dt(b.DepensesCommunes), retirées du bénéfice total mais d'aucun service.
+                @if (b.Remises > 0)
+                {
+                    <br />@($"Avantages fidélité accordés : {Dt(b.Remises)} (déjà déduits des recettes).")
+                }
+            </p>
+        </section>
+
+        <section class="aa-admin__carte" aria-labelledby="titre-valider">
+            <h2 id="titre-valider" class="aa-admin__titre">À valider par vous</h2>
+            @if (Rien(t.AValider))
+            {
+                <p class="aa-admin__note mt-0">Rien n'attend votre décision.</p>
+            }
+            else
+            {
+                <ul class="aa-admin__a-valider">
+                    @foreach (var d in t.AValider.Corrections)
+                    {
+                        <li>
+                            <a href="/demandes" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette aa-admin__etiquette--caisse">Caisse</span>
+                                <span>Correction du @d.Jour.ToString("dd/MM") par @d.DemandeePar : @d.Apres</span>
+                            </a>
+                        </li>
+                    }
+                    @if (t.AValider.CorrectionsEnAttente > t.AValider.Corrections.Count)
+                    {
+                        <li>
+                            <a href="/demandes" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette aa-admin__etiquette--caisse">Caisse</span>
+                                <span>@(t.AValider.CorrectionsEnAttente - t.AValider.Corrections.Count) autre(s) demande(s) de correction</span>
+                            </a>
+                        </li>
+                    }
+                    @if (t.AValider.JoursNonFermes.Count > 0)
+                    {
+                        <li>
+                            <a href="/caisse" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette aa-admin__etiquette--alerte">Fermeture</span>
+                                <span>Caisse non fermée : @string.Join(", ", t.AValider.JoursNonFermes.Select(j => j.ToString("dd/MM")))</span>
+                            </a>
+                        </li>
+                    }
+                    @if (t.AValider.RendezVousEnAttente > 0)
+                    {
+                        <li>
+                            <a href="/rendez-vous" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">Rendez-vous</span>
+                                <span>@t.AValider.RendezVousEnAttente demande(s) de rendez-vous à valider</span>
+                            </a>
+                        </li>
+                    }
+                    @if (t.AValider.ConversationsATraiter > 0)
+                    {
+                        <li>
+                            <a href="/messages" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">WhatsApp</span>
+                                <span>@t.AValider.ConversationsATraiter conversation(s) passée(s) à un humain</span>
+                            </a>
+                        </li>
+                    }
+                    @if (t.AValider.VoituresAEncaisser > 0)
+                    {
+                        <li>
+                            <a href="/caisse" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">À encaisser</span>
+                                <span>@t.AValider.VoituresAEncaisser voiture(s) prête(s), @Dt(t.AValider.MontantAEncaisser) à encaisser</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+    </div>
+}
+
+<h2 class="aa-section">La journée</h2>
+<nav class="aa-tuiles" aria-label="La journée">
+    <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+    <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses, fermeture du jour" />
+    <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
+           Pastille="@(_tableau?.AValider.RendezVousEnAttente ?? 0)" Texte="Demandes WhatsApp et appli" />
+    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
+           Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
+</nav>
+
+<h2 class="aa-section">Régler le garage</h2>
+<nav class="aa-tuiles" aria-label="Régler le garage">
+    <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
+           Texte="Prix par prestation et taille de véhicule" />
+    <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
+    <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres et fidélité" Texte="Carte fidélité, bons, promos WhatsApp" />
+    <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes et rôles" Texte="Gérants et comptoirs de l'équipe" />
+    <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes, jours fermés" />
+</nav>
+
+@code {
+    [Parameter] public string? Nom { get; set; }
+
+    private static readonly (string Cle, string Nom)[] Periodes = [("Jour", "Jour"), ("Semaine", "Semaine"), ("Mois", "Mois")];
+    private static readonly string[] Mois =
+        ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+    private static readonly string[] Jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+    // La Tunisie est à UTC+1 toute l'année.
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    private string _periode = "Mois";
+    private DateOnly _reference = Aujourdhui;
+    private TableauDeBordAdmin? _tableau;
+    private string? _erreur;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        _erreur = null;
+        _tableau = null;
+        try
+        {
+            _tableau = await Api.TableauDeBordAsync(_periode, _reference);
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private Task ChoisirPeriodeAsync(string periode)
+    {
+        _periode = periode;
+        return ChargerAsync();
+    }
+
+    private Task DecalerAsync(int sens)
+    {
+        var suivante = _periode switch
+        {
+            "Jour" => _reference.AddDays(sens),
+            "Semaine" => _reference.AddDays(7 * sens),
+            _ => _reference.AddMonths(sens),
+        };
+        _reference = suivante > Aujourdhui ? Aujourdhui : suivante;
+        return ChargerAsync();
+    }
+
+    private string Libelle => _tableau is not { } t ? "…" : t.Periode switch
+    {
+        "Jour" => t.Du == Aujourdhui ? $"Aujourd'hui, {NomJour(t.Du)}" : NomJour(t.Du),
+        "Semaine" => $"Du {t.Du.Day} {Mois[t.Du.Month - 1]} au {t.Au.Day} {Mois[t.Au.Month - 1]}",
+        _ => $"{Majuscule(Mois[t.Du.Month - 1])} {t.Du.Year}" + (t.Au.Day < DateTime.DaysInMonth(t.Au.Year, t.Au.Month) ? $" (au {t.Au.Day})" : ""),
+    };
+
+    private string NomPrecedente => _tableau?.Periode switch
+    {
+        "Jour" => "la veille",
+        "Semaine" => "la semaine d'avant",
+        _ => Mois[_tableau!.Precedente.Du.Month - 1],
+    };
+
+    private string Evolution(decimal? e) => e is { } v ? $" · {Signe(v)}{v:0} % sur {NomPrecedente}" : "";
+
+    private string DetailRecettes(ComparaisonAdmin avant) => avant.EvolutionRecettes is { } e
+        ? $"{Signe(e)}{e:0} % sur {NomPrecedente}"
+        : $"{Majuscule(NomPrecedente)} : {Dt(avant.TotalRecettes)}";
+
+    private static string DescriptionService(BilanServiceAdmin s) =>
+        $"{s.Nom} : marge {(s.Marge is { } m ? $"{m:0} %" : "inconnue")}, {s.NombreVoitures} voiture(s), dépenses {Dt(s.Depenses)}";
+
+    private static string Signe(decimal v) => v > 0 ? "+" : "";
+
+    private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
+        && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0;
+
+    /// <summary>La barre montre la marge du service (0 à 100 %).</summary>
+    private static string Largeur(decimal? marge) => $"{Math.Clamp(marge ?? 0m, 0m, 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
+
+    private static string Cle(string service) => service switch { "Lavage" => "lavage", "Detailing" => "detailing", _ => "mecanique" };
+
+    private static string NomJour(DateOnly jour) => $"{Jours[(int)jour.DayOfWeek]} {jour.Day} {Mois[jour.Month - 1]}";
+
+    private static string Majuscule(string s) => char.ToUpperInvariant(s[0]) + s[1..];
+
+    private static string Dt(decimal montant) => $"{montant:0.000} DT";
+}

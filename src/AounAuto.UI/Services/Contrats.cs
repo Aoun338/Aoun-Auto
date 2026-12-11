@@ -215,3 +215,19 @@ public sealed class SaisieOffre
         Pourcentage = o.Pourcentage, MaxClients = o.MaxClients, ValiditeJours = o.ValiditeJours, DebutLe = o.DebutLe, FinLe = o.FinLe,
     };
 }
+
+// Tableau de bord de l'admin
+
+public sealed record BilanServiceAdmin(string Nom, decimal Recettes, decimal Depenses, decimal Benefice, int NombreVoitures, decimal? Marge);
+
+public sealed record BilanAdmin(List<BilanServiceAdmin> Services, decimal DepensesCommunes, decimal TotalRecettes, decimal TotalDepenses,
+    decimal Benefice, decimal? Marge, int NombreVoitures, decimal? PanierMoyen, decimal Remises);
+
+public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRecettes, decimal Benefice, int NombreVoitures,
+    decimal? EvolutionRecettes, decimal? EvolutionBenefice);
+
+public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
+    int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+
+public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
+    int NouveauxClients, AValiderAdmin AValider);
