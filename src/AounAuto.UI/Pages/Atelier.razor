@@ -155,7 +155,7 @@ else
 
     private List<PassageAtelier>? _passages;
     // Formulaire « Nouvelle voiture » : ouvert d'office avec /atelier?nouvelle=1.
-    [SupplyParameterFromQuery(Name = "nouvelle")] public bool? Nouvelle { get; set; }
+    [SupplyParameterFromQuery(Name = "nouvelle")] public string? Nouvelle { get; set; }
     private bool _formulaireOuvert, _formulaireCree;
 
     private void OuvrirFormulaire() => _formulaireOuvert = _formulaireCree = true;
@@ -169,7 +169,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
-        _formulaireOuvert = _formulaireCree = Nouvelle == true;
+        _formulaireOuvert = _formulaireCree = Nouvelle is "1" or "true";
         await ChargerAsync();
     }
 

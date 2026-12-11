@@ -14,7 +14,7 @@ html:has(.aa-nv) { scroll-padding-bottom: 112px; }
 /* Avancement : trois étapes cliquables */
 .aa-nv__progression { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .aa-nv__etape {
-    width: 100%; min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 8px 10px; text-align: left; cursor: pointer;
+    width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 8px 10px; text-align: left; cursor: pointer;
     background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); font: inherit; color: inherit;
     transition: border-color var(--aa-transition), background var(--aa-transition);
 }
@@ -128,7 +128,9 @@ html:has(.aa-nv) { scroll-padding-bottom: 112px; }
 .aa-nv-cadre { background: #F1F5F9; border: 1px solid var(--aa-bordure); border-radius: calc(var(--aa-rayon) + 4px); padding: 14px 12px 0; margin-bottom: 20px; }
 @media (min-width: 600px) { .aa-nv-cadre { padding: 18px 18px 0; } }
 .aa-nv-cadre .aa-nv__actions { background: linear-gradient(180deg, rgba(241, 245, 249, .85), #F1F5F9 30%); }
-.aa-nv-cadre__fermer { float: right; }
+.aa-nv-cadre { position: relative; }
+.aa-nv-cadre__fermer.mud-button-root { position: absolute; top: 12px; right: 8px; z-index: 2; min-height: 44px; }
+.aa-nv-cadre .aa-nv__titre { padding-right: 104px; }
 
 @media (prefers-reduced-motion: reduce) {
     .aa-nv__etape, .aa-nv__bloc { transition: none; }
