@@ -1,5 +1,5 @@
 @page "/atelier"
-@attribute [Authorize(Roles = "gerant,employe")]
+@attribute [Authorize(Roles = "admin,gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -10,33 +10,90 @@
 
 <MudExpansionPanels Class="mb-4">
     <MudExpansionPanel Text="Nouvelle voiture">
+        <h3 class="aa-form__titre">Client</h3>
         <MudTextField @bind-Value="_nouveau.Telephone" Label="Téléphone du client" Placeholder="53 106 714"
                       InputType="InputType.Telephone" Adornment="Adornment.Start" AdornmentText="+216" />
         <MudTextField @bind-Value="_nouveau.Nom" Label="Nom du client" />
+
+        <h3 class="aa-form__titre">Voiture</h3>
+        <MudTextField @bind-Value="_nouveau.Immatriculation" Label="Immatriculation" Placeholder="123 TU 4567" />
         <MudGrid Spacing="2">
-            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Immatriculation" Label="Immatriculation" Placeholder="123 TU 4567" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Modele" Label="Modèle" Placeholder="Golf 8" /></MudItem>
-        </MudGrid>
-        <fieldset class="mt-3" style="border:0;padding:0;margin:0">
-            <legend class="mb-2" style="font-weight:600;font-size:.9375rem">Taille du véhicule <span style="color:var(--aa-texte-2);font-weight:400">(le prix en dépend)</span></legend>
-            <div class="aa-choix" role="radiogroup" aria-label="Taille du véhicule">
-                @foreach (var c in _categories)
-                {
-                    var exemples = _modeles.Where(m => m.CategorieVehiculeId == c.Id).Select(m => m.Modele).ToList();
-                    <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(_nouveau.CategorieVehiculeId == c.Id ? "true" : "false")"
-                            @onclick="() => _nouveau.CategorieVehiculeId = _nouveau.CategorieVehiculeId == c.Id ? null : c.Id">
-                        <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
-                        <span class="aa-choix__nom">@c.Nom</span>
-                        @if (exemples.Count > 0)
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" Value="_marque" ValueChanged="ChoisirMarque" Label="Marque" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var m in Marques)
+                    {
+                        <MudSelectItem T="string" Value="@m">@m</MudSelectItem>
+                    }
+                    <MudSelectItem T="string" Value="@Autre">Autre marque</MudSelectItem>
+                </MudSelect>
+            </MudItem>
+            @if (_marque is not null && _marque != Autre)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="int?" Value="_modeleId" ValueChanged="ChoisirModele" Label="Modèle" AnchorOrigin="Origin.BottomCenter">
+                        @foreach (var m in ModelesDeLaMarque)
                         {
-                            <span class="aa-choix__exemple">ex. @string.Join(", ", exemples)</span>
+                            <MudSelectItem T="int?" Value="@m.Id">@m.Modele</MudSelectItem>
                         }
-                    </button>
-                }
+                        <MudSelectItem T="int?" Value="@AutreModele">Autre modèle</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+            }
+        </MudGrid>
+        @if (ModeleLibre)
+        {
+            <MudTextField @bind-Value="_modeleLibre" Label="@(_marque == Autre ? "Marque et modèle" : "Modèle")"
+                          Placeholder="@(_marque == Autre ? "Dacia Logan" : "Passat")" />
+        }
+        @if (ModeleConnu is { } connu)
+        {
+            <div class="aa-gabarit" role="status">
+                <span style="color:#64748B"><Silhouette Cle="@(Categorie(connu.CategorieVehiculeId)?.Silhouette ?? "")" Libelle="" /></span>
+                <span>Taille : <b>@(Categorie(connu.CategorieVehiculeId)?.Nom ?? "?")</b> <span class="aa-gabarit__note">déduite du modèle</span></span>
             </div>
-            <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">En cas de doute, laissez vide : un modèle connu (Golf 8, Série 3, Classe C) est classé automatiquement.</MudText>
-        </fieldset>
-        <MudTextField @bind-Value="_nouveau.Travaux" Label="Travaux" Placeholder="Lavage complet + désodorisation" Lines="2" />
+        }
+        else if (ModeleLibre || _marque == Autre)
+        {
+            <fieldset class="mt-3" style="border:0;padding:0;margin:0">
+                <legend class="mb-2" style="font-weight:600;font-size:.9375rem">Taille du véhicule <span style="color:var(--aa-texte-2);font-weight:400">(le prix en dépend)</span></legend>
+                <div class="aa-choix" role="radiogroup" aria-label="Taille du véhicule">
+                    @foreach (var c in _categories)
+                    {
+                        var exemples = _modeles.Where(m => m.CategorieVehiculeId == c.Id).Take(3).Select(m => m.Modele).ToList();
+                        <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(_nouveau.CategorieVehiculeId == c.Id ? "true" : "false")"
+                                @onclick="() => ChoisirTailleAsync(c.Id)">
+                            <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
+                            <span class="aa-choix__nom">@c.Nom</span>
+                            @if (exemples.Count > 0)
+                            {
+                                <span class="aa-choix__exemple">ex. @string.Join(", ", exemples)</span>
+                            }
+                        </button>
+                    }
+                </div>
+            </fieldset>
+        }
+
+        <div class="mt-3 mb-1" id="couleur" style="font-weight:600;font-size:.9375rem">Couleur
+            <span style="color:var(--aa-texte-2);font-weight:400">@(CouleursVehicule.Nom(_nouveau.Couleur) ?? "")</span></div>
+        <CouleurVehicule @bind-Valeur="_nouveau.Couleur" Etiquette="couleur" />
+
+        <h3 class="aa-form__titre">Travaux</h3>
+        <MudSelect T="int?" Value="_serviceId" ValueChanged="ChoisirServiceAsync" Label="Prestation" AnchorOrigin="Origin.BottomCenter">
+            @foreach (var service in _services)
+            {
+                <MudSelectItem T="int?" Value="@service.Id">@($"{NomCategorie(service.Categorie)} · {service.Nom}")</MudSelectItem>
+            }
+            <MudSelectItem T="int?" Value="@AutreModele">Autre (préciser)</MudSelectItem>
+        </MudSelect>
+        @if (_serviceId == AutreModele)
+        {
+            <MudTextField @bind-Value="_travauxLibres" Label="Travaux à faire" Placeholder="Changement d'ampoule, nettoyage des jantes…" Lines="2" />
+        }
+        else if (_serviceId is not null)
+        {
+            <MudTextField @bind-Value="_precision" Label="Précision (facultatif)" Placeholder="désodorisation, sièges en cuir…" />
+        }
         <MudGrid Spacing="2">
             <MudItem xs="6">
                 <MudSelect T="string" @bind-Value="_nouveau.Poste" Label="Poste">
@@ -49,11 +106,12 @@
                 <MudNumericField @bind-Value="_nouveau.DureeMinutes" Label="Durée prévue (min)" Min="1" Immediate="true" />
             </MudItem>
         </MudGrid>
-        <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true" />
+        <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true"
+                         HelperText="@_aideMontant" />
         <MudCheckBox T="bool" @bind-Value="_accepteOffres" Color="Color.Primary" Dense="true"
                      Label="Le client accepte les offres sur WhatsApp" />
         <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
-                   Disabled="@(string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(_nouveau.Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
+                   Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
             Enregistrer et faire l'inspection
         </MudButton>
     </MudExpansionPanel>
@@ -187,7 +245,96 @@ else
     private List<PassageAtelier>? _passages;
     private List<CategorieVehicule> _categories = [];
     private List<ModeleVehicule> _modeles = [];
+    private List<ServiceCatalogue> _services = [];
     private NouveauPassage _nouveau = new();
+
+    // Choix de la voiture : marque puis modèle dans la liste ; « Autre » ouvre un champ libre et le choix de la taille.
+    private const string Autre = "__autre";
+    private const int AutreModele = -1;
+    private string? _marque;
+    private int? _modeleId;
+    private string? _modeleLibre;
+    // Travaux : une prestation du catalogue (poste, durée et prix remplis), ou « Autre » avec un texte libre.
+    private int? _serviceId;
+    private string? _travauxLibres;
+    private string? _precision;
+    private string? _aideMontant;
+
+    private IEnumerable<string> Marques => _modeles.Select(m => m.Marque).Distinct().OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<ModeleVehicule> ModelesDeLaMarque => _modeles.Where(m => m.Marque == _marque).OrderBy(m => m.Modele);
+    private ModeleVehicule? ModeleConnu => _modeleId is > 0 ? _modeles.FirstOrDefault(m => m.Id == _modeleId) : null;
+    private bool ModeleLibre => _marque == Autre || _modeleId == AutreModele;
+    private CategorieVehicule? Categorie(int id) => _categories.FirstOrDefault(c => c.Id == id);
+    private ServiceCatalogue? Service => _serviceId is > 0 ? _services.FirstOrDefault(s => s.Id == _serviceId) : null;
+
+    private string? Modele => ModeleConnu is { } m ? $"{m.Marque} {m.Modele}"
+        : _marque == Autre ? _modeleLibre?.Trim()
+        : _modeleId == AutreModele ? $"{_marque} {_modeleLibre?.Trim()}".Trim()
+        : null;
+
+    private string? Travaux => _serviceId == AutreModele ? _travauxLibres?.Trim()
+        : Service is { } s ? (string.IsNullOrWhiteSpace(_precision) ? s.Nom : $"{s.Nom} · {_precision.Trim()}")
+        : null;
+
+    private async Task ChoisirMarque(string? marque)
+    {
+        _marque = marque;
+        _modeleId = null;
+        _modeleLibre = null;
+        _nouveau.CategorieVehiculeId = null;
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirModele(int? id)
+    {
+        _modeleId = id;
+        _nouveau.CategorieVehiculeId = ModeleConnu?.CategorieVehiculeId;
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirTailleAsync(int id)
+    {
+        _nouveau.CategorieVehiculeId = _nouveau.CategorieVehiculeId == id ? null : id;
+        await MettreAJourPrixAsync();
+    }
+
+    private async Task ChoisirServiceAsync(int? id)
+    {
+        _serviceId = id;
+        if (Service is { } s)
+        {
+            _nouveau.Poste = s.Categorie;
+            _nouveau.DureeMinutes = s.DureeMinutes ?? _nouveau.DureeMinutes;
+        }
+        await MettreAJourPrixAsync();
+    }
+
+    /// <summary>Le montant vient de la grille des tarifs (prestation × taille) ; sans prix fixé, on le laisse à saisir.</summary>
+    private async Task MettreAJourPrixAsync()
+    {
+        _aideMontant = null;
+        if (Service is not { } s)
+            return;
+        try
+        {
+            var prix = await Api.PrixAsync(s.Id, _nouveau.CategorieVehiculeId);
+            if (prix?.PrixTtc is { } p)
+            {
+                _nouveau.MontantTtc = p;
+                _aideMontant = "Prix de la grille des tarifs, modifiable.";
+            }
+            else
+            {
+                _nouveau.MontantTtc = null;
+                _aideMontant = prix?.Statut == "SurDevis" ? "Sur devis : indiquez le montant quand il est connu."
+                    : _nouveau.CategorieVehiculeId is null ? "Choisissez la voiture pour avoir le prix." : "Prix à confirmer (pas encore dans la grille).";
+            }
+        }
+        catch (ErreurApi)
+        {
+            _aideMontant = null;
+        }
+    }
     private bool _enCours;
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
@@ -196,11 +343,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
         try
         {
             _categories = await Api.CategoriesVehiculeAsync() ?? [];
             _modeles = await Api.ModelesVehiculeAsync() ?? [];
+            _services = await Api.CatalogueServicesAsync() ?? [];
         }
         catch (ErreurApi)
         {
@@ -228,8 +376,13 @@ else
 
     private async Task CreerAsync()
     {
+        if (_enCours)
+            return;
+        _enCours = true;
         try
         {
+            _nouveau.Modele = Modele;
+            _nouveau.Travaux = Travaux ?? "";
             var id = await Api.CreerPassageAsync(_nouveau);
             // Seulement s'il a dit oui : une case non cochée ne retire pas un accord donné avant.
             if (_accepteOffres)
@@ -241,6 +394,10 @@ else
         catch (ErreurApi e)
         {
             Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
         }
     }
 
@@ -350,9 +507,17 @@ else
                 { } echec => $"Étape enregistrée, mais WhatsApp n'a pas pu partir ({echec}). Appelez le client.",
                 null => $"Étape « {NomEtape(etape)} » enregistrée.",
             };
-            Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
+            if (etape != Payee || resultat?.EnvoiWhatsApp is not null)
+                Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
             if (resultat?.BonDejaUtilise == true)
                 Snackbar.Add("Attention : un bon gagné avec ce paiement a déjà été utilisé ; il reste valable.", Severity.Warning);
+            if (etape == Payee)
+            {
+                // Le paiement est une recette : on montre la caisse du jour, où elle vient d'entrer.
+                Snackbar.Add($"{p.Immatriculation} payée : ajoutée aux recettes du jour.", Severity.Success);
+                Navigation.NavigateTo("/caisse");
+                return;
+            }
             await ChargerAsync();
         }
         catch (ErreurApi e)
@@ -364,6 +529,13 @@ else
             _enCours = false;
         }
     }
+
+    private static string NomCategorie(string categorie) => categorie switch
+    {
+        "Mecanique" => "Mécanique",
+        "Detailing" => "Detailing",
+        _ => "Lavage",
+    };
 
     private static string NomPoste(string poste) => poste switch
     {

@@ -360,7 +360,7 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     [Theory]
     [InlineData("VW Golf 8", null, "Compacte", "img/vehicules/vw-golf-8")]
     [InlineData("Golf 8", 4, "SUV", "img/vehicules/vw-golf-8")]
-    [InlineData("Clio", 1, "Petite citadine", null)]
+    [InlineData("Clio", 1, "Petite citadine", "img/vehicules/renault-clio")]
     [InlineData("Trabant 601", null, null, null)]
     public async Task Categorie_du_vehicule_choisie_ou_reconnue(string modele, int? categorieVehiculeId, string? categorieAttendue, string? photo)
     {

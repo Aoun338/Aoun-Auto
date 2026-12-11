@@ -65,9 +65,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant))
-    // Atelier et caisse : l'admin (rôle gérant) et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
+    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse) : l'admin seulement.
+    .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
+    // Journée du garage (rendez-vous, messages) : l'admin et le gérant, tant que le compte est actif.
+    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Admin, Roles.Gerant).AddRequirements(new CompteActifRequirement()))
+    // Atelier et caisse : l'admin, le gérant et le comptoir (rôle employé), tant que le compte est actif.
+    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
     // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
     .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 
@@ -96,9 +99,10 @@ if (app.Environment.IsDevelopment())
 }
 await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
 
-// Fichiers de l'appli PWA du gérant (projet AounAuto.Web).
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+// Fichiers de l'appli PWA du gérant (projet AounAuto.Web), y compris _framework et les noms à empreinte
+// (ex. js/inspection3d.4jt5j4f4rp.js) vers lesquels l'importmap de index.html renvoie les modules JS.
+// MapStaticAssets remplace UseBlazorFrameworkFiles + UseStaticFiles : mélangés, les fichiers _framework répondaient 500.
+app.MapStaticAssets();
 
 app.UseAuthentication();
 app.UseAuthorization();

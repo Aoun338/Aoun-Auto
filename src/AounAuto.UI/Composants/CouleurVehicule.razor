@@ -1,0 +1,19 @@
+@* Pastilles de couleur de carrosserie (une seule choisie ; toucher la même la retire). *@
+<div class="aa-couleurs" role="radiogroup" aria-labelledby="@Etiquette">
+    @foreach (var (cle, nom, hex) in CouleursVehicule.Toutes)
+    {
+        <button type="button" role="radio" class="aa-couleurs__pastille" style="--teinte:@hex" title="@nom" aria-label="@nom"
+                aria-checked="@(Valeur == cle ? "true" : "false")" disabled="@Desactive"
+                @onclick="() => ChoisirAsync(cle)"></button>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Valeur { get; set; }
+    [Parameter] public EventCallback<string?> ValeurChanged { get; set; }
+    /// <summary>Id de l'élément qui sert de titre au groupe.</summary>
+    [Parameter] public string? Etiquette { get; set; }
+    [Parameter] public bool Desactive { get; set; }
+
+    private Task ChoisirAsync(string cle) => ValeurChanged.InvokeAsync(Valeur == cle ? null : cle);
+}

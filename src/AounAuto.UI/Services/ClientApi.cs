@@ -46,6 +46,13 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<ModeleVehicule>?> ModelesVehiculeAsync() => GetAsync<List<ModeleVehicule>>("api/tarifs/modeles");
 
+    /// <summary>Catalogue public (prestations actives) : la liste « Travaux » de l'atelier.</summary>
+    public Task<List<ServiceCatalogue>?> CatalogueServicesAsync() => GetAsync<List<ServiceCatalogue>>("api/catalogue/services");
+
+    /// <summary>Prix d'une prestation pour une taille de véhicule (grille des tarifs) ; PrixTtc null = à confirmer.</summary>
+    public Task<PrixTarif?> PrixAsync(int serviceId, int? categorieId) =>
+        GetAsync<PrixTarif>($"api/tarifs/prix?serviceId={serviceId}" + (categorieId is { } c ? $"&categorieId={c}" : ""));
+
     public Task<GrilleTarifs?> GrilleGerantAsync() => GetAsync<GrilleTarifs>("api/gerant/tarifs");
 
     public Task FixerTarifAsync(int serviceId, int categorieId, decimal? prixTtc, bool surDevis) =>
@@ -100,8 +107,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return reponse.StatusCode == HttpStatusCode.NoContent ? null : await reponse.Content.ReadFromJsonAsync<InspectionVehicule>(Json);
     }
 
-    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses, string? remarque) =>
-        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque });
+    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses,
+        string? remarque, string? couleur = null) =>
+        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque, couleur });
 
     public async Task AjouterPhotoAsync(Guid passageId, Stream contenu, string type)
     {
@@ -186,7 +194,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<CompteEquipe>?> ComptesAsync() => GetAsync<List<CompteEquipe>>("api/gerant/comptes");
 
-    public Task CreerCompteAsync(string telephone, string nom) => EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom });
+    /// <summary>role : « gerant » ou « employe » (comptoir).</summary>
+    public Task CreerCompteAsync(string telephone, string nom, string role) =>
+        EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom, role });
 
     public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
 

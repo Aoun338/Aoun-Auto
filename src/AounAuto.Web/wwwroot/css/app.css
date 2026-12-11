@@ -63,13 +63,7 @@ html, body {
 
 /* ---- Barre du haut ---- */
 .aa-marque { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
-.aa-marque__logo {
-    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
-    background: linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 100%); color: var(--aa-nuit);
-    font-weight: 700; font-size: .95rem; letter-spacing: -.02em;
-}
-.aa-marque__nom { font-weight: 700; font-size: 1.05rem; letter-spacing: -.01em; }
-.aa-marque__nom span { color: #F87171; }
+.aa-marque__logo { display: block; height: 32px; width: auto; }
 
 /* ---- En-tête de page ---- */
 .aa-entete { margin: 20px 0 16px; }
@@ -258,3 +252,78 @@ html, body {
 .aa-inspection__resume dd { margin: 0; }
 .aa-inspection__resume ul { margin: 0; padding-left: 18px; }
 .aa-visuellement-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Formulaire « Nouvelle voiture » */
+.aa-form__titre { font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--aa-texte-2); margin: 20px 0 2px; }
+.aa-form__titre:first-child { margin-top: 4px; }
+.aa-gabarit { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding: 10px 14px; border-radius: var(--aa-rayon-petit); background: var(--aa-discret); }
+.aa-gabarit svg { width: 64px; height: auto; }
+.aa-gabarit__note { color: var(--aa-texte-2); font-size: .8125rem; }
+
+/* Jauge de carburant : 5 crans de plus en plus hauts, remplis jusqu'au niveau choisi */
+.aa-jauge { display: flex; align-items: flex-end; gap: 6px; height: 96px; }
+.aa-jauge__borne { font-weight: 700; color: var(--aa-texte-2); font-size: .875rem; padding-bottom: 4px; }
+.aa-jauge__valeur { margin-left: auto; font-weight: 500; font-size: .8125rem; color: var(--aa-texte-2); }
+.aa-jauge__cran {
+    flex: 1; height: var(--hauteur); min-height: 44px; position: relative; border: 1.5px solid var(--aa-bordure); border-radius: 8px;
+    background: var(--aa-carte); cursor: pointer; font: inherit; transition: background var(--aa-transition), border-color var(--aa-transition);
+}
+.aa-jauge__cran--plein { background: var(--aa-primaire); border-color: var(--aa-primaire); }
+.aa-jauge__cran:first-of-type.aa-jauge__cran--plein { background: var(--aa-action); border-color: var(--aa-action); }
+.aa-jauge__cran[aria-checked="true"] { box-shadow: 0 0 0 3px rgba(220, 38, 38, .25); }
+.aa-jauge__libelle { position: absolute; left: 0; right: 0; bottom: 6px; font-size: .8125rem; font-weight: 700; color: var(--aa-texte-2); }
+.aa-jauge__cran--plein .aa-jauge__libelle { color: #fff; }
+.aa-jauge__cran:disabled { cursor: default; }
+.aa-jauge__cran:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 2px; }
+
+/* Schéma de la voiture (vue de dessus) pour placer un dégât */
+.aa-schema { display: grid; grid-template-columns: 1fr; gap: 12px; align-items: start; }
+@media (min-width: 600px) { .aa-schema { grid-template-columns: 220px 1fr; } .aa-schema .aa-segments--grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.aa-schema__voiture { width: 100%; max-width: 220px; margin: 0 auto; display: block; }
+.aa-schema__zone { fill: #F1F5F9; stroke: #94A3B8; stroke-width: 1.5; cursor: pointer; transition: fill var(--aa-transition); }
+.aa-schema__zone:hover { fill: #E2E8F0; }
+.aa-schema__zone--abimee { fill: #FEE2E2; stroke: #DC2626; }
+.aa-schema__zone--choisie { fill: var(--aa-primaire); stroke: var(--aa-primaire); }
+.aa-schema__texte { font-size: 10px; font-weight: 700; letter-spacing: .1em; fill: #64748B; text-anchor: middle; pointer-events: none; }
+.aa-schema__marque { pointer-events: none; }
+.aa-schema__repere { fill: var(--aa-action); stroke: #fff; stroke-width: 2; }
+.aa-schema__nombre { font-size: 12px; font-weight: 700; fill: #fff; text-anchor: middle; }
+
+/* Caisse */
+.aa-caisse__barre { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.aa-statut { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 6px 12px; font-size: .8125rem; font-weight: 700; }
+.aa-statut::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.aa-statut--ouverte { background: var(--aa-succes-fond); color: var(--aa-succes); }
+.aa-statut--fermee { background: var(--aa-discret); color: var(--aa-secondaire); }
+.aa-bandeau-info { background: var(--aa-info-fond); border-radius: var(--aa-rayon-petit); padding: 12px 14px; font-size: .875rem; line-height: 1.5; }
+.aa-caisse__total { background: var(--aa-nuit); color: #fff; border-radius: var(--aa-rayon); padding: 18px 20px; margin-bottom: 12px; }
+.aa-caisse__total-libelle { font-size: .8125rem; letter-spacing: .06em; text-transform: uppercase; color: #CBD5E1; }
+.aa-caisse__total-montant { font-size: 2rem; font-weight: 700; margin: 2px 0; }
+.aa-caisse__total-detail { font-size: .8125rem; color: #CBD5E1; }
+.aa-caisse__colonnes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.aa-caisse__colonne { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); padding: 10px 12px; }
+.aa-caisse__colonne-nom { font-size: .75rem; font-weight: 600; color: var(--aa-texte-2); }
+.aa-caisse__colonne-benef { font-size: 1.125rem; font-weight: 700; color: var(--aa-succes); }
+.aa-caisse__colonne-benef.aa-negatif { color: var(--aa-action); }
+.aa-caisse__colonne-detail { font-size: .75rem; color: var(--aa-texte-2); line-height: 1.5; }
+.aa-ligne { display: flex; align-items: center; gap: 10px; background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin-bottom: 6px; min-height: 56px; }
+.aa-ligne > .flex-grow-1, .aa-ligne__texte { flex: 1; min-width: 0; }
+.aa-ligne__detail { font-size: .8125rem; color: var(--aa-texte-2); }
+.aa-ligne__montant { font-weight: 700; white-space: nowrap; }
+.aa-vide { color: var(--aa-texte-2); font-size: .875rem; margin: 4px 2px 8px; }
+
+/* Couleur de carrosserie */
+.aa-couleurs { display: flex; flex-wrap: wrap; gap: 8px; }
+.aa-couleurs__pastille {
+    width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--aa-bordure); background: var(--teinte); cursor: pointer;
+    box-shadow: inset 0 -6px 10px rgba(0, 0, 0, .15); transition: transform var(--aa-transition), box-shadow var(--aa-transition);
+}
+.aa-couleurs__pastille[aria-checked="true"] { box-shadow: 0 0 0 3px var(--aa-carte), 0 0 0 5px var(--aa-action); transform: scale(1.05); }
+.aa-couleurs__pastille:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 3px; }
+.aa-couleurs__pastille:disabled { cursor: default; opacity: .7; }
+
+/* Vue 3D de l'inspection */
+.aa-vue3d { position: relative; height: 340px; border-radius: var(--aa-rayon-petit); overflow: hidden; background: #F1F5F9; }
+@media (min-width: 600px) { .aa-vue3d { height: 400px; } }
+.aa-vue3d__aide { position: absolute; left: 10px; bottom: 8px; right: 10px; font-size: .75rem; color: var(--aa-texte-2); pointer-events: none; }
+.aa-vue3d__zone { position: absolute; top: 10px; left: 10px; background: var(--aa-nuit); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8125rem; font-weight: 600; }

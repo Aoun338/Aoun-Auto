@@ -6,7 +6,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Gerant;
 
-public sealed record DegatDto(ZoneVehicule Zone, TypeDegat Type, string? Note);
+/// <summary>X, Y, Z : point touché sur la vue 3D (facultatif).</summary>
+public sealed record DegatDto(ZoneVehicule Zone, TypeDegat Type, string? Note, double? X = null, double? Y = null, double? Z = null);
 
 public sealed record PhotoDto(Guid Id, DateTimeOffset AjouteeLe);
 
@@ -15,7 +16,7 @@ public sealed record InspectionDto(
     string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
 
 public sealed record EnregistrementInspection(
-    int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto>? Degats, string? ObjetsLaisses, string? Remarque);
+    int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto>? Degats, string? ObjetsLaisses, string? Remarque, string? Couleur = null);
 
 public sealed record PassageHistoriqueDto(Guid Id, DateTimeOffset RecueLe, string Travaux, EtapePassage Etape, decimal? MontantTtc, InspectionDto? Inspection);
 
@@ -56,10 +57,14 @@ public static class InspectionEndpoints
                 return Results.BadRequest(new { erreur = $"{Inspection.MaxDegats} dégâts au maximum." });
             if (degats.Any(d => !Enum.IsDefined(d.Zone) || !Enum.IsDefined(d.Type)))
                 return Results.BadRequest(new { erreur = "Zone ou type de dégât inconnu." });
+            if (degats.Any(d => !PointValide(d.X) || !PointValide(d.Y) || !PointValide(d.Z)))
+                return Results.BadRequest(new { erreur = "Point du dégât invalide." });
+            if (!CouleursVehicule.Existe(e.Couleur))
+                return Results.BadRequest(new { erreur = "Couleur inconnue." });
             if (Nettoyer(e.ObjetsLaisses)?.Length > 500 || Nettoyer(e.Remarque)?.Length > 1000 || degats.Any(d => Nettoyer(d.Note)?.Length > 200))
                 return Results.BadRequest(new { erreur = "Texte trop long." });
 
-            var passage = await db.Passages.SingleOrDefaultAsync(p => p.Id == id, ct);
+            var passage = await db.Passages.Include(p => p.Vehicule).SingleOrDefaultAsync(p => p.Id == id, ct);
             if (passage is null)
                 return Results.NotFound();
             if (!Inspection.Modifiable(passage.Etape))
@@ -70,7 +75,9 @@ public static class InspectionEndpoints
             inspection.Carburant = e.Carburant;
             inspection.ObjetsLaisses = Nettoyer(e.ObjetsLaisses);
             inspection.Remarque = Nettoyer(e.Remarque);
-            inspection.Degats = degats.Select(d => new Degat { Zone = d.Zone, Type = d.Type, Note = Nettoyer(d.Note) }).ToList();
+            inspection.Degats = degats.Select(d => new Degat { Zone = d.Zone, Type = d.Type, Note = Nettoyer(d.Note), X = d.X, Y = d.Y, Z = d.Z }).ToList();
+            if (e.Couleur is not null)
+                passage.Vehicule.Couleur = e.Couleur;
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
@@ -179,9 +186,12 @@ public static class InspectionEndpoints
     }
 
     private static InspectionDto Dto(Inspection i, EtapePassage etape) => new(i.PassageId, i.Kilometrage, i.Carburant,
-        i.Degats.Select(d => new DegatDto(d.Zone, d.Type, d.Note)).ToList(),
+        i.Degats.Select(d => new DegatDto(d.Zone, d.Type, d.Note, d.X, d.Y, d.Z)).ToList(),
         i.Photos.OrderBy(p => p.AjouteeLe).Select(p => new PhotoDto(p.Id, p.AjouteeLe)).ToList(),
         i.ObjetsLaisses, i.Remarque, i.FaiteLe, i.FaitePar, Inspection.Modifiable(etape));
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
+
+    /// <summary>Coordonnée de la vue 3D : un nombre fini, dans la boîte de la voiture (quelques mètres au plus).</summary>
+    private static bool PointValide(double? v) => v is null || (double.IsFinite(v.Value) && Math.Abs(v.Value) <= 10);
 }

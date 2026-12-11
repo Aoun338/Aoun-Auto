@@ -19,10 +19,11 @@ public sealed record PassageDto(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
+    string? Couleur = null, int? ModeleId = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -85,6 +86,8 @@ public static class AtelierEndpoints
 
             if (n.CategorieVehiculeId is { } idCategorie && !await db.CategoriesVehicule.AnyAsync(c => c.Id == idCategorie && c.Actif, ct))
                 return Results.BadRequest(new { erreur = "Catégorie de véhicule inconnue." });
+            if (!CouleursVehicule.Existe(n.Couleur))
+                return Results.BadRequest(new { erreur = "Couleur inconnue." });
 
             var maintenant = horloge.GetUtcNow();
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
@@ -114,6 +117,8 @@ public static class AtelierEndpoints
             }
             if (n.CategorieVehiculeId is not null)
                 vehicule.CategorieVehiculeId = n.CategorieVehiculeId;
+            if (n.Couleur is not null)
+                vehicule.Couleur = n.Couleur;
 
             var passage = new Passage
             {
@@ -157,7 +162,7 @@ public static class AtelierEndpoints
             await offres.ReevaluerAsync(id, ct);
             await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).RequireAuthorization("Gerant"); // l'admin seulement ; le comptoir passe par une demande de correction
+        }).RequireAuthorization("Admin"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
             ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
@@ -195,7 +200,7 @@ public static class AtelierEndpoints
                 if (changement.Etape == EtapePassage.Payee)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // double clic : rien ne change
                 // Seul l'admin peut annuler un paiement : la voiture redevient « prête », sans nouveau message au client.
-                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Gerant))
+                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Admin))
                     return Results.BadRequest(new { erreur = "Une voiture payée ne change plus." });
                 await using var annulation = await db.Database.BeginTransactionAsync(ct);
                 var annulee = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
@@ -271,5 +276,6 @@ public static class AtelierEndpoints
         p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation, p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
         ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant,
         avantage, p.MontantAvantRemise, nombreAvantages,
-        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee);
+        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee,
+        p.Vehicule.Couleur, p.Vehicule.ModeleVehiculeId);
 }

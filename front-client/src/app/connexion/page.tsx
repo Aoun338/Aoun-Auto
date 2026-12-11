@@ -72,10 +72,8 @@ export default function Connexion() {
         <Image src="/img/vehicules/bmw-serie-3-960.webp" alt="" fill priority sizes="(max-width: 448px) 100vw, 448px"
           className="object-cover object-[55%_50%]" />
         <div className="absolute inset-0 bg-gradient-to-b from-nuit/50 via-transparent to-nuit" />
-        <div className="absolute left-5 top-5 flex items-center gap-2.5">
-          <span className="titre grid size-[34px] place-items-center rounded-[10px] bg-rouge text-sm font-extrabold">AA</span>
-          <span className="titre text-[15px] font-bold tracking-[.12em]">AOUN <span className="font-medium text-gris">AUTO</span></span>
-        </div>
+        <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={156} height={48} priority unoptimized
+          className="absolute left-5 top-5 h-12 w-auto" />
         <MentionPhoto className="absolute right-5 top-6" />
       </div>
 

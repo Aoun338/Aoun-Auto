@@ -3,14 +3,14 @@
 
 <PageTitle>Accueil · Aoun Auto</PageTitle>
 
-<AuthorizeView Roles="gerant">
+<AuthorizeView Roles="admin">
     <Authorized>
         <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
             <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
             <span class="aa-bandeau__mention">Photo d'illustration</span>
             <div class="aa-bandeau__contenu">
                 <div class="aa-bandeau__texte">Bonjour @context.User.Identity?.Name</div>
-                <h1 class="aa-bandeau__titre" tabindex="-1">Votre journée au garage</h1>
+                <h1 class="aa-bandeau__titre" tabindex="-1">Votre garage</h1>
             </div>
         </section>
 
@@ -31,11 +31,33 @@
                    Texte="Prix par prestation et taille de véhicule" />
             <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres" Texte="Carte fidélité, bons, promos WhatsApp" />
             <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
-            <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Comptes comptoir de l'équipe" />
+            <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Gérants et comptoirs de l'équipe" />
             <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes" />
         </nav>
     </Authorized>
     <NotAuthorized>
+      <AuthorizeView Roles="gerant" Context="gerant">
+        <Authorized>
+            <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
+                <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
+                <span class="aa-bandeau__mention">Photo d'illustration</span>
+                <div class="aa-bandeau__contenu">
+                    <div class="aa-bandeau__texte">Bonjour @gerant.User.Identity?.Name</div>
+                    <h1 class="aa-bandeau__titre" tabindex="-1">Votre journée au garage</h1>
+                </div>
+            </section>
+
+            <h2 class="aa-section">À traiter</h2>
+            <nav class="aa-tuiles" aria-label="À traiter">
+                <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
+                       Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
+                <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
+                       Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
+                <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+                <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
+            </nav>
+        </Authorized>
+        <NotAuthorized>
         <AuthorizeView Roles="employe" Context="comptoir">
             <Authorized>
                 <EnTete Sur="Comptoir" Titre="@($"Bonjour {comptoir.User.Identity?.Name}")" />
@@ -55,6 +77,8 @@
                 </AuthorizeView>
             </NotAuthorized>
         </AuthorizeView>
+        </NotAuthorized>
+      </AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
 
@@ -69,13 +93,15 @@
     protected override async Task OnInitializedAsync()
     {
         var etat = Etat is null ? null : await Etat;
-        if (etat?.User.IsInRole("gerant") != true)
+        var admin = etat?.User.IsInRole("admin") == true;
+        if (!admin && etat?.User.IsInRole("gerant") != true)
             return;
         try
         {
             _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
             _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0;
-            _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0;
+            if (admin) // les corrections de caisse sont décidées par l'admin seul
+                _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0;
         }
         catch (ErreurApi)
         {

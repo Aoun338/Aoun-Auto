@@ -95,6 +95,15 @@ Conception : `docs/superpowers/specs/2026-12-09-espace-client-offres-design.md` 
 - Annuler un paiement retire les bons nés de ce passage qui ne sont pas encore utilisés ; un bon déjà utilisé reste (l'admin est prévenu).
 - Messages marketing : seulement aux clients qui ont accepté les offres ; « STOP » désinscrit. Coût estimé affiché avant l'envoi (`CoutMessageMarketingUsd`, 0,0225 $ par message, estimation non vérifiée sur la grille officielle de Meta).
 
+## Décisions du 10/12/2026 (trois profils de travail)
+
+Maquette : https://claude.ai/artifact/P3rXfXSE6NtWyXrpocQSQw (fonctionnalités par profil, tableau de bord admin, page du matin du gérant, planning).
+
+- **Admin** (rôle `admin`, le propriétaire, numéro `Comptes:TelephoneGerant`) : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, annulation d'un paiement. Voit aussi tout ce que voit le gérant. Au démarrage, ce numéro passe au rôle `admin` s'il avait l'ancien rôle `gerant`.
+- **Gérant** (rôle `gerant`, chef d'atelier, compte créé par l'admin) : rendez-vous, messages WhatsApp, atelier, caisse du jour comme le comptoir. Ni prix, ni comptes, ni corrections.
+- **Comptoir** (rôle `employe`) : atelier et caisse du jour.
+- Politiques d'API : `Admin` (admin), `Gerant` (admin ou gérant), `Atelier` (admin, gérant ou comptoir), toujours avec compte actif sauf `Admin`.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

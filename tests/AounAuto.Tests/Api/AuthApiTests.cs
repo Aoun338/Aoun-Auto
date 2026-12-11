@@ -37,7 +37,7 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
         var connexion = await reponse.Content.ReadFromJsonAsync<ReponseConnexion>();
         Assert.False(string.IsNullOrEmpty(connexion!.Jeton));
-        Assert.Equal(["gerant"], connexion.Roles);
+        Assert.Equal(["admin"], connexion.Roles);
 
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", connexion.Jeton);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/moi")).StatusCode);

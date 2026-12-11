@@ -23,7 +23,7 @@ public class InspectionApiTests(BaseDeTestFixture baseDeTest)
         return octets;
     }
 
-    private sealed record Degat(ZoneVehicule Zone, TypeDegat Type, string? Note);
+    private sealed record Degat(ZoneVehicule Zone, TypeDegat Type, string? Note, double? X = null, double? Y = null, double? Z = null);
     private sealed record Photo(Guid Id, DateTimeOffset AjouteeLe);
     private sealed record InspectionLue(Guid PassageId, int? Kilometrage, NiveauCarburant? Carburant, List<Degat> Degats, List<Photo> Photos,
         string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
@@ -333,5 +333,43 @@ public class InspectionApiTests(BaseDeTestFixture baseDeTest)
         var anonyme = await factory.CreateClient().GetAsync($"/api/gerant/inspections/photos/{photo.Id}");
 
         Assert.Equal(HttpStatusCode.Unauthorized, anonyme.StatusCode);
+    }
+
+    [Fact]
+    public async Task Degat_garde_son_point_3d_et_la_couleur_va_au_vehicule()
+    {
+        var (factory, client, _) = await DemarrerAsync();
+        using var _f = factory;
+        var passage = await CreerPassage(client);
+
+        var reponse = await Enregistrer(client, passage, new
+        {
+            couleur = "rouge",
+            degats = new[] { new { zone = "CoteGauche", type = "Rayure", note = (string?)null, x = 0.91, y = 0.52, z = -0.3 } },
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, reponse.StatusCode);
+        var degat = Assert.Single((await Lire(client, passage)).Degats);
+        Assert.Equal((0.91, 0.52, -0.3), (degat.X!.Value, degat.Y!.Value, degat.Z!.Value));
+        await using var db = baseDeTest.CreerContexte();
+        Assert.Equal("rouge", await db.Passages.Where(p => p.Id == passage).Select(p => p.Vehicule.Couleur).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Couleur_inconnue_ou_point_absurde_400()
+    {
+        var (factory, client, _) = await DemarrerAsync();
+        using var _f = factory;
+        var passage = await CreerPassage(client);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await Enregistrer(client, passage, new { couleur = "fuchsia" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Enregistrer(client, passage, new
+        {
+            degats = new[] { new { zone = "Avant", type = "Bosse", x = 500.0, y = 0.0, z = 0.0 } },
+        })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = ApiFactory.NumeroAuHasard(), immatriculation = "201 TU 1", travaux = "Lavage", poste = "Lavage", dureeMinutes = 30, couleur = "fuchsia",
+        })).StatusCode);
     }
 }
