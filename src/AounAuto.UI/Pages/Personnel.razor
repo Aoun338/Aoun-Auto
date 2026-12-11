@@ -1,0 +1,655 @@
+@page "/personnel"
+@attribute [Authorize(Roles = "admin,gerant")]
+@using System.Globalization
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Personnel · Aoun Auto</PageTitle>
+
+<EnTete Sur="Personnel" Titre="L'équipe du garage"
+        Texte="@(_admin ? "Présences du jour, planning de la semaine, fiches et bilan du mois." : "Présences du jour et planning de la semaine.")" />
+
+<nav class="aa-onglets mb-4" role="tablist" aria-label="Personnel">
+    @foreach (var (index, nom) in Onglets())
+    {
+        <button type="button" role="tab" aria-selected="@(_onglet == index ? "true" : "false")"
+                class="aa-onglets__bouton @(_onglet == index ? "aa-onglets__bouton--actif" : "")" @onclick="@(() => ChoisirOngletAsync(index))">@nom</button>
+    }
+</nav>
+
+    @if (_onglet == 0)
+    {
+        <div class="aa-caisse__barre mb-3">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" Variant="Variant.Outlined" OnClick="@(() => ChangerJourAsync(-1))" />
+            <b>@NomJour(_jour)</b>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Variant="Variant.Outlined" OnClick="@(() => ChangerJourAsync(1))" />
+        </div>
+
+        @if (_journee is not { } j)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else
+        {
+            @if (j.Ferme)
+            {
+                <div class="aa-bandeau-info mb-3">Le garage est fermé ce jour-là.</div>
+            }
+            <div class="aa-caisse__colonnes mb-3">
+                @foreach (var p in j.Postes)
+                {
+                    var manque = !j.Ferme && (p.Prevus == 0 || p.Presents + p.NonNotes < p.Prevus);
+                    <div class="aa-caisse__colonne @(manque ? "aa-personnel__manque" : "")">
+                        <div class="aa-caisse__colonne-nom">@NomPoste(p.Poste)</div>
+                        <div class="aa-personnel__compte">@p.Presents / @p.Prevus</div>
+                        <div class="aa-caisse__colonne-detail">
+                            @if (p.Prevus == 0)
+                            {
+                                <span>Personne de prévu</span>
+                            }
+                            else if (manque)
+                            {
+                                <span>Il manque quelqu'un</span>
+                            }
+                            else if (p.NonNotes > 0)
+                            {
+                                <span>@p.NonNotes à noter</span>
+                            }
+                            else
+                            {
+                                <span>Au complet</span>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            @if (j.Employes.Count == 0)
+            {
+                <p class="aa-vide">@(_admin ? "Ajoutez les membres de l'équipe dans l'onglet Équipe." : "L'admin n'a encore ajouté personne à l'équipe.")</p>
+            }
+            @foreach (var l in j.Employes)
+            {
+                <div class="aa-ligne @(l.Poste is null && l.Statut is null ? "aa-ligne--inactive" : "")">
+                    <div class="aa-ligne__texte">
+                        <b>@l.Nom</b>
+                        @if (l.Statut is { } s)
+                        {
+                            <MudChip T="string" Size="Size.Small" Color="@CouleurStatut(s)" Class="ml-1">@NomStatut(s)</MudChip>
+                        }
+                        <div class="aa-ligne__detail">
+                            @(l.Poste is { } poste ? $"{NomPoste(poste)} · {H(l.Debut)}–{H(l.Fin)}" : "Repos")
+                            @if (l.Arrivee is not null)
+                            {
+                                <span> · arrivé à @H(l.Arrivee)</span>
+                            }
+                            @if (l.Depart is not null)
+                            {
+                                <span> · parti à @H(l.Depart)</span>
+                            }
+                            @if (l.Note is not null)
+                            {
+                                <br /><span>@l.Note</span>
+                            }
+                        </div>
+                    </div>
+                    <MudMenu Icon="@Icons.Material.Filled.HowToReg" AriaLabel="@($"Noter la présence de {l.Nom}")" Variant="Variant.Outlined"
+                             Disabled="_enCours" AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
+                        @if (_jour <= Aujourdhui)
+                        {
+                            <MudMenuItem OnClick="@(() => NoterAsync(l, "Present"))">Présent</MudMenuItem>
+                            <MudMenuItem OnClick="@(() => NoterAsync(l, "Retard"))">En retard</MudMenuItem>
+                            <MudMenuItem OnClick="@(() => NoterAsync(l, "Absent"))">Absent</MudMenuItem>
+                        }
+                        <MudMenuItem OnClick="@(() => NoterAsync(l, "Conge"))">En congé</MudMenuItem>
+                        <MudMenuItem OnClick="@(() => NoterAsync(l, "Malade"))">Malade</MudMenuItem>
+                        @if (l.Statut is not null)
+                        {
+                            <MudMenuItem OnClick="@(() => OuvrirPresence(l))">Heures et note…</MudMenuItem>
+                            <MudMenuItem OnClick="@(() => EffacerPresenceAsync(l))">Effacer</MudMenuItem>
+                        }
+                    </MudMenu>
+                </div>
+                @if (_presence is { } e && e.EmployeId == l.EmployeId)
+                {
+                    <MudPaper Class="pa-3 mb-3" Elevation="2">
+                        <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@l.Nom · @NomStatut(e.Statut)</b></MudText>
+                        @if (e.Statut is "Present" or "Retard")
+                        {
+                            <div class="d-flex gap-2">
+                                <MudTimePicker @bind-Time="e.Arrivee" Label="Arrivée" AmPm="false" Clearable="true" />
+                                <MudTimePicker @bind-Time="e.Depart" Label="Départ" AmPm="false" Clearable="true" />
+                            </div>
+                        }
+                        <MudTextField @bind-Value="e.Note" Label="Note" MaxLength="200" />
+                        <div class="d-flex gap-2 mt-3">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="EnregistrerPresenceAsync">Enregistrer</MudButton>
+                            <MudButton Variant="Variant.Text" OnClick="@(() => _presence = null)">Annuler</MudButton>
+                        </div>
+                    </MudPaper>
+                }
+            }
+        }
+    }
+
+    @if (_onglet == 1)
+    {
+        <div class="aa-caisse__barre mb-3">
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Semaine précédente" Variant="Variant.Outlined" OnClick="@(() => ChangerSemaineAsync(-7))" />
+            <b>Semaine du @_lundi.Day.ToString("00")/@_lundi.Month.ToString("00")</b>
+            <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Semaine suivante" Variant="Variant.Outlined" OnClick="@(() => ChangerSemaineAsync(7))" />
+        </div>
+
+        @if (_semaine is not { } sem)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (sem.Employes.Count == 0)
+        {
+            <p class="aa-vide">Personne dans l'équipe pour l'instant.</p>
+        }
+        else
+        {
+            <p class="aa-vide">Touchez une case pour choisir le poste et les heures. Case vide = repos.</p>
+            <div class="aa-planning" role="region" aria-label="Planning de la semaine" tabindex="0">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Employé</th>
+                            @foreach (var jour in sem.Jours)
+                            {
+                                <th scope="col" class="@(jour.Ferme ? "aa-planning__ferme" : "") @(jour.Jour == Aujourdhui ? "aa-planning__aujourdhui" : "")">
+                                    @jour.Nom[..3]<br /><span>@jour.Jour.Day</span>
+                                </th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var ligne in sem.Employes)
+                        {
+                            <tr class="@(ligne.Actif ? "" : "aa-ligne--inactive")">
+                                <th scope="row">@ligne.Nom</th>
+                                @foreach (var c in ligne.Jours)
+                                {
+                                    var modifiable = ligne.Actif && (_admin || c.Jour >= Aujourdhui);
+                                    <td class="@(sem.Jours.First(x => x.Jour == c.Jour).Ferme ? "aa-planning__ferme" : "")">
+                                        <button type="button" class="aa-planning__case @(c.Poste is { } p ? "aa-planning__case--" + p.ToLowerInvariant() : "")"
+                                                disabled="@(!modifiable)" @onclick="@(() => OuvrirCreneau(ligne, c))"
+                                                aria-label="@($"{ligne.Nom}, {NomJour(c.Jour)} : {(c.Poste is { } po ? $"{NomPoste(po)} {H(c.Debut)}–{H(c.Fin)}" : "repos")}")">
+                                            @if (c.Poste is { } poste)
+                                            {
+                                                <b>@NomPoste(poste)[..1].ToUpperInvariant()</b>
+                                                <span>@HeureCourte(c.Debut)–@HeureCourte(c.Fin)</span>
+                                            }
+                                            else
+                                            {
+                                                <span>—</span>
+                                            }
+                                            @if (c.Statut is { } st)
+                                            {
+                                                <i class="aa-planning__statut aa-planning__statut--@st.ToLowerInvariant()" title="@NomStatut(st)"></i>
+                                            }
+                                        </button>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <p class="aa-vide mt-2">L = lavage, D = detailing, M = mécanique. Point vert = présent, orange = retard, rouge = absent, gris = congé ou malade.</p>
+
+            @if (_creneau is { } cr)
+            {
+                <MudPaper Class="pa-3 mb-3" Elevation="2">
+                    <MudText Typo="Typo.subtitle1" Class="mb-2"><b>@cr.Nom · @NomJour(cr.Jour)</b></MudText>
+                    <MudSelect T="string" @bind-Value="cr.Poste" Label="Poste">
+                        @foreach (var p in cr.Postes)
+                        {
+                            <MudSelectItem T="string" Value="@p">@Majuscule(NomPoste(p))</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <div class="d-flex gap-2">
+                        <MudTimePicker @bind-Time="cr.Debut" Label="Début" AmPm="false" />
+                        <MudTimePicker @bind-Time="cr.Fin" Label="Fin" AmPm="false" />
+                    </div>
+                    <div class="d-flex gap-2 mt-3 flex-wrap">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || cr.Poste is null || cr.Debut is null || cr.Fin is null)"
+                                   OnClick="EnregistrerCreneauAsync">Enregistrer</MudButton>
+                        @if (cr.Existe)
+                        {
+                            <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="ReposAsync">Mettre en repos</MudButton>
+                        }
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _creneau = null)">Annuler</MudButton>
+                    </div>
+                </MudPaper>
+            }
+
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.ContentCopy" Disabled="_enCours" OnClick="CopierSemaineAsync" Class="mt-2">
+                Reprendre le planning de la semaine précédente
+            </MudButton>
+        }
+    }
+
+    @if (_onglet == 2)
+    {
+        @if (_admin)
+        {
+            @if (_fiche is { } f)
+            {
+                <MudPaper Class="pa-3 mb-4" Elevation="2">
+                    <MudText Typo="Typo.subtitle1"><b>@(f.Id == Guid.Empty ? "Nouvelle personne" : $"Fiche de {f.Nom}")</b></MudText>
+                    <MudTextField @bind-Value="f.Nom" Label="Nom" MaxLength="100" />
+                    <MudTextField @bind-Value="f.Telephone" Label="Téléphone (facultatif)" Placeholder="53 106 714" InputType="InputType.Telephone"
+                                  Adornment="Adornment.Start" AdornmentText="+216" />
+                    <MudText Typo="Typo.body2" Class="mt-3">Postes où la personne travaille</MudText>
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var p in TousLesPostes)
+                        {
+                            <MudCheckBox T="bool" Value="@f.Postes.Contains(p)" ValueChanged="@(v => BasculerPoste(f, p, v))" Color="Color.Primary"
+                                         Label="@Majuscule(NomPoste(p))" />
+                        }
+                    </div>
+                    <MudNumericField T="decimal?" @bind-Value="f.SalaireMensuel" Label="Salaire mensuel (DT, visible par vous seul)" Min="0" Format="0.###" HideSpinButtons="true" />
+                    <MudDatePicker Date="@(f.EmbaucheLe?.ToDateTime(TimeOnly.MinValue))" DateChanged="@(d => f.EmbaucheLe = d is { } x ? DateOnly.FromDateTime(x) : null)"
+                                   Label="Date d'embauche" DateFormat="dd/MM/yyyy" Clearable="true" />
+                    <MudTextField @bind-Value="f.Note" Label="Note" Lines="2" MaxLength="500" />
+                    <div class="d-flex gap-2 mt-3">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(f.Nom) || f.Postes.Length == 0)"
+                                   OnClick="EnregistrerFicheAsync">Enregistrer</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _fiche = null)">Annuler</MudButton>
+                    </div>
+                </MudPaper>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PersonAdd" FullWidth="true" Class="mb-4"
+                           OnClick="@(() => _fiche = new EmployeEquipe())">Ajouter une personne</MudButton>
+            }
+        }
+
+        @if (_equipe is null)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+        }
+        else if (_equipe.Count == 0)
+        {
+            <p class="aa-vide">Personne dans l'équipe pour l'instant.</p>
+        }
+        else
+        {
+            @foreach (var e in _equipe)
+            {
+                <div class="aa-ligne @(e.Actif ? "" : "aa-ligne--inactive")">
+                    <div class="aa-ligne__texte">
+                        <b>@e.Nom</b>
+                        <div class="aa-ligne__detail">
+                            @string.Join(", ", e.Postes.Select(NomPoste))
+                            @if (e.Telephone is { } tel)
+                            {
+                                <span> · <a href="tel:@tel">@tel</a></span>
+                            }
+                            @if (_admin && e.SalaireMensuel is { } salaire)
+                            {
+                                <span> · @Dt(salaire)/mois</span>
+                            }
+                            @if (e.EmbaucheLe is { } emb)
+                            {
+                                <span> · depuis le @emb.Day.ToString("00")/@emb.Month.ToString("00")/@emb.Year</span>
+                            }
+                            @if (e.Note is not null)
+                            {
+                                <br /><span>@e.Note</span>
+                            }
+                        </div>
+                    </div>
+                    @if (_admin)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.Edit" aria-label="@($"Modifier la fiche de {e.Nom}")" Disabled="_enCours"
+                                       OnClick="@(() => _fiche = Copie(e))" />
+                        <MudSwitch T="bool" Value="e.Actif" ValueChanged="@(v => ChangerActifAsync(e, v))" Color="Color.Success"
+                                   Label="@(e.Actif ? "Actif" : "Parti")" Disabled="_enCours" />
+                    }
+                </div>
+            }
+            @if (_admin)
+            {
+                <MudSwitch T="bool" Value="_tous" ValueChanged="@(async v => { _tous = v; await ChargerEquipeAsync(); })" Color="Color.Primary"
+                           Label="Afficher les personnes parties" Class="mt-2" />
+            }
+        }
+    }
+
+    @if (_admin)
+    {
+        @if (_onglet == 3)
+    {
+            <div class="aa-caisse__barre mb-3">
+                <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Mois précédent" Variant="Variant.Outlined" OnClick="@(() => ChangerMoisAsync(-1))" />
+                <b>@Mois[_mois.Month - 1] @_mois.Year</b>
+                <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Mois suivant" Variant="Variant.Outlined" OnClick="@(() => ChangerMoisAsync(1))" />
+            </div>
+            @if (_bilans is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            }
+            else if (_bilans.Count == 0)
+            {
+                <p class="aa-vide">Rien de prévu ce mois-là.</p>
+            }
+            else
+            {
+                <p class="aa-vide">Jours travaillés sur jours prévus, d'après le planning et les présences notées. Base pour la paie.</p>
+                @foreach (var b in _bilans)
+                {
+                    <div class="aa-ligne @(b.Actif ? "" : "aa-ligne--inactive")">
+                        <div class="aa-ligne__texte">
+                            <b>@b.Nom</b>
+                            <div class="aa-ligne__detail">
+                                @b.Bilan.HeuresPrevues.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',') h prévues
+                                @if (b.Bilan.Retards > 0) { <span> · @b.Bilan.Retards retard(s)</span> }
+                                @if (b.Bilan.Absences > 0) { <span> · @b.Bilan.Absences absence(s)</span> }
+                                @if (b.Bilan.Conges > 0) { <span> · @b.Bilan.Conges jour(s) de congé</span> }
+                                @if (b.Bilan.Maladies > 0) { <span> · @b.Bilan.Maladies jour(s) malade</span> }
+                                @if (b.Bilan.NonNotes > 0) { <span class="aa-personnel__a-noter"> · @b.Bilan.NonNotes jour(s) pas notés</span> }
+                                @if (b.SalaireMensuel is { } s) { <br /><span>Salaire @Dt(s)</span> }
+                            </div>
+                        </div>
+                        <div class="aa-ligne__montant">@b.Bilan.JoursTravailles / @b.Bilan.JoursPrevus j</div>
+                    </div>
+                }
+            }
+        }
+    }
+
+@code {
+    // Sans culture : l'appli WebAssembly n'embarque pas forcément les données de culture française.
+    private static readonly string[] Jours = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+    private static readonly string[] Mois = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    private static readonly string[] TousLesPostes = ["Lavage", "Detailing", "Mecanique"];
+
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+    private static TimeOnly Maintenant => TimeOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    private bool _admin;
+    private bool _enCours;
+    private int _onglet;
+
+    private DateOnly _jour = Aujourdhui;
+    private JourneePersonnel? _journee;
+    private EditionPresence? _presence;
+
+    private DateOnly _lundi = Lundi(Aujourdhui);
+    private SemainePersonnel? _semaine;
+    private EditionCreneau? _creneau;
+    private HorairesGarage? _horaires;
+
+    private List<EmployeEquipe>? _equipe;
+    private EmployeEquipe? _fiche;
+    private bool _tous;
+
+    private DateOnly _mois = new(Aujourdhui.Year, Aujourdhui.Month, 1);
+    private List<BilanEmploye>? _bilans;
+
+    private sealed class EditionPresence
+    {
+        public Guid EmployeId { get; init; }
+        public string Statut { get; init; } = "";
+        public TimeSpan? Arrivee { get; set; }
+        public TimeSpan? Depart { get; set; }
+        public string? Note { get; set; }
+    }
+
+    private sealed class EditionCreneau
+    {
+        public Guid EmployeId { get; init; }
+        public string Nom { get; init; } = "";
+        public string[] Postes { get; init; } = [];
+        public DateOnly Jour { get; init; }
+        public bool Existe { get; init; }
+        public string? Poste { get; set; }
+        public TimeSpan? Debut { get; set; }
+        public TimeSpan? Fin { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var etat = Etat is null ? null : await Etat;
+        _admin = etat?.User.IsInRole("admin") == true;
+        await ChargerJourneeAsync();
+    }
+
+    // Aujourd'hui
+
+    private Task ChargerJourneeAsync() => Charger(async () => _journee = await Api.JourneeAsync(_jour));
+
+    private async Task ChangerJourAsync(int jours)
+    {
+        _jour = _jour.AddDays(jours);
+        _journee = null;
+        _presence = null;
+        await ChargerJourneeAsync();
+    }
+
+    private async Task NoterAsync(LigneJour l, string statut)
+    {
+        // Présent ou en retard aujourd'hui : l'heure d'arrivée est l'heure actuelle (modifiable ensuite).
+        TimeOnly? arrivee = statut is "Present" or "Retard" ? (_jour == Aujourdhui ? l.Arrivee ?? Maintenant : l.Arrivee) : null;
+        TimeOnly? depart = statut is "Present" or "Retard" ? l.Depart : null;
+        await Action(async () =>
+        {
+            await Api.NoterPresenceAsync(l.EmployeId, _jour, statut, arrivee, depart, l.Note);
+            _journee = await Api.JourneeAsync(_jour);
+        });
+    }
+
+    private void OuvrirPresence(LigneJour l) => _presence = new EditionPresence
+    {
+        EmployeId = l.EmployeId, Statut = l.Statut!, Arrivee = l.Arrivee?.ToTimeSpan(), Depart = l.Depart?.ToTimeSpan(), Note = l.Note,
+    };
+
+    private Task EnregistrerPresenceAsync() => Action(async () =>
+    {
+        var e = _presence!;
+        await Api.NoterPresenceAsync(e.EmployeId, _jour, e.Statut, Heure(e.Arrivee), Heure(e.Depart), e.Note);
+        _presence = null;
+        _journee = await Api.JourneeAsync(_jour);
+    });
+
+    private Task EffacerPresenceAsync(LigneJour l) => Action(async () =>
+    {
+        await Api.EffacerPresenceAsync(l.EmployeId, _jour);
+        _journee = await Api.JourneeAsync(_jour);
+    });
+
+    // Semaine
+
+    private Task ChargerSemaineAsync() => Charger(async () =>
+    {
+        _horaires ??= await Api.HorairesGarageAsync();
+        _semaine = await Api.SemaineAsync(_lundi);
+    });
+
+    private async Task ChangerSemaineAsync(int jours)
+    {
+        _lundi = _lundi.AddDays(jours);
+        _semaine = null;
+        _creneau = null;
+        await ChargerSemaineAsync();
+    }
+
+    private void OuvrirCreneau(LigneSemaine ligne, CaseJour c) => _creneau = new EditionCreneau
+    {
+        EmployeId = ligne.EmployeId, Nom = ligne.Nom, Postes = ligne.Postes, Jour = c.Jour, Existe = c.Poste is not null,
+        // Par défaut : le poste habituel et les horaires d'ouverture du garage.
+        Poste = c.Poste ?? (ligne.Postes.Length == 1 ? ligne.Postes[0] : null),
+        Debut = c.Debut?.ToTimeSpan() ?? HeureGarage(_horaires?.Ouverture),
+        Fin = c.Fin?.ToTimeSpan() ?? HeureGarage(_horaires?.Fermeture),
+    };
+
+    private Task EnregistrerCreneauAsync() => Action(async () =>
+    {
+        var c = _creneau!;
+        await Api.PlanifierAsync(c.EmployeId, c.Jour, c.Poste!, Heure(c.Debut)!.Value, Heure(c.Fin)!.Value);
+        _creneau = null;
+        _semaine = await Api.SemaineAsync(_lundi);
+    });
+
+    private Task ReposAsync() => Action(async () =>
+    {
+        var c = _creneau!;
+        await Api.DeplanifierAsync(c.EmployeId, c.Jour);
+        _creneau = null;
+        _semaine = await Api.SemaineAsync(_lundi);
+    });
+
+    private Task CopierSemaineAsync() => Action(async () =>
+    {
+        var copies = await Api.CopierSemaineAsync(_lundi.AddDays(-7), _lundi);
+        Snackbar.Add(copies == 0 ? "Rien à reprendre : la semaine précédente est vide ou ces jours sont déjà remplis."
+            : $"{copies} journée(s) reprise(s) de la semaine précédente.", copies == 0 ? Severity.Info : Severity.Success);
+        _semaine = await Api.SemaineAsync(_lundi);
+    });
+
+    // Équipe
+
+    private Task ChargerEquipeAsync() => Charger(async () => _equipe = await Api.EmployesAsync(_tous));
+
+    private static void BasculerPoste(EmployeEquipe f, string poste, bool coche) =>
+        f.Postes = coche ? [.. f.Postes.Append(poste).Distinct()] : [.. f.Postes.Where(p => p != poste)];
+
+    private static EmployeEquipe Copie(EmployeEquipe e) => new()
+    {
+        Id = e.Id, Nom = e.Nom, Telephone = e.Telephone, Postes = [.. e.Postes], Actif = e.Actif, EmbaucheLe = e.EmbaucheLe, Note = e.Note,
+        SalaireMensuel = e.SalaireMensuel,
+    };
+
+    private Task EnregistrerFicheAsync() => Action(async () =>
+    {
+        var f = _fiche!;
+        if (f.Id == Guid.Empty)
+            await Api.CreerEmployeAsync(f);
+        else
+            await Api.ModifierEmployeAsync(f);
+        Snackbar.Add($"Fiche de {f.Nom} enregistrée.", Severity.Success);
+        _fiche = null;
+        _equipe = await Api.EmployesAsync(_tous);
+    });
+
+    private Task ChangerActifAsync(EmployeEquipe e, bool actif) => Action(async () =>
+    {
+        await Api.ChangerActifEmployeAsync(e.Id, actif);
+        if (!actif)
+            Snackbar.Add($"{e.Nom} ne fait plus partie de l'équipe : retiré(e) du planning à venir.", Severity.Info);
+        _equipe = await Api.EmployesAsync(_tous);
+    });
+
+    // Mois
+
+    private Task ChargerMoisAsync() => Charger(async () => _bilans = await Api.BilanMoisAsync(_mois.Year, _mois.Month));
+
+    private async Task ChangerMoisAsync(int mois)
+    {
+        _mois = _mois.AddMonths(mois);
+        _bilans = null;
+        await ChargerMoisAsync();
+    }
+
+    // Outils
+
+    private IEnumerable<(int, string)> Onglets()
+    {
+        yield return (0, "Aujourd'hui");
+        yield return (1, "Semaine");
+        yield return (2, "Équipe");
+        if (_admin)
+            yield return (3, "Mois");
+    }
+
+    private Task ChoisirOngletAsync(int onglet)
+    {
+        _onglet = onglet;
+        return onglet switch
+        {
+            0 => ChargerJourneeAsync(),
+            1 => ChargerSemaineAsync(),
+            2 => ChargerEquipeAsync(),
+            _ => ChargerMoisAsync(),
+        };
+    }
+
+    private async Task Charger(Func<Task> chargement)
+    {
+        try
+        {
+            await chargement();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task Action(Func<Task> action)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static DateOnly Lundi(DateOnly jour) => jour.AddDays(-(((int)jour.DayOfWeek + 6) % 7));
+
+    private static TimeOnly? Heure(TimeSpan? t) => t is { } x ? TimeOnly.FromTimeSpan(x) : null;
+
+    private static TimeSpan? HeureGarage(string? texte) =>
+        TimeOnly.TryParseExact(texte, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var h) ? h.ToTimeSpan() : null;
+
+    private static string H(TimeOnly? t) => t?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "?";
+
+    /// <summary>8 h, 16 h 30 → « 8 », « 16:30 » : tient dans une case du planning.</summary>
+    private static string HeureCourte(TimeOnly? t) => t is not { } h ? "?" : h.Minute == 0 ? h.Hour.ToString(CultureInfo.InvariantCulture) : h.ToString("H:mm", CultureInfo.InvariantCulture);
+
+    private static string NomJour(DateOnly jour) => $"{Majuscule(Jours[(int)jour.DayOfWeek])} {jour.Day:00}/{jour.Month:00}";
+
+    private static string Dt(decimal montant) => $"{montant:0.000} DT"; // comme la caisse
+
+    private static string Majuscule(string texte) => texte.Length == 0 ? texte : char.ToUpperInvariant(texte[0]) + texte[1..];
+
+    private static string NomPoste(string poste) => poste switch
+    {
+        "Lavage" => "lavage",
+        "Detailing" => "detailing",
+        "Mecanique" => "mécanique",
+        _ => poste,
+    };
+
+    private static string NomStatut(string statut) => statut switch
+    {
+        "Present" => "Présent",
+        "Retard" => "En retard",
+        "Absent" => "Absent",
+        "Conge" => "Congé",
+        "Malade" => "Malade",
+        _ => statut,
+    };
+
+    private static Color CouleurStatut(string statut) => statut switch
+    {
+        "Present" => Color.Success,
+        "Retard" => Color.Warning,
+        "Absent" => Color.Error,
+        _ => Color.Default,
+    };
+}

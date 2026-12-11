@@ -241,6 +241,52 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task EnvoyerOffreAsync(int id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/offres/{id}/envoi", new { });
 
+    // Personnel
+
+    public Task<HorairesGarage?> HorairesGarageAsync() => GetAsync<HorairesGarage>("api/garage");
+
+    public Task<List<EmployeEquipe>?> EmployesAsync(bool tous = false) =>
+        GetAsync<List<EmployeEquipe>>(tous ? "api/personnel/employes?tous=true" : "api/personnel/employes");
+
+    public Task CreerEmployeAsync(EmployeEquipe e) => EnvoyerAsync(HttpMethod.Post, "api/personnel/employes", SaisieEmploye(e));
+
+    public Task ModifierEmployeAsync(EmployeEquipe e) => PutAsync($"api/personnel/employes/{e.Id}", SaisieEmploye(e));
+
+    public Task ChangerActifEmployeAsync(Guid id, bool actif) => PutAsync($"api/personnel/employes/{id}/actif", new { actif });
+
+    public Task<SemainePersonnel?> SemaineAsync(DateOnly jour) => GetAsync<SemainePersonnel>($"api/personnel/semaine/{Iso(jour)}");
+
+    public Task<JourneePersonnel?> JourneeAsync(DateOnly jour) => GetAsync<JourneePersonnel>($"api/personnel/jour/{Iso(jour)}");
+
+    public Task PlanifierAsync(Guid employeId, DateOnly jour, string poste, TimeOnly debut, TimeOnly fin) =>
+        PutAsync($"api/personnel/planning/{employeId}/{Iso(jour)}", new { poste, debut, fin });
+
+    public async Task DeplanifierAsync(Guid employeId, DateOnly jour)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/personnel/planning/{employeId}/{Iso(jour)}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public async Task<int> CopierSemaineAsync(DateOnly de, DateOnly vers) =>
+        (await EnvoyerLireAsync<NombreCopies>(HttpMethod.Post, "api/personnel/planning/copier", new { de, vers }))?.Copies ?? 0;
+
+    public Task NoterPresenceAsync(Guid employeId, DateOnly jour, string statut, TimeOnly? arrivee, TimeOnly? depart, string? note) =>
+        PutAsync($"api/personnel/presences/{employeId}/{Iso(jour)}", new { statut, arrivee, depart, note });
+
+    public async Task EffacerPresenceAsync(Guid employeId, DateOnly jour)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/personnel/presences/{employeId}/{Iso(jour)}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task<List<BilanEmploye>?> BilanMoisAsync(int annee, int mois) => GetAsync<List<BilanEmploye>>($"api/personnel/mois/{annee}/{mois}");
+
+    private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
+
+    private static string Iso(DateOnly jour) => jour.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed record NombreCopies(int Copies);
+
     private async Task<T?> EnvoyerLireAsync<T>(HttpMethod methode, string url, object corps)
     {
         using var requete = await RequeteAsync(methode, url);

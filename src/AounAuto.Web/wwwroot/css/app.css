@@ -327,3 +327,36 @@ html, body {
 @media (min-width: 600px) { .aa-vue3d { height: 400px; } }
 .aa-vue3d__aide { position: absolute; left: 10px; bottom: 8px; right: 10px; font-size: .75rem; color: var(--aa-texte-2); pointer-events: none; }
 .aa-vue3d__zone { position: absolute; top: 10px; left: 10px; background: var(--aa-nuit); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8125rem; font-weight: 600; }
+
+/* Personnel : postes du jour et planning de la semaine */
+.aa-personnel__compte { font-size: 1.125rem; font-weight: 700; color: var(--aa-succes); }
+.aa-personnel__manque { border-color: var(--aa-alerte); background: var(--aa-alerte-fond); }
+.aa-personnel__manque .aa-personnel__compte { color: var(--aa-alerte); }
+.aa-personnel__a-noter { color: var(--aa-alerte); font-weight: 600; }
+.aa-planning { overflow-x: auto; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); background: var(--aa-carte); }
+.aa-planning:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
+.aa-planning table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: .8125rem; }
+.aa-planning th, .aa-planning td { border-bottom: 1px solid var(--aa-bordure); padding: 4px; text-align: center; }
+.aa-planning thead th { font-weight: 600; color: var(--aa-texte-2); line-height: 1.2; }
+.aa-planning thead th span { font-size: 1rem; color: var(--aa-texte); }
+.aa-planning tbody th { text-align: left; font-weight: 600; white-space: nowrap; padding-left: 10px; position: sticky; left: 0; z-index: 1; background: var(--aa-carte); }
+.aa-planning__aujourdhui span { color: var(--aa-action) !important; }
+.aa-planning__ferme { background: var(--aa-discret); }
+.aa-planning__case { position: relative; width: 100%; min-width: 56px; min-height: 44px; border: 1px dashed var(--aa-bordure); border-radius: 8px;
+    background: transparent; color: var(--aa-texte-2); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+.aa-planning__case:disabled { cursor: default; }
+.aa-planning__case:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 1px; }
+.aa-planning__case b { font-size: .875rem; }
+.aa-planning__case span { font-size: .6875rem; white-space: nowrap; }
+.aa-planning__case--lavage { border: 0; background: #E0F2FE; color: #075985; }
+.aa-planning__case--detailing { border: 0; background: #EDE9FE; color: #5B21B6; }
+.aa-planning__case--mecanique { border: 0; background: #E2E8F0; color: var(--aa-primaire); }
+.aa-planning__statut { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--aa-texte-2); }
+.aa-planning__statut--present { background: var(--aa-succes); }
+.aa-planning__statut--retard { background: var(--aa-alerte); }
+.aa-planning__statut--absent { background: var(--aa-action); }
+.aa-onglets { display: flex; gap: 4px; padding: 4px; background: var(--aa-discret); border-radius: var(--aa-rayon); }
+.aa-onglets__bouton { flex: 1; min-height: 44px; border: 0; border-radius: var(--aa-rayon-petit); background: transparent; color: var(--aa-texte-2);
+    font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background var(--aa-transition); }
+.aa-onglets__bouton--actif { background: var(--aa-carte); color: var(--aa-texte); box-shadow: var(--aa-ombre); }
+.aa-onglets__bouton:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
