@@ -1,0 +1,138 @@
+/* Formulaire « Nouvelle voiture » (Atelier) : mêmes jetons --aa-* que app.css. */
+
+/* Le champ qui reçoit le focus ne passe pas sous la barre d'action collante. */
+html:has(.aa-nv) { scroll-padding-bottom: 112px; }
+
+.aa-nv { position: relative; }
+.aa-nv__tete { margin-bottom: 12px; }
+.aa-nv__titre { font-size: 1.375rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.aa-nv__intro { color: var(--aa-texte-2); margin: 4px 0 12px; font-size: .9375rem; }
+.aa-nv__legende { color: var(--aa-texte-2); font-size: .8125rem; margin: 10px 0 0; }
+.aa-nv__requis { color: var(--aa-action); font-weight: 700; }
+.aa-nv__facultatif { color: var(--aa-texte-2); font-weight: 400; font-size: .8125rem; margin-left: 4px; }
+
+/* Avancement : trois étapes cliquables */
+.aa-nv__progression { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.aa-nv__etape {
+    width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 8px 10px; text-align: left; cursor: pointer;
+    background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); font: inherit; color: inherit;
+    transition: border-color var(--aa-transition), background var(--aa-transition);
+}
+.aa-nv__etape:hover { border-color: #94A3B8; }
+.aa-nv__etape:focus-visible, .aa-nv__bloc-tete:focus-visible, .aa-nv__resume-lien:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 2px; }
+.aa-nv__etape-num {
+    flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700;
+    background: var(--aa-discret); color: var(--aa-primaire);
+}
+.aa-nv__etape--encours .aa-nv__etape-num { background: var(--aa-alerte-fond); color: #92400E; }
+.aa-nv__etape--complete .aa-nv__etape-num { background: var(--aa-succes); color: #fff; }
+.aa-nv__etape--complete { border-color: #86EFAC; }
+.aa-nv__etape-texte { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.aa-nv__etape-nom { font-weight: 600; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aa-nv__etape-etat { font-size: .75rem; color: var(--aa-texte-2); white-space: nowrap; }
+@media (max-width: 420px) {
+    .aa-nv__etape { flex-direction: column; align-items: flex-start; gap: 4px; }
+}
+
+/* Résumé des erreurs et erreur du serveur */
+.aa-nv__resume {
+    border: 1.5px solid #FCA5A5; background: #FEF2F2; color: #7F1D1D; border-radius: var(--aa-rayon); padding: 12px 14px; margin: 0 0 12px;
+}
+.aa-nv__resume:focus { outline: none; }
+.aa-nv__resume-titre { font-weight: 700; margin: 0 0 6px; }
+.aa-nv__resume-texte { margin: 0; font-size: .9375rem; }
+.aa-nv__resume ul { margin: 0; padding: 0; list-style: none; }
+.aa-nv__resume-lien {
+    display: block; width: 100%; text-align: left; min-height: 40px; padding: 8px 4px; background: none; border: 0; border-top: 1px solid #FECACA;
+    font: inherit; font-size: .9375rem; color: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px;
+}
+.aa-nv__resume li:first-child .aa-nv__resume-lien { border-top: 0; }
+.aa-nv__bandeau { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; border-radius: var(--aa-rayon); padding: 10px 14px; margin: 0 0 12px; font-size: .9375rem; }
+.aa-nv__bandeau--alerte { background: var(--aa-alerte-fond); color: #78350F; }
+
+/* Blocs */
+.aa-nv__bloc {
+    background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre);
+    margin-bottom: 12px; scroll-margin-top: 72px;
+}
+.aa-nv__bloc-tete {
+    width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: none; border: 0; cursor: pointer;
+    font: inherit; color: inherit; text-align: left; border-radius: var(--aa-rayon);
+}
+.aa-nv__bloc-icone {
+    flex: none; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--aa-discret); color: var(--aa-primaire);
+}
+.aa-nv__bloc-icone--complete { background: var(--aa-succes-fond); color: var(--aa-succes); }
+.aa-nv__bloc-textes { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.aa-nv__bloc-titre { font-weight: 700; font-size: 1rem; }
+.aa-nv__bloc-num { color: var(--aa-action); font-variant-numeric: tabular-nums; margin-right: 2px; }
+.aa-nv__bloc-sous { color: var(--aa-texte-2); font-size: .8125rem; line-height: 1.35; }
+.aa-nv__pastille { flex: none; font-size: .75rem; font-weight: 600; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+.aa-nv__pastille--acompleter { background: var(--aa-discret); color: var(--aa-texte-2); }
+.aa-nv__pastille--encours { background: var(--aa-alerte-fond); color: #92400E; }
+.aa-nv__pastille--complete { background: var(--aa-succes-fond); color: #166534; }
+.aa-nv__pastille--erreur { background: #FEE2E2; color: #991B1B; }
+.aa-nv__chevron { flex: none; color: var(--aa-texte-2); display: grid; }
+@media (max-width: 520px) {
+    .aa-nv__bloc-sous { display: none; }
+    .aa-nv__bloc-tete { gap: 10px; padding: 12px; }
+}
+
+/* Champs : une colonne sur téléphone, deux à partir de 600 px ; largeur bornée par la page (960 px). */
+.aa-nv__champs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 16px; padding: 4px 16px 18px; }
+@media (min-width: 600px) {
+    .aa-nv__champs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aa-nv__champ--large { grid-column: 1 / -1; }
+}
+.aa-nv__champ { min-width: 0; scroll-margin: 96px 0 120px; }
+.aa-nv__label { display: block; font-weight: 600; font-size: .9375rem; margin: 0 0 6px; color: var(--aa-texte); }
+.aa-nv__groupe { border: 0; padding: 0; margin: 0; min-width: 0; }
+.aa-nv__groupe > legend { padding: 0; }
+/* Champs MudBlazor : 48 px de haut au moins (doigt), bordure rouge bien visible en erreur. */
+.aa-nv .mud-input-control { margin-top: 0; }
+.aa-nv .mud-input.mud-input-outlined { min-height: 48px; background: var(--aa-carte); }
+.aa-nv .mud-input-outlined-border { border-width: 1.5px; }
+.aa-nv .mud-input.mud-input-error .mud-input-outlined-border { border-width: 2px; }
+.aa-nv .mud-input-helper-text.mud-input-error { font-weight: 600; }
+.aa-nv__plaque input { text-transform: uppercase; letter-spacing: .04em; }
+
+/* Taille de carrosserie */
+.aa-nv__taille { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--aa-rayon-petit); background: var(--aa-discret); min-height: 68px; }
+.aa-nv__taille-dessin { color: #64748B; display: grid; place-items: center; width: 72px; flex: none; }
+.aa-nv__taille-dessin svg { width: 72px; height: auto; }
+.aa-nv__taille-libelle { display: block; font-size: .75rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--aa-texte-2); }
+.aa-nv__taille-nom { display: block; font-size: 1.125rem; }
+.aa-nv__taille-note { display: block; color: var(--aa-texte-2); font-size: .8125rem; }
+.aa-nv__taille--attente { background: transparent; border: 1.5px dashed var(--aa-bordure); }
+
+/* Barre d'action : collée en bas de l'écran tant que le formulaire est visible. */
+.aa-nv__actions {
+    position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin: 0 -4px; padding: 12px 4px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(180deg, rgba(248, 250, 252, .85), var(--aa-fond) 30%);
+    backdrop-filter: blur(4px);
+}
+.aa-nv__actions-etat { margin: 0; flex: 1; min-width: 120px; font-size: .875rem; color: var(--aa-texte-2); }
+.aa-nv__actions-manque { color: #991B1B; font-weight: 600; }
+.aa-nv__actions-pret { color: var(--aa-succes); font-weight: 600; }
+.aa-nv__envoyer.mud-button-root { min-height: 52px; padding-inline: 24px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+@media (max-width: 599px) {
+    .aa-nv__actions { flex-direction: column-reverse; align-items: stretch; gap: 6px; }
+    .aa-nv__actions-etat { text-align: center; min-width: 0; }
+    .aa-nv__envoyer.mud-button-root { width: 100%; }
+}
+
+/* Carte d'accès au formulaire sur la page Atelier */
+.aa-nv-acces { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.aa-nv-acces__texte { flex: 1; min-width: 180px; color: var(--aa-texte-2); font-size: .9375rem; }
+.aa-nv-cadre { background: #F1F5F9; border: 1px solid var(--aa-bordure); border-radius: calc(var(--aa-rayon) + 4px); padding: 14px 12px 0; margin-bottom: 20px; }
+@media (min-width: 600px) { .aa-nv-cadre { padding: 18px 18px 0; } }
+.aa-nv-cadre .aa-nv__actions { background: linear-gradient(180deg, rgba(241, 245, 249, .85), #F1F5F9 30%); }
+.aa-nv-cadre { position: relative; }
+.aa-nv-cadre__fermer.mud-button-root { position: absolute; top: 12px; right: 8px; z-index: 2; min-height: 44px; }
+.aa-nv-cadre .aa-nv__titre { padding-right: 104px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .aa-nv__etape, .aa-nv__bloc { transition: none; }
+}
+.aa-nv-cadre[hidden] { display: none; }
