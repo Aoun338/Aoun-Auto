@@ -1,5 +1,6 @@
 @page "/poste"
-@attribute [Authorize(Roles = "admin,gerant,employe,lavagiste,mecanicien,apprenti")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @implements IDisposable

@@ -9,7 +9,7 @@
 
 <MudPaper Class="pa-3 mb-4" Elevation="1">
     <MudText Typo="Typo.subtitle1"><b>Nouveau compte</b></MudText>
-    <MudText Typo="Typo.caption" Class="mud-text-secondary">Connexion avec un code reçu sur WhatsApp.</MudText>
+    <MudText Typo="Typo.caption" Class="mud-text-secondary">Connexion avec un code reçu sur WhatsApp. Ce que chaque profil voit se règle dans <a href="/acces-profils">Accès des profils</a>.</MudText>
     <MudRadioGroup T="string" @bind-Value="_role" Class="d-flex flex-column mt-2">
         <MudRadio T="string" Value="@("employe")" Color="Color.Primary">Comptoir : atelier et caisse du jour</MudRadio>
         <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : en plus, rendez-vous, messages WhatsApp, contrôle qualité, accès mécanique (ni prix, ni comptes, ni corrections de caisse)</MudRadio>

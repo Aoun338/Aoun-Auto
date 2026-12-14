@@ -281,6 +281,13 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<BilanEmploye>?> BilanMoisAsync(int annee, int mois) => GetAsync<List<BilanEmploye>>($"api/personnel/mois/{annee}/{mois}");
 
+    // Accès des profils
+    public Task<List<string>?> MesModulesAsync() => GetAsync<List<string>>("api/moi/modules");
+
+    public Task<DroitsProfils?> DroitsProfilsAsync() => GetAsync<DroitsProfils>("api/admin/droits");
+
+    public Task ChangerDroitAsync(string role, string module, bool autorise) => PutAsync($"api/admin/droits/{role}/{module}", new { autorise });
+
     // Postes de travail
     public Task<MonPoste?> MonPosteAsync() => GetAsync<MonPoste>("api/poste");
 

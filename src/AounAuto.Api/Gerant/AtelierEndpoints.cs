@@ -45,7 +45,7 @@ public static class AtelierEndpoints
 
     public static IEndpointRouteBuilder MapAtelier(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant/passages").RequireAuthorization("Atelier").WithTags("Atelier");
+        var groupe = app.MapGroup("/api/gerant/passages").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Atelier)).WithTags("Atelier");
 
         groupe.MapGet("", async (AounAutoDbContext db, ServiceOffres offres, TimeProvider horloge, CancellationToken ct) =>
         {

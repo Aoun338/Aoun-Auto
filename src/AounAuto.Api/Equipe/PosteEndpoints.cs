@@ -43,7 +43,7 @@ public static class PosteEndpoints
 
     public static IEndpointRouteBuilder MapPoste(this IEndpointRouteBuilder app)
     {
-        var poste = app.MapGroup("/api/poste").RequireAuthorization("Poste").WithTags("Postes");
+        var poste = app.MapGroup("/api/poste").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(Modules.Postes)).WithTags("Postes");
 
         poste.MapGet("", async (ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
         {
@@ -165,7 +165,7 @@ public static class PosteEndpoints
         });
 
         // Le gérant (ou l'admin) répond aux demandes d'accès à la mécanique.
-        var gerant = app.MapGroup("/api/gerant/acces-mecanique").RequireAuthorization("Gerant").WithTags("Postes");
+        var gerant = app.MapGroup("/api/gerant/acces-mecanique").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(Modules.AccesMecanique)).WithTags("Postes");
 
         gerant.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
         {

@@ -66,20 +66,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
-builder.Services.AddAuthorizationBuilder()
-    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse) : l'admin seulement.
+builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
+var autorisations = builder.Services.AddAuthorizationBuilder()
+    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
-    // Journée du garage (rendez-vous, messages) : l'admin et le gérant, tant que le compte est actif.
-    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Admin, Roles.Gerant).AddRequirements(new CompteActifRequirement()))
-    // Atelier et caisse : l'admin, le gérant et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
-    // Postes de travail : voitures de son poste (lavagiste, mécanicien, apprenti), et tous les postes pour l'encadrement.
-    .AddPolicy("Poste", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe, Roles.Lavagiste, Roles.Mecanicien, Roles.Apprenti)
-        .AddRequirements(new CompteActifRequirement()))
-    // Contrôle qualité avant la remise : le contrôleur, et le gérant ou l'admin qui peuvent le remplacer.
-    .AddPolicy("Qualite", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Qualite).AddRequirements(new CompteActifRequirement()))
     // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
     .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
+// Journée du garage : un module par politique ; l'admin règle quels profils y ont accès (page « Accès des profils »).
+foreach (var module in Modules.Tous)
+    autorisations.AddPolicy(AccesModuleHandler.Politique(module.Cle),
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement(), new AccesModuleRequirement(module.Cle)));
 
 var app = builder.Build();
 
@@ -136,6 +132,7 @@ app.MapOffres();
 app.MapPersonnel();
 app.MapPoste();
 app.MapQualite();
+app.MapDroits();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

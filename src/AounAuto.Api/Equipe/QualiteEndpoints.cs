@@ -36,7 +36,7 @@ public static class QualiteEndpoints
 {
     public static IEndpointRouteBuilder MapQualite(this IEndpointRouteBuilder app)
     {
-        var qualite = app.MapGroup("/api/qualite").RequireAuthorization("Qualite").WithTags("Qualité");
+        var qualite = app.MapGroup("/api/qualite").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Qualite)).WithTags("Qualité");
 
         qualite.MapGet("/voitures", async (AounAutoDbContext db, CancellationToken ct) =>
         {

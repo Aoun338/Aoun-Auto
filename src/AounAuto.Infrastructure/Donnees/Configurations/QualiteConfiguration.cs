@@ -63,3 +63,17 @@ internal sealed class DemandeAccesMecaniqueConfiguration : IEntityTypeConfigurat
         builder.HasIndex(d => d.Jour);
     }
 }
+
+internal sealed class DroitProfilConfiguration : IEntityTypeConfiguration<AounAuto.Domain.Comptes.DroitProfil>
+{
+    public void Configure(EntityTypeBuilder<AounAuto.Domain.Comptes.DroitProfil> builder)
+    {
+        builder.ToTable("DroitsProfils");
+        builder.HasKey(d => new { d.Role, d.Module });
+        builder.Property(d => d.Role).HasMaxLength(30);
+        builder.Property(d => d.Module).HasMaxLength(30);
+        // Accès de départ : ce que chaque profil faisait avant la page des accès.
+        builder.HasData(AounAuto.Domain.Comptes.Modules.ParDefaut
+            .SelectMany(p => p.Value.Select(m => new AounAuto.Domain.Comptes.DroitProfil { Role = p.Key, Module = m })).ToArray());
+    }
+}

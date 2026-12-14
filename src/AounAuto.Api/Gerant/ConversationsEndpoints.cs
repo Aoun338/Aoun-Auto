@@ -23,7 +23,7 @@ public static class ConversationsEndpoints
 
     public static IEndpointRouteBuilder MapConversations(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant/conversations").RequireAuthorization("Gerant").WithTags("Gérant");
+        var groupe = app.MapGroup("/api/gerant/conversations").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Messages)).WithTags("Gérant");
 
         groupe.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
         {

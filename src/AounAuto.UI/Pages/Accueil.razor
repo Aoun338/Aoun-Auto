@@ -40,124 +40,120 @@
             <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
             <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Équipe, planning, présences, bilan du mois" />
             <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Gérant, comptoir, lavagistes, mécaniciens, contrôle" />
+            <Tuile Href="/acces-profils" Icone="@Icons.Material.Outlined.AdminPanelSettings" Titre="Accès des profils" Texte="Ce que chaque profil voit et fait" />
             <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes" />
         </nav>
     </Authorized>
     <NotAuthorized>
-      <AuthorizeView Roles="gerant" Context="gerant">
-        <Authorized>
-            <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-                <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
-                <span class="aa-bandeau__mention">Photo d'illustration</span>
-                <div class="aa-bandeau__contenu">
-                    <div class="aa-bandeau__texte">Bonjour @gerant.User.Identity?.Name</div>
-                    <h1 class="aa-bandeau__titre" tabindex="-1">Votre journée au garage</h1>
-                </div>
-            </section>
-
-            <h2 class="aa-section">À traiter</h2>
-            <nav class="aa-tuiles" aria-label="À traiter">
-                <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
-                       Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
-                <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
-                       Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
-                <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-                <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
-                <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Pastille="_aControler"
-                       Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) à contrôler" : "Liste de contrôle avant la remise")" />
-                <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
-                       Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
-                <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
-            </nav>
-        </Authorized>
-        <NotAuthorized>
-        <AuthorizeView Roles="employe" Context="comptoir">
+        <AuthorizeView Roles="client" Context="client">
             <Authorized>
-                <EnTete Sur="Comptoir" Titre="@($"Bonjour {comptoir.User.Identity?.Name}")" />
-                <nav class="aa-tuiles" aria-label="Comptoir">
-                    <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-                    <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Dépenses du jour et fermeture" />
-                </nav>
+                <EspaceClient />
             </Authorized>
             <NotAuthorized>
-              <AuthorizeView Roles="lavagiste,mecanicien,apprenti" Context="atelier">
-                <Authorized>
-                    <EnTete Sur="@ProfilAtelier(atelier.User)" Titre="@($"Bonjour {atelier.User.Identity?.Name}")" />
+                @* Équipe : une tuile par module ouvert à ce profil (réglé par l'admin dans « Accès des profils »). *@
+                <EnTete Sur="@ProfilEquipe(client.User)" Titre="@($"Bonjour {client.User.Identity?.Name}")" />
+                @if (_modules is null)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else if (_modules.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info" Class="mt-6">Aucun module n'est encore ouvert à votre profil. Demandez à l'admin.</MudAlert>
+                }
+                else
+                {
                     <nav class="aa-tuiles" aria-label="Mon travail">
-                        <Tuile Href="/poste" Icone="@Icons.Material.Outlined.Garage" Titre="Mon poste" Accent="true"
-                               Texte="@(atelier.User.IsInRole("apprenti") ? "Les voitures de l'atelier, pour apprendre" : "Voitures à traiter, retouches, envoi au contrôle")" />
+                        @if (_modules.Contains("qualite"))
+                        {
+                            <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Pastille="_aControler"
+                                   Accent="@(client.User.IsInRole("qualite"))"
+                                   Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) à contrôler" : "Liste de contrôle avant la remise")" />
+                        }
+                        @if (_modules.Contains("rendez-vous"))
+                        {
+                            <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
+                                   Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
+                        }
+                        @if (_modules.Contains("messages"))
+                        {
+                            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
+                                   Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
+                        }
+                        @if (_modules.Contains("atelier"))
+                        {
+                            <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+                        }
+                        @if (_modules.Contains("caisse"))
+                        {
+                            <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
+                        }
+                        @if (_modules.Contains("acces-mecanique"))
+                        {
+                            <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
+                                   Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
+                        }
+                        @if (_modules.Contains("personnel"))
+                        {
+                            <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
+                        }
+                        @if (_modules.Contains("postes"))
+                        {
+                            <Tuile Href="/poste" Icone="@Icons.Material.Outlined.Garage" Titre="Mon poste" Accent="@(!_modules.Contains("atelier"))"
+                                   Texte="@(client.User.IsInRole("apprenti") ? "Les voitures de l'atelier, pour apprendre" : "Voitures à traiter, retouches, envoi au contrôle")" />
+                        }
                     </nav>
-                </Authorized>
-                <NotAuthorized>
-                  <AuthorizeView Roles="qualite" Context="qualite">
-                    <Authorized>
-                        <EnTete Sur="Contrôle qualité" Titre="@($"Bonjour {qualite.User.Identity?.Name}")" />
-                        <nav class="aa-tuiles" aria-label="Contrôle qualité">
-                            <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Voitures à contrôler" Accent="true" Pastille="_aControler"
-                                   Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) attendent le contrôle" : "Aucune voiture en attente")" />
-                        </nav>
-                    </Authorized>
-                    <NotAuthorized>
-                        <AuthorizeView Roles="client" Context="client">
-                            <Authorized>
-                                <EspaceClient />
-                            </Authorized>
-                            <NotAuthorized>
-                                <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
-                            </NotAuthorized>
-                        </AuthorizeView>
-                    </NotAuthorized>
-                  </AuthorizeView>
-                </NotAuthorized>
-              </AuthorizeView>
+                }
             </NotAuthorized>
         </AuthorizeView>
-        </NotAuthorized>
-      </AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
 
 @code {
     [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
     [Inject] private ClientApi Api { get; set; } = null!;
+    [Inject] private DroitsConnexion Droits { get; set; } = null!;
 
+    private HashSet<string>? _modules;
     private int _aTraiter;
     private int _rdvAValider;
     private int _demandes;
     private int _aControler;
     private int _accesEnAttente;
 
-    private static string ProfilAtelier(System.Security.Claims.ClaimsPrincipal moi) =>
-        moi.IsInRole("lavagiste") ? "Lavagiste" : moi.IsInRole("mecanicien") ? "Mécanicien" : "Apprenti";
+    private static string ProfilEquipe(System.Security.Claims.ClaimsPrincipal moi) =>
+        moi.IsInRole("gerant") ? "Gérant" : moi.IsInRole("employe") ? "Comptoir" : moi.IsInRole("lavagiste") ? "Lavagiste"
+        : moi.IsInRole("mecanicien") ? "Mécanicien" : moi.IsInRole("apprenti") ? "Apprenti" : moi.IsInRole("qualite") ? "Contrôle qualité" : "Équipe";
 
     protected override async Task OnInitializedAsync()
     {
         var etat = Etat is null ? null : await Etat;
-        var admin = etat?.User.IsInRole("admin") == true;
-        var encadrement = admin || etat?.User.IsInRole("gerant") == true;
-        try
-        {
-            if (encadrement || etat?.User.IsInRole("qualite") == true)
-                _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0;
-        }
-        catch (ErreurApi)
-        {
-            // Le compteur est facultatif.
-        }
-        if (!encadrement)
+        if (etat?.User.IsInRole("client") == true)
             return;
-        try
+        var admin = etat?.User.IsInRole("admin") == true;
+        _modules = await Droits.ModulesAsync();
+        // Chaque compteur est facultatif : l'accueil reste utilisable s'il ne se charge pas.
+        await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
+        await Compter(async () => _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0, "messages");
+        await Compter(async () => _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0, "rendez-vous");
+        await Compter(async () =>
         {
             var aujourdhui = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
             _accesEnAttente = (await Api.DemandesAccesMecaniqueAsync())?.Count(d => d.Statut == "EnAttente" && d.Jour == aujourdhui) ?? 0;
-            _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0;
-            _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0;
-            if (admin) // les corrections de caisse sont décidées par l'admin seul
-                _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0;
+        }, "acces-mecanique");
+        if (admin) // les corrections de caisse sont décidées par l'admin seul
+            await Compter(async () => _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0, "caisse");
+    }
+
+    private async Task Compter(Func<Task> compter, string module)
+    {
+        if (_modules?.Contains(module) != true)
+            return;
+        try
+        {
+            await compter();
         }
         catch (ErreurApi)
         {
-            // L'accueil reste utilisable même si le compteur ne se charge pas.
         }
     }
 }

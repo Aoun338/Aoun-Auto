@@ -34,7 +34,7 @@ public static class InspectionEndpoints
 
     public static IEndpointRouteBuilder MapInspection(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant").RequireAuthorization("Atelier").WithTags("Inspection");
+        var groupe = app.MapGroup("/api/gerant").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Atelier)).WithTags("Inspection");
 
         groupe.MapGet("/passages/{id:guid}/inspection", async (Guid id, AounAutoDbContext db, CancellationToken ct) =>
         {

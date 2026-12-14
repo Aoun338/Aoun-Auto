@@ -1614,6 +1614,98 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("CodesConnexion", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Comptes.DroitProfil", b =>
+                {
+                    b.Property<string>("Role")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Module")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Role", "Module");
+
+                    b.ToTable("DroitsProfils", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "rendez-vous"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "messages"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "atelier"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "caisse"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "personnel"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "qualite"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "acces-mecanique"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "atelier"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "caisse"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "lavagiste",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "apprenti",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "qualite",
+                            Module = "qualite"
+                        });
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Garage.ReglagesGarage", b =>
                 {
                     b.Property<int>("Id")

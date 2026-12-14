@@ -23,6 +23,8 @@ public static class DependencyInjection
             .AddRoles<IdentityRole<Guid>>()
             .AddEntityFrameworkStores<AounAutoDbContext>();
         services.AddScoped<ServiceConnexion>();
+        services.AddMemoryCache();
+        services.AddScoped<ServiceDroits>();
         services.AddSingleton<EmetteurJeton>();
 
         // WhatsApp : envoi réel seulement si la simulation est coupée et les jetons présents.

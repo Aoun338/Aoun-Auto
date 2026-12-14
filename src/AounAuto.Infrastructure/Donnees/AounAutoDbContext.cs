@@ -49,6 +49,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<PointControle> PointsControle => Set<PointControle>();
     public DbSet<ControleQualite> ControlesQualite => Set<ControleQualite>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();
+    public DbSet<DroitProfil> DroitsProfils => Set<DroitProfil>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

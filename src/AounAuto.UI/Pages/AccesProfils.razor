@@ -1,0 +1,84 @@
+@page "/acces-profils"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Accès des profils · Aoun Auto</PageTitle>
+
+<EnTete Sur="Gérer le garage" Titre="Accès des profils"
+        Texte="Choisissez un profil, puis ouvrez ou fermez chaque module. Le changement vaut tout de suite pour tous les comptes de ce profil." />
+
+@if (_droits is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="aa-segments aa-segments--profils mb-3" role="radiogroup" aria-label="Profil">
+        @foreach (var p in _droits.Profils)
+        {
+            <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_profil == p.Role ? "true" : "false")"
+                    @onclick="() => _profil = p.Role">@p.Nom <span class="aa-inspection__compte">@_droits.Acces.GetValueOrDefault(p.Role)?.Length</span></button>
+        }
+    </div>
+
+    <div class="aa-liste">
+        @foreach (var m in _droits.Modules)
+        {
+            var ouvert = _droits.Acces.GetValueOrDefault(_profil)?.Contains(m.Cle) == true;
+            <div class="aa-ligne @(ouvert ? "" : "aa-ligne--inactive")">
+                <div class="aa-ligne__corps">
+                    <span class="aa-ligne__titre">@m.Nom</span>
+                    <span class="aa-ligne__texte">@m.Description</span>
+                </div>
+                <MudSwitch T="bool" Value="ouvert" ValueChanged="@(v => ChangerAsync(m, v))" Color="Color.Success" Disabled="_enCours"
+                           aria-label="@($"{m.Nom} pour {NomProfil}")" />
+            </div>
+        }
+    </div>
+
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
+        Restent à l'admin seul, quel que soit le réglage : tarifs, catalogue, offres, comptes, réglages, corrections de caisse,
+        salaires et bilan du mois du personnel, annulation d'un paiement.
+    </MudAlert>
+}
+
+@code {
+    private DroitsProfils? _droits;
+    private string _profil = "gerant";
+    private bool _enCours;
+
+    private string NomProfil => _droits?.Profils.FirstOrDefault(p => p.Role == _profil)?.Nom ?? _profil;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _droits = await Api.DroitsProfilsAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerAsync(ModuleAppli m, bool ouvert)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.ChangerDroitAsync(_profil, m.Cle, ouvert);
+            var actuels = _droits!.Acces.GetValueOrDefault(_profil) ?? [];
+            _droits.Acces[_profil] = ouvert ? [.. actuels.Append(m.Cle).Distinct()] : [.. actuels.Where(x => x != m.Cle)];
+            Snackbar.Add($"{m.Nom} {(ouvert ? "ouvert" : "fermé")} pour le profil {NomProfil}.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

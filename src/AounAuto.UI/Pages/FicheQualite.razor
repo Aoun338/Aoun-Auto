@@ -1,5 +1,6 @@
 @page "/qualite/{PassageId:guid}"
-@attribute [Authorize(Roles = "admin,gerant,qualite")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation

@@ -114,9 +114,11 @@ Maquette : https://claude.ai/artifact/P3rXfXSE6NtWyXrpocQSQw (fonctionnalités p
 
 ## Décisions du 14/12/2026 (profils d'atelier et contrôle qualité)
 
-- **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client. Politiques d'API `Poste` et `Qualite`.
+- **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client.
 - **Accès mécanique** : un lavagiste demande au gérant l'accès à la mécanique pour la journée (mécanicien absent) ; le gérant accepte, refuse ou reprend l'accès (page `/acces-mecanique`, alerte WhatsApp `demande_acces_mecanique` à faire valider chez Meta). L'accès s'arrête seul à minuit (heure de Tunis).
 - **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (désactivé au départ) : s'il est actif, « prête » est refusé sans contrôle réussi.
+
+- **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

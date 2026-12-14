@@ -1,5 +1,6 @@
 @page "/acces-mecanique"
-@attribute [Authorize(Roles = "admin,gerant")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 

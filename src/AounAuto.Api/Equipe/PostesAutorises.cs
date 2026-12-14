@@ -18,6 +18,7 @@ public static class PostesAutorises
     /// <summary>
     /// Admin, gérant, comptoir : tous les postes. Mécanicien : la mécanique. Lavagiste : lavage et detailing,
     /// plus la mécanique le jour où le gérant l'y autorise. Apprenti : tout voir, sans rien changer.
+    /// Le module « Mon poste » lui-même est ouvert ou fermé par l'admin (page « Accès des profils »).
     /// </summary>
     public static async Task<DroitsPoste> LireAsync(ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
     {
@@ -34,6 +35,7 @@ public static class PostesAutorises
         }
         if (moi.IsInRole(Roles.Apprenti))
             return new(Tous, false, false);
-        return new([], false, false);
+        // Un autre profil à qui l'admin a ouvert « Mon poste » (le contrôle qualité, par exemple) : tous les postes.
+        return new(Tous, true, false);
     }
 }

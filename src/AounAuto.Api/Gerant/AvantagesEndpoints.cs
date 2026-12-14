@@ -13,7 +13,7 @@ public static class AvantagesEndpoints
 {
     public static IEndpointRouteBuilder MapAvantages(this IEndpointRouteBuilder app)
     {
-        var passages = app.MapGroup("/api/gerant/passages/{id:guid}").RequireAuthorization("Atelier").WithTags("Atelier");
+        var passages = app.MapGroup("/api/gerant/passages/{id:guid}").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Atelier)).WithTags("Atelier");
 
         passages.MapGet("/avantages", async (Guid id, AounAutoDbContext db, ServiceOffres offres, CancellationToken ct) =>
         {
@@ -46,7 +46,7 @@ public static class AvantagesEndpoints
             var modifies = await db.Clients.Where(c => c.Telephone == numero)
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.AccepteOffres, a.Accepte).SetProperty(x => x.AccepteOffresLe, maintenant), ct);
             return modifies == 1 ? Results.NoContent() : Results.NotFound();
-        }).RequireAuthorization("Atelier").WithTags("Atelier");
+        }).RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Atelier)).WithTags("Atelier");
 
         return app;
     }

@@ -1,5 +1,6 @@
 @page "/personnel"
-@attribute [Authorize(Roles = "admin,gerant")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @using System.Globalization
 @inject ClientApi Api
 @inject ISnackbar Snackbar
