@@ -6,7 +6,9 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
+using AounAuto.Domain.Offres;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.Offres;
 using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.EntityFrameworkCore;
@@ -16,10 +18,12 @@ namespace AounAuto.Api.Gerant;
 public sealed record PassageDto(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
+    string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
+    string? Couleur = null, int? ModeleId = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -42,7 +46,7 @@ public static class AtelierEndpoints
     {
         var groupe = app.MapGroup("/api/gerant/passages").RequireAuthorization("Atelier").WithTags("Atelier");
 
-        groupe.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        groupe.MapGet("", async (AounAutoDbContext db, ServiceOffres offres, TimeProvider horloge, CancellationToken ct) =>
         {
             // Les voitures payées restent visibles jusqu'à minuit, heure de Tunis.
             var debutJour = HeureTunisie.DebutJourUtc(HeureTunisie.Jour(horloge.GetUtcNow()));
@@ -51,7 +55,19 @@ public static class AtelierEndpoints
                 .ToListAsync(ct);
             var ids = passages.Select(p => p.Id).ToList();
             var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
-            return passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe).Select(p => Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id))).ToList();
+            var bonIds = passages.Where(p => p.BonId != null).Select(p => p.BonId!.Value).ToList();
+            var nomsAvantages = await db.Bons.AsNoTracking().Where(b => bonIds.Contains(b.Id))
+                .Select(b => new { b.Id, b.Offre.Nom }).ToDictionaryAsync(b => b.Id, b => b.Nom, ct);
+            var resultat = new List<PassageDto>();
+            foreach (var p in passages.OrderBy(p => p.Etape).ThenBy(p => p.RecueLe))
+            {
+                // Avantages proposés seulement tant qu'on peut encore en poser un.
+                var nombre = p.BonId is null && p.Etape is EtapePassage.Recue or EtapePassage.EnCours
+                    ? (await offres.AvantagesAsync(p.ClientId, p.Poste, ct)).Count
+                    : 0;
+                resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre));
+            }
+            return resultat;
         });
 
         groupe.MapPost("", async (NouveauPassage n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
@@ -62,6 +78,9 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "L'immatriculation et les travaux sont obligatoires." });
             if (n.MontantTtc < 0)
                 return Results.BadRequest(new { erreur = "Le montant ne peut pas être négatif." });
+            // Longueurs des colonnes : au-delà, la base refusait et l'écran recevait une erreur 500 sans explication.
+            if (n.Immatriculation.Trim().Length > 30 || n.Modele?.Trim().Length > 100 || n.Nom?.Trim().Length > 200 || n.Travaux.Trim().Length > 500)
+                return Results.BadRequest(new { erreur = "Texte trop long : immatriculation 30 caractères, modèle 100, nom 200, travaux 500 au maximum." });
 
             if (n.Poste is not { } poste || !Enum.IsDefined(poste))
                 return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });
@@ -70,6 +89,8 @@ public static class AtelierEndpoints
 
             if (n.CategorieVehiculeId is { } idCategorie && !await db.CategoriesVehicule.AnyAsync(c => c.Id == idCategorie && c.Actif, ct))
                 return Results.BadRequest(new { erreur = "Catégorie de véhicule inconnue." });
+            if (!CouleursVehicule.Existe(n.Couleur))
+                return Results.BadRequest(new { erreur = "Couleur inconnue." });
 
             var maintenant = horloge.GetUtcNow();
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
@@ -99,6 +120,8 @@ public static class AtelierEndpoints
             }
             if (n.CategorieVehiculeId is not null)
                 vehicule.CategorieVehiculeId = n.CategorieVehiculeId;
+            if (n.Couleur is not null)
+                vehicule.Couleur = n.Couleur;
 
             var passage = new Passage
             {
@@ -126,18 +149,26 @@ public static class AtelierEndpoints
             return modifies == 0 ? Results.NotFound() : Results.NoContent();
         });
 
-        groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, CancellationToken ct) =>
+        groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, ServiceOffres offres, CancellationToken ct) =>
         {
             var montant = Math.Round(c.MontantTtc, 3, MidpointRounding.AwayFromZero);
-            if (montant <= 0 || !Enum.IsDefined(c.Poste))
+            // 0 DT seulement pour un passage offert par un avantage.
+            var bonId = await db.Passages.Where(p => p.Id == id).Select(p => p.BonId).SingleOrDefaultAsync(ct);
+            var offert = bonId is { } b && (await offres.OffreDuBonAsync(b, ct))?.Cadeau == TypeCadeau.PassageOffert;
+            if (montant < 0 || (montant == 0 && !offert) || !Enum.IsDefined(c.Poste))
                 return Results.BadRequest(new { erreur = "Indiquez un montant positif et le poste." });
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var corriges = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
                 .ExecuteUpdateAsync(p => p.SetProperty(x => x.MontantTtc, montant).SetProperty(x => x.Poste, c.Poste), ct);
-            return corriges == 1 ? Results.NoContent() : Results.BadRequest(new { erreur = "Seule une voiture payée se corrige ici." });
-        }).RequireAuthorization("Gerant"); // l'admin seulement ; le comptoir passe par une demande de correction
+            if (corriges != 1)
+                return Results.BadRequest(new { erreur = "Seule une voiture payée se corrige ici." });
+            await offres.ReevaluerAsync(id, ct);
+            await transaction.CommitAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization("Admin"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
-            TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
+            ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -147,11 +178,24 @@ public static class AtelierEndpoints
             if (changement.MontantTtc <= 0)
                 return Results.BadRequest(new { erreur = "Le montant doit être positif." });
             // Une fois « prête » annoncée au client, le montant ne change plus : le client a déjà reçu ce prix.
-            if (changement.MontantTtc is { } nouveau && nouveau != passage.MontantTtc && passage.Etape >= EtapePassage.Prete)
+            // Avec un avantage, l'écran renvoie le prix normal (avant remise) : c'est lui qu'on compare.
+            var montantSaisi = passage.BonId is not null ? passage.MontantAvantRemise : passage.MontantTtc;
+            if (changement.MontantTtc is { } nouveau && nouveau != montantSaisi && passage.Etape >= EtapePassage.Prete)
                 return Results.BadRequest(new { erreur = "Le montant a déjà été annoncé au client ; il ne peut plus être modifié ici." });
             var montant = changement.MontantTtc ?? passage.MontantTtc;
+            var avantRemise = passage.MontantAvantRemise;
+            var offre = passage.BonId is { } bonId ? await offres.OffreDuBonAsync(bonId, ct) : null;
+            // Avec un avantage, le montant saisi est celui d'avant la remise : la remise est recalculée.
+            if (offre is not null && changement.MontantTtc is { } nouveauAvant && passage.Etape < EtapePassage.Prete)
+            {
+                avantRemise = nouveauAvant;
+                montant = ReglesOffres.MontantApres(offre.Cadeau, offre.Pourcentage, nouveauAvant);
+            }
             if (changement.Etape == EtapePassage.Prete && montant is null)
                 return Results.BadRequest(new { erreur = "Indiquez le montant avant d'annoncer la voiture prête." });
+            if (changement.Etape == EtapePassage.Prete && passage.Etape < EtapePassage.Prete && montant == 0
+                && offre?.Cadeau != TypeCadeau.PassageOffert)
+                return Results.BadRequest(new { erreur = "Un montant de 0 DT n'est possible qu'avec un passage offert." });
 
             var maintenant = horloge.GetUtcNow();
             if (passage.Etape == EtapePassage.Payee)
@@ -159,18 +203,23 @@ public static class AtelierEndpoints
                 if (changement.Etape == EtapePassage.Payee)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // double clic : rien ne change
                 // Seul l'admin peut annuler un paiement : la voiture redevient « prête », sans nouveau message au client.
-                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Gerant))
+                if (changement.Etape != EtapePassage.Prete || !moi.IsInRole(Roles.Admin))
                     return Results.BadRequest(new { erreur = "Une voiture payée ne change plus." });
-                await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
+                await using var annulation = await db.Database.BeginTransactionAsync(ct);
+                var annulee = await db.Passages.Where(p => p.Id == id && p.Etape == EtapePassage.Payee)
                     .ExecuteUpdateAsync(p => p
                         .SetProperty(x => x.Etape, EtapePassage.Prete)
                         .SetProperty(x => x.PayeeLe, (DateTimeOffset?)null), ct);
-                return Results.Ok(new { envoiWhatsApp = (string?)null });
+                // Les bons gagnés par ce paiement disparaissent ; un bon déjà utilisé reste (l'admin est prévenu).
+                var bonDejaUtilise = annulee == 1 && await offres.RetirerBonsNesDuPassageAsync(id, ct);
+                await annulation.CommitAsync(ct);
+                return Results.Ok(new { envoiWhatsApp = (string?)null, bonDejaUtilise });
             }
 
             if (changement.Etape == EtapePassage.Payee)
             {
                 // En une seule requête SQL : un double clic ne réécrit pas l'heure du paiement.
+                await using var paiement = await db.Database.BeginTransactionAsync(ct);
                 var payee = await db.Passages
                     .Where(p => p.Id == id && p.Etape == EtapePassage.Prete)
                     .ExecuteUpdateAsync(p => p
@@ -178,6 +227,9 @@ public static class AtelierEndpoints
                         .SetProperty(x => x.PayeeLe, maintenant), ct);
                 if (payee == 0 && passage.Etape != EtapePassage.Prete)
                     return Results.BadRequest(new { erreur = "La voiture doit être prête avant d'être payée." });
+                if (payee == 1)
+                    await offres.AttribuerApresPaiementAsync(id, ct); // tampons et bons gagnés, dans la même transaction
+                await paiement.CommitAsync(ct);
                 return Results.Ok(new { envoiWhatsApp = (string?)null });
             }
 
@@ -189,14 +241,16 @@ public static class AtelierEndpoints
                     .ExecuteUpdateAsync(p => p
                         .SetProperty(x => x.Etape, EtapePassage.Prete)
                         .SetProperty(x => x.MontantTtc, montant)
+                        .SetProperty(x => x.MontantAvantRemise, avantRemise)
                         .SetProperty(x => x.PreteLe, maintenant), ct);
                 if (annonce == 0)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
                 passage.MontantTtc = montant;
-                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, db, messages, ct) });
+                return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, offre?.Nom, db, messages, ct) });
             }
 
             passage.MontantTtc = montant;
+            passage.MontantAvantRemise = avantRemise;
             passage.Etape = changement.Etape;
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { envoiWhatsApp = (string?)null });
@@ -205,21 +259,26 @@ public static class AtelierEndpoints
         return app;
     }
 
-    private static async Task<string> AnnoncerVoiturePreteAsync(Passage passage, AounAutoDbContext db, MessagesClient messages, CancellationToken ct)
+    private static async Task<string> AnnoncerVoiturePreteAsync(Passage passage, string? avantage, AounAutoDbContext db, MessagesClient messages,
+        CancellationToken ct)
     {
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
         var nom = passage.Client.Nom ?? "cher client";
         var immatriculation = passage.Vehicule.Immatriculation;
         var montant = passage.MontantTtc!.Value.ToString("0.000", CultureInfo.InvariantCulture).Replace('.', ',');
         return await messages.PrevenirAsync(passage.Client,
-            $"Bonjour {nom}, votre voiture {immatriculation} est prête. Montant : {montant} DT. À tout à l'heure chez {nomGarage} !",
+            // Le modèle Meta reste à 3 paramètres : le nom de l'avantage n'apparaît que dans le texte libre (fenêtre de 24 h).
+            $"Bonjour {nom}, votre voiture {immatriculation} est prête. Montant : {montant} DT"
+            + (avantage is null ? "" : $" (avantage : {avantage})") + $". À tout à l'heure chez {nomGarage} !",
             ModeleVoiturePrete, [nom, immatriculation, montant], AuteurMessage.Gerant, ct);
     }
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
 
-    private static PassageDto Dto(Passage p, DateTimeOffset maintenant, bool inspectee) => new(p.Id, p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation,
-        p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
+    private static PassageDto Dto(Passage p, DateTimeOffset maintenant, bool inspectee, string? avantage, int nombreAvantages) => new(p.Id,
+        p.Client.Nom, p.Client.Telephone, p.Vehicule.Immatriculation, p.Vehicule.Modele, p.Travaux, p.Etape, p.MontantTtc, p.RecueLe, p.Poste,
         ServiceRendezVous.Format(p.FinPrevueLe), p.Etape < EtapePassage.Prete && p.FinPrevueLe <= maintenant,
-        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee);
+        avantage, p.MontantAvantRemise, nombreAvantages,
+        p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee,
+        p.Vehicule.Couleur, p.Vehicule.ModeleVehiculeId);
 }

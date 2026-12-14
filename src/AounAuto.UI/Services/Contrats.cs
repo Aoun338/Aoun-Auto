@@ -4,7 +4,7 @@ namespace AounAuto.UI.Services;
 
 public sealed record ReponseCode(string Message, string? CodeSimulation);
 
-public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles);
+public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles, bool NomARenseigner = false);
 
 public sealed class ServiceGerant
 {
@@ -59,10 +59,12 @@ public sealed record ConversationDetail(ConversationResume Conversation, List<Me
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
-    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false);
+    string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
+    string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
+    string? Couleur = null, int? ModeleId = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
-public sealed record DegatInspection(string Zone, string Type, string? Note);
+public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
 public sealed record PhotoInspection(Guid Id, DateTimeOffset AjouteeLe);
 public sealed record InspectionVehicule(Guid PassageId, int? Kilometrage, string? Carburant, List<DegatInspection> Degats, List<PhotoInspection> Photos,
     string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
@@ -81,9 +83,24 @@ public sealed class NouveauPassage
     public string? Poste { get; set; }
     public int? DureeMinutes { get; set; }
     public int? CategorieVehiculeId { get; set; }
+    public string? Couleur { get; set; }
 }
 
-public sealed record ResultatEtape(string? EnvoiWhatsApp);
+/// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
+public static class CouleursVehicule
+{
+    public static readonly (string Cle, string Nom, string Hex)[] Toutes =
+    [
+        ("blanc", "Blanc", "#F4F5F7"), ("noir", "Noir", "#16181D"), ("gris", "Gris", "#6B7280"), ("argent", "Argent", "#C0C4CA"),
+        ("bleu", "Bleu", "#1D4ED8"), ("rouge", "Rouge", "#B91C1C"), ("vert", "Vert", "#166534"), ("beige", "Beige", "#D6C7A1"),
+        ("marron", "Marron", "#6B4226"), ("jaune", "Jaune", "#EAB308"), ("orange", "Orange", "#EA580C"),
+    ];
+
+    public static string? Hex(string? cle) => Toutes.FirstOrDefault(c => c.Cle == cle).Hex;
+    public static string? Nom(string? cle) => Toutes.FirstOrDefault(c => c.Cle == cle).Nom;
+}
+
+public sealed record ResultatEtape(string? EnvoiWhatsApp, bool BonDejaUtilise = false);
 
 // Caisse
 
@@ -92,7 +109,8 @@ public sealed record ColonneCaisse(string Nom, decimal Recettes, decimal Depense
 public sealed record ResumeCaisse(ColonneCaisse LavageDetailing, ColonneCaisse Mecanique, ColonneCaisse Commun,
     decimal TotalRecettes, decimal TotalDepenses, decimal Benefice, decimal TvaIncluse, int NombreVoitures);
 
-public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe);
+public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe,
+    string? Avantage = null, decimal? MontantAvantRemise = null);
 
 public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, string Colonne);
 
@@ -100,7 +118,8 @@ public sealed record AEncaisser(Guid PassageId, string Immatriculation, string? 
 
 public sealed record CaisseJour(DateOnly Jour, bool Fermee, DateTimeOffset? FermeeLe, string? FermeePar, ResumeCaisse Resume,
     ResumeCaisse? ALaFermeture, decimal? EcartDepuisFermeture, bool ModifieApresFermeture, List<RecetteCaisse> Recettes,
-    List<DepenseCaisse> Depenses, List<AEncaisser> AEncaisser, bool ModifiableParComptoir, List<DemandeCorrection> Demandes);
+    List<DepenseCaisse> Depenses, List<AEncaisser> AEncaisser, bool ModifiableParComptoir, List<DemandeCorrection> Demandes,
+    decimal TotalRemises = 0m);
 
 public sealed class SaisieDepense
 {
@@ -137,8 +156,131 @@ public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, in
 
 public sealed record ModeleVehicule(int Id, string Marque, string Modele, int CategorieVehiculeId, string? Photo);
 
+/// <summary>Prestation du catalogue ; Categorie = Lavage, Detailing ou Mecanique (c'est aussi le poste).</summary>
+public sealed record ServiceCatalogue(int Id, string Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis);
+
+public sealed record PrixTarif(string Statut, decimal? PrixTtc);
+
 public sealed record CelluleTarif(int CategorieVehiculeId, string Statut, decimal? PrixTtc);
 
 public sealed record LigneGrille(int ServiceId, string Famille, string Nom, int? DureeMinutes, List<CelluleTarif> Cellules);
 
 public sealed record GrilleTarifs(List<CategorieVehicule> Categories, List<LigneGrille> Services);
+
+// Espace client et offres
+
+public sealed record Avantage(string Ref, int OffreId, string Nom, string Cadeau, decimal? Pourcentage, string? Poste, DateTimeOffset? ExpireLe);
+
+public sealed record CarteFidelite(int OffreId, string Nom, int Tampons, int Sur, bool Inscrit, bool Complete);
+
+public sealed record VoitureEnCours(string Immatriculation, string Etape, DateTimeOffset FinPrevueLe, decimal? Montant);
+
+public sealed record Visite(DateTimeOffset PayeeLe, string Poste, decimal Montant, string? Avantage);
+
+public sealed record AccueilClient(string Nom, List<CarteFidelite> Cartes, List<Avantage> Avantages, List<VoitureEnCours> EnCours, List<Visite> Visites);
+
+public sealed record ProfilDuClient(string Nom, string Telephone, DateOnly? DateNaissance, bool AccepteOffres);
+
+public sealed record NouveauJeton(string Jeton);
+
+public sealed record OffreGerant(int Id, string Nom, string? Description, string Etat, DateTimeOffset? DebutLe, DateTimeOffset? FinLe,
+    string Declencheur, string? PosteDeclencheur, int? NombrePassages, string Cadeau, string? PosteCadeau, int Quantite,
+    decimal? Pourcentage, int? MaxClients, int? ValiditeJours, int Participants, int BonsUtilises, bool Utilisee);
+
+public sealed record ApercuEnvoi(int Destinataires, decimal CoutEstimeUsd);
+
+public sealed record OffreCreee(int Id);
+
+/// <summary>Formulaire d'offre de l'admin (création ou modification).</summary>
+public sealed class SaisieOffre
+{
+    public string? Nom { get; set; }
+    public string? Description { get; set; }
+    public string Declencheur { get; set; } = "Campagne";
+    public string? PosteDeclencheur { get; set; }
+    public int? NombrePassages { get; set; }
+    public string Cadeau { get; set; } = "Remise";
+    public string? PosteCadeau { get; set; }
+    public int? Quantite { get; set; } = 1;
+    public decimal? Pourcentage { get; set; }
+    public int? MaxClients { get; set; }
+    public int? ValiditeJours { get; set; }
+    public DateTimeOffset? DebutLe { get; set; }
+    public DateTimeOffset? FinLe { get; set; }
+
+    public static SaisieOffre Depuis(OffreGerant o) => new()
+    {
+        Nom = o.Nom, Description = o.Description, Declencheur = o.Declencheur, PosteDeclencheur = o.PosteDeclencheur,
+        NombrePassages = o.NombrePassages, Cadeau = o.Cadeau, PosteCadeau = o.PosteCadeau, Quantite = o.Quantite,
+        Pourcentage = o.Pourcentage, MaxClients = o.MaxClients, ValiditeJours = o.ValiditeJours, DebutLe = o.DebutLe, FinLe = o.FinLe,
+    };
+}
+
+// Page du matin du gérant : tout est calculé par l'API (GET api/gerant/matin).
+public sealed record CompteursMatin(int VoituresDuJour, int RdvAValider, int MessagesATraiter, int AEncaisser, decimal MontantAEncaisser);
+
+public sealed record DecisionMatin(string Sorte, string Texte, string Action, string Lien, Guid? RdvId);
+
+public sealed record VoitureDuJour(
+    string Heure, DateTimeOffset Le, string? Voiture, string? Plaque, string? Client, string Prestation, string Poste,
+    string Etape, bool EnRetard, Guid? PassageId, Guid? RdvId);
+
+public sealed record DemandeMatin(Guid Id, string Qui, string Prestation, string Quand, string Origine);
+
+public sealed record JourneeMatin(
+    string Date, string Horaires, bool Ferme, CompteursMatin Compteurs, List<DecisionMatin> Decisions,
+    List<VoitureDuJour> Voitures, List<DemandeMatin> Demandes);
+
+// Tableau de bord de l'admin
+
+public sealed record BilanServiceAdmin(string Nom, decimal Recettes, decimal Depenses, decimal Benefice, int NombreVoitures, decimal? Marge);
+
+public sealed record BilanAdmin(List<BilanServiceAdmin> Services, decimal DepensesCommunes, decimal TotalRecettes, decimal TotalDepenses,
+    decimal Benefice, decimal? Marge, int NombreVoitures, decimal? PanierMoyen, decimal Remises);
+
+public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRecettes, decimal Benefice, int NombreVoitures,
+    decimal? EvolutionRecettes, decimal? EvolutionBenefice);
+
+public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
+    int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+
+public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
+    int NouveauxClients, AValiderAdmin AValider);
+
+// Personnel
+
+public sealed record HorairesGarage(string Ouverture, string Fermeture);
+
+public sealed class EmployeEquipe
+{
+    public Guid Id { get; set; }
+    public string Nom { get; set; } = "";
+    public string? Telephone { get; set; }
+    public string[] Postes { get; set; } = [];
+    public bool Actif { get; set; } = true;
+    public DateOnly? EmbaucheLe { get; set; }
+    public string? Note { get; set; }
+
+    /// <summary>Toujours null pour le gérant.</summary>
+    public decimal? SalaireMensuel { get; set; }
+}
+
+public sealed record CaseJour(DateOnly Jour, string? Poste, TimeOnly? Debut, TimeOnly? Fin, string? Statut);
+
+public sealed record LigneSemaine(Guid EmployeId, string Nom, string[] Postes, bool Actif, List<CaseJour> Jours);
+
+public sealed record JourSemaine(DateOnly Jour, string Nom, bool Ferme);
+
+public sealed record SemainePersonnel(DateOnly Lundi, List<JourSemaine> Jours, List<LigneSemaine> Employes);
+
+public sealed record LigneJour(Guid EmployeId, string Nom, string? Telephone, string[] Postes, string? Poste, TimeOnly? Debut, TimeOnly? Fin,
+    string? Statut, TimeOnly? Arrivee, TimeOnly? Depart, string? Note);
+
+public sealed record PosteJour(string Poste, int Prevus, int Presents, int NonNotes);
+
+public sealed record JourneePersonnel(DateOnly Jour, bool Ferme, List<LigneJour> Employes, List<PosteJour> Postes);
+
+public sealed record BilanMois(int JoursPrevus, int JoursTravailles, int Retards, int Absences, int Conges, int Maladies, int NonNotes,
+    double HeuresPrevues);
+
+public sealed record BilanEmploye(Guid EmployeId, string Nom, bool Actif, decimal? SalaireMensuel, BilanMois Bilan);

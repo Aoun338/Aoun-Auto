@@ -1,5 +1,5 @@
 @page "/rendez-vous"
-@attribute [Authorize(Roles = "gerant")]
+@attribute [Authorize(Roles = "admin,gerant")]
 @implements IDisposable
 @inject ClientApi Api
 @inject ISnackbar Snackbar

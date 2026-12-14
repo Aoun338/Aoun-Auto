@@ -57,7 +57,7 @@ public static class TarifsEndpoints
             return Results.Ok(new PrixDto(resultat.Statut, resultat.PrixTtc));
         });
 
-        var gerant = app.MapGroup("/api/gerant").RequireAuthorization("Gerant").WithTags("Gérant");
+        var gerant = app.MapGroup("/api/gerant").RequireAuthorization("Admin").WithTags("Admin");
 
         gerant.MapGet("/tarifs", async (AounAutoDbContext db, CancellationToken ct) => await GrilleAsync(db, false, ct));
 

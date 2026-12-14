@@ -16,8 +16,7 @@
                            aria-label="Retour" Href="@parent" />
         }
         <a href="/" class="aa-marque" aria-label="Aoun Auto, accueil">
-            <span class="aa-marque__logo" aria-hidden="true">AA</span>
-            <span class="aa-marque__nom">Aoun<span> Auto</span></span>
+            <img class="aa-marque__logo" src="img/logo/aoun-auto-logo-fond-sombre.svg" alt="" width="104" height="32" />
         </a>
         <MudSpacer />
         <AuthorizeView>
@@ -39,15 +38,18 @@
 </MudLayout>
 
 @code {
-    // Page parente pour le bouton retour : /messages/{id} → /messages, toute autre page → accueil.
+    // Page parente pour le bouton retour : toujours une page qui existe.
+    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; toute autre page → accueil.
     private string? Parent
     {
         get
         {
             var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
             if (chemin is "/" or "/connexion") return null;
-            var dernier = chemin.LastIndexOf('/');
-            return dernier > 0 ? chemin[..dernier] : "/";
+            if (chemin.StartsWith("/messages/")) return "/messages";
+            if (chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "/atelier";
+            if (chemin == "/demandes") return "/caisse";
+            return "/";
         }
     }
 

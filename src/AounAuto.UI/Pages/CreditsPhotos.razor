@@ -22,7 +22,50 @@
     }
 </div>
 
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Modèles 3D de l'inspection</MudText>
+<MudText Typo="Typo.body2" Class="mb-3">
+    Les voitures en 3D de l'écran d'inspection viennent de Sketchfab, sous licence
+    <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>.
+    Modifications : simplifié, compressé, plaque d'immatriculation rendue vierge, couleur de carrosserie changée dans l'appli.
+</MudText>
+<div class="d-flex flex-column gap-2">
+    @foreach (var m in Modeles3d)
+    {
+        <MudPaper Elevation="1" Class="pa-3">
+            <MudText Typo="Typo.subtitle1">@m.Vehicule</MudText>
+            <MudText Typo="Typo.body2">
+                Modèle 3D : @m.Auteur, <a href="@m.Source" target="_blank" rel="noopener">« @m.Titre »</a>, Sketchfab, CC BY 4.0.
+            </MudText>
+        </MudPaper>
+    }
+</div>
+
 @code {
+    private sealed record Modele3d(string Vehicule, string Titre, string Auteur, string Source);
+
+    private static readonly Modele3d[] Modeles3d =
+    [
+        new("Citadine (toutes marques)", "2016 Volkswagen Polo", "BHP3D", "https://sketchfab.com/3d-models/2016-volkswagen-polo-bab77902c638427bb85e68b6762a481f"),
+        new("Compacte (toutes marques)", "2018 Peugeot 308", "tonielpro520", "https://sketchfab.com/3d-models/2018-peugeot-308-4676332e370b4333b76ddc9910ceae7e"),
+        new("Berline (toutes marques)", "Dacia Logan Low Poly", "Dan", "https://sketchfab.com/3d-models/dacia-logan-low-poly-aedc2d2f43fb40639d17b77f3f5c8d47"),
+        new("SUV (toutes marques)", "2015 Hyundai Tucson", "razor24", "https://sketchfab.com/3d-models/2015-hyundai-tucson-7674a3bd168a451daf73fc0a33d39589"),
+        new("Grand SUV (toutes marques)", "2017 Toyota Land Cruiser", "Romanov_13", "https://sketchfab.com/3d-models/2017-toyota-land-cruiser-a7a0f6803c1448e895a655f174d1476a"),
+        new("Utilitaire (toutes marques)", "Simple european Compact van", "MaG80", "https://sketchfab.com/3d-models/simple-european-compact-van-794dd0d59d7d4eae9a15a87802546619"),
+        new("Hyundai Grand i10", "2020 Hyundai Grand i10 NIOS", "tonielpro520", "https://sketchfab.com/3d-models/2020-hyundai-grand-i10-nios-1635e9b0f7254e1d8688f4316498bfad"),
+        new("Peugeot 208", "2021 Peugeot 208", "tonielpro520", "https://sketchfab.com/3d-models/2021-peugeot-208-c3a458884cf7434fa99b2172c96061a4"),
+        new("Dacia Sandero", "Dacia Sandero 2018", "🇷🇴シRuletăシ🇷🇴", "https://sketchfab.com/3d-models/dacia-sandero-2018-8ee1188f4d694d4c9b648c8dd5b471da"),
+        new("Volkswagen Golf 7", "Volkswagen Golf 7.", "Car2022", "https://sketchfab.com/3d-models/volkswagen-golf-7-364f56c79e9a4bfbb0bfa981b9abb6a3"),
+        new("Peugeot 308", "2022 | Peugeot 308", "kevin (ケビン)", "https://sketchfab.com/3d-models/2022-peugeot-308-0d9c9c265bec42678bfc269c1a8cebc3"),
+        new("Dacia Logan", "dacia logan 2023", "claveranass", "https://sketchfab.com/3d-models/dacia-logan-2023-79c761d9b43e4fba935c0b33e63c3ceb"),
+        new("Fiat Tipo", "Fiat Tipo Sedan", "Nieve5677", "https://sketchfab.com/3d-models/fiat-tipo-sedan-c70f3955a9cd442f8c719f8c198ec3df"),
+        new("Citroën C-Elysée", "Citroen C-elysee", "Nieve5677", "https://sketchfab.com/3d-models/citroen-c-elysee-365c36efd01f4ab094a61484de40b4a7"),
+        new("Hyundai Accent", "2013 Hyundai Accent", "Dave Bored SketchFab", "https://sketchfab.com/3d-models/2013-hyundai-accent-8270bf067a5247f687b2d38b3b1eae39"),
+        new("Peugeot 3008", "Peugeot 3008", "Nieve5677", "https://sketchfab.com/3d-models/peugeot-3008-03bb3202bcfc4a1bae4e2ecb421f8c90"),
+        new("Dacia Duster", "Dacia Duster Low Poly", "Danut_Stanciu", "https://sketchfab.com/3d-models/dacia-duster-low-poly-ea275644cd634593b6a97eacf0ede405"),
+        new("Kia Sportage", "Kia Sportage", "karaman.arman", "https://sketchfab.com/3d-models/kia-sportage-98a84407998a4bc6b4dee912b289f15b"),
+        new("Hyundai Tucson", "2025 Hyundai Tucson Plug- In Hybrid", "007", "https://sketchfab.com/3d-models/2025-hyundai-tucson-plug-in-hybrid-d475600c7ede4ff1ad2c2e7315c869b8"),
+    ];
+
     private sealed record Credit(string Modele, string Photo, string Titre, string Auteur, string Source, string Licence, string LienLicence);
 
     private static readonly Credit[] Credits =
@@ -36,5 +79,65 @@
         new("Volkswagen Golf 8", "img/vehicules/vw-golf-8", "2024 Volkswagen Golf R-Line TSI, Grey, Front", "Harvey Bold",
             "https://commons.wikimedia.org/wiki/File:2024_Volkswagen_Golf_R-Line_TSI_-_1498cc_1.5_(150PS)_Petrol_-_Grey_-_03-2025,_Front.jpg",
             "CC0 1.0 (domaine public)", "https://creativecommons.org/publicdomain/zero/1.0/deed.fr"),
+        new("Kia Picanto (JA)", "img/vehicules/kia-picanto", "2017 Kia Picanto GT-Line S 1.2 Front", "Vauxford",
+            "https://commons.wikimedia.org/wiki/File:2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Hyundai Grand i10 (BA)", "img/vehicules/hyundai-grand-i10", "2020 Hyundai Grand i10 (BA) front view (Vietnam; facelift)", "Autovietnam",
+            "https://commons.wikimedia.org/wiki/File:2020_Hyundai_Grand_i10_(BA)_front_view_(Vietnam;_facelift).png",
+            "CC BY 3.0", "https://creativecommons.org/licenses/by/3.0/deed.fr"),
+        new("Peugeot 208 (II)", "img/vehicules/peugeot-208", "Peugeot e-208 GT IMG 3966", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Peugeot_e-208_GT_IMG_3966.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Renault Clio V", "img/vehicules/renault-clio", "Renault Clio V IMG 4178", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Renault_Clio_V_IMG_4178.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Volkswagen Polo VI", "img/vehicules/vw-polo", "Volkswagen Polo VI (2021) IMG 5700", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Volkswagen_Polo_VI_(2021)_IMG_5700.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Dacia Sandero III", "img/vehicules/dacia-sandero", "Dacia Sandero III IMG 5761", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Dacia_Sandero_III_IMG_5761.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Volkswagen Golf 7", "img/vehicules/vw-golf-7", "2017 Volkswagen Golf GTi TSi 2.0 Front", "Vauxford",
+            "https://commons.wikimedia.org/wiki/File:2017_Volkswagen_Golf_GTi_TSi_2.0_Front.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Peugeot 308 (II)", "img/vehicules/peugeot-308", "2020 - Peugeot 308 II (B) - 68", "A.BourgeoisP",
+            "https://commons.wikimedia.org/wiki/File:2020_-_Peugeot_308_II_(B)_-_68.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Renault Symbol", "img/vehicules/renault-symbol", "Renault Symbol 1.6 Privilege 2015 (16336448189)", "order_242 from Chile",
+            "https://commons.wikimedia.org/wiki/File:Renault_Symbol_1.6_Privilege_2015_(16336448189).jpg",
+            "CC BY-SA 2.0", "https://creativecommons.org/licenses/by-sa/2.0/deed.fr"),
+        new("Dacia Logan III", "img/vehicules/dacia-logan", "2023 Dacia Logan III IMG 9678 (cropped)", "Alexander-93",
+            "https://commons.wikimedia.org/wiki/File:2023_Dacia_Logan_III_IMG_9678_(cropped).jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Fiat Tipo berline", "img/vehicules/fiat-tipo", "Fiat Tipo Sedan Facelift Leonberg 2022 1X7A0412", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Fiat_Tipo_Sedan_Facelift_Leonberg_2022_1X7A0412.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Peugeot 301", "img/vehicules/peugeot-301", "2017 Peugeot 301 (facelift, front)", "User3204",
+            "https://commons.wikimedia.org/wiki/File:2017_Peugeot_301_(facelift,_front).jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Citroën C-Elysée", "img/vehicules/citroen-c-elysee", "2018 Dongfeng-Citroën C-Elysée (facelift), front 8.8.18", "Kevauto",
+            "https://commons.wikimedia.org/wiki/File:2018_Dongfeng-Citroën_C-Elysée_(facelift),_front_8.8.18.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Hyundai Accent", "img/vehicules/hyundai-accent", "2021 Hyundai Accent SE in Olympus Silver, front left, 08-30-2026", "Cutlass",
+            "https://commons.wikimedia.org/wiki/File:2021_Hyundai_Accent_SE_in_Olympus_Silver,_front_left,_08-30-2026.jpg",
+            "CC0 1.0 (domaine public)", "https://creativecommons.org/publicdomain/zero/1.0/deed.fr"),
+        new("Peugeot 3008 (II)", "img/vehicules/peugeot-3008", "Peugeot 3008 GT BlueHDi (LDA-P84AH01) front", "Tokumeigakarinoaoshima",
+            "https://commons.wikimedia.org/wiki/File:Peugeot_3008_GT_BlueHDi_(LDA-P84AH01)_front.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Dacia Duster II", "img/vehicules/dacia-duster", "Dacia Duster II IMG 4397", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Dacia_Duster_II_IMG_4397.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Kia Sportage (NQ5)", "img/vehicules/kia-sportage", "Kia Sportage (NQ5) IMG 6277", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Kia_Sportage_(NQ5)_IMG_6277.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Hyundai Tucson (NX4)", "img/vehicules/hyundai-tucson", "Hyundai Tucson (NX4) IMG 3676", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Hyundai_Tucson_(NX4)_IMG_3676.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Isuzu D-Max III", "img/vehicules/isuzu-d-max", "Isuzu D-Max III IMG001 (2)", "Zotyefan",
+            "https://commons.wikimedia.org/wiki/File:Isuzu_D-Max_III_IMG001_(2).jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
+        new("Renault Kangoo III", "img/vehicules/renault-kangoo", "Renault Kangoo III IMG 5998", "Alexander Migl",
+            "https://commons.wikimedia.org/wiki/File:Renault_Kangoo_III_IMG_5998.jpg",
+            "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/deed.fr"),
     ];
 }

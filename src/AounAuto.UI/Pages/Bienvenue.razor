@@ -1,0 +1,48 @@
+@page "/bienvenue"
+@attribute [Authorize(Roles = "client")]
+@inject ClientApi Api
+@inject EtatConnexion Etat
+@inject NavigationManager Navigation
+
+<PageTitle>Bienvenue · Aoun Auto</PageTitle>
+
+<MudPaper Class="pa-6 mt-6" Elevation="1">
+    <MudText Typo="Typo.h5" Class="mb-2">Bienvenue chez Aoun Auto !</MudText>
+    <MudText Class="mb-4">Comment vous appelez-vous ?</MudText>
+    <MudTextField @bind-Value="_prenom" Label="Votre prénom" Variant="Variant.Outlined" Immediate="true" MaxLength="80" />
+    <MudButton Class="mt-4" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+               Disabled="@(_enCours || string.IsNullOrWhiteSpace(_prenom))" OnClick="EnregistrerAsync">
+        Continuer
+    </MudButton>
+    @if (_erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error" Class="mt-4">@_erreur</MudAlert>
+    }
+</MudPaper>
+
+@code {
+    private string? _prenom;
+    private string? _erreur;
+    private bool _enCours;
+
+    private async Task EnregistrerAsync()
+    {
+        _erreur = null;
+        _enCours = true;
+        try
+        {
+            // Le nouveau jeton porte le prénom (affiché en haut de l'écran).
+            if (await Api.RenseignerNomAsync(_prenom!.Trim()) is { } nouveau)
+                await Etat.ConnecterAsync(nouveau.Jeton);
+            Navigation.NavigateTo("/");
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

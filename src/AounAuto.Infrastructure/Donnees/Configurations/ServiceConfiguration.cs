@@ -10,6 +10,7 @@ internal sealed class ServiceConfiguration : IEntityTypeConfiguration<Service>
     {
         builder.Property(s => s.Nom).HasMaxLength(200).IsRequired();
         builder.Property(s => s.Categorie).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.PrestationCle).HasMaxLength(40);
         builder.Ignore(s => s.EstSurDevis);
         builder.HasData(DonneesDepart.Services);
     }

@@ -1,10 +1,13 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api;
+using AounAuto.Api.Admin;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
+using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
+using AounAuto.Api.Personnel;
 using AounAuto.Api.WhatsApp;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
@@ -31,6 +34,9 @@ builder.Services.AddOpenApi();
 // Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
+builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
+builder.Services.AddScoped<EnvoiPromo>();
+builder.Services.AddScoped<AnniversairesDuJour>();
 
 // Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
 var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
@@ -61,9 +67,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddAuthorizationBuilder()
-    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Gerant))
-    // Atelier et caisse : l'admin (rôle gérant) et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()));
+    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse) : l'admin seulement.
+    .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
+    // Journée du garage (rendez-vous, messages) : l'admin et le gérant, tant que le compte est actif.
+    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Admin, Roles.Gerant).AddRequirements(new CompteActifRequirement()))
+    // Atelier et caisse : l'admin, le gérant et le comptoir (rôle employé), tant que le compte est actif.
+    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
+    // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
+    .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 
 var app = builder.Build();
 
@@ -90,9 +101,10 @@ if (app.Environment.IsDevelopment())
 }
 await InitialisationComptes.InitialiserAsync(app.Services, app.Configuration);
 
-// Fichiers de l'appli PWA du gérant (projet AounAuto.Web).
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+// Fichiers de l'appli PWA du gérant (projet AounAuto.Web), y compris _framework et les noms à empreinte
+// (ex. js/inspection3d.4jt5j4f4rp.js) vers lesquels l'importmap de index.html renvoie les modules JS.
+// MapStaticAssets remplace UseBlazorFrameworkFiles + UseStaticFiles : mélangés, les fichiers _framework répondaient 500.
+app.MapStaticAssets();
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -111,7 +123,14 @@ app.MapComptes();
 app.MapCaisse();
 app.MapCorrections();
 app.MapRendezVous();
+app.MapMatin();
 app.MapWebhookWhatsApp();
+app.MapEspaceClient();
+app.MapReservation();
+app.MapAvantages();
+app.MapOffres();
+app.MapTableauDeBord();
+app.MapPersonnel();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
@@ -120,6 +139,10 @@ app.MapFallbackToFile("index.html");
 if (hangfireActif)
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<RelanceRendezVous>(
         "relance-rendez-vous", r => r.ExecuterAsync(CancellationToken.None), Cron.Minutely());
+if (hangfireActif)
+    // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
+        "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
 
 app.Run();
 

@@ -68,6 +68,21 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Texte_trop_long_refuse_avec_un_message_et_pas_une_erreur_500()
+    {
+        using var factory = Factory(new EnvoiFactice());
+        var client = await ClientGerant(factory);
+
+        var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
+        {
+            telephone = NouveauNumero(), immatriculation = new string('A', 31), travaux = "Lavage", poste = "Lavage", dureeMinutes = 30,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Contains("trop long", (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erreur").GetString());
+    }
+
+    [Fact]
     public async Task Poste_et_fin_prevue_enregistres_puis_prolonges()
     {
         using var factory = Factory(new EnvoiFactice());
@@ -360,8 +375,8 @@ public class AtelierApiTests(BaseDeTestFixture baseDeTest)
     [Theory]
     [InlineData("VW Golf 8", null, "Compacte", "img/vehicules/vw-golf-8")]
     [InlineData("Golf 8", 4, "SUV", "img/vehicules/vw-golf-8")]
-    [InlineData("Clio", 1, "Petite citadine", null)]
-    [InlineData("Clio", null, null, null)]
+    [InlineData("Clio", 1, "Petite citadine", "img/vehicules/renault-clio")]
+    [InlineData("Trabant 601", null, null, null)]
     public async Task Categorie_du_vehicule_choisie_ou_reconnue(string modele, int? categorieVehiculeId, string? categorieAttendue, string? photo)
     {
         using var factory = Factory(new EnvoiFactice());

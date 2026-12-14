@@ -295,4 +295,32 @@ public class CaisseApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(HttpStatusCode.BadRequest, (await AjouterDepense(admin, demain, "x", 1m, "Commun")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await admin.PostAsync($"/api/caisse/{demain}/fermeture", null)).StatusCode);
     }
+
+    [Fact]
+    public async Task Caisse_affiche_remises_du_jour()
+    {
+        var remise = AvantagesAtelierApiTests.Campagne();
+        (remise.DebutLe, remise.FinLe, remise.Pourcentage) = (null, null, 20m);
+        await using var offres = await AvantagesAtelierApiTests.OffresIsolees.CreerAsync(baseDeTest, remise, AvantagesAtelierApiTests.ApresDetailing());
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var tel = ApiFactory.NumeroAuHasard();
+        var detailing = await AvantagesAtelierApiTests.VoitureAsync(admin, tel, AounAuto.Domain.Garage.TypePoste.Detailing, 180m, "Recue");
+        (await admin.PostAsJsonAsync($"/api/gerant/passages/{detailing}/avantage", new { reference = $"offre:{offres.Offres[0].Id}" })).EnsureSuccessStatusCode();
+        await AvantagesAtelierApiTests.AvancerAsync(admin, detailing, "Payee");
+        var lavage = await AvantagesAtelierApiTests.VoitureAsync(admin, tel, AounAuto.Domain.Garage.TypePoste.Lavage, 20m, "Recue");
+        var bon = (await admin.GetFromJsonAsync<List<JsonElement>>($"/api/gerant/passages/{lavage}/avantages"))!
+            .First(a => a.GetProperty("ref").GetString()!.StartsWith("bon:")).GetProperty("ref").GetString();
+        (await admin.PostAsJsonAsync($"/api/gerant/passages/{lavage}/avantage", new { reference = bon })).EnsureSuccessStatusCode();
+        await AvantagesAtelierApiTests.AvancerAsync(admin, lavage, "Payee");
+
+        var caisse = await Caisse(admin);
+
+        Assert.Equal(56.000m, D(caisse, "totalRemises"));
+        var recettes = caisse.GetProperty("recettes").EnumerateArray().ToList();
+        Assert.Equal(144m, recettes.Sum(r => r.GetProperty("montant").GetDecimal()));
+        var recetteDetailing = recettes.Single(r => r.GetProperty("passageId").GetGuid() == detailing);
+        Assert.Equal("Aïd test", recetteDetailing.GetProperty("avantage").GetString());
+        Assert.Equal(180m, recetteDetailing.GetProperty("montantAvantRemise").GetDecimal());
+    }
 }

@@ -46,6 +46,13 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<ModeleVehicule>?> ModelesVehiculeAsync() => GetAsync<List<ModeleVehicule>>("api/tarifs/modeles");
 
+    /// <summary>Catalogue public (prestations actives) : la liste « Travaux » de l'atelier.</summary>
+    public Task<List<ServiceCatalogue>?> CatalogueServicesAsync() => GetAsync<List<ServiceCatalogue>>("api/catalogue/services");
+
+    /// <summary>Prix d'une prestation pour une taille de véhicule (grille des tarifs) ; PrixTtc null = à confirmer.</summary>
+    public Task<PrixTarif?> PrixAsync(int serviceId, int? categorieId) =>
+        GetAsync<PrixTarif>($"api/tarifs/prix?serviceId={serviceId}" + (categorieId is { } c ? $"&categorieId={c}" : ""));
+
     public Task<GrilleTarifs?> GrilleGerantAsync() => GetAsync<GrilleTarifs>("api/gerant/tarifs");
 
     public Task FixerTarifAsync(int serviceId, int categorieId, decimal? prixTtc, bool surDevis) =>
@@ -100,8 +107,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return reponse.StatusCode == HttpStatusCode.NoContent ? null : await reponse.Content.ReadFromJsonAsync<InspectionVehicule>(Json);
     }
 
-    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses, string? remarque) =>
-        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque });
+    public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses,
+        string? remarque, string? couleur = null) =>
+        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque, couleur });
 
     public async Task AjouterPhotoAsync(Guid passageId, Stream contenu, string type)
     {
@@ -133,6 +141,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<HistoriqueVehicule?> HistoriqueVehiculeAsync(Guid vehiculeId) => GetAsync<HistoriqueVehicule>($"api/gerant/vehicules/{vehiculeId}/historique");
 
     public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
+
+    /// <summary>Page du matin : la journée du garage et les 2 décisions du jour.</summary>
+    public Task<JourneeMatin?> MatinAsync() => GetAsync<JourneeMatin>("api/gerant/matin");
 
     /// <param name="action">« valider », « refuser » ou « prevenir » (renvoyer le message au client).</param>
     public async Task<ResultatEtape?> AgirSurRendezVousAsync(Guid id, string action)
@@ -172,6 +183,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task DemanderCorrectionAsync(NouvelleDemande d) => EnvoyerAsync(HttpMethod.Post, "api/caisse/demandes", d);
 
+    /// <summary>Le garage en chiffres pour l'admin : Jour, Semaine ou Mois autour de <paramref name="jour"/> (aujourd'hui par défaut).</summary>
+    public Task<TableauDeBordAdmin?> TableauDeBordAsync(string periode, DateOnly? jour = null) =>
+        GetAsync<TableauDeBordAdmin>($"api/admin/tableau-de-bord?periode={periode}" + (jour is { } j ? $"&jour={j:yyyy-MM-dd}" : ""));
+
     public Task<List<DemandeCorrection>?> DemandesAsync(string? statut = null) =>
         GetAsync<List<DemandeCorrection>>(statut is null ? "api/caisse/demandes" : $"api/caisse/demandes?statut={statut}");
 
@@ -186,9 +201,107 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<CompteEquipe>?> ComptesAsync() => GetAsync<List<CompteEquipe>>("api/gerant/comptes");
 
-    public Task CreerCompteAsync(string telephone, string nom) => EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom });
+    /// <summary>role : « gerant » ou « employe » (comptoir).</summary>
+    public Task CreerCompteAsync(string telephone, string nom, string role) =>
+        EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom, role });
 
     public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
+
+    // Espace client
+
+    public Task<AccueilClient?> AccueilClientAsync() => GetAsync<AccueilClient>("api/client/accueil");
+
+    public Task<NouveauJeton?> RenseignerNomAsync(string nom) => EnvoyerLireAsync<NouveauJeton>(HttpMethod.Put, "api/client/nom", new { nom });
+
+    public Task<ProfilDuClient?> ProfilAsync() => GetAsync<ProfilDuClient>("api/client/profil");
+
+    public Task ModifierProfilAsync(DateOnly? dateNaissance, bool accepteOffres) =>
+        PutAsync("api/client/profil", new { dateNaissance, accepteOffres });
+
+    // Avantages à l'atelier
+
+    public Task<List<Avantage>?> AvantagesPassageAsync(Guid id) => GetAsync<List<Avantage>>($"api/gerant/passages/{id}/avantages");
+
+    public Task UtiliserAvantageAsync(Guid id, string reference) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/gerant/passages/{id}/avantage", new { reference });
+
+    public async Task RetirerAvantageAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/gerant/passages/{id}/avantage");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task ChangerAccepteOffresAsync(string telephone, bool accepte) =>
+        PutAsync($"api/gerant/clients/{Uri.EscapeDataString(telephone)}/accepte-offres", new { accepte });
+
+    // Offres (admin)
+
+    public Task<List<OffreGerant>?> OffresAsync() => GetAsync<List<OffreGerant>>("api/gerant/offres");
+
+    public Task<OffreCreee?> CreerOffreAsync(SaisieOffre o) => EnvoyerLireAsync<OffreCreee>(HttpMethod.Post, "api/gerant/offres", o);
+
+    public Task ModifierOffreAsync(int id, SaisieOffre o) => PutAsync($"api/gerant/offres/{id}", o);
+
+    public Task ChangerEtatOffreAsync(int id, string etat) => PutAsync($"api/gerant/offres/{id}/etat", new { etat });
+
+    public Task<ApercuEnvoi?> ApercuEnvoiAsync(int id) => GetAsync<ApercuEnvoi>($"api/gerant/offres/{id}/envoi");
+
+    public Task EnvoyerOffreAsync(int id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/offres/{id}/envoi", new { });
+
+    // Personnel
+
+    public Task<HorairesGarage?> HorairesGarageAsync() => GetAsync<HorairesGarage>("api/garage");
+
+    public Task<List<EmployeEquipe>?> EmployesAsync(bool tous = false) =>
+        GetAsync<List<EmployeEquipe>>(tous ? "api/personnel/employes?tous=true" : "api/personnel/employes");
+
+    public Task CreerEmployeAsync(EmployeEquipe e) => EnvoyerAsync(HttpMethod.Post, "api/personnel/employes", SaisieEmploye(e));
+
+    public Task ModifierEmployeAsync(EmployeEquipe e) => PutAsync($"api/personnel/employes/{e.Id}", SaisieEmploye(e));
+
+    public Task ChangerActifEmployeAsync(Guid id, bool actif) => PutAsync($"api/personnel/employes/{id}/actif", new { actif });
+
+    public Task<SemainePersonnel?> SemaineAsync(DateOnly jour) => GetAsync<SemainePersonnel>($"api/personnel/semaine/{Iso(jour)}");
+
+    public Task<JourneePersonnel?> JourneeAsync(DateOnly jour) => GetAsync<JourneePersonnel>($"api/personnel/jour/{Iso(jour)}");
+
+    public Task PlanifierAsync(Guid employeId, DateOnly jour, string poste, TimeOnly debut, TimeOnly fin) =>
+        PutAsync($"api/personnel/planning/{employeId}/{Iso(jour)}", new { poste, debut, fin });
+
+    public async Task DeplanifierAsync(Guid employeId, DateOnly jour)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/personnel/planning/{employeId}/{Iso(jour)}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public async Task<int> CopierSemaineAsync(DateOnly de, DateOnly vers) =>
+        (await EnvoyerLireAsync<NombreCopies>(HttpMethod.Post, "api/personnel/planning/copier", new { de, vers }))?.Copies ?? 0;
+
+    public Task NoterPresenceAsync(Guid employeId, DateOnly jour, string statut, TimeOnly? arrivee, TimeOnly? depart, string? note) =>
+        PutAsync($"api/personnel/presences/{employeId}/{Iso(jour)}", new { statut, arrivee, depart, note });
+
+    public async Task EffacerPresenceAsync(Guid employeId, DateOnly jour)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/personnel/presences/{employeId}/{Iso(jour)}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task<List<BilanEmploye>?> BilanMoisAsync(int annee, int mois) => GetAsync<List<BilanEmploye>>($"api/personnel/mois/{annee}/{mois}");
+
+    private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
+
+    private static string Iso(DateOnly jour) => jour.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed record NombreCopies(int Copies);
+
+    private async Task<T?> EnvoyerLireAsync<T>(HttpMethod methode, string url, object corps)
+    {
+        using var requete = await RequeteAsync(methode, url);
+        requete.Content = JsonContent.Create(corps, options: Json);
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return await reponse.Content.ReadFromJsonAsync<T>(Json);
+    }
 
     private async Task<T?> GetAsync<T>(string url)
     {

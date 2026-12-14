@@ -1,13 +1,13 @@
-﻿@page "/vehicules/{VehiculeId:guid}"
-@attribute [Authorize(Roles = "gerant,employe")]
+@page "/vehicules/{VehiculeId:guid}"
+@attribute [Authorize(Roles = "admin,gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 
-<PageTitle>Historique du vÃ©hicule Â· Aoun Auto</PageTitle>
+<PageTitle>Historique du véhicule · Aoun Auto</PageTitle>
 
 @if (_historique is null)
 {
-    <EnTete Sur="VÃ©hicule" Titre="Historique" />
+    <EnTete Sur="Véhicule" Titre="Historique" />
     @if (_erreur is null)
     {
         <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -19,8 +19,8 @@
 }
 else
 {
-    <EnTete Sur="Historique du vÃ©hicule" Titre="@_historique.Immatriculation" Texte="@($"{_historique.Modele ?? "ModÃ¨le non renseignÃ©"} Â· {_historique.Client ?? "Client"} Â· {_historique.Telephone}")" />
-    <PhotoVehicule Photo="@_historique.Photo" Silhouette="@_historique.Silhouette" Alt="@($"{_historique.Modele ?? "VÃ©hicule"} (illustration)")" Class="mb-4" />
+    <EnTete Sur="Historique du véhicule" Titre="@_historique.Immatriculation" Texte="@($"{_historique.Modele ?? "Modèle non renseigné"} · {_historique.Client ?? "Client"} · {_historique.Telephone}")" />
+    <PhotoVehicule Photo="@_historique.Photo" Silhouette="@_historique.Silhouette" Alt="@($"{_historique.Modele ?? "Véhicule"} (illustration)")" Class="mb-4" />
 
     <MudText Typo="Typo.subtitle2" Class="mb-2">@_historique.Passages.Count passage@(_historique.Passages.Count > 1 ? "s" : "") au garage</MudText>
 
@@ -28,21 +28,21 @@ else
     {
         <MudPaper Class="pa-3 mb-3" Elevation="1">
             <div class="d-flex align-center gap-2">
-                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.RecueLe.ToLocalTime().ToString("dd/MM/yyyy")</b> Â· @p.RecueLe.ToLocalTime().ToString("HH:mm")</MudText>
+                <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.RecueLe.ToLocalTime().ToString("dd/MM/yyyy")</b> · @p.RecueLe.ToLocalTime().ToString("HH:mm")</MudText>
                 <MudChip T="string" Size="Size.Small">@NomEtape(p.Etape)</MudChip>
             </div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux@(p.MontantTtc is { } m ? $" Â· {m:0.000} DT" : "")</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux@(p.MontantTtc is { } m ? $" · {m:0.000} DT" : "")</MudText>
 
             @if (p.Inspection is not { } i)
             {
-                <MudText Typo="Typo.body2" Class="mt-2" Style="color:var(--aa-alerte)">Pas d'inspection Ã  la rÃ©ception.</MudText>
+                <MudText Typo="Typo.body2" Class="mt-2" Style="color:var(--aa-alerte)">Pas d'inspection à la réception.</MudText>
             }
             else
             {
                 <dl class="aa-inspection__resume">
-                    <dt>KilomÃ©trage</dt><dd>@(i.Kilometrage is { } km ? $"{km:N0} km".Replace(',', ' ') : "â€”")</dd>
-                    <dt>Carburant</dt><dd>@(i.Carburant is { } c ? PageInspection.NomCarburant(c) : "â€”")</dd>
-                    <dt>DÃ©gÃ¢ts</dt>
+                    <dt>Kilométrage</dt><dd>@(i.Kilometrage is { } km ? $"{km:N0} km".Replace(',', ' ') : "—")</dd>
+                    <dt>Carburant</dt><dd>@(i.Carburant is { } c ? PageInspection.NomCarburant(c) : "—")</dd>
+                    <dt>Dégâts</dt>
                     <dd>
                         @if (i.Degats.Count == 0)
                         {
@@ -53,14 +53,14 @@ else
                             <ul>
                                 @foreach (var d in i.Degats)
                                 {
-                                    <li>@PageInspection.NomZone(d.Zone) Â· @PageInspection.NomType(d.Type)@(d.Note is null ? "" : $" ({d.Note})")</li>
+                                    <li>@PageInspection.NomZone(d.Zone) · @PageInspection.NomType(d.Type)@(d.Note is null ? "" : $" ({d.Note})")</li>
                                 }
                             </ul>
                         }
                     </dd>
                     @if (i.ObjetsLaisses is not null)
                     {
-                        <dt>Objets laissÃ©s</dt><dd>@i.ObjetsLaisses</dd>
+                        <dt>Objets laissés</dt><dd>@i.ObjetsLaisses</dd>
                     }
                     @if (i.Remarque is not null)
                     {
@@ -77,7 +77,7 @@ else
                                 <div class="aa-inspection__photo">
                                     @if (_images.GetValueOrDefault(photo.Id) is { } src)
                                     {
-                                        <img src="@src" alt="Photo de rÃ©ception" @onclick="() => _agrandie = src" />
+                                        <img src="@src" alt="Photo de réception" @onclick="() => _agrandie = src" />
                                     }
                                     else
                                     {
@@ -94,7 +94,7 @@ else
                     }
                 }
                 <MudText Typo="Typo.caption" Class="d-block mt-2" Style="color:var(--aa-texte-2)">
-                    Faite le @i.FaiteLe.ToLocalTime().ToString("dd/MM/yyyy Ã  HH:mm")@(i.FaitePar is null ? "" : $" par {i.FaitePar}")
+                    Faite le @i.FaiteLe.ToLocalTime().ToString("dd/MM/yyyy à HH:mm")@(i.FaitePar is null ? "" : $" par {i.FaitePar}")
                 </MudText>
             }
             @if (p.Etape is "Recue" or "EnCours")
@@ -157,10 +157,10 @@ else
 
     private static string NomEtape(string etape) => etape switch
     {
-        "Recue" => "ReÃ§ue",
+        "Recue" => "Reçue",
         "EnCours" => "En cours",
-        "Prete" => "PrÃªte",
-        "Payee" => "PayÃ©e",
+        "Prete" => "Prête",
+        "Payee" => "Payée",
         _ => etape,
     };
 }

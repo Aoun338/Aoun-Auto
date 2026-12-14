@@ -1,5 +1,5 @@
 @page "/atelier"
-@attribute [Authorize(Roles = "gerant,employe")]
+@attribute [Authorize(Roles = "admin,gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -8,54 +8,25 @@
 
 <EnTete Sur="Au garage" Titre="Atelier" Texte="Voitures reçues, en cours et prêtes. « Prête » prévient le client sur WhatsApp." />
 
-<MudExpansionPanels Class="mb-4">
-    <MudExpansionPanel Text="Nouvelle voiture">
-        <MudTextField @bind-Value="_nouveau.Telephone" Label="Téléphone du client" Placeholder="53 106 714"
-                      InputType="InputType.Telephone" Adornment="Adornment.Start" AdornmentText="+216" />
-        <MudTextField @bind-Value="_nouveau.Nom" Label="Nom du client" />
-        <MudGrid Spacing="2">
-            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Immatriculation" Label="Immatriculation" Placeholder="123 TU 4567" /></MudItem>
-            <MudItem xs="6"><MudTextField @bind-Value="_nouveau.Modele" Label="Modèle" Placeholder="Golf 8" /></MudItem>
-        </MudGrid>
-        <fieldset class="mt-3" style="border:0;padding:0;margin:0">
-            <legend class="mb-2" style="font-weight:600;font-size:.9375rem">Taille du véhicule <span style="color:var(--aa-texte-2);font-weight:400">(le prix en dépend)</span></legend>
-            <div class="aa-choix" role="radiogroup" aria-label="Taille du véhicule">
-                @foreach (var c in _categories)
-                {
-                    var exemples = _modeles.Where(m => m.CategorieVehiculeId == c.Id).Select(m => m.Modele).ToList();
-                    <button type="button" role="radio" class="aa-choix__carte" aria-checked="@(_nouveau.CategorieVehiculeId == c.Id ? "true" : "false")"
-                            @onclick="() => _nouveau.CategorieVehiculeId = _nouveau.CategorieVehiculeId == c.Id ? null : c.Id">
-                        <span style="color:#64748B"><Silhouette Cle="@c.Silhouette" Libelle="" /></span>
-                        <span class="aa-choix__nom">@c.Nom</span>
-                        @if (exemples.Count > 0)
-                        {
-                            <span class="aa-choix__exemple">ex. @string.Join(", ", exemples)</span>
-                        }
-                    </button>
-                }
-            </div>
-            <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">En cas de doute, laissez vide : un modèle connu (Golf 8, Série 3, Classe C) est classé automatiquement.</MudText>
-        </fieldset>
-        <MudTextField @bind-Value="_nouveau.Travaux" Label="Travaux" Placeholder="Lavage complet + désodorisation" Lines="2" />
-        <MudGrid Spacing="2">
-            <MudItem xs="6">
-                <MudSelect T="string" @bind-Value="_nouveau.Poste" Label="Poste">
-                    <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
-                    <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
-                    <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
-                </MudSelect>
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_nouveau.DureeMinutes" Label="Durée prévue (min)" Min="1" Immediate="true" />
-            </MudItem>
-        </MudGrid>
-        <MudNumericField @bind-Value="_nouveau.MontantTtc" Label="Montant TTC (DT, si connu)" Format="0.000" Min="0m" Clearable="true" />
-        <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="CreerAsync"
-                   Disabled="@(string.IsNullOrWhiteSpace(_nouveau.Telephone) || string.IsNullOrWhiteSpace(_nouveau.Immatriculation) || string.IsNullOrWhiteSpace(_nouveau.Travaux) || _nouveau.Poste is null || _nouveau.DureeMinutes is not > 0)">
-            Enregistrer et faire l'inspection
+@* Le formulaire reste en mémoire quand on le ferme : rien de ce qui est saisi ne se perd. *@
+@if (_formulaireCree)
+{
+    <div class="aa-nv-cadre" id="nouvelle-voiture" hidden="@(!_formulaireOuvert)">
+        <MudButton Class="aa-nv-cadre__fermer" Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Close"
+                   OnClick="() => _formulaireOuvert = false">Fermer</MudButton>
+        <FormulaireNouvelleVoiture />
+    </div>
+}
+@if (!_formulaireOuvert)
+{
+    <div class="aa-nv-acces">
+        <MudButton Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Large" StartIcon="@Icons.Material.Filled.Add"
+                   OnClick="OuvrirFormulaire" Style="min-height:48px;text-transform:none;font-weight:700">
+            @(_formulaireCree ? "Reprendre la nouvelle voiture" : "Nouvelle voiture")
         </MudButton>
-    </MudExpansionPanel>
-</MudExpansionPanels>
+        <span class="aa-nv-acces__texte">Une voiture arrive : client, véhicule, travaux, puis l'inspection.</span>
+    </div>
+}
 
 @if (_passages is null)
 {
@@ -80,7 +51,45 @@ else
             </div>
             <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux</MudText>
-            <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")</MudText>
+            <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")@(p.MontantAvantRemise is { } avant && avant != p.MontantTtc ? $" (au lieu de {avant:0.000} DT)" : "")</MudText>
+            @if (p.Avantage is not null)
+            {
+                <div class="d-flex align-center gap-2">
+                    <MudChip T="string" Size="Size.Small" Color="Color.Secondary" Icon="@Icons.Material.Filled.CardGiftcard">@p.Avantage</MudChip>
+                    @if (p.Etape is "Recue" or "EnCours")
+                    {
+                        <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                                   OnClick="@(() => RetirerAvantageAsync(p))">Retirer</MudButton>
+                    }
+                </div>
+            }
+            else if (p.NombreAvantages > 0 && p.Etape is "Recue" or "EnCours")
+            {
+                <MudButton Class="mt-1" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Secondary"
+                           StartIcon="@Icons.Material.Filled.CardGiftcard" OnClick="@(() => BasculerAvantagesAsync(p))">
+                    Avantages (@p.NombreAvantages)
+                </MudButton>
+                @if (_avantagesOuverts == p.Id)
+                {
+                    @if (_avantages is null)
+                    {
+                        <MudProgressLinear Indeterminate="true" Color="Color.Secondary" Class="my-1" />
+                    }
+                    else
+                    {
+                        @foreach (var a in _avantages)
+                        {
+                            <div class="d-flex align-center gap-2 mt-1">
+                                <MudText Typo="Typo.body2" Class="flex-grow-1">
+                                    <b>@a.Nom</b>@(a.ExpireLe is { } e ? $" · jusqu'au {e.AddTicks(-1).ToOffset(TimeSpan.FromHours(1)):dd/MM}" : "")
+                                </MudText>
+                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Secondary" Disabled="_enCours"
+                                           OnClick="@(() => UtiliserAvantageAsync(p, a))">Utiliser</MudButton>
+                            </div>
+                        }
+                    }
+                }
+            }
             <div class="d-flex flex-wrap align-center gap-2 mt-2">
                 @if (p.Inspectee)
                 {
@@ -118,7 +127,7 @@ else
                     @if (p.Etape is "Recue" or "EnCours")
                     {
                         @* Modifiable jusqu'à l'annonce : c'est ce montant que le client reçoit. *@
-                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="Montant (DT)" Format="0.000" Min="0m" Immediate="true"
+                        <MudNumericField T="decimal?" @bind-Value="_montants[p.Id]" Label="@(p.Avantage is null ? "Montant (DT)" : "Prix avant remise (DT)")" Format="0.000" Min="0m" Immediate="true"
                                          Variant="Variant.Outlined" Margin="Margin.Dense" Style="max-width: 160px" />
                         <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Success"
                                    Disabled="@(_enCours || _montants.GetValueOrDefault(p.Id) is not > 0)" OnClick="@(() => ChangerAsync(p, Prete))">
@@ -145,9 +154,12 @@ else
     private const string EnCours = "EnCours", Prete = "Prete", Payee = "Payee";
 
     private List<PassageAtelier>? _passages;
-    private List<CategorieVehicule> _categories = [];
-    private List<ModeleVehicule> _modeles = [];
-    private NouveauPassage _nouveau = new();
+    // Formulaire « Nouvelle voiture » : ouvert d'office avec /atelier?nouvelle=1.
+    [SupplyParameterFromQuery(Name = "nouvelle")] public string? Nouvelle { get; set; }
+    private bool _formulaireOuvert, _formulaireCree;
+
+    private void OuvrirFormulaire() => _formulaireOuvert = _formulaireCree = true;
+
     private bool _enCours;
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
@@ -156,16 +168,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("gerant");
-        try
-        {
-            _categories = await Api.CategoriesVehiculeAsync() ?? [];
-            _modeles = await Api.ModelesVehiculeAsync() ?? [];
-        }
-        catch (ErreurApi)
-        {
-            // Sans la liste, la voiture s'enregistre quand même (taille non renseignée).
-        }
+        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
+        _formulaireOuvert = _formulaireCree = Nouvelle is "1" or "true";
         await ChargerAsync();
     }
 
@@ -176,7 +180,7 @@ else
             _passages = await Api.PassagesAsync();
             foreach (var p in _passages ?? [])
                 {
-                _montants.TryAdd(p.Id, p.MontantTtc);
+                _montants.TryAdd(p.Id, p.MontantAvantRemise ?? p.MontantTtc);
                 _durees.TryAdd(p.Id, null);
             }
         }
@@ -186,21 +190,72 @@ else
         }
     }
 
-    private async Task CreerAsync()
+    private readonly Dictionary<Guid, int?> _durees = new();
+    private Guid? _avantagesOuverts;
+    private List<Avantage>? _avantages;
+
+    private async Task BasculerAvantagesAsync(PassageAtelier p)
     {
+        if (_avantagesOuverts == p.Id)
+        {
+            _avantagesOuverts = null;
+            return;
+        }
+        _avantagesOuverts = p.Id;
+        _avantages = null;
         try
         {
-            var id = await Api.CreerPassageAsync(_nouveau);
-            Snackbar.Add($"Voiture {_nouveau.Immatriculation} enregistrée.", Severity.Success);
-            Navigation.NavigateTo($"/atelier/{id}/inspection");
+            _avantages = await Api.AvantagesPassageAsync(p.Id) ?? [];
+        }
+        catch (ErreurApi e)
+        {
+            _avantagesOuverts = null;
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task UtiliserAvantageAsync(PassageAtelier p, Avantage a)
+    {
+        if (_enCours)
+            return; // double clic
+        _enCours = true;
+        try
+        {
+            await Api.UtiliserAvantageAsync(p.Id, a.Ref);
+            _avantagesOuverts = null;
+            Snackbar.Add($"« {a.Nom} » appliqué. Saisissez le prix normal : la remise est calculée.", Severity.Success);
+            await ChargerAsync();
         }
         catch (ErreurApi e)
         {
             Snackbar.Add(e.Message, Severity.Error);
         }
+        finally
+        {
+            _enCours = false;
+        }
     }
 
-    private readonly Dictionary<Guid, int?> _durees = new();
+    private async Task RetirerAvantageAsync(PassageAtelier p)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.RetirerAvantageAsync(p.Id);
+            Snackbar.Add("Avantage retiré : il reste disponible pour le client.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
 
     private async Task ChangerDureeAsync(PassageAtelier p)
     {
@@ -231,7 +286,8 @@ else
         _enCours = true;
         try
         {
-            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" ? _montants.GetValueOrDefault(p.Id) : null);
+            // Annuler un paiement n'envoie pas de montant : il reste celui annoncé au client.
+            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null);
             var message = resultat?.EnvoiWhatsApp switch
             {
                 "texte" => "Client prévenu sur WhatsApp.",
@@ -239,7 +295,17 @@ else
                 { } echec => $"Étape enregistrée, mais WhatsApp n'a pas pu partir ({echec}). Appelez le client.",
                 null => $"Étape « {NomEtape(etape)} » enregistrée.",
             };
-            Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
+            if (etape != Payee || resultat?.EnvoiWhatsApp is not null)
+                Snackbar.Add(message, resultat?.EnvoiWhatsApp?.StartsWith("échec") == true ? Severity.Warning : Severity.Success);
+            if (resultat?.BonDejaUtilise == true)
+                Snackbar.Add("Attention : un bon gagné avec ce paiement a déjà été utilisé ; il reste valable.", Severity.Warning);
+            if (etape == Payee)
+            {
+                // Le paiement est une recette : on montre la caisse du jour, où elle vient d'entrer.
+                Snackbar.Add($"{p.Immatriculation} payée : ajoutée aux recettes du jour.", Severity.Success);
+                Navigation.NavigateTo("/caisse");
+                return;
+            }
             await ChargerAsync();
         }
         catch (ErreurApi e)

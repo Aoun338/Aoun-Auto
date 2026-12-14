@@ -19,6 +19,8 @@ public sealed class FileMessagesEntrants
 /// <summary>Enregistre un message entrant : crée le client et sa conversation au premier message.</summary>
 public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge)
 {
+    private static readonly HashSet<string> MotsStop = new(StringComparer.OrdinalIgnoreCase) { "stop", "arrêt", "arret", "stop offres" };
+
     /// <returns>L'id de la conversation, ou null si ce message (même id Meta) est déjà enregistré.</returns>
     public async Task<Guid?> EnregistrerAsync(string telephoneE164, string? nom, string idMeta, string texte, DateTimeOffset le, CancellationToken ct)
     {
@@ -56,6 +58,9 @@ public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge
         {
             client.Nom = nom;
         }
+        // « STOP » : le client ne reçoit plus les offres (règle Meta pour les messages marketing).
+        if (MotsStop.Contains(texte.Trim()) && client.AccepteOffres)
+            (client.AccepteOffres, client.AccepteOffresLe) = (false, horloge.GetUtcNow());
 
         var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.ClientId == client.Id, ct);
         if (conversation is null)

@@ -1,8 +1,11 @@
 @page "/atelier/{PassageId:guid}/inspection"
-@attribute [Authorize(Roles = "gerant,employe")]
+@attribute [Authorize(Roles = "admin,gerant,employe")]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@implements IAsyncDisposable
 
 <PageTitle>Inspection · Aoun Auto</PageTitle>
 
@@ -21,24 +24,51 @@ else
     }
 
     <section class="aa-inspection__bloc">
+        <h2 class="aa-inspection__titre" id="couleur-voiture">Couleur <span class="aa-inspection__compte">@(CouleursVehicule.Nom(_couleur) ?? "à choisir")</span></h2>
+        <CouleurVehicule Valeur="@_couleur" ValeurChanged="ChangerCouleurAsync" Etiquette="couleur-voiture" Desactive="!_modifiable" />
+    </section>
+
+    <section class="aa-inspection__bloc">
         <h2 class="aa-inspection__titre">Compteur</h2>
         <MudNumericField T="int?" @bind-Value="_kilometrage" Label="Kilométrage" Min="0" Max="2000000" Immediate="true"
                          Adornment="Adornment.End" AdornmentText="km" ReadOnly="!_modifiable" InputMode="InputMode.numeric" />
-        <div class="mt-3 mb-1" id="carburant" style="font-weight:600;font-size:.9375rem">Carburant</div>
-        <div class="aa-segments" role="radiogroup" aria-labelledby="carburant">
-            @foreach (var (cle, nom) in Carburants)
+        <div class="mt-4 mb-2 d-flex align-center" id="carburant" style="font-weight:600;font-size:.9375rem">
+            <MudIcon Icon="@Icons.Material.Outlined.LocalGasStation" Size="Size.Small" Class="mr-1" />Carburant
+            <span class="aa-jauge__valeur">@(_carburant is null ? "non noté" : NiveauCarburant(_carburant))</span>
+        </div>
+        <div class="aa-jauge" role="radiogroup" aria-labelledby="carburant">
+            <span class="aa-jauge__borne" aria-hidden="true">E</span>
+            @foreach (var ((cle, nom), rang) in Carburants.Select((c, i) => (c, i)))
             {
-                <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_carburant == cle ? "true" : "false")" disabled="@(!_modifiable)"
-                        @onclick="() => _carburant = _carburant == cle ? null : cle">@nom</button>
+                <button type="button" role="radio" class="aa-jauge__cran @(RangCarburant >= rang ? "aa-jauge__cran--plein" : "")"
+                        style="--hauteur:@(40 + rang * 15)%" aria-checked="@(_carburant == cle ? "true" : "false")" aria-label="@NiveauCarburant(cle)"
+                        disabled="@(!_modifiable)" @onclick="() => _carburant = _carburant == cle ? null : cle">
+                    <span class="aa-jauge__libelle">@nom</span>
+                </button>
             }
+            <span class="aa-jauge__borne" aria-hidden="true">F</span>
         </div>
     </section>
 
     <section class="aa-inspection__bloc">
         <h2 class="aa-inspection__titre">Dégâts <span class="aa-inspection__compte">@(_degats.Count == 0 ? "aucun" : _degats.Count.ToString())</span></h2>
+        @if (_sans3d)
+        {
+            <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">La vue 3D n'est pas disponible sur cet appareil : choisissez la zone dans la liste.</MudText>
+        }
+        else
+        {
+            <div class="aa-vue3d" @ref="_conteneur3d">
+                @if (_zone is not null && _point is not null)
+                {
+                    <span class="aa-vue3d__zone">@NomZone(_zone)</span>
+                }
+                <span class="aa-vue3d__aide">@(_modifiable ? "Faites tourner la voiture avec le doigt, puis touchez l'endroit abîmé." : "Points rouges : dégâts notés à la réception.")</span>
+            </div>
+        }
         @foreach (var (d, index) in _degats.Select((d, i) => (d, i)))
         {
-            <div class="aa-inspection__degat">
+            <div class="aa-inspection__degat mt-2">
                 <div class="flex-grow-1" style="min-width:0">
                     <b>@NomZone(d.Zone)</b> · @NomType(d.Type)
                     @if (d.Note is not null)
@@ -49,18 +79,19 @@ else
                 @if (_modifiable)
                 {
                     <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="@($"Retirer {NomZone(d.Zone)} {NomType(d.Type)}")"
-                                   OnClick="() => _degats.RemoveAt(index)" />
+                                   OnClick="() => RetirerDegatAsync(index)" />
                 }
             </div>
         }
         @if (_modifiable)
         {
-            <div class="mt-2 mb-1" id="zone" style="font-weight:500">Où ?</div>
+            <div class="mt-3 mb-1" id="zone" style="font-weight:500">Où ?</div>
             <div class="aa-segments aa-segments--grille" role="radiogroup" aria-labelledby="zone">
                 @foreach (var (cle, nom) in Zones)
                 {
+                    var n = _degats.Count(d => d.Zone == cle);
                     <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_zone == cle ? "true" : "false")"
-                            @onclick="() => _zone = cle">@nom</button>
+                            @onclick="() => ChoisirZone(cle)">@nom@(n > 0 ? $" ({n})" : "")</button>
                 }
             </div>
             <div class="mt-2 mb-1" id="type" style="font-weight:500">Quoi ?</div>
@@ -73,7 +104,7 @@ else
             </div>
             <MudTextField @bind-Value="_note" Label="Précision (facultatif)" Placeholder="pare-choc, côté conducteur" MaxLength="200" />
             <MudButton Class="mt-2" Variant="Variant.Outlined" FullWidth="true" StartIcon="@Icons.Material.Filled.Add"
-                       Disabled="@(_zone is null || _type is null || _degats.Count >= 30)" OnClick="AjouterDegat">Ajouter ce dégât</MudButton>
+                       Disabled="@(_zone is null || _type is null || _degats.Count >= 30)" OnClick="AjouterDegatAsync">Ajouter ce dégât</MudButton>
         }
     </section>
 
@@ -155,6 +186,18 @@ else
     internal static readonly (string Cle, string Nom)[] Types =
         [("Rayure", "Rayure"), ("Bosse", "Bosse"), ("Eclat", "Éclat"), ("Fissure", "Fissure"), ("Autre", "Autre")];
 
+    private int RangCarburant => _carburant is null ? -1 : Array.FindIndex(Carburants, c => c.Cle == _carburant);
+
+    internal static string NiveauCarburant(string cle) => cle switch
+    {
+        "Vide" => "Réservoir vide (réserve)",
+        "Quart" => "¼ du réservoir",
+        "Moitie" => "½ réservoir",
+        "TroisQuarts" => "¾ du réservoir",
+        "Plein" => "Plein",
+        _ => cle,
+    };
+
     internal static string NomZone(string cle) => Zones.FirstOrDefault(z => z.Cle == cle).Nom ?? cle;
     internal static string NomType(string cle) => Types.FirstOrDefault(t => t.Cle == cle).Nom ?? cle;
     internal static string NomCarburant(string cle) => Carburants.FirstOrDefault(c => c.Cle == cle).Nom ?? cle;
@@ -173,6 +216,7 @@ else
         try
         {
             _passage = (await Api.PassagesAsync())?.FirstOrDefault(p => p.Id == PassageId);
+            _couleur = _passage?.Couleur;
             if (await Api.InspectionAsync(PassageId) is { } i)
             {
                 _kilometrage = i.Kilometrage;
@@ -217,12 +261,108 @@ else
         }
     }
 
-    private void AjouterDegat()
+    private async Task AjouterDegatAsync()
     {
         if (_zone is null || _type is null)
             return;
-        _degats.Add(new DegatInspection(_zone, _type, string.IsNullOrWhiteSpace(_note) ? null : _note.Trim()));
+        _degats.Add(new DegatInspection(_zone, _type, string.IsNullOrWhiteSpace(_note) ? null : _note.Trim(), _point?.X, _point?.Y, _point?.Z));
         _zone = _type = _note = null;
+        _point = null;
+        await MettreAJour3dAsync();
+    }
+
+    private async Task RetirerDegatAsync(int index)
+    {
+        _degats.RemoveAt(index);
+        await MettreAJour3dAsync();
+    }
+
+    /// <summary>Une zone choisie dans la liste n'a pas de point sur la 3D : la voiture tourne pour la montrer.</summary>
+    private async Task ChoisirZone(string cle)
+    {
+        if (_zone != cle)
+            _point = null;
+        _zone = cle;
+        await MettreAJour3dAsync();
+        if (_module3d is not null && _vue3d != 0)
+            await _module3d.InvokeVoidAsync("montrerZone", _vue3d, cle);
+    }
+
+    private async Task ChangerCouleurAsync(string? couleur)
+    {
+        _couleur = couleur;
+        await MettreAJour3dAsync();
+    }
+
+    // Vue 3D (wwwroot/js/inspection3d.js) : la voiture à la taille de sa catégorie et à sa couleur.
+    private ElementReference _conteneur3d;
+    private IJSObjectReference? _module3d;
+    private DotNetObjectReference<PageInspection>? _moiPourJs;
+    private int _vue3d;
+    private bool _sans3d;
+    private (double X, double Y, double Z)? _point;
+    private string? _couleur;
+
+    private object Options3d => new
+    {
+        gabarit = _passage?.Silhouette,
+        modele = _passage?.ModeleId,
+        couleur = CouleursVehicule.Hex(_couleur),
+        modifiable = _modifiable,
+        point = _point is not null,
+        degats = _degats.Where(d => d.X is not null).Select(d => new { x = d.X, y = d.Y, z = d.Z }).ToList(),
+    };
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_charge || _vue3d != 0 || _sans3d || _module3d is not null)
+            return;
+        try
+        {
+            _module3d = await JS.InvokeAsync<IJSObjectReference>("import", "./js/inspection3d.js");
+            _moiPourJs = DotNetObjectReference.Create(this);
+            _vue3d = await _module3d.InvokeAsync<int>("creer", _conteneur3d, _moiPourJs, Options3d);
+            _sans3d = _vue3d == 0;
+        }
+        catch (JSException)
+        {
+            _sans3d = true;
+        }
+        if (_sans3d)
+            StateHasChanged();
+    }
+
+    private async Task MettreAJour3dAsync()
+    {
+        if (_module3d is not null && _vue3d != 0)
+            await _module3d.InvokeVoidAsync("mettreAJour", _vue3d, Options3d);
+    }
+
+    /// <summary>Appelé par la vue 3D quand on touche la voiture.</summary>
+    [JSInvokable]
+    public Task PointTouche(string zone, double x, double y, double z)
+    {
+        _zone = zone;
+        _point = (x, y, z);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            if (_module3d is not null)
+            {
+                if (_vue3d != 0)
+                    await _module3d.InvokeVoidAsync("detruire", _vue3d);
+                await _module3d.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+        _moiPourJs?.Dispose();
     }
 
     private async Task EnregistrerAsync()
@@ -232,7 +372,7 @@ else
         _enregistrement = true;
         try
         {
-            await Api.EnregistrerInspectionAsync(PassageId, _kilometrage, _carburant, _degats, _objets, _remarque);
+            await Api.EnregistrerInspectionAsync(PassageId, _kilometrage, _carburant, _degats, _objets, _remarque, _couleur);
             Snackbar.Add("Inspection enregistrée.", Severity.Success);
             Navigation.NavigateTo("/atelier");
         }

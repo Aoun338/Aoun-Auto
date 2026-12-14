@@ -115,11 +115,11 @@ public static class CaisseEndpoints
     public static Guid IdDe(ClaimsPrincipal moi) => Guid.Parse(moi.FindFirstValue("sub")!);
 
     /// <summary>null pour l'admin (il voit toutes les demandes), sinon l'id du comptoir.</summary>
-    public static Guid? Auteur(ClaimsPrincipal moi) => moi.IsInRole(Roles.Gerant) ? null : IdDe(moi);
+    public static Guid? Auteur(ClaimsPrincipal moi) => moi.IsInRole(Roles.Admin) ? null : IdDe(moi);
 
-    /// <summary>L'admin peut toujours ; le comptoir seulement aujourd'hui, caisse ouverte.</summary>
+    /// <summary>L'admin peut toujours ; le gérant et le comptoir seulement aujourd'hui, caisse ouverte.</summary>
     private static async Task<bool> PeutModifierAsync(AounAutoDbContext db, DateOnly jour, ClaimsPrincipal moi, DateTimeOffset maintenant,
         CancellationToken ct) =>
-        moi.IsInRole(Roles.Gerant)
+        moi.IsInRole(Roles.Admin)
         || LectureCaisse.ModifiableParComptoir(jour, await db.CloturesCaisse.AnyAsync(c => c.Jour == jour, ct), maintenant);
 }

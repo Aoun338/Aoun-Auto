@@ -1,0 +1,39 @@
+# Front client Aoun Auto
+
+Appli des clients (réservation, suivi de la voiture, carte fidélité), en Next.js + Tailwind.
+Elle parle à l'API .NET existante. Le Blazor reste l'outil du gérant et du comptoir.
+
+## Lancer en local
+
+1. Démarrer l'API .NET (par défaut sur `http://localhost:5280`).
+2. Dans ce dossier :
+
+```
+npm install
+npm run dev
+```
+
+Toutes les requêtes `/api/...` sont relayées vers l'API : pas de CORS à régler.
+Pour une autre adresse d'API, définir `API_URL` **avant** `npm run build` (elle est lue au moment du build).
+
+```
+API_URL=http://localhost:5290 npm run build
+API_URL=http://localhost:5290 npm start
+```
+
+## Vérifications
+
+```
+npm run lint
+npx tsc --noEmit
+npm test
+npm run build
+```
+
+## Règles
+
+- Connexion par code WhatsApp (en développement, l'API renvoie le code et l'écran l'affiche en « Mode test »).
+- Le client choisit marque et modèle ; le gabarit (et donc le prix) vient du catalogue des modèles côté API. Modèle inconnu : gabarit et prix à confirmer par le garage.
+- Aucun prix n'est écrit dans le front : tout vient de la grille du garage, sinon « Prix à confirmer » ou « Sur devis ».
+- Paiement sur place, en espèces uniquement.
+- Photos : sous licence, plaques floutées, marquées « Photo d'illustration » (crédits sur `/credits`).

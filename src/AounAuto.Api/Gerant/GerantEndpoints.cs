@@ -23,12 +23,12 @@ public sealed record ReglagesDto(
     string? Ouverture, string? Fermeture, DayOfWeek[]? JoursFermeture, int PostesLavage, int PostesDetailing, int PostesMecanique,
     decimal TauxTva, decimal TauxMainOeuvreHoraire, decimal MargePieces, int DelaiRelanceMinutes);
 
-/// <summary>Routes réservées au gérant : catalogue complet et réglages du garage.</summary>
+/// <summary>Routes réservées à l'admin : catalogue complet et réglages du garage.</summary>
 public static class GerantEndpoints
 {
     public static IEndpointRouteBuilder MapGerant(this IEndpointRouteBuilder app)
     {
-        var gerant = app.MapGroup("/api/gerant").RequireAuthorization("Gerant").WithTags("Gérant");
+        var gerant = app.MapGroup("/api/gerant").RequireAuthorization("Admin").WithTags("Admin");
 
         gerant.MapGet("/catalogue/services", async (AounAutoDbContext db, CancellationToken ct) =>
             (await db.Services.AsNoTracking().ToListAsync(ct))

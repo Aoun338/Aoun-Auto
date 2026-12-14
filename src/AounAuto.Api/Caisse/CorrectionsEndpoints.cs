@@ -35,7 +35,7 @@ public static class CorrectionsEndpoints
         caisse.MapGet("", async (StatutDemande? statut, AounAutoDbContext db, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             var requete = db.DemandesCorrection.AsNoTracking();
-            if (!moi.IsInRole(Roles.Gerant))
+            if (!moi.IsInRole(Roles.Admin))
             {
                 var id = CaisseEndpoints.IdDe(moi);
                 requete = requete.Where(d => d.DemandeePar == id);
@@ -45,7 +45,7 @@ public static class CorrectionsEndpoints
             return await VersDtoAsync(db, await requete.OrderByDescending(d => d.DemandeeLe).Take(200).ToListAsync(ct), ct);
         });
 
-        var admin = app.MapGroup("/api/gerant/demandes").RequireAuthorization("Gerant").WithTags("Caisse");
+        var admin = app.MapGroup("/api/gerant/demandes").RequireAuthorization("Admin").WithTags("Caisse");
 
         admin.MapPost("/{id:guid}/accepter", async (Guid id, ServiceCorrections corrections, ClaimsPrincipal moi, CancellationToken ct) =>
             Reponse(await corrections.AccepterAsync(id, CaisseEndpoints.IdDe(moi), ct)));

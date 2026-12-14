@@ -10,6 +10,7 @@ internal sealed class VehiculeConfiguration : IEntityTypeConfiguration<Vehicule>
     {
         builder.Property(v => v.Immatriculation).HasMaxLength(30);
         builder.Property(v => v.Modele).HasMaxLength(100);
+        builder.Property(v => v.Couleur).HasMaxLength(20);
         builder.HasIndex(v => new { v.ClientId, v.Immatriculation }).IsUnique();
         builder.HasOne(v => v.Categorie).WithMany().HasForeignKey(v => v.CategorieVehiculeId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne(v => v.ModeleReference).WithMany().HasForeignKey(v => v.ModeleVehiculeId).OnDelete(DeleteBehavior.SetNull);
