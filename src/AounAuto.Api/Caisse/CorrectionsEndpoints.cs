@@ -17,7 +17,7 @@ public static class CorrectionsEndpoints
 {
     public static IEndpointRouteBuilder MapCorrections(this IEndpointRouteBuilder app)
     {
-        var caisse = app.MapGroup("/api/caisse/demandes").RequireAuthorization("Atelier").WithTags("Caisse");
+        var caisse = app.MapGroup("/api/caisse/demandes").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Caisse)).WithTags("Caisse");
 
         caisse.MapPost("", async (SaisieDemande s, ServiceCorrections corrections, ClaimsPrincipal moi, CancellationToken ct) =>
         {

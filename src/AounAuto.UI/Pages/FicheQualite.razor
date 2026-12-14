@@ -1,0 +1,247 @@
+@page "/qualite/{PassageId:guid}"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
+
+<EnTete Sur="@(_fiche is null ? "Contrôle qualité" : $"Contrôle qualité · {PageMonPoste.NomPoste(_fiche.Voiture.Poste)}")"
+        Titre="@(_fiche is null ? "Liste de contrôle" : $"{_fiche.Voiture.Immatriculation} {_fiche.Voiture.Modele}")"
+        Texte="@(_fiche?.Voiture.Travaux)" />
+
+@if (_fiche is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var v = _fiche.Voiture;
+    @if (!_fiche.Modifiable)
+    {
+        <MudAlert Severity="@(v.Statut == "Valide" ? Severity.Success : Severity.Info)" Class="mb-3">
+            @(v.Statut == "Valide"
+                ? $"Contrôle réussi par {v.ControlePar ?? "—"} à {Heure(v.ControleLe)}. La fiche est figée."
+                : "La voiture a quitté l'atelier : la fiche est figée.")
+        </MudAlert>
+    }
+    else if (v.Statut == "ARetoucher")
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">
+            Renvoyée en retouche par @(v.ControlePar ?? "—") à @Heure(v.ControleLe). Le poste la renverra au contrôle une fois reprise.
+        </MudAlert>
+    }
+    else if (v.Statut == "AControler")
+    {
+        <MudText Typo="Typo.body2" Class="mb-2" Style="color:var(--aa-texte-2)">
+            Finie par @(v.DemandePar ?? "le poste") à @Heure(v.DemandeLe)@(v.Tour > 1 ? $" · contrôle n° {v.Tour} : revoyez surtout les points en défaut" : "").
+        </MudText>
+    }
+
+    @if (_fiche.Reception is { } r)
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-reception">
+            <h2 class="aa-inspection__titre" id="titre-reception"><MudIcon Icon="@Icons.Material.Outlined.Assignment" Size="Size.Small" />À la réception</h2>
+            <dl class="aa-inspection__resume" style="margin-top:0">
+                <dt>Kilométrage</dt><dd>@(r.Kilometrage is { } km ? km.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")) + " km" : "non noté")</dd>
+                <dt>Carburant</dt><dd>@Carburant(r.Carburant)</dd>
+                <dt>Objets laissés</dt><dd>@(r.ObjetsLaisses ?? "aucun noté")</dd>
+                <dt>Dégâts notés</dt><dd>@(r.Degats == 0 ? "aucun" : $"{r.Degats}")@(r.Photos > 0 ? $" · {r.Photos} photo(s)" : "")</dd>
+            </dl>
+        </section>
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">Pas d'état des lieux à la réception : vérifiez les dégâts avec le comptoir.</MudAlert>
+    }
+
+    var total = _fiche.Points.Count;
+    var faits = _fiche.Points.Count(p => p.Resultat is not null);
+    var defauts = _fiche.Points.Count(p => p.Resultat == "NonConforme");
+    <div class="aa-qc__progres" aria-live="polite">
+        <div class="aa-qc__progres-texte">
+            <span>@faits / @total vérifiés</span>
+            <span style="color:@(defauts > 0 ? "var(--aa-action)" : "var(--aa-succes)")">@(defauts > 0 ? $"{defauts} défaut(s)" : faits == total ? "Tout est conforme" : "")</span>
+        </div>
+        <div class="aa-qc__barre @(defauts > 0 ? "aa-qc__barre--defaut" : "")" role="progressbar" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@faits"
+             aria-label="Points vérifiés">
+            <span style="width:@(total == 0 ? 0 : faits * 100 / total)%"></span>
+        </div>
+    </div>
+
+    @foreach (var bloc in _fiche.Points.GroupBy(p => p.Section))
+    {
+        var id = $"section-{bloc.First().Id}";
+        <section class="aa-inspection__bloc" aria-labelledby="@id">
+            <div class="aa-qc__section-tete">
+                <h2 class="aa-inspection__titre" id="@id">@bloc.Key
+                    <span class="aa-inspection__compte">@bloc.Count(p => p.Resultat is not null)/@bloc.Count()</span>
+                </h2>
+                @if (_fiche.Modifiable && bloc.Any(p => p.Resultat is null))
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Success" StartIcon="@Icons.Material.Filled.DoneAll"
+                               OnClick="@(() => ToutConformeAsync(bloc))">Tout conforme</MudButton>
+                }
+            </div>
+            @foreach (var p in bloc)
+            {
+                var groupe = $"point-{p.Id}";
+                <div class="aa-qc__point">
+                    <div class="aa-qc__libelle" id="@groupe">@p.Libelle</div>
+                    @if (_fiche.Modifiable)
+                    {
+                        <div class="aa-segments aa-qc__choix" role="radiogroup" aria-labelledby="@groupe">
+                            @foreach (var (cle, nom, icone) in Choix)
+                            {
+                                <button type="button" role="radio" class="aa-segments__choix" data-r="@cle" aria-checked="@(p.Resultat == cle ? "true" : "false")"
+                                        @onclick="() => RepondreAsync(p, cle)">
+                                    <MudIcon Icon="@icone" Size="Size.Small" />@nom
+                                </button>
+                            }
+                        </div>
+                        @if (p.Resultat == "NonConforme")
+                        {
+                            <div class="aa-qc__note">
+                                <MudTextField T="string" Value="p.Note" ValueChanged="@(n => NoterAsync(p, n))" Label="Ce qui ne va pas"
+                                              Placeholder="Traces sur la vitre arrière, côté passager" MaxLength="300" Margin="Margin.Dense" />
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div>
+                            <span class="aa-qc__resultat aa-qc__resultat--@p.Resultat">@NomResultat(p.Resultat)</span>
+                            @if (p.Note is not null) { <span class="aa-inspection__note"> · @p.Note</span> }
+                        </div>
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (_fiche.Modifiable)
+    {
+        <div class="aa-inspection__actions aa-qc__actions">
+            <MudTextField @bind-Value="_remarque" Label="Remarque (facultatif)" Placeholder="Pour le poste ou le comptoir" MaxLength="1000"
+                          Variant="Variant.Outlined" Margin="Margin.Dense" Class="mb-2" Style="background:var(--aa-carte)" />
+            <div class="d-flex gap-2">
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" Class="flex-grow-1" Size="Size.Large"
+                           Disabled="@(_enCours || v.Statut == "ARetoucher" || (defauts == 0 && string.IsNullOrWhiteSpace(_remarque)))"
+                           OnClick="RetoucheAsync">À reprendre</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Size="Size.Large"
+                           Disabled="@(_enCours || v.Statut == "ARetoucher" || faits < total || defauts > 0)"
+                           OnClick="ValiderAsync">Valider le contrôle</MudButton>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid PassageId { get; set; }
+
+    private static readonly (string Cle, string Nom, string Icone)[] Choix =
+    [
+        ("Conforme", "OK", Icons.Material.Filled.Check),
+        ("NonConforme", "Défaut", Icons.Material.Filled.Close),
+        ("NonApplicable", "N/A", Icons.Material.Filled.Remove),
+    ];
+
+    private FicheControle? _fiche;
+    private string? _remarque;
+    private bool _enCours;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _fiche = await Api.FicheControleAsync(PassageId);
+            _remarque = _fiche?.Remarque;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private Task RepondreAsync(PointFiche p, string resultat)
+    {
+        p.Resultat = resultat;
+        if (resultat != "NonConforme")
+            p.Note = null;
+        return EnregistrerAsync();
+    }
+
+    private Task NoterAsync(PointFiche p, string? note)
+    {
+        p.Note = note;
+        return EnregistrerAsync();
+    }
+
+    private Task ToutConformeAsync(IEnumerable<PointFiche> section)
+    {
+        foreach (var p in section.Where(p => p.Resultat is null))
+            p.Resultat = "Conforme";
+        return EnregistrerAsync();
+    }
+
+    /// <summary>Chaque réponse est enregistrée tout de suite : rien ne se perd si la tablette s'éteint.</summary>
+    private async Task EnregistrerAsync()
+    {
+        try
+        {
+            var fiche = await Api.EnregistrerControleAsync(PassageId, _fiche!.Points);
+            if (fiche is not null)
+                _fiche = fiche with { Points = _fiche.Points }; // garde la saisie en cours, prend le statut du serveur
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private Task ValiderAsync() => TerminerAsync(() => Api.ValiderControleAsync(PassageId, _remarque),
+        "Contrôle réussi : le comptoir peut annoncer la voiture prête.");
+
+    private Task RetoucheAsync() => TerminerAsync(() => Api.DemanderRetoucheAsync(PassageId, _remarque),
+        "Voiture renvoyée au poste avec la liste à reprendre.");
+
+    private async Task TerminerAsync(Func<Task<FicheControle?>> action, string succes)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+            Navigation.NavigateTo("/qualite");
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string NomResultat(string? r) => r switch
+    {
+        "Conforme" => "✓ Conforme",
+        "NonConforme" => "✗ Défaut",
+        "NonApplicable" => "Non applicable",
+        _ => "non vérifié",
+    };
+
+    private static string Carburant(string? c) => c switch
+    {
+        "Vide" => "réserve",
+        "Quart" => "1/4",
+        "Moitie" => "1/2",
+        "TroisQuarts" => "3/4",
+        "Plein" => "plein",
+        _ => "non noté",
+    };
+
+    private static string Heure(DateTimeOffset? moment) => moment?.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm") ?? "—";
+}

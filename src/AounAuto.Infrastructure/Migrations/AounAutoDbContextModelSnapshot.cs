@@ -1614,6 +1614,103 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("CodesConnexion", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Comptes.DroitProfil", b =>
+                {
+                    b.Property<string>("Role")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Module")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Role", "Module");
+
+                    b.ToTable("DroitsProfils", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "matin"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "rendez-vous"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "messages"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "atelier"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "caisse"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "personnel"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "qualite"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "acces-mecanique"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "atelier"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "caisse"
+                        },
+                        new
+                        {
+                            Role = "employe",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "lavagiste",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "apprenti",
+                            Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "qualite",
+                            Module = "qualite"
+                        });
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Garage.ReglagesGarage", b =>
                 {
                     b.Property<int>("Id")
@@ -1623,6 +1720,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("ControleQualiteObligatoire")
+                        .HasColumnType("boolean");
 
                     b.Property<decimal>("CoutMessageMarketingUsd")
                         .HasPrecision(10, 4)
@@ -1685,6 +1785,7 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Id = 1,
                             Adresse = "À compléter",
+                            ControleQualiteObligatoire = false,
                             CoutMessageMarketingUsd = 0.0225m,
                             DelaiRelanceMinutes = 60,
                             Fermeture = new TimeOnly(18, 0, 0),
@@ -2186,6 +2287,436 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("Presences", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Qualite.ControleQualite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ControleLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ControlePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("DemandeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DemandePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Remarque")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Tour")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId")
+                        .IsUnique();
+
+                    b.ToTable("ControlesQualite", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Qualite.DemandeAccesMecanique", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CompteId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DecideeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DecideePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset>("DemandeeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("NomCompte")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jour");
+
+                    b.HasIndex("CompteId", "Jour");
+
+                    b.ToTable("DemandesAccesMecanique", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Qualite.PointControle", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<int[]>("Postes")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PointsControle", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Actif = true,
+                            Libelle = "Kilométrage et carburant identiques à l'état des lieux",
+                            Ordre = 10,
+                            Postes = new int[0],
+                            Section = "Remise au client"
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Actif = true,
+                            Libelle = "Aucun nouveau dégât par rapport à l'état des lieux (rayure, bosse, éclat)",
+                            Ordre = 20,
+                            Postes = new int[0],
+                            Section = "Remise au client"
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Actif = true,
+                            Libelle = "Objets personnels du client présents et remis à leur place",
+                            Ordre = 30,
+                            Postes = new int[0],
+                            Section = "Remise au client"
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Actif = true,
+                            Libelle = "Siège, rétroviseurs et radio réglés comme à l'arrivée",
+                            Ordre = 40,
+                            Postes = new int[0],
+                            Section = "Remise au client"
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Actif = true,
+                            Libelle = "Protections retirées (housses, tapis papier, protège-volant)",
+                            Ordre = 50,
+                            Postes = new int[0],
+                            Section = "Remise au client"
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Actif = true,
+                            Libelle = "Carrosserie propre, sans trace de shampooing ni coulure",
+                            Ordre = 60,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Actif = true,
+                            Libelle = "Carrosserie séchée : aucune goutte ni trace d'eau",
+                            Ordre = 70,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Actif = true,
+                            Libelle = "Vitres, pare-brise et rétroviseurs sans trace ni voile",
+                            Ordre = 80,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Actif = true,
+                            Libelle = "Optiques avant et arrière propres",
+                            Ordre = 90,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Actif = true,
+                            Libelle = "Jantes et étriers propres, sans poussière de frein",
+                            Ordre = 100,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Actif = true,
+                            Libelle = "Pneus nettoyés et lustrés, sans projection sur la carrosserie",
+                            Ordre = 110,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 120,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Actif = true,
+                            Libelle = "Encadrements, seuils de porte et trappe à carburant essuyés",
+                            Ordre = 130,
+                            Postes = new[] { 1, 3 },
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Actif = true,
+                            Libelle = "Sols, tapis et coffre aspirés",
+                            Ordre = 140,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Actif = true,
+                            Libelle = "Sièges propres, sans tache ni miette (rails compris)",
+                            Ordre = 150,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 16,
+                            Actif = true,
+                            Libelle = "Tableau de bord, console et contre-portes dépoussiérés",
+                            Ordre = 160,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 17,
+                            Actif = true,
+                            Libelle = "Vitres intérieures sans buée ni trace",
+                            Ordre = 170,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 18,
+                            Actif = true,
+                            Libelle = "Volant, poignées et ceintures propres",
+                            Ordre = 180,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 19,
+                            Actif = true,
+                            Libelle = "Aucune odeur forte de produit, aucune humidité",
+                            Ordre = 190,
+                            Postes = new[] { 1, 3 },
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 20,
+                            Actif = true,
+                            Libelle = "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure",
+                            Ordre = 200,
+                            Postes = new[] { 3 },
+                            Section = "Detailing"
+                        },
+                        new
+                        {
+                            Id = 21,
+                            Actif = true,
+                            Libelle = "Aucun résidu de polish ou de cire (joints, logos, plastiques)",
+                            Ordre = 210,
+                            Postes = new[] { 3 },
+                            Section = "Detailing"
+                        },
+                        new
+                        {
+                            Id = 22,
+                            Actif = true,
+                            Libelle = "Plastiques extérieurs rénovés de façon uniforme",
+                            Ordre = 220,
+                            Postes = new[] { 3 },
+                            Section = "Detailing"
+                        },
+                        new
+                        {
+                            Id = 23,
+                            Actif = true,
+                            Libelle = "Protection (cire ou céramique) appliquée sur toute la surface",
+                            Ordre = 230,
+                            Postes = new[] { 3 },
+                            Section = "Detailing"
+                        },
+                        new
+                        {
+                            Id = 24,
+                            Actif = true,
+                            Libelle = "Cuirs et tissus nettoyés, sans auréole",
+                            Ordre = 240,
+                            Postes = new[] { 3 },
+                            Section = "Detailing"
+                        },
+                        new
+                        {
+                            Id = 25,
+                            Actif = true,
+                            Libelle = "Niveaux contrôlés : huile, refroidissement, frein, lave-glace",
+                            Ordre = 250,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 26,
+                            Actif = true,
+                            Libelle = "Bouchons, jauge et capot bien fermés",
+                            Ordre = 260,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 27,
+                            Actif = true,
+                            Libelle = "Aucune fuite sous le véhicule",
+                            Ordre = 270,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 28,
+                            Actif = true,
+                            Libelle = "Roues serrées au couple (si elles ont été démontées)",
+                            Ordre = 280,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 29,
+                            Actif = true,
+                            Libelle = "Aucun voyant allumé au tableau de bord, moteur tournant",
+                            Ordre = 290,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 30,
+                            Actif = true,
+                            Libelle = "Essai routier fait : freinage, direction, aucun bruit anormal",
+                            Ordre = 300,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 31,
+                            Actif = true,
+                            Libelle = "Pièces remplacées mises de côté pour le client",
+                            Ordre = 310,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 32,
+                            Actif = true,
+                            Libelle = "Prochaine vidange notée (étiquette ou carnet)",
+                            Ordre = 320,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 33,
+                            Actif = true,
+                            Libelle = "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)",
+                            Ordre = 330,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 34,
+                            Actif = true,
+                            Libelle = "Outils, chiffons et bouchons retirés du véhicule",
+                            Ordre = 340,
+                            Postes = new[] { 2 },
+                            Section = "Mécanique"
+                        });
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Reglages.FonctionActivable", b =>
                 {
                     b.Property<string>("Cle")
@@ -2681,6 +3212,49 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasForeignKey("EmployeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Qualite.ControleQualite", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithOne()
+                        .HasForeignKey("AounAuto.Domain.Qualite.ControleQualite", "PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.OwnsMany("AounAuto.Domain.Qualite.ReponseControle", "Reponses", b1 =>
+                        {
+                            b1.Property<Guid>("ControleQualiteId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Libelle")
+                                .IsRequired();
+
+                            b1.Property<string>("Note");
+
+                            b1.Property<int>("PointId");
+
+                            b1.Property<string>("Resultat")
+                                .IsRequired();
+
+                            b1.Property<string>("Section")
+                                .IsRequired();
+
+                            b1.HasKey("ControleQualiteId", "__synthesizedOrdinal");
+
+                            b1.ToTable("ControlesQualite");
+
+                            b1
+                                .ToJson("Reponses")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ControleQualiteId");
+                        });
+
+                    b.Navigation("Reponses");
                 });
 
             modelBuilder.Entity("AounAuto.Domain.RendezVous.DemandeRdv", b =>

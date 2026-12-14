@@ -8,34 +8,126 @@
         <GarageEnChiffres Nom="@context.User.Identity?.Name" />
     </Authorized>
     <NotAuthorized>
-      <AuthorizeView Roles="gerant" Context="gerant">
-        <Authorized>
-            @* Le gérant (chef d'atelier) arrive directement sur sa page du matin. *@
-            <Matin />
-        </Authorized>
-        <NotAuthorized>
-        <AuthorizeView Roles="employe" Context="comptoir">
+        <AuthorizeView Roles="client" Context="client">
             <Authorized>
-                <EnTete Sur="Comptoir" Titre="@($"Bonjour {comptoir.User.Identity?.Name}")" />
-                <nav class="aa-tuiles" aria-label="Comptoir">
-                    <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-                    <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Dépenses du jour et fermeture" />
-                </nav>
+                <EspaceClient />
             </Authorized>
             <NotAuthorized>
-                <AuthorizeView Roles="client" Context="client">
-                    <Authorized>
-                        <EspaceClient />
-                    </Authorized>
-                    <NotAuthorized>
-                        <MudAlert Severity="Severity.Info" Class="mt-6">Bientôt disponible pour votre profil.</MudAlert>
-                    </NotAuthorized>
-                </AuthorizeView>
+                @* Équipe : une tuile par module ouvert à ce profil (réglé par l'admin dans « Accès des profils »). *@
+                @if (_modules?.Contains("matin") == true)
+                {
+                    @* Le gérant (chef d'atelier) arrive sur sa page du matin ; ses autres modules suivent. *@
+                    <Matin />
+                    <h2 class="aa-section">Aussi pour vous</h2>
+                }
+                else
+                {
+                    <EnTete Sur="@ProfilEquipe(client.User)" Titre="@($"Bonjour {client.User.Identity?.Name}")" />
+                }
+                @if (_modules is null)
+                {
+                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                }
+                else if (_modules.Count == 0)
+                {
+                    <MudAlert Severity="Severity.Info" Class="mt-6">Aucun module n'est encore ouvert à votre profil. Demandez à l'admin.</MudAlert>
+                }
+                else
+                {
+                    <nav class="aa-tuiles" aria-label="Mon travail">
+                        @if (_modules.Contains("qualite"))
+                        {
+                            <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Pastille="_aControler"
+                                   Accent="@(client.User.IsInRole("qualite"))"
+                                   Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) à contrôler" : "Liste de contrôle avant la remise")" />
+                        }
+                        @if (_modules.Contains("rendez-vous") && !AvecMatin)
+                        {
+                            <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
+                                   Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
+                        }
+                        @if (_modules.Contains("messages") && !AvecMatin)
+                        {
+                            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
+                                   Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
+                        }
+                        @if (_modules.Contains("atelier") && !AvecMatin)
+                        {
+                            <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+                        }
+                        @if (_modules.Contains("caisse") && !AvecMatin)
+                        {
+                            <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
+                        }
+                        @if (_modules.Contains("acces-mecanique"))
+                        {
+                            <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
+                                   Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
+                        }
+                        @if (_modules.Contains("personnel") && !AvecMatin)
+                        {
+                            <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
+                        }
+                        @if (_modules.Contains("postes"))
+                        {
+                            <Tuile Href="/poste" Icone="@Icons.Material.Outlined.Garage" Titre="Mon poste" Accent="@(!_modules.Contains("atelier"))"
+                                   Texte="@(client.User.IsInRole("apprenti") ? "Les voitures de l'atelier, pour apprendre" : "Voitures à traiter, retouches, envoi au contrôle")" />
+                        }
+                    </nav>
+                }
             </NotAuthorized>
         </AuthorizeView>
-        </NotAuthorized>
-      </AuthorizeView>
     </NotAuthorized>
 </AuthorizeView>
 
-@* L'admin a son tableau de bord et le gérant sa page du matin : chacun charge ses propres chiffres. *@
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+    [Inject] private ClientApi Api { get; set; } = null!;
+    [Inject] private DroitsConnexion Droits { get; set; } = null!;
+
+    private HashSet<string>? _modules;
+    private int _aTraiter;
+    private int _rdvAValider;
+    private int _aControler;
+    private int _accesEnAttente;
+
+    /// <summary>La page du matin a déjà ses liens vers ces modules : on ne les répète pas dessous.</summary>
+    private bool AvecMatin => _modules?.Contains("matin") == true;
+
+    private static string ProfilEquipe(System.Security.Claims.ClaimsPrincipal moi) =>
+        moi.IsInRole("gerant") ? "Gérant" : moi.IsInRole("employe") ? "Comptoir" : moi.IsInRole("lavagiste") ? "Lavagiste"
+        : moi.IsInRole("mecanicien") ? "Mécanicien" : moi.IsInRole("apprenti") ? "Apprenti" : moi.IsInRole("qualite") ? "Contrôle qualité" : "Équipe";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var etat = Etat is null ? null : await Etat;
+        if (etat?.User.IsInRole("client") == true)
+            return;
+        // L'admin a son tableau de bord, qui charge ses propres chiffres.
+        if (etat?.User.IsInRole("admin") == true)
+            return;
+        _modules = await Droits.ModulesAsync();
+        // Chaque compteur est facultatif : l'accueil reste utilisable s'il ne se charge pas.
+        await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
+        await Compter(async () => _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0, "messages");
+        await Compter(async () => _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0, "rendez-vous");
+        await Compter(async () =>
+        {
+            var aujourdhui = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+            _accesEnAttente = (await Api.DemandesAccesMecaniqueAsync())?.Count(d => d.Statut == "EnAttente" && d.Jour == aujourdhui) ?? 0;
+        }, "acces-mecanique");
+    }
+
+    private async Task Compter(Func<Task> compter, string module)
+    {
+        if (_modules?.Contains(module) != true)
+            return;
+        try
+        {
+            await compter();
+        }
+        catch (ErreurApi)
+        {
+        }
+    }
+}

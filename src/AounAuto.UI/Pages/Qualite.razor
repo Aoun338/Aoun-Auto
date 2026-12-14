@@ -1,0 +1,140 @@
+@page "/qualite"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@implements IDisposable
+
+<PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
+
+<EnTete Sur="Contrôle qualité" Titre="Voitures à contrôler"
+        Texte="Chaque voiture passe la liste de contrôle avant d'être annoncée prête au client." />
+
+<AuthorizeView Roles="admin">
+    <MudPaper Class="pa-3 mb-3 d-flex flex-wrap align-center gap-2" Elevation="0" Outlined="true">
+        <MudSwitch T="bool" Value="_obligatoire" ValueChanged="ChangerObligatoireAsync" Color="Color.Success" Disabled="_enCours"
+                   Label="@(_obligatoire ? "Contrôle obligatoire avant « prête »" : "Contrôle facultatif")" />
+        <MudSpacer />
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Checklist" Href="/qualite/points">Points de contrôle</MudButton>
+    </MudPaper>
+</AuthorizeView>
+
+@if (_voitures is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="d-flex align-center mb-1">
+        <h2 class="aa-section flex-grow-1" style="margin:0">À contrôler (@_voitures.Count(v => v.Statut == "AControler"))</h2>
+        <MudIconButton Icon="@Icons.Material.Filled.Refresh" aria-label="Actualiser" OnClick="ChargerAsync" />
+    </div>
+    @if (!_voitures.Any(v => v.Statut == "AControler"))
+    {
+        <MudAlert Severity="Severity.Success" Dense="true" Class="mb-2">Aucune voiture n'attend le contrôle. La liste se met à jour seule.</MudAlert>
+    }
+    <div class="aa-liste">
+        @foreach (var v in _voitures.Where(v => v.Statut == "AControler"))
+        {
+            <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
+                <span class="aa-ligne__corps">
+                    <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
+                    <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · @v.Travaux · fini par @(v.DemandePar ?? "le poste") à @Heure(v.DemandeLe)@(v.Tour > 1 ? $" · contrôle n° {v.Tour}" : "")</span>
+                </span>
+                <span class="aa-puce aa-puce--info">Contrôler</span>
+            </a>
+        }
+    </div>
+
+    @if (_voitures.Any(v => v.Statut is "ARetoucher" or "Valide"))
+    {
+        <h2 class="aa-section">Déjà contrôlées</h2>
+        <div class="aa-liste">
+            @foreach (var v in _voitures.Where(v => v.Statut is "ARetoucher" or "Valide"))
+            {
+                <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
+                    <span class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
+                        <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · par @(v.ControlePar ?? "—") à @Heure(v.ControleLe)</span>
+                    </span>
+                    <span class="aa-puce @(v.Statut == "Valide" ? "aa-puce--succes" : "aa-puce--alerte")">@(v.Statut == "Valide" ? "Contrôle OK" : "En retouche")</span>
+                </a>
+            }
+        </div>
+    }
+
+    @if (_voitures.Any(v => v.Statut is null))
+    {
+        <h2 class="aa-section">Encore au poste</h2>
+        <div class="aa-liste">
+            @foreach (var v in _voitures.Where(v => v.Statut is null))
+            {
+                <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
+                    <span class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
+                        <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · @v.Travaux</span>
+                    </span>
+                    <span class="aa-puce aa-puce--neutre">@(v.Etape == "Recue" ? "Reçue" : "En cours")</span>
+                </a>
+            }
+        </div>
+    }
+}
+
+@code {
+    private List<VoitureQualite>? _voitures;
+    private bool _obligatoire;
+    private bool _enCours;
+    private System.Threading.Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        try
+        {
+            _obligatoire = (await Api.ReglageQualiteAsync())?.Obligatoire ?? false;
+        }
+        catch (ErreurApi)
+        {
+            // Le réglage ne sert qu'à l'interrupteur de l'admin.
+        }
+        _minuterie = new System.Threading.Timer(_ => InvokeAsync(ChargerAsync), null, 30_000, 30_000);
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _voitures = await Api.VoituresQualiteAsync();
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerObligatoireAsync(bool valeur)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.ChangerReglageQualiteAsync(valeur);
+            _obligatoire = valeur;
+            Snackbar.Add(valeur ? "Une voiture ne pourra être annoncée prête qu'après un contrôle réussi." : "Le contrôle qualité devient facultatif.",
+                Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string Heure(DateTimeOffset? moment) => moment?.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm") ?? "—";
+
+    public void Dispose() => _minuterie?.Dispose();
+}

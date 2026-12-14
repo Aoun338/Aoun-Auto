@@ -1,0 +1,133 @@
+@page "/qualite/points"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Points de contrôle · Aoun Auto</PageTitle>
+
+<EnTete Sur="Contrôle qualité" Titre="Points de contrôle"
+        Texte="La liste que le contrôleur suit avant chaque remise. Sans poste coché, le point vaut pour toutes les voitures. Un point retiré reste dans les anciens contrôles." />
+
+<MudPaper Class="pa-3 mb-4" Elevation="1">
+    <MudText Typo="Typo.subtitle1"><b>Nouveau point</b></MudText>
+    <MudAutocomplete T="string" @bind-Value="_nouveau.Section" Label="Section" SearchFunc="ChercherSectionAsync" CoerceValue="true" MaxLength="60" />
+    <MudTextField @bind-Value="_nouveau.Libelle" Label="Ce qu'il faut vérifier" MaxLength="200" />
+    <div class="d-flex flex-wrap">
+        @foreach (var (cle, nom) in Postes)
+        {
+            <MudCheckBox T="bool" Value="@_nouveau.Postes.Contains(cle)" ValueChanged="@(c => Basculer(_nouveau, cle, c))" Label="@nom" />
+        }
+    </div>
+    <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" OnClick="AjouterAsync"
+               Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nouveau.Section) || string.IsNullOrWhiteSpace(_nouveau.Libelle))">Ajouter</MudButton>
+</MudPaper>
+
+@if (_points is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var bloc in _points.GroupBy(p => p.Section))
+    {
+        <h2 class="aa-section">@bloc.Key</h2>
+        <div class="aa-liste">
+            @foreach (var p in bloc)
+            {
+                <div class="aa-ligne @(p.Actif ? "" : "aa-ligne--inactive")">
+                    <div class="aa-ligne__corps">
+                        @if (_edition == p.Id)
+                        {
+                            <MudTextField @bind-Value="p.Libelle" Label="Point" MaxLength="200" Margin="Margin.Dense" />
+                            <div class="d-flex flex-wrap">
+                                @foreach (var (cle, nom) in Postes)
+                                {
+                                    <MudCheckBox T="bool" Value="@p.Postes.Contains(cle)" ValueChanged="@(c => Basculer(p, cle, c))" Label="@nom" Size="Size.Small" />
+                                }
+                            </div>
+                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(p))">Enregistrer</MudButton>
+                        }
+                        else
+                        {
+                            <span class="aa-ligne__titre" style="font-weight:500">@p.Libelle</span>
+                            <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(PageMonPoste.NomPoste)))</span>
+                        }
+                    </div>
+                    @if (_edition != p.Id)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" aria-label="@($"Modifier « {p.Libelle} »")" OnClick="@(() => _edition = p.Id)" />
+                    }
+                    <MudSwitch T="bool" Value="p.Actif" ValueChanged="@(a => ChangerActifAsync(p, a))" Color="Color.Success" Disabled="_enCours"
+                               aria-label="@(p.Actif ? "Retirer ce point" : "Remettre ce point")" />
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private static readonly (string Cle, string Nom)[] Postes = [("Lavage", "Lavage"), ("Detailing", "Detailing"), ("Mecanique", "Mécanique")];
+
+    private List<PointControleEdition>? _points;
+    private PointControleEdition _nouveau = new();
+    private int? _edition;
+    private bool _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _points = await Api.PointsControleAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private Task<IEnumerable<string>> ChercherSectionAsync(string? texte, CancellationToken ct) =>
+        Task.FromResult((_points ?? []).Select(p => p.Section).Distinct()
+            .Where(s => string.IsNullOrWhiteSpace(texte) || s.Contains(texte, StringComparison.OrdinalIgnoreCase)));
+
+    private static void Basculer(PointControleEdition p, string poste, bool coche) =>
+        p.Postes = coche ? [.. p.Postes.Append(poste).Distinct()] : [.. p.Postes.Where(x => x != poste)];
+
+    private Task AjouterAsync() => AgirAsync(async () =>
+    {
+        await Api.AjouterPointControleAsync(_nouveau);
+        _nouveau = new() { Section = _nouveau.Section };
+    }, "Point ajouté à la liste.");
+
+    private Task EnregistrerAsync(PointControleEdition p) => AgirAsync(async () =>
+    {
+        await Api.ModifierPointControleAsync(p);
+        _edition = null;
+    }, "Point modifié.");
+
+    private Task ChangerActifAsync(PointControleEdition p, bool actif) => AgirAsync(async () =>
+    {
+        p.Actif = actif;
+        await Api.ModifierPointControleAsync(p);
+    }, actif ? "Point remis dans la liste." : "Point retiré de la liste.");
+
+    private async Task AgirAsync(Func<Task> action, string succes)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+            await ChargerAsync();
+        }
+    }
+}

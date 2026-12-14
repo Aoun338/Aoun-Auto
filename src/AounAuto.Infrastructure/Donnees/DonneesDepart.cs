@@ -190,6 +190,51 @@ internal static class DonneesDepart
         LimiteCodesNouveauxParHeure = 30,
     };
 
+    /// <summary>
+    /// Liste de contrôle qualité de départ : remise au client (toutes les voitures), extérieur et intérieur (lavage et detailing),
+    /// finition detailing, mécanique. L'admin la modifie ensuite dans l'appli (page Contrôle qualité → Points de contrôle).
+    /// </summary>
+    public static readonly object[] PointsControle =
+    [
+        Point(1, "Remise au client", "Kilométrage et carburant identiques à l'état des lieux", []),
+        Point(2, "Remise au client", "Aucun nouveau dégât par rapport à l'état des lieux (rayure, bosse, éclat)", []),
+        Point(3, "Remise au client", "Objets personnels du client présents et remis à leur place", []),
+        Point(4, "Remise au client", "Siège, rétroviseurs et radio réglés comme à l'arrivée", []),
+        Point(5, "Remise au client", "Protections retirées (housses, tapis papier, protège-volant)", []),
+        Point(6, "Extérieur", "Carrosserie propre, sans trace de shampooing ni coulure", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(7, "Extérieur", "Carrosserie séchée : aucune goutte ni trace d'eau", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(8, "Extérieur", "Vitres, pare-brise et rétroviseurs sans trace ni voile", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(9, "Extérieur", "Optiques avant et arrière propres", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(10, "Extérieur", "Jantes et étriers propres, sans poussière de frein", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(11, "Extérieur", "Pneus nettoyés et lustrés, sans projection sur la carrosserie", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(12, "Extérieur", "Passages de roue et bas de caisse rincés", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(13, "Extérieur", "Encadrements, seuils de porte et trappe à carburant essuyés", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(14, "Intérieur", "Sols, tapis et coffre aspirés", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(15, "Intérieur", "Sièges propres, sans tache ni miette (rails compris)", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(16, "Intérieur", "Tableau de bord, console et contre-portes dépoussiérés", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(17, "Intérieur", "Vitres intérieures sans buée ni trace", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(18, "Intérieur", "Volant, poignées et ceintures propres", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(19, "Intérieur", "Aucune odeur forte de produit, aucune humidité", [TypePoste.Lavage, TypePoste.Detailing]),
+        Point(20, "Detailing", "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure", [TypePoste.Detailing]),
+        Point(21, "Detailing", "Aucun résidu de polish ou de cire (joints, logos, plastiques)", [TypePoste.Detailing]),
+        Point(22, "Detailing", "Plastiques extérieurs rénovés de façon uniforme", [TypePoste.Detailing]),
+        Point(23, "Detailing", "Protection (cire ou céramique) appliquée sur toute la surface", [TypePoste.Detailing]),
+        Point(24, "Detailing", "Cuirs et tissus nettoyés, sans auréole", [TypePoste.Detailing]),
+        Point(25, "Mécanique", "Niveaux contrôlés : huile, refroidissement, frein, lave-glace", [TypePoste.Mecanique]),
+        Point(26, "Mécanique", "Bouchons, jauge et capot bien fermés", [TypePoste.Mecanique]),
+        Point(27, "Mécanique", "Aucune fuite sous le véhicule", [TypePoste.Mecanique]),
+        Point(28, "Mécanique", "Roues serrées au couple (si elles ont été démontées)", [TypePoste.Mecanique]),
+        Point(29, "Mécanique", "Aucun voyant allumé au tableau de bord, moteur tournant", [TypePoste.Mecanique]),
+        Point(30, "Mécanique", "Essai routier fait : freinage, direction, aucun bruit anormal", [TypePoste.Mecanique]),
+        Point(31, "Mécanique", "Pièces remplacées mises de côté pour le client", [TypePoste.Mecanique]),
+        Point(32, "Mécanique", "Prochaine vidange notée (étiquette ou carnet)", [TypePoste.Mecanique]),
+        Point(33, "Mécanique", "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)", [TypePoste.Mecanique]),
+        Point(34, "Mécanique", "Outils, chiffons et bouchons retirés du véhicule", [TypePoste.Mecanique]),
+    ];
+
+    private static object Point(int id, string section, string libelle, TypePoste[] postes) =>
+        new { Id = id, Section = section, Libelle = libelle, Postes = postes, Ordre = id * 10, Actif = true };
+
     private static readonly DateTimeOffset Depart = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
 
     /// <summary>Les offres demandées par Oussama le 09/12/2026 : seule la carte fidélité est active au départ.</summary>

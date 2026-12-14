@@ -181,7 +181,7 @@ html, body {
 .aa-ligne--inactive { opacity: .55; }
 
 /* Étapes de l'atelier. */
-.aa-puce { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 600; }
+.aa-puce { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: .8125rem; font-weight: 600; }
 .aa-puce::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -490,3 +490,46 @@ html, body {
     font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background var(--aa-transition); }
 .aa-onglets__bouton--actif { background: var(--aa-carte); color: var(--aa-texte); box-shadow: var(--aa-ombre); }
 .aa-onglets__bouton:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
+
+/* Postes de travail et contrôle qualité (14/12/2026) */
+.aa-puce--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
+.aa-puce--info { background: var(--aa-info-fond); color: #3730A3; }
+.aa-puce--alerte { background: var(--aa-alerte-fond); color: var(--aa-alerte); }
+.aa-puce--succes { background: var(--aa-succes-fond); color: var(--aa-succes); }
+.aa-poste { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 14px 16px; margin-bottom: 10px; }
+.aa-poste--retouche { border-color: var(--aa-alerte); border-left-width: 4px; }
+.aa-poste__plaque { font-weight: 700; font-size: 1.0625rem; letter-spacing: .02em; }
+.aa-poste__retouche { background: var(--aa-alerte-fond); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin-top: 8px; font-size: .875rem; }
+.aa-poste__retouche ul { margin: 4px 0; padding-left: 18px; }
+.aa-qc__progres { position: sticky; top: 48px; z-index: 2; background: var(--aa-fond); padding: 8px 0 10px; }
+.aa-qc__progres-texte { display: flex; justify-content: space-between; font-size: .875rem; font-weight: 600; margin-bottom: 6px; }
+.aa-qc__barre { height: 8px; border-radius: 999px; background: var(--aa-discret); overflow: hidden; }
+.aa-qc__barre > span { display: block; height: 100%; background: var(--aa-succes); transition: width var(--aa-transition); }
+.aa-qc__barre--defaut > span { background: var(--aa-alerte); }
+.aa-qc__section-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.aa-qc__section-tete h2 { flex: 1; margin: 0; }
+.aa-qc__point { padding: 10px 0; border-top: 1px solid var(--aa-bordure); }
+.aa-qc__point:first-of-type { border-top: 0; }
+.aa-qc__libelle { font-size: .9375rem; margin-bottom: 8px; }
+.aa-qc__choix { display: grid; grid-template-columns: 1.2fr 1.2fr .8fr; gap: 6px; }
+@media (min-width: 720px) {
+    .aa-qc__point { display: grid; grid-template-columns: 1fr 330px; gap: 12px; align-items: center; }
+    .aa-qc__libelle { margin: 0; }
+    .aa-qc__note { grid-column: 1 / -1; }
+}
+.aa-qc__choix .aa-segments__choix { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.aa-qc__choix .aa-segments__choix[data-r="Conforme"][aria-checked="true"] { background: var(--aa-succes); border-color: var(--aa-succes); }
+.aa-qc__choix .aa-segments__choix[data-r="NonConforme"][aria-checked="true"] { background: var(--aa-action); border-color: var(--aa-action); }
+.aa-qc__choix .aa-segments__choix[data-r="NonApplicable"][aria-checked="true"] { background: var(--aa-secondaire); border-color: var(--aa-secondaire); }
+.aa-qc__resultat { font-weight: 600; font-size: .875rem; }
+.aa-qc__resultat--Conforme { color: var(--aa-succes); }
+.aa-qc__resultat--NonConforme { color: var(--aa-action); }
+.aa-qc__resultat--NonApplicable { color: var(--aa-texte-2); }
+a.aa-ligne { color: inherit; text-decoration: none; }
+a.aa-ligne:hover { background: var(--aa-fond); }
+a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: -2px; }
+.aa-ligne__titre, .aa-ligne__texte { display: block; }
+.aa-qc__actions { background: var(--aa-fond); border-top: 1px solid var(--aa-bordure); padding-top: 12px; }
+.aa-segments--profils { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 600px) { .aa-segments--profils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.aa-segments__choix[aria-checked="true"] .aa-inspection__compte { background: rgba(255, 255, 255, .2); color: #fff; }

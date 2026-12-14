@@ -1,5 +1,6 @@
 @page "/messages"
-@attribute [Authorize(Roles = "admin,gerant")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @implements IDisposable
 @inject ClientApi Api
 @inject ISnackbar Snackbar
