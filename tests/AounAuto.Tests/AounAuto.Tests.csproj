@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AounAuto.Api\AounAuto.Api.csproj" />
+    <ProjectReference Include="..\..\src\AounAuto.UI\AounAuto.UI.csproj" />
   </ItemGroup>
 
 </Project>
