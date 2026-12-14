@@ -64,3 +64,28 @@ public static class FormatImage
         return null;
     }
 }
+
+/// <summary>Factures et justificatifs d'achat (photos ou PDF), rangés à part des photos d'inspection.</summary>
+public interface IStockageFactures : IStockagePhotos;
+
+public sealed class StockageFacturesDisque(string dossier) : IStockageFactures
+{
+    private readonly StockagePhotosDisque _disque = new(dossier);
+
+    public Task EnregistrerAsync(string fichier, Stream contenu, CancellationToken ct) => _disque.EnregistrerAsync(fichier, contenu, ct);
+    public Stream? Ouvrir(string fichier) => _disque.Ouvrir(fichier);
+    public void Supprimer(string fichier) => _disque.Supprimer(fichier);
+}
+
+/// <summary>Un justificatif : une photo (JPEG, PNG, WebP) ou un PDF, reconnu à ses premiers octets.</summary>
+public static class FormatJustificatif
+{
+    public static (string Type, string Extension)? Detecter(ReadOnlySpan<byte> debut)
+    {
+        if (FormatImage.Detecter(debut) is { } image)
+            return image;
+        if (debut.Length >= 5 && debut[..5].SequenceEqual("%PDF-"u8))
+            return ("application/pdf", "pdf");
+        return null;
+    }
+}

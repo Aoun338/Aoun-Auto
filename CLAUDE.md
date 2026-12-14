@@ -112,6 +112,17 @@ Maquette : https://claude.ai/artifact/P3rXfXSE6NtWyXrpocQSQw (fonctionnalités p
 - **Droits** : admin = fiches, salaires, bilan du mois, aucune limite de date. Gérant = voit l'équipe sans les salaires, fait le planning (aujourd'hui et après) et note les présences (7 derniers jours au plus). Comptoir = pas d'accès. API `/api/personnel`, page `/personnel`.
 - `PersonnelEndpoints.LireJourneeAsync` donne qui est prévu / présent par poste pour un jour (utilisable par la page du matin).
 
+## Décisions du 14/12/2026 (achats, stock et accès par profil)
+
+Audit et proposition : document « Achats, stock, factures et remboursements (audit Phase 0) », https://claude.ai/artifact/Gbc4WnLY3W4JwKHxuWj1yj. Lot 1 (ce module) ; lot 2 = remboursements, lot 3 = sorties vers une voiture et consommation par prestation, lot 4 = tableau de bord et exports.
+
+- **Achat** = facture ou ticket fournisseur : lignes (produit en stock ou libellé hors stock), TVA par ligne (0, 7, 13 ou 19 %), timbre à part, total imprimé comparé au calcul, qui a payé (garage, propriétaire, employé), mode (espèces de la caisse, espèces hors caisse, carte, virement, chèque), payé ou à payer. Justificatifs photo ou PDF (10 Mo, 10 par achat) dans `Photos:Dossier/factures`, jamais supprimés.
+- **Stock** : la quantité ne change que par un `MouvementStock` (achat, annulation d'achat, correction avec motif). Coût moyen pondéré **TTC** (la société n'existe pas encore, la TVA des achats n'est pas récupérée).
+- **Caisse** : seul un achat payé par le garage en espèces de la caisse crée une dépense du jour (`Depenses.AchatId`), non modifiable depuis la caisse. Le comptoir ne le fait que pour aujourd'hui, caisse ouverte.
+- **Doublons** : même numéro de facture chez le même fournisseur refusé ; même fichier (SHA-256) refusé ; ticket sans numéro même jour, fournisseur et montant = confirmation. Espèces > 5 000 DT = confirmation.
+- **Validation** : un achat saisi par l'équipe est « à valider » (stock déjà à jour) ; l'admin valide ou annule (motif, stock repris, dépense retirée, achat gardé).
+- **Accès** : réglés sur la page « Accès des profils » (`/acces-profils`), groupe « Achats et stock » de `Modules.cs` : `stock` (voir le stock), `achats` (saisir, ses achats seulement, sans les coûts), `achats-tous` (tous les achats, coûts, valeur du stock), `produits-fournisseurs`, `achats-valider` et `stock-corriger` (fermés à tous au départ, l'admin a tout). Départ : gérant = stock, achats, achats-tous, produits-fournisseurs ; comptoir = stock et achats. Politiques d'API `AccesModuleHandler.Politique(module)`.
+- Pas encore de société ni de compte bancaire (14/12/2026) : rien n'est classé comptablement ; points à valider par un comptable dans le document.
 ## Décisions du 14/12/2026 (profils d'atelier et contrôle qualité)
 
 - **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client.

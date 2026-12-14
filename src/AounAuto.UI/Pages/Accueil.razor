@@ -59,6 +59,14 @@
                         {
                             <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
                         }
+                        @if (_modules.Contains("achats") && !AvecMatin)
+                        {
+                            <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats" Texte="Nouvel achat avec la photo de la facture" />
+                        }
+                        else if (_modules.Contains("stock") && !AvecMatin)
+                        {
+                            <Tuile Href="/stock" Icone="@Icons.Material.Outlined.Inventory2" Titre="Stock" Texte="Produits en stock et sous le seuil" />
+                        }
                         @if (_modules.Contains("acces-mecanique"))
                         {
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"

@@ -112,7 +112,7 @@ public sealed record ResumeCaisse(ColonneCaisse LavageDetailing, ColonneCaisse M
 public sealed record RecetteCaisse(Guid PassageId, string Immatriculation, string? Client, string Poste, decimal Montant, DateTimeOffset PayeeLe,
     string? Avantage = null, decimal? MontantAvantRemise = null);
 
-public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, string Colonne);
+public sealed record DepenseCaisse(Guid Id, string Libelle, decimal Montant, string Colonne, Guid? AchatId = null);
 
 public sealed record AEncaisser(Guid PassageId, string Immatriculation, string? Client, string Telephone, decimal Montant, DateTimeOffset? PreteLe);
 
@@ -285,6 +285,96 @@ public sealed record BilanMois(int JoursPrevus, int JoursTravailles, int Retards
 
 public sealed record BilanEmploye(Guid EmployeId, string Nom, bool Actif, decimal? SalaireMensuel, BilanMois Bilan);
 
+// Achats et stock
+
+public sealed record CategorieProduitDto(int Id, string Nom, string ColonneCaisse, bool Active);
+public sealed record ProduitChoix(Guid Id, string Nom, string? Marque, string? Reference, int CategorieId, string Unite, decimal Quantite);
+public sealed record Choix(Guid Id, string Nom);
+public sealed record ReferencesAchat(List<CategorieProduitDto> Categories, List<Choix> Fournisseurs, List<Choix> Employes, List<ProduitChoix> Produits);
+
+public sealed record AchatResume(Guid Id, DateOnly Date, string? Fournisseur, string? NumeroFacture, string Categorie, decimal TotalTtc,
+    string PayePar, string? Employe, string ModePaiement, bool Paye, string Statut, int Justificatifs, string SaisiPar);
+
+public sealed record LigneAchatDetail(Guid Id, Guid? ProduitId, string Libelle, decimal Quantite, string? Unite, decimal PrixUnitaireHt, decimal TauxTva,
+    decimal Remise, decimal TotalHt, decimal TotalTva, decimal TotalTtc);
+
+public sealed record Justificatif(Guid Id, string TypeContenu, long Octets, DateTimeOffset AjouteLe);
+
+public sealed record AchatDetail(Guid Id, DateOnly Date, Guid? FournisseurId, string? Fournisseur, string? MatriculeFournisseur, string? NumeroFacture,
+    int CategorieId, string Categorie, List<LigneAchatDetail> Lignes, decimal TotalHt, decimal TotalTva, decimal Timbre, decimal TotalTtc,
+    decimal? TotalFacture, decimal? Ecart, string PayePar, string? Employe, string ModePaiement, bool Paye, string Statut, string? Note,
+    string SaisiPar, DateTimeOffset SaisiLe, string? ValidePar, DateTimeOffset? ValideLe, string? AnnulePar, DateTimeOffset? AnnuleLe,
+    string? MotifAnnulation, Guid? DepenseId, List<Justificatif> Justificatifs, bool PeutValider);
+
+public sealed class SaisieLigneAchat
+{
+    public Guid? ProduitId { get; set; }
+    public string? Libelle { get; set; }
+    public decimal? Quantite { get; set; } = 1;
+    public decimal? PrixUnitaireHt { get; set; }
+    public decimal TauxTva { get; set; } = 19;
+    public decimal? Remise { get; set; }
+}
+
+public sealed class SaisieAchat
+{
+    public Guid? FournisseurId { get; set; }
+    public DateOnly Date { get; set; }
+    public string? NumeroFacture { get; set; }
+    public int CategorieId { get; set; }
+    public List<SaisieLigneAchat> Lignes { get; set; } = [new()];
+    public decimal? Timbre { get; set; }
+    public decimal? TotalFacture { get; set; }
+    public string PayePar { get; set; } = "Garage";
+    public Guid? EmployeId { get; set; }
+    public string ModePaiement { get; set; } = "EspecesCaisse";
+    public bool Paye { get; set; } = true;
+    public string? Note { get; set; }
+    public bool ConfirmerDoublon { get; set; }
+    public bool ConfirmerEspeces { get; set; }
+}
+
+public sealed record ProduitStock(Guid Id, string Nom, int CategorieId, string Categorie, string? Marque, string? Reference, string? Compatibilite,
+    string Unite, decimal Quantite, decimal CoutMoyen, decimal Valeur, decimal? PrixVente, decimal? SeuilMinimum, bool SousLeSeuil,
+    Guid? FournisseurId, string? Fournisseur, string? Emplacement, bool Actif);
+
+public sealed record MouvementStock(Guid Id, string Type, decimal Quantite, decimal CoutUnitaire, decimal QuantiteApres, Guid? AchatId,
+    string? Motif, string FaitPar, DateTimeOffset Le);
+
+public sealed record FicheProduit(ProduitStock Produit, List<MouvementStock> Mouvements);
+public sealed record EtatStock(List<ProduitStock> Produits, decimal ValeurTotale, int SousLeSeuil, bool VoitLesCouts);
+
+public sealed class SaisieProduit
+{
+    public string? Nom { get; set; }
+    public int CategorieId { get; set; }
+    public string? Marque { get; set; }
+    public string? Reference { get; set; }
+    public string? Compatibilite { get; set; }
+    public string Unite { get; set; } = "Piece";
+    public decimal? PrixVente { get; set; }
+    public decimal? SeuilMinimum { get; set; }
+    public Guid? FournisseurId { get; set; }
+    public string? Emplacement { get; set; }
+    public bool Actif { get; set; } = true;
+}
+
+public sealed class FournisseurFiche
+{
+    public Guid Id { get; set; }
+    public string Nom { get; set; } = "";
+    public string? MatriculeFiscal { get; set; }
+    public string? Telephone { get; set; }
+    public string? Adresse { get; set; }
+    public string? Note { get; set; }
+    public bool Actif { get; set; } = true;
+    public int NombreAchats { get; set; }
+    public decimal TotalAchats { get; set; }
+    public decimal AchatsAPayer { get; set; }
+}
+
+/// <summary>Réponse 409 d'un achat : doublon possible ou gros paiement en espèces, à confirmer.</summary>
+public sealed record ConflitAchat(string Erreur, Guid? AchatId, string? Confirmation);
 // Postes de travail et contrôle qualité (mêmes noms que l'API ; énumérations en texte).
 public sealed record DefautControle(string Section, string Libelle, string? Note);
 

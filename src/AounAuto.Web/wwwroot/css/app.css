@@ -491,6 +491,30 @@ html, body {
 .aa-onglets__bouton--actif { background: var(--aa-carte); color: var(--aa-texte); box-shadow: var(--aa-ombre); }
 .aa-onglets__bouton:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
 
+/* ---- Achats et stock ---- */
+.aa-etiquette { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.aa-etiquette--attente { background: var(--aa-alerte-fond); color: var(--aa-alerte); }
+.aa-etiquette--ok { background: var(--aa-succes-fond); color: var(--aa-succes); }
+.aa-etiquette--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
+.aa-etiquette--alerte { background: #FEE2E2; color: var(--aa-action-fonce); }
+.aa-achats__filtres { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.aa-achats__filtres > * { flex: 1 1 140px; }
+.aa-achat__bloc { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); padding: 14px; margin-bottom: 12px; }
+.aa-achat__bloc-titre { font-weight: 700; font-size: .9375rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.aa-achat__numero { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--aa-primaire); color: #fff; font-size: .8125rem; }
+.aa-achat__ligne { border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); padding: 10px; margin-bottom: 8px; }
+.aa-achat__totaux { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: .9375rem; }
+.aa-achat__totaux b { text-align: right; }
+.aa-achat__total { font-size: 1.25rem; font-weight: 700; }
+.aa-achat__fichiers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.aa-achat__fichier { position: relative; width: 96px; height: 96px; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); overflow: hidden;
+    display: grid; place-items: center; background: var(--aa-fond); font-size: .75rem; text-align: center; color: var(--aa-texte-2); }
+.aa-achat__fichier img { width: 100%; height: 100%; object-fit: cover; }
+.aa-achat__depot { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border: 2px dashed var(--aa-bordure);
+    border-radius: var(--aa-rayon-petit); cursor: pointer; font-weight: 600; color: var(--aa-secondaire); }
+.aa-achat__depot:focus-within { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
+.aa-stock__quantite { font-weight: 700; white-space: nowrap; text-align: right; }
+.aa-stock__quantite.aa-negatif { color: var(--aa-action); }
 /* Postes de travail et contrôle qualité (14/12/2026) */
 .aa-puce--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
 .aa-puce--info { background: var(--aa-info-fond); color: #3730A3; }

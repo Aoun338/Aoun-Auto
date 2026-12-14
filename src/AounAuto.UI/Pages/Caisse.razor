@@ -150,10 +150,18 @@ else
                 <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(d.Colonne)</MudText>
             </div>
             <MudText Typo="Typo.body1" Class="mr-2">@Dt(d.Montant)</MudText>
-            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Modifier"
-                           OnClick="@(() => _edition = new Edition { Type = "ModificationDepense", Cible = d.Id, Libelle = d.Libelle, Montant = d.Montant, Colonne = d.Colonne })" />
-            <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="Supprimer"
-                           OnClick="@(() => SupprimerAsync(d))" />
+            @if (d.AchatId is { } achatId)
+            {
+                @* Dépense créée par un achat payé avec la caisse : elle se corrige depuis l'achat. *@
+                <MudButton Size="Size.Small" Variant="Variant.Text" Href="@($"/achats/{achatId}")">Voir l'achat</MudButton>
+            }
+            else
+            {
+                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Edit" aria-label="Modifier"
+                               OnClick="@(() => _edition = new Edition { Type = "ModificationDepense", Cible = d.Id, Libelle = d.Libelle, Montant = d.Montant, Colonne = d.Colonne })" />
+                <MudIconButton Size="Size.Small" Icon="@Icons.Material.Filled.Delete" aria-label="Supprimer"
+                               OnClick="@(() => SupprimerAsync(d))" />
+            }
         </div>
     }
 

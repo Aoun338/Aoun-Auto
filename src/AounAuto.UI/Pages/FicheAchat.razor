@@ -1,0 +1,284 @@
+@page "/achats/{Id:guid}"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject DroitsConnexion Droits
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Achat · Aoun Auto</PageTitle>
+
+@if (_achat is not { } a)
+{
+    <EnTete Sur="Achats" Titre="Achat" />
+    @if (_introuvable)
+    {
+        <MudAlert Severity="Severity.Warning">Achat introuvable, ou saisi par quelqu'un d'autre.</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <EnTete Sur="@($"Achat du {Date(a.Date)}")" Titre="@(a.Fournisseur ?? "Sans fournisseur")"
+            Texte="@($"{a.Categorie}{(a.NumeroFacture is { } n ? " · facture n° " + n : " · ticket sans numéro")}{(a.MatriculeFournisseur is { } m ? " · MF " + m : "")}")">
+        <div class="d-flex align-center gap-2 mt-2">
+            <span class="@ClasseStatut(a.Statut)">@Statut(a.Statut)</span>
+            <span class="aa-ligne__detail">Saisi par @a.SaisiPar@(a.ValidePar is { } v ? $" · validé par {v}" : "")</span>
+        </div>
+    </EnTete>
+
+    @if (a.Statut == "Annule")
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">Annulé par @a.AnnulePar : « @a.MotifAnnulation ». Le stock a été repris ; l'achat reste dans l'historique.</MudAlert>
+    }
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Justificatifs</div>
+        @if (a.Justificatifs.Count == 0)
+        {
+            <p class="aa-vide">Aucune facture jointe.</p>
+        }
+        <div class="aa-achat__fichiers">
+            @foreach (var j in a.Justificatifs)
+            {
+                <button type="button" class="aa-achat__fichier" style="cursor:pointer" @onclick="@(() => OuvrirAsync(j))" aria-label="Voir le justificatif">
+                    @if (_apercus.TryGetValue(j.Id, out var apercu) && j.TypeContenu != "application/pdf")
+                    {
+                        <img src="@apercu" alt="Justificatif" />
+                    }
+                    else
+                    {
+                        <span><MudIcon Icon="@(j.TypeContenu == "application/pdf" ? Icons.Material.Outlined.PictureAsPdf : Icons.Material.Outlined.Image)" /><br />@(j.Octets / 1024) Ko</span>
+                    }
+                </button>
+            }
+        </div>
+        @if (a.Statut != "Annule")
+        {
+            <label class="aa-achat__depot mt-2">
+                <MudIcon Icon="@Icons.Material.Outlined.AttachFile" /><span>Ajouter une photo ou un PDF</span>
+                <InputFile OnChange="AjouterAsync" multiple accept="image/*,application/pdf" class="aa-visuellement-cache" disabled="@_envoi" />
+            </label>
+        }
+    </section>
+
+    @if (_ouvert is { } o)
+    {
+        <MudPaper Class="pa-2 mb-3" Elevation="2">
+            <div class="d-flex align-center">
+                <b>Justificatif</b><MudSpacer />
+                <MudIconButton Icon="@Icons.Material.Filled.Close" aria-label="Fermer" OnClick="@(() => _ouvert = null)" />
+            </div>
+            @if (o.StartsWith("data:application/pdf"))
+            {
+                <iframe src="@o" title="Facture PDF" style="width:100%;height:70vh;border:0"></iframe>
+                <a href="@o" download="facture.pdf">Télécharger le PDF</a>
+            }
+            else
+            {
+                <img src="@o" alt="Justificatif en grand" style="width:100%;border-radius:10px" />
+            }
+        </MudPaper>
+    }
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Lignes</div>
+        @foreach (var l in a.Lignes)
+        {
+            <div class="aa-ligne">
+                <div class="aa-ligne__texte">
+                    @if (l.ProduitId is { } pid)
+                    {
+                        <a href="@($"/stock/{pid}")"><b>@l.Libelle</b></a>
+                    }
+                    else
+                    {
+                        <b>@l.Libelle</b> <span class="aa-etiquette aa-etiquette--neutre">hors stock</span>
+                    }
+                    <div class="aa-ligne__detail">@Quantite(l.Quantite, l.Unite) × @Dt(l.PrixUnitaireHt) HT@(l.Remise > 0 ? $" − remise {Dt(l.Remise)}" : "") · TVA @l.TauxTva.ToString("0.##") %</div>
+                </div>
+                <div class="aa-ligne__montant">@Dt(l.TotalTtc)</div>
+            </div>
+        }
+        <div class="aa-achat__totaux mt-2">
+            <span>Total HT</span><b>@Dt(a.TotalHt)</b>
+            <span>TVA</span><b>@Dt(a.TotalTva)</b>
+            <span>Timbre</span><b>@Dt(a.Timbre)</b>
+            <span class="aa-achat__total">Total TTC</span><b class="aa-achat__total">@Dt(a.TotalTtc)</b>
+            @if (a.TotalFacture is { } f)
+            {
+                <span>Total imprimé</span><b>@Dt(f)@(a.Ecart is { } e && e != 0 ? $" (écart {Dt(e)})" : "")</b>
+            }
+        </div>
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Paiement</div>
+        <div class="aa-achat__totaux">
+            <span>Payé par</span><b>@Payeur(a.PayePar, a.Employe)</b>
+            <span>Mode</span><b>@Mode(a.ModePaiement)</b>
+            <span>État</span><b>@(a.Paye ? "Payé" : "À payer au fournisseur")</b>
+        </div>
+        @if (a.DepenseId is not null)
+        {
+            <div class="aa-bandeau-info mt-2">Compté dans les dépenses de la <a href="/caisse">caisse du @Date(a.Date)</a>.</div>
+        }
+        @if (a.Note is { } note)
+        {
+            <p class="mt-2"><b>Note :</b> @note</p>
+        }
+    </section>
+
+    @if (a.Statut != "Annule" && _droits.Contains("achats-valider"))
+    {
+        <div class="d-flex flex-wrap gap-2">
+            @if (a.PeutValider)
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_envoi" OnClick="ValiderAsync">Valider l'achat</MudButton>
+            }
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" Disabled="_envoi" OnClick="@(() => _annulation = "")">Annuler l'achat</MudButton>
+        </div>
+        @if (_annulation is not null)
+        {
+            <MudPaper Class="pa-3 mt-3" Elevation="2">
+                <MudTextField @bind-Value="_annulation" Label="Pourquoi l'annuler ?" Lines="2" HelperText="L'achat reste visible, son stock est repris et sa dépense de caisse retirée." />
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="_envoi" OnClick="AnnulerAsync">Confirmer l'annulation</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _annulation = null)">Revenir</MudButton>
+                </div>
+            </MudPaper>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private AchatDetail? _achat;
+    private bool _introuvable;
+    private HashSet<string> _droits = [];
+    private readonly Dictionary<Guid, string> _apercus = [];
+    private string? _ouvert;
+    private string? _annulation;
+    private bool _envoi;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _droits = await Droits.ModulesAsync();
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            _introuvable = true;
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _achat = await Api.AchatAsync(Id);
+        }
+        catch (ErreurApi)
+        {
+            _introuvable = true;
+            return;
+        }
+        if (_achat is null)
+        {
+            _introuvable = true;
+            return;
+        }
+        foreach (var j in _achat.Justificatifs.Where(j => j.TypeContenu != "application/pdf" && !_apercus.ContainsKey(j.Id)))
+            if (await Api.JustificatifAsync(j.Id) is { } donnees)
+                _apercus[j.Id] = donnees;
+    }
+
+    private async Task OuvrirAsync(Justificatif j) =>
+        _ouvert = _apercus.TryGetValue(j.Id, out var a) ? a : await Api.JustificatifAsync(j.Id);
+
+    private async Task AjouterAsync(InputFileChangeEventArgs e)
+    {
+        _envoi = true;
+        try
+        {
+            var fichiers = new List<(byte[], string, string)>();
+            foreach (var f in e.GetMultipleFiles(10))
+            {
+                using var memoire = new MemoryStream();
+                if (f.ContentType == "application/pdf")
+                {
+                    await using var flux = f.OpenReadStream(10 * 1024 * 1024);
+                    await flux.CopyToAsync(memoire);
+                    fichiers.Add((memoire.ToArray(), "application/pdf", f.Name));
+                }
+                else
+                {
+                    var reduite = await f.RequestImageFileAsync("image/jpeg", 2000, 2000);
+                    await using var flux = reduite.OpenReadStream(10 * 1024 * 1024);
+                    await flux.CopyToAsync(memoire);
+                    fichiers.Add((memoire.ToArray(), "image/jpeg", f.Name));
+                }
+            }
+            await Api.AjouterJustificatifsAsync(Id, fichiers);
+            Snackbar.Add("Justificatif ajouté.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Fichier trop lourd (10 Mo au maximum).", Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task ValiderAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.ValiderAchatAsync(Id);
+            Snackbar.Add("Achat validé.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task AnnulerAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.AnnulerAchatAsync(Id, _annulation ?? "");
+            _annulation = null;
+            Snackbar.Add("Achat annulé, stock repris.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}
