@@ -22,8 +22,11 @@ else
         }
     </div>
 
+    @foreach (var groupe in _droits.Modules.GroupBy(m => m.Groupe))
+    {
+    <h2 class="aa-section">@groupe.Key</h2>
     <div class="aa-liste">
-        @foreach (var m in _droits.Modules)
+        @foreach (var m in groupe)
         {
             var ouvert = _droits.Acces.GetValueOrDefault(_profil)?.Contains(m.Cle) == true;
             <div class="aa-ligne @(ouvert ? "" : "aa-ligne--inactive")">
@@ -36,6 +39,7 @@ else
             </div>
         }
     </div>
+    }
 
     <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
         Restent à l'admin seul, quel que soit le réglage : tarifs, catalogue, offres, comptes, réglages, corrections de caisse,

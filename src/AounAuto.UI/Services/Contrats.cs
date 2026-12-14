@@ -329,6 +329,6 @@ public sealed record ReglageQualite(bool Obligatoire);
 // Accès des profils
 public sealed record ProfilEquipe(string Role, string Nom);
 
-public sealed record ModuleAppli(string Cle, string Nom, string Description);
+public sealed record ModuleAppli(string Cle, string Nom, string Description, string Groupe);
 
 public sealed record DroitsProfils(List<ProfilEquipe> Profils, List<ModuleAppli> Modules, Dictionary<string, string[]> Acces);

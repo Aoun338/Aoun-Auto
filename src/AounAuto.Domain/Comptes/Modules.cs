@@ -1,15 +1,22 @@
 namespace AounAuto.Domain.Comptes;
 
-/// <summary>Un module de l'appli dont l'admin règle l'accès, profil par profil.</summary>
-public sealed record ModuleAppli(string Cle, string Nom, string Description);
+/// <summary>
+/// Un accès que l'admin règle profil par profil : un module entier (« caisse ») ou un droit plus fin (« achats.valider »).
+/// <see cref="Groupe"/> regroupe les lignes sur la page « Accès des profils ».
+/// </summary>
+public sealed record ModuleAppli(string Cle, string Nom, string Description, string Groupe = Modules.GroupeJournee);
 
 /// <summary>
-/// Les modules de la journée du garage dont l'admin ouvre ou ferme l'accès à chaque profil (page « Accès des profils »).
-/// L'admin a toujours tout. L'argent et les règles (tarifs, catalogue, offres, comptes, réglages, corrections de caisse)
-/// restent à l'admin seul : ils ne sont pas dans cette liste.
+/// Les accès que l'admin ouvre ou ferme à chaque profil (page « Accès des profils »). Un nouveau module ajoute ici
+/// sa clé (avec son groupe), ses accès de départ dans <see cref="ParDefaut"/>, et protège ses routes avec
+/// <c>AccesModuleHandler.Politique(cle)</c> ; une migration insère les lignes de départ dans DroitsProfils.
+/// L'admin a toujours tout. Ce qui n'est pas dans cette liste (tarifs, catalogue, offres, comptes, réglages, corrections de caisse)
+/// reste à l'admin seul. Un accès qui engage de l'argent peut y figurer s'il démarre fermé à tous les profils.
 /// </summary>
 public static class Modules
 {
+    public const string GroupeJournee = "Journée du garage";
+
     public const string Matin = "matin";
     public const string RendezVous = "rendez-vous";
     public const string Messages = "messages";
