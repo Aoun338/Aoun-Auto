@@ -7,12 +7,12 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record CompteDto(Guid Id, string Nom, string Telephone, string Role, bool Actif);
 
-/// <summary>Role : « gerant » (chef d'atelier) ou « employe » (comptoir, par défaut).</summary>
+/// <summary>Role : un des <see cref="Roles.Equipe"/> (« employe » = comptoir, par défaut).</summary>
 public sealed record NouveauCompte(string? Telephone, string? Nom, string? Role = null);
 
 public sealed record ChangementActif(bool Actif);
 
-/// <summary>Comptes de l'équipe : l'admin crée les comptes « Gérant » et « Comptoir » et peut les désactiver.</summary>
+/// <summary>Comptes de l'équipe : l'admin crée les comptes (gérant, comptoir, lavagiste, mécanicien, apprenti, contrôle qualité) et peut les désactiver.</summary>
 public static class ComptesEndpoints
 {
     public static IEndpointRouteBuilder MapComptes(this IEndpointRouteBuilder app)
@@ -21,16 +21,17 @@ public static class ComptesEndpoints
 
         groupe.MapGet("", async (UserManager<Utilisateur> utilisateurs, TimeProvider horloge, CancellationToken ct) =>
         {
-            var admins = (await utilisateurs.GetUsersInRoleAsync(Roles.Admin)).Select(u => u.Id).ToHashSet();
-            var gerants = (await utilisateurs.GetUsersInRoleAsync(Roles.Gerant)).Select(u => u.Id).ToHashSet();
-            var comptoirs = (await utilisateurs.GetUsersInRoleAsync(Roles.Employe)).Select(u => u.Id).ToHashSet();
+            // Un compte de l'équipe a un seul profil ; l'ordre de Roles.Equipe sert à l'affichage.
+            var profils = new Dictionary<Guid, string>();
+            foreach (var role in new[] { Roles.Admin }.Concat(Roles.Equipe))
+                foreach (var u in await utilisateurs.GetUsersInRoleAsync(role))
+                    profils.TryAdd(u.Id, role);
+            var ordre = new[] { Roles.Admin }.Concat(Roles.Equipe).ToList();
+            var ids = profils.Keys.ToList();
             var maintenant = horloge.GetUtcNow();
-            int Rang(Guid id) => admins.Contains(id) ? 0 : gerants.Contains(id) ? 1 : 2;
-            string Libelle(Guid id) => admins.Contains(id) ? "Admin" : gerants.Contains(id) ? "Gérant" : "Comptoir";
-            return (await utilisateurs.Users.AsNoTracking()
-                    .Where(u => admins.Contains(u.Id) || gerants.Contains(u.Id) || comptoirs.Contains(u.Id)).ToListAsync(ct))
-                .OrderBy(u => Rang(u.Id)).ThenBy(u => u.NomAffiche)
-                .Select(u => new CompteDto(u.Id, u.NomAffiche, u.UserName ?? "", Libelle(u.Id), u.LockoutEnd is null || u.LockoutEnd <= maintenant))
+            return (await utilisateurs.Users.AsNoTracking().Where(u => ids.Contains(u.Id)).ToListAsync(ct))
+                .OrderBy(u => ordre.IndexOf(profils[u.Id])).ThenBy(u => u.NomAffiche)
+                .Select(u => new CompteDto(u.Id, u.NomAffiche, u.UserName ?? "", Roles.Libelle(profils[u.Id]), u.LockoutEnd is null || u.LockoutEnd <= maintenant))
                 .ToList();
         });
 
@@ -41,8 +42,8 @@ public static class ComptesEndpoints
             if (string.IsNullOrWhiteSpace(n.Nom))
                 return Results.BadRequest(new { erreur = "Indiquez le nom de la personne." });
             var role = string.IsNullOrWhiteSpace(n.Role) ? Roles.Employe : n.Role.Trim().ToLowerInvariant();
-            if (role != Roles.Gerant && role != Roles.Employe)
-                return Results.BadRequest(new { erreur = "Choisissez Gérant ou Comptoir." });
+            if (!Roles.Equipe.Contains(role))
+                return Results.BadRequest(new { erreur = "Profil inconnu : gérant, comptoir, lavagiste, mécanicien, apprenti ou contrôle qualité." });
             if (await utilisateurs.FindByNameAsync(telephone) is not null)
                 return Results.Conflict(new { erreur = "Ce numéro a déjà un compte." });
 

@@ -7,6 +7,7 @@ using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Offres;
+using AounAuto.Domain.Qualite;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
 using AounAuto.Infrastructure.RendezVous;
@@ -20,7 +21,7 @@ public sealed record PassageDto(
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null);
+    string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null);
@@ -55,6 +56,8 @@ public static class AtelierEndpoints
                 .ToListAsync(ct);
             var ids = passages.Select(p => p.Id).ToList();
             var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
+            var controles = await db.ControlesQualite.AsNoTracking().Where(c => ids.Contains(c.PassageId))
+                .Select(c => new { c.PassageId, c.Statut, c.ControlePar }).ToDictionaryAsync(c => c.PassageId, ct);
             var bonIds = passages.Where(p => p.BonId != null).Select(p => p.BonId!.Value).ToList();
             var nomsAvantages = await db.Bons.AsNoTracking().Where(b => bonIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Offre.Nom }).ToDictionaryAsync(b => b.Id, b => b.Nom, ct);
@@ -65,7 +68,9 @@ public static class AtelierEndpoints
                 var nombre = p.BonId is null && p.Etape is EtapePassage.Recue or EtapePassage.EnCours
                     ? (await offres.AvantagesAsync(p.ClientId, p.Poste, ct)).Count
                     : 0;
-                resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre));
+                var controle = controles.GetValueOrDefault(p.Id);
+                resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre)
+                    with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null });
             }
             return resultat;
         });
@@ -229,6 +234,11 @@ public static class AtelierEndpoints
                 await paiement.CommitAsync(ct);
                 return Results.Ok(new { envoiWhatsApp = (string?)null });
             }
+
+            if (changement.Etape == EtapePassage.Prete && passage.Etape < EtapePassage.Prete
+                && await db.Reglages.AnyAsync(r => r.ControleQualiteObligatoire, ct)
+                && !await db.ControlesQualite.AnyAsync(c => c.PassageId == id && c.Statut == StatutControle.Valide, ct))
+                return Results.Conflict(new { erreur = "Contrôle qualité à faire : la voiture ne peut être annoncée prête qu'après un contrôle réussi." });
 
             if (changement.Etape == EtapePassage.Prete)
             {

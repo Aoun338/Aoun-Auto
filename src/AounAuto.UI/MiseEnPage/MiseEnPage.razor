@@ -39,7 +39,7 @@
 
 @code {
     // Page parente pour le bouton retour : toujours une page qui existe.
-    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; toute autre page → accueil.
+    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; fiche de contrôle → /qualite ; toute autre page → accueil.
     private string? Parent
     {
         get
@@ -49,6 +49,7 @@
             if (chemin.StartsWith("/messages/")) return "/messages";
             if (chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "/atelier";
             if (chemin == "/demandes") return "/caisse";
+            if (chemin.StartsWith("/qualite/")) return "/qualite";
             return "/";
         }
     }

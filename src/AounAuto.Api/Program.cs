@@ -3,6 +3,7 @@ using AounAuto.Api;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
+using AounAuto.Api.Equipe;
 using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
@@ -72,6 +73,11 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Admin, Roles.Gerant).AddRequirements(new CompteActifRequirement()))
     // Atelier et caisse : l'admin, le gérant et le comptoir (rôle employé), tant que le compte est actif.
     .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
+    // Postes de travail : voitures de son poste (lavagiste, mécanicien, apprenti), et tous les postes pour l'encadrement.
+    .AddPolicy("Poste", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe, Roles.Lavagiste, Roles.Mecanicien, Roles.Apprenti)
+        .AddRequirements(new CompteActifRequirement()))
+    // Contrôle qualité avant la remise : le contrôleur, et le gérant ou l'admin qui peuvent le remplacer.
+    .AddPolicy("Qualite", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Qualite).AddRequirements(new CompteActifRequirement()))
     // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
     .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 
@@ -128,6 +134,8 @@ app.MapReservation();
 app.MapAvantages();
 app.MapOffres();
 app.MapPersonnel();
+app.MapPoste();
+app.MapQualite();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

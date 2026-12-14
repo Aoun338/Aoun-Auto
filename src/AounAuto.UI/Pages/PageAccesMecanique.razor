@@ -1,0 +1,115 @@
+@page "/acces-mecanique"
+@attribute [Authorize(Roles = "admin,gerant")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Accès mécanique · Aoun Auto</PageTitle>
+
+<EnTete Sur="Équipe" Titre="Accès à la mécanique"
+        Texte="Quand le mécanicien est absent, un lavagiste peut demander à voir et faire avancer les voitures de la mécanique. L'accès s'arrête seul à minuit." />
+
+@if (_demandes is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_demandes.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Aucune demande ces 7 derniers jours.</MudAlert>
+}
+else
+{
+    @foreach (var d in _demandes)
+    {
+        var duJour = d.Jour == _aujourdhui;
+        <article class="aa-poste" aria-label="@($"Demande de {d.Nom}")">
+            <div class="d-flex align-center gap-2">
+                <div class="flex-grow-1">
+                    <div class="aa-poste__plaque">@d.Nom</div>
+                    <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">
+                        @(duJour ? "Aujourd'hui" : d.Jour.ToString("dd/MM")) à @Heure(d.DemandeeLe)@(d.Motif is null ? "" : $" · « {d.Motif} »")
+                    </MudText>
+                </div>
+                <span class="aa-puce aa-puce--@Ton(d, duJour)">@Statut(d, duJour)</span>
+            </div>
+            @if (d.DecideePar is not null)
+            {
+                <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">Par @d.DecideePar à @Heure(d.DecideeLe)</MudText>
+            }
+            @if (duJour && d.Statut == "EnAttente")
+            {
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Outlined" Class="flex-grow-1" Disabled="_enCours" OnClick="@(() => DeciderAsync(d, "refuser"))">Refuser</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Disabled="_enCours"
+                               OnClick="@(() => DeciderAsync(d, "accepter"))">Ouvrir pour aujourd'hui</MudButton>
+                </div>
+            }
+            else if (duJour && d.Statut == "Acceptee")
+            {
+                <MudButton Class="mt-2" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
+                           OnClick="@(() => DeciderAsync(d, "retirer"))">Reprendre l'accès</MudButton>
+            }
+        </article>
+    }
+}
+
+@code {
+    private List<AccesMecanique>? _demandes;
+    private bool _enCours;
+    private readonly DateOnly _aujourdhui = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _demandes = await Api.DemandesAccesMecaniqueAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task DeciderAsync(AccesMecanique d, string decision)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.DeciderAccesMecaniqueAsync(d.Id, decision);
+            Snackbar.Add(decision switch
+            {
+                "accepter" => $"{d.Nom} voit la mécanique jusqu'à ce soir.",
+                "retirer" => $"{d.Nom} ne voit plus la mécanique.",
+                _ => "Demande refusée.",
+            }, Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string Statut(AccesMecanique d, bool duJour) => d.Statut switch
+    {
+        "EnAttente" => duJour ? "À décider" : "Expirée",
+        "Acceptee" => duJour ? "Accès ouvert" : "Terminé",
+        "Refusee" => "Refusée",
+        "Retiree" => "Accès repris",
+        _ => d.Statut,
+    };
+
+    private static string Ton(AccesMecanique d, bool duJour) => (d.Statut, duJour) switch
+    {
+        ("EnAttente", true) => "alerte",
+        ("Acceptee", true) => "succes",
+        _ => "neutre",
+    };
+
+    private static string Heure(DateTimeOffset? moment) => moment?.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm") ?? "—";
+}

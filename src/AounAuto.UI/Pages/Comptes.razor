@@ -12,7 +12,11 @@
     <MudText Typo="Typo.caption" Class="mud-text-secondary">Connexion avec un code reçu sur WhatsApp.</MudText>
     <MudRadioGroup T="string" @bind-Value="_role" Class="d-flex flex-column mt-2">
         <MudRadio T="string" Value="@("employe")" Color="Color.Primary">Comptoir : atelier et caisse du jour</MudRadio>
-        <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : en plus, rendez-vous et messages WhatsApp (ni prix, ni comptes, ni corrections de caisse)</MudRadio>
+        <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : en plus, rendez-vous, messages WhatsApp, contrôle qualité, accès mécanique (ni prix, ni comptes, ni corrections de caisse)</MudRadio>
+        <MudRadio T="string" Value="@("lavagiste")" Color="Color.Primary">Lavagiste : voitures du lavage et du detailing ; la mécanique sur accord du gérant, pour la journée</MudRadio>
+        <MudRadio T="string" Value="@("mecanicien")" Color="Color.Primary">Mécanicien : voitures de la mécanique</MudRadio>
+        <MudRadio T="string" Value="@("apprenti")" Color="Color.Primary">Apprenti : voit les voitures de l'atelier, sans changer leur avancement</MudRadio>
+        <MudRadio T="string" Value="@("qualite")" Color="Color.Primary">Contrôle qualité : liste de contrôle sur tablette ou téléphone avant chaque remise</MudRadio>
     </MudRadioGroup>
     <MudTextField @bind-Value="_telephone" Label="Téléphone" Placeholder="53 106 714" InputType="InputType.Telephone"
                   Adornment="Adornment.Start" AdornmentText="+216" />
