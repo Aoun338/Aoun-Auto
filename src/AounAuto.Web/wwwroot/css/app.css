@@ -418,3 +418,42 @@ html, body {
 .aa-matin__demande { border-top: 1px solid var(--aa-discret); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .aa-matin__carte-haut + .aa-matin__demande { border-top: 0; padding-top: 0; }
 .aa-matin__demande-qui { font-weight: 700; font-size: .9375rem; }
+
+/* ---- Tableau de bord de l'admin (le garage en chiffres) ---- */
+.aa-admin__periode { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.aa-admin__segments { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1 1 260px; max-width: 360px; }
+.aa-admin__navigation { display: flex; align-items: center; gap: 8px; }
+.aa-admin__libelle { font-weight: 600; font-size: .9375rem; min-width: 150px; text-align: center; }
+.aa-admin__chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 768px) { .aa-admin__chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.aa-admin__chiffre { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 14px 16px; min-width: 0; }
+.aa-admin__chiffre--fonce { background: var(--aa-nuit); border-color: var(--aa-nuit); color: #fff; }
+.aa-admin__chiffre-nom { font-size: .8125rem; color: var(--aa-texte-2); }
+.aa-admin__chiffre--fonce .aa-admin__chiffre-nom, .aa-admin__chiffre--fonce .aa-admin__chiffre-detail { color: #CBD5E1; }
+.aa-admin__chiffre-valeur { font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; margin: 2px 0; overflow-wrap: anywhere; }
+@media (min-width: 768px) { .aa-admin__chiffre-valeur { font-size: 1.5rem; } }
+.aa-admin__chiffre-valeur.aa-negatif, .aa-admin__service .aa-negatif { color: var(--aa-action); }
+.aa-admin__chiffre--fonce .aa-admin__chiffre-valeur.aa-negatif { color: #FCA5A5; }
+.aa-admin__chiffre-detail { font-size: .8125rem; color: var(--aa-texte-2); line-height: 1.4; }
+.aa-admin__colonnes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+@media (min-width: 900px) { .aa-admin__colonnes { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; } }
+.aa-admin__carte { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.aa-admin__titre { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+.aa-admin__service { display: flex; flex-direction: column; gap: 6px; }
+.aa-admin__service-ligne { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: .9375rem; }
+.aa-admin__service-nom { font-weight: 700; }
+.aa-admin__discret { color: var(--aa-texte-2); font-size: .8125rem; }
+.aa-admin__barre { height: 10px; border-radius: 999px; background: var(--aa-discret); overflow: hidden; }
+.aa-admin__barre-remplie { height: 100%; border-radius: 999px; transition: width var(--aa-transition); }
+.aa-admin__barre--lavage { background: var(--aa-primaire); }
+.aa-admin__barre--detailing { background: var(--aa-action-fonce); }
+.aa-admin__barre--mecanique { background: #64748B; }
+.aa-admin__note { margin: 0; font-size: .8125rem; color: var(--aa-texte-2); line-height: 1.5; }
+.aa-admin__a-valider { list-style: none; margin: 0; padding: 0; }
+.aa-admin__a-valider li + li { border-top: 1px solid var(--aa-bordure); }
+.aa-admin__a-valider-lien { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 0; color: var(--aa-texte); text-decoration: none; font-size: .875rem; line-height: 1.4; }
+.aa-admin__a-valider-lien:hover { color: var(--aa-action-fonce); }
+.aa-admin__a-valider-lien:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 2px; border-radius: 6px; }
+.aa-admin__etiquette { flex: none; font-size: .75rem; font-weight: 700; border-radius: 8px; padding: 4px 8px; background: var(--aa-discret); color: var(--aa-secondaire); }
+.aa-admin__etiquette--caisse { background: var(--aa-alerte-fond); color: #854D0E; }
+.aa-admin__etiquette--alerte { background: #FEE2E2; color: #991B1B; }
