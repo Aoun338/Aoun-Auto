@@ -10,6 +10,7 @@ public sealed record ModuleAppli(string Cle, string Nom, string Description);
 /// </summary>
 public static class Modules
 {
+    public const string Matin = "matin";
     public const string RendezVous = "rendez-vous";
     public const string Messages = "messages";
     public const string Atelier = "atelier";
@@ -21,6 +22,7 @@ public static class Modules
 
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
+        new(Matin, "Page du matin", "Voitures du jour, qui est là, les décisions du jour"),
         new(RendezVous, "Rendez-vous", "Demandes de rendez-vous à valider ou refuser"),
         new(Messages, "Messages WhatsApp", "Conversations avec les clients, reprise de la main sur l'agent"),
         new(Atelier, "Atelier", "Toutes les voitures avec client, téléphone et montant ; réception, inspection, « prête », « payée », avantages"),
@@ -36,7 +38,7 @@ public static class Modules
     /// <summary>Accès de départ de chaque profil (ce que faisait l'appli avant la page des accès).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> ParDefaut = new Dictionary<string, string[]>
     {
-        [Roles.Gerant] = [RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique],
+        [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique],
         [Roles.Employe] = [Atelier, Caisse, Postes],
         [Roles.Lavagiste] = [Postes],
         [Roles.Mecanicien] = [Postes],

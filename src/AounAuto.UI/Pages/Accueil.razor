@@ -5,44 +5,7 @@
 
 <AuthorizeView Roles="admin">
     <Authorized>
-        <section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-            <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
-            <span class="aa-bandeau__mention">Photo d'illustration</span>
-            <div class="aa-bandeau__contenu">
-                <div class="aa-bandeau__texte">Bonjour @context.User.Identity?.Name</div>
-                <h1 class="aa-bandeau__titre" tabindex="-1">Votre garage</h1>
-            </div>
-        </section>
-
-        <h2 class="aa-section">À traiter</h2>
-        <nav class="aa-tuiles" aria-label="À traiter">
-            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
-                   Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
-            <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
-                   Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
-            <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-            <Tuile Href="@(_demandes > 0 ? "/demandes" : "/caisse")" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Pastille="_demandes"
-                   Texte="@(_demandes > 0 ? $"{_demandes} correction(s) à valider" : "Recettes, dépenses, bénéfice")" />
-            <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Pastille="_aControler"
-                   Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) à contrôler" : "Liste de contrôle avant la remise")" />
-            @if (_accesEnAttente > 0)
-            {
-                <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
-                       Texte="Un lavagiste demande la mécanique" />
-            }
-        </nav>
-
-        <h2 class="aa-section">Gérer le garage</h2>
-        <nav class="aa-tuiles" aria-label="Gérer le garage">
-            <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
-                   Texte="Prix par prestation et taille de véhicule" />
-            <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres" Texte="Carte fidélité, bons, promos WhatsApp" />
-            <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
-            <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Équipe, planning, présences, bilan du mois" />
-            <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes" Texte="Gérant, comptoir, lavagistes, mécaniciens, contrôle" />
-            <Tuile Href="/acces-profils" Icone="@Icons.Material.Outlined.AdminPanelSettings" Titre="Accès des profils" Texte="Ce que chaque profil voit et fait" />
-            <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes" />
-        </nav>
+        <GarageEnChiffres Nom="@context.User.Identity?.Name" />
     </Authorized>
     <NotAuthorized>
         <AuthorizeView Roles="client" Context="client">
@@ -51,7 +14,16 @@
             </Authorized>
             <NotAuthorized>
                 @* Équipe : une tuile par module ouvert à ce profil (réglé par l'admin dans « Accès des profils »). *@
-                <EnTete Sur="@ProfilEquipe(client.User)" Titre="@($"Bonjour {client.User.Identity?.Name}")" />
+                @if (_modules?.Contains("matin") == true)
+                {
+                    @* Le gérant (chef d'atelier) arrive sur sa page du matin ; ses autres modules suivent. *@
+                    <Matin />
+                    <h2 class="aa-section">Aussi pour vous</h2>
+                }
+                else
+                {
+                    <EnTete Sur="@ProfilEquipe(client.User)" Titre="@($"Bonjour {client.User.Identity?.Name}")" />
+                }
                 @if (_modules is null)
                 {
                     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
@@ -69,21 +41,21 @@
                                    Accent="@(client.User.IsInRole("qualite"))"
                                    Texte="@(_aControler > 0 ? $"{_aControler} voiture(s) à contrôler" : "Liste de contrôle avant la remise")" />
                         }
-                        @if (_modules.Contains("rendez-vous"))
+                        @if (_modules.Contains("rendez-vous") && !AvecMatin)
                         {
                             <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
                                    Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
                         }
-                        @if (_modules.Contains("messages"))
+                        @if (_modules.Contains("messages") && !AvecMatin)
                         {
                             <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
                                    Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
                         }
-                        @if (_modules.Contains("atelier"))
+                        @if (_modules.Contains("atelier") && !AvecMatin)
                         {
                             <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
                         }
-                        @if (_modules.Contains("caisse"))
+                        @if (_modules.Contains("caisse") && !AvecMatin)
                         {
                             <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
                         }
@@ -92,7 +64,7 @@
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
                                    Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
                         }
-                        @if (_modules.Contains("personnel"))
+                        @if (_modules.Contains("personnel") && !AvecMatin)
                         {
                             <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
                         }
@@ -116,9 +88,11 @@
     private HashSet<string>? _modules;
     private int _aTraiter;
     private int _rdvAValider;
-    private int _demandes;
     private int _aControler;
     private int _accesEnAttente;
+
+    /// <summary>La page du matin a déjà ses liens vers ces modules : on ne les répète pas dessous.</summary>
+    private bool AvecMatin => _modules?.Contains("matin") == true;
 
     private static string ProfilEquipe(System.Security.Claims.ClaimsPrincipal moi) =>
         moi.IsInRole("gerant") ? "Gérant" : moi.IsInRole("employe") ? "Comptoir" : moi.IsInRole("lavagiste") ? "Lavagiste"
@@ -129,7 +103,9 @@
         var etat = Etat is null ? null : await Etat;
         if (etat?.User.IsInRole("client") == true)
             return;
-        var admin = etat?.User.IsInRole("admin") == true;
+        // L'admin a son tableau de bord, qui charge ses propres chiffres.
+        if (etat?.User.IsInRole("admin") == true)
+            return;
         _modules = await Droits.ModulesAsync();
         // Chaque compteur est facultatif : l'accueil reste utilisable s'il ne se charge pas.
         await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
@@ -140,8 +116,6 @@
             var aujourdhui = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
             _accesEnAttente = (await Api.DemandesAccesMecaniqueAsync())?.Count(d => d.Statut == "EnAttente" && d.Jour == aujourdhui) ?? 0;
         }, "acces-mecanique");
-        if (admin) // les corrections de caisse sont décidées par l'admin seul
-            await Compter(async () => _demandes = (await Api.DemandesAsync("EnAttente"))?.Count ?? 0, "caisse");
     }
 
     private async Task Compter(Func<Task> compter, string module)

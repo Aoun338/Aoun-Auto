@@ -142,6 +142,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<RdvGerant>?> RendezVousAsync() => GetAsync<List<RdvGerant>>("api/gerant/rdv");
 
+    /// <summary>Page du matin : la journée du garage et les 2 décisions du jour.</summary>
+    public Task<JourneeMatin?> MatinAsync() => GetAsync<JourneeMatin>("api/gerant/matin");
+
     /// <param name="action">« valider », « refuser » ou « prevenir » (renvoyer le message au client).</param>
     public async Task<ResultatEtape?> AgirSurRendezVousAsync(Guid id, string action)
     {
@@ -179,6 +182,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task FermerCaisseAsync(DateOnly jour) => EnvoyerAsync(HttpMethod.Post, $"api/caisse/{jour:yyyy-MM-dd}/fermeture", new { });
 
     public Task DemanderCorrectionAsync(NouvelleDemande d) => EnvoyerAsync(HttpMethod.Post, "api/caisse/demandes", d);
+
+    /// <summary>Le garage en chiffres pour l'admin : Jour, Semaine ou Mois autour de <paramref name="jour"/> (aujourd'hui par défaut).</summary>
+    public Task<TableauDeBordAdmin?> TableauDeBordAsync(string periode, DateOnly? jour = null) =>
+        GetAsync<TableauDeBordAdmin>($"api/admin/tableau-de-bord?periode={periode}" + (jour is { } j ? $"&jour={j:yyyy-MM-dd}" : ""));
 
     public Task<List<DemandeCorrection>?> DemandesAsync(string? statut = null) =>
         GetAsync<List<DemandeCorrection>>(statut is null ? "api/caisse/demandes" : $"api/caisse/demandes?statut={statut}");

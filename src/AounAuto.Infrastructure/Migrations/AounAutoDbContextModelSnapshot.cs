@@ -1632,6 +1632,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "gerant",
+                            Module = "matin"
+                        },
+                        new
+                        {
+                            Role = "gerant",
                             Module = "rendez-vous"
                         },
                         new

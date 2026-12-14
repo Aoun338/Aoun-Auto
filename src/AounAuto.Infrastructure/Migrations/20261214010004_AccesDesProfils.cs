@@ -36,6 +36,7 @@ namespace AounAuto.Infrastructure.Migrations
                     { "acces-mecanique", "gerant" },
                     { "atelier", "gerant" },
                     { "caisse", "gerant" },
+                    { "matin", "gerant" },
                     { "messages", "gerant" },
                     { "personnel", "gerant" },
                     { "postes", "gerant" },

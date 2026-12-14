@@ -29,6 +29,7 @@ public sealed class DroitsConnexion(ClientApi api)
     /// <summary>Module dont dépend une page, d'après son adresse ; null = page sans module (accueil, pages de l'admin…).</summary>
     public static string? ModuleDe(string chemin)
     {
+        if (chemin == "/matin") return "matin";
         if (chemin == "/rendez-vous") return "rendez-vous";
         if (chemin == "/messages" || chemin.StartsWith("/messages/")) return "messages";
         if (chemin == "/atelier" || chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "atelier";

@@ -1,0 +1,97 @@
+using AounAuto.Api.Caisse;
+using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Caisse;
+using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.RendezVous;
+using AounAuto.Infrastructure.Donnees;
+using Microsoft.EntityFrameworkCore;
+
+namespace AounAuto.Api.Admin;
+
+/// <summary>Chiffres de la période d'avant, pour comparer.</summary>
+public sealed record ComparaisonDto(DateOnly Du, DateOnly Au, decimal TotalRecettes, decimal Benefice, int NombreVoitures,
+    decimal? EvolutionRecettes, decimal? EvolutionBenefice);
+
+/// <param name="JoursNonFermes">Jours passés de la période avec de l'activité mais sans fermeture de caisse.</param>
+/// <param name="Corrections">Les 5 plus anciennes demandes de correction en attente.</param>
+public sealed record AValiderDto(int CorrectionsEnAttente, List<DemandeDto> Corrections, int RendezVousEnAttente, int ConversationsATraiter,
+    int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+
+public sealed record TableauDeBordDto(Periode Periode, DateOnly Du, DateOnly Au, Bilan Bilan, ComparaisonDto Precedente,
+    int NouveauxClients, AValiderDto AValider);
+
+/// <summary>Tableau de bord de l'admin : le garage en chiffres sur un jour, une semaine ou un mois, et ce qui attend sa décision.</summary>
+public static class TableauDeBordEndpoints
+{
+    public static IEndpointRouteBuilder MapTableauDeBord(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/api/admin/tableau-de-bord", async (string? periode, DateOnly? jour, AounAutoDbContext db, TimeProvider horloge,
+            CancellationToken ct) =>
+        {
+            var p = Periode.Mois;
+            if (periode is not null && (!Enum.TryParse(periode, ignoreCase: true, out p) || !Enum.IsDefined(p)))
+                return Results.BadRequest(new { erreur = "Période inconnue : Jour, Semaine ou Mois." });
+            var aujourdhui = HeureTunisie.Jour(horloge.GetUtcNow());
+            var reference = jour ?? aujourdhui;
+            if (reference > aujourdhui)
+                return Results.BadRequest(new { erreur = "Ce jour n'est pas encore arrivé." });
+
+            var courante = Periodes.Courante(p, reference, aujourdhui);
+            var precedente = Periodes.Precedente(p, courante);
+            var bilan = await BilanAsync(db, courante, ct);
+            var avant = await BilanAsync(db, precedente, ct);
+
+            var (debut, fin) = Bornes(courante);
+            var nouveaux = await db.Clients.AsNoTracking().CountAsync(c => c.CreeLe >= debut && c.CreeLe < fin, ct);
+
+            return Results.Ok(new TableauDeBordDto(p, courante.Du, courante.Au, bilan.Bilan,
+                new ComparaisonDto(precedente.Du, precedente.Au, avant.Bilan.TotalRecettes, avant.Bilan.Benefice, avant.Bilan.NombreVoitures,
+                    CalculBilan.Evolution(bilan.Bilan.TotalRecettes, avant.Bilan.TotalRecettes),
+                    CalculBilan.Evolution(bilan.Bilan.Benefice, avant.Bilan.Benefice)),
+                nouveaux,
+                await AValiderAsync(db, courante, aujourdhui, bilan.JoursActifs, ct)));
+        }).RequireAuthorization("Admin").WithTags("Admin");
+
+        return app;
+    }
+
+    private static (DateTimeOffset Debut, DateTimeOffset Fin) Bornes(Intervalle i) =>
+        (HeureTunisie.DebutJourUtc(i.Du), HeureTunisie.DebutJourUtc(i.Au.AddDays(1)));
+
+    /// <summary>Recettes (voitures payées dans la période, heure de Tunis) et dépenses de la période.</summary>
+    private static async Task<(Bilan Bilan, HashSet<DateOnly> JoursActifs)> BilanAsync(AounAutoDbContext db, Intervalle i, CancellationToken ct)
+    {
+        var (debut, fin) = Bornes(i);
+        var recettes = await db.Passages.AsNoTracking()
+            .Where(x => x.Etape == EtapePassage.Payee && x.PayeeLe >= debut && x.PayeeLe < fin)
+            .Select(x => new { x.Poste, Montant = x.MontantTtc ?? 0m, x.MontantAvantRemise, PayeeLe = x.PayeeLe!.Value })
+            .ToListAsync(ct);
+        var depenses = await db.Depenses.AsNoTracking().Where(d => d.Jour >= i.Du && d.Jour <= i.Au)
+            .Select(d => new { d.Colonne, d.Montant, d.Jour }).ToListAsync(ct);
+
+        var jours = recettes.Select(r => HeureTunisie.Jour(r.PayeeLe)).Concat(depenses.Select(d => d.Jour)).ToHashSet();
+        return (CalculBilan.Calculer(recettes.Select(r => (r.Poste, r.Montant, r.MontantAvantRemise)),
+            depenses.Select(d => (d.Colonne, d.Montant))), jours);
+    }
+
+    private static async Task<AValiderDto> AValiderAsync(AounAutoDbContext db, Intervalle i, DateOnly aujourdhui, HashSet<DateOnly> joursActifs,
+        CancellationToken ct)
+    {
+        var enAttente = db.DemandesCorrection.AsNoTracking().Where(d => d.Statut == StatutDemande.EnAttente);
+        var corrections = await CorrectionsEndpoints.VersDtoAsync(db, await enAttente.OrderBy(d => d.DemandeeLe).Take(5).ToListAsync(ct), ct);
+        var aEncaisser = await db.Passages.AsNoTracking().Where(x => x.Etape == EtapePassage.Prete)
+            .Select(x => x.MontantTtc ?? 0m).ToListAsync(ct);
+        var fermes = (await db.CloturesCaisse.AsNoTracking().Where(c => c.Jour >= i.Du && c.Jour <= i.Au)
+            .Select(c => c.Jour).ToListAsync(ct)).ToHashSet();
+
+        return new AValiderDto(
+            await enAttente.CountAsync(ct),
+            corrections,
+            await db.RendezVous.AsNoTracking().CountAsync(r => r.Statut == StatutRdv.EnAttente, ct),
+            await db.Conversations.AsNoTracking().CountAsync(c => c.Statut == StatutConversation.ATraiter, ct),
+            aEncaisser.Count,
+            aEncaisser.Sum(),
+            // Aujourd'hui n'est pas en retard : la caisse se ferme le soir.
+            joursActifs.Where(j => j < aujourdhui && !fermes.Contains(j)).Order().ToList());
+    }
+}

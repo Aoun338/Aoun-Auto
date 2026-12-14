@@ -1,0 +1,21 @@
+@* Étape d'une voiture du jour (page du matin) : pastille colorée, avec « en retard » si la fin prévue est passée. *@
+<span class="aa-matin__etape aa-matin__etape--@Classe">@Etape</span>
+@if (EnRetard)
+{
+    <span class="aa-matin__retard">en retard</span>
+}
+
+@code {
+    /// <summary>« Attendue », « Reçue », « Sur le poste », « Prête » ou « Payée » (texte de l'API).</summary>
+    [Parameter, EditorRequired] public string Etape { get; set; } = "";
+    [Parameter] public bool EnRetard { get; set; }
+
+    private string Classe => Etape switch
+    {
+        "Reçue" => "recue",
+        "Sur le poste" => "poste",
+        "Prête" => "prete",
+        "Payée" => "payee",
+        _ => "attendue",
+    };
+}

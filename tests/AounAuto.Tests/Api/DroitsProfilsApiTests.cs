@@ -30,7 +30,7 @@ public class DroitsProfilsApiTests(BaseDeTestFixture baseDeTest)
 
         Assert.Equal(["atelier", "caisse", "postes"], acces.GetProperty("employe").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(["qualite"], acces.GetProperty("qualite").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal(8, (await admin.GetFromJsonAsync<string[]>("/api/moi/modules"))!.Length);
+        Assert.Equal(9, (await admin.GetFromJsonAsync<string[]>("/api/moi/modules"))!.Length);
     }
 
     [Fact]

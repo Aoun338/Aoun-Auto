@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace AounAuto.Infrastructure.Migrations
 {
     [DbContext(typeof(AounAutoDbContext))]
-    [Migration("20261214004953_AccesDesProfils")]
+    [Migration("20261214010004_AccesDesProfils")]
     partial class AccesDesProfils
     {
         /// <inheritdoc />
@@ -1632,6 +1632,11 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("DroitsProfils", (string)null);
 
                     b.HasData(
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "matin"
+                        },
                         new
                         {
                             Role = "gerant",
