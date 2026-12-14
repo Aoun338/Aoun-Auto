@@ -1,3 +1,4 @@
+using AounAuto.Api.Comptes;
 using System.Security.Claims;
 using AounAuto.Api.Caisse;
 using AounAuto.Domain.Achats;
@@ -37,12 +38,12 @@ public static class StockEndpoints
 {
     public static IEndpointRouteBuilder MapStock(this IEndpointRouteBuilder app)
     {
-        var voir = app.MapGroup("/api/stock").RequireAuthorization(VerificationDroits.Politique(Droits.StockVoir)).WithTags("Stock");
+        var voir = app.MapGroup("/api/stock").RequireAuthorization(AccesModuleHandler.Politique(Modules.Stock)).WithTags("Stock");
 
         voir.MapGet("", async (AounAutoDbContext db, VerificationDroits droits, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             var produits = await ProduitsAsync(db, null, ct);
-            var couts = await droits.AAsync(moi, Droits.AchatsVoirTous);
+            var couts = await droits.AAsync(moi, Modules.AchatsTous);
             return Results.Ok(new StockDto(couts ? produits : produits.Select(SansCouts).ToList(),
                 couts ? produits.Where(p => p.Actif).Sum(p => p.Valeur) : 0m, produits.Count(p => p.Actif && p.SousLeSeuil), couts));
         });
@@ -52,7 +53,7 @@ public static class StockEndpoints
             var produit = (await ProduitsAsync(db, id, ct)).SingleOrDefault();
             if (produit is null)
                 return Results.NotFound();
-            var couts = await droits.AAsync(moi, Droits.AchatsVoirTous);
+            var couts = await droits.AAsync(moi, Modules.AchatsTous);
             var mouvements = await db.MouvementsStock.AsNoTracking().Where(m => m.ProduitId == id).OrderByDescending(m => m.Le).Take(200).ToListAsync(ct);
             var noms = await AchatsEndpoints.NomsAsync(db, mouvements.Select(m => m.FaitPar), ct);
             return Results.Ok(new FicheProduitDto(couts ? produit : SansCouts(produit), mouvements.Select(m => new MouvementDto(m.Id, m.Type, m.Quantite,
@@ -62,7 +63,7 @@ public static class StockEndpoints
         voir.MapGet("/categories", async (AounAutoDbContext db, CancellationToken ct) => Results.Ok(await db.CategoriesProduit.AsNoTracking()
             .OrderBy(c => c.Ordre).Select(c => new CategorieDto(c.Id, c.Nom, c.ColonneCaisse, c.Active)).ToListAsync(ct)));
 
-        var gerer = app.MapGroup("/api/stock").RequireAuthorization(VerificationDroits.Politique(Droits.StockGerer)).WithTags("Stock");
+        var gerer = app.MapGroup("/api/stock").RequireAuthorization(AccesModuleHandler.Politique(Modules.ProduitsFournisseurs)).WithTags("Stock");
 
         gerer.MapPost("/produits", async (SaisieProduit s, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
             await CreerProduitAsync(s, db, horloge, ct));
@@ -89,7 +90,7 @@ public static class StockEndpoints
 
         gerer.MapGet("/fournisseurs", async (AounAutoDbContext db, VerificationDroits droits, ClaimsPrincipal moi, CancellationToken ct) =>
         {
-            var couts = await droits.AAsync(moi, Droits.AchatsVoirTous);
+            var couts = await droits.AAsync(moi, Modules.AchatsTous);
             var totaux = await db.Achats.AsNoTracking().Where(a => a.Statut != StatutAchat.Annule && a.FournisseurId != null)
                 .GroupBy(a => a.FournisseurId!.Value)
                 .Select(g => new { g.Key, Nombre = g.Count(), Total = g.Sum(a => a.TotalTtc), APayer = g.Where(a => !a.Paye).Sum(a => a.TotalTtc) })
@@ -149,7 +150,7 @@ public static class StockEndpoints
                 return Results.Conflict(new { erreur = "Le stock vient de changer : recomptez et réessayez." });
             }
             return Results.NoContent();
-        }).RequireAuthorization(VerificationDroits.Politique(Droits.StockCorriger)).WithTags("Stock");
+        }).RequireAuthorization(AccesModuleHandler.Politique(Modules.StockCorriger)).WithTags("Stock");
 
         var admin = app.MapGroup("/api/stock/categories").RequireAuthorization("Admin").WithTags("Stock");
 

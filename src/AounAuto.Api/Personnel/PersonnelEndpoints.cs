@@ -54,7 +54,7 @@ public static class PersonnelEndpoints
 
     public static IEndpointRouteBuilder MapPersonnel(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/personnel").RequireAuthorization("Gerant").WithTags("Personnel");
+        var groupe = app.MapGroup("/api/personnel").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Personnel)).WithTags("Personnel");
 
         // Fiches
 

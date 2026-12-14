@@ -6,18 +6,6 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AounAuto.Infrastructure.Donnees.Configurations;
 
-internal sealed class DroitProfilConfiguration : IEntityTypeConfiguration<DroitProfil>
-{
-    public void Configure(EntityTypeBuilder<DroitProfil> builder)
-    {
-        builder.ToTable("DroitsProfil");
-        builder.HasKey(d => new { d.Role, d.Droit });
-        builder.Property(d => d.Role).HasMaxLength(30);
-        builder.Property(d => d.Droit).HasMaxLength(60);
-        builder.HasData(Droits.ParDefaut.Select(d => new DroitProfil { Role = d.Role, Droit = d.Droit }));
-    }
-}
-
 internal sealed class CategorieProduitConfiguration : IEntityTypeConfiguration<CategorieProduit>
 {
     public void Configure(EntityTypeBuilder<CategorieProduit> builder)

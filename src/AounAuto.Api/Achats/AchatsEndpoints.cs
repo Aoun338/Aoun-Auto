@@ -1,3 +1,4 @@
+using AounAuto.Api.Comptes;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -48,7 +49,7 @@ public static class AchatsEndpoints
 
     public static IEndpointRouteBuilder MapAchats(this IEndpointRouteBuilder app)
     {
-        var saisir = app.MapGroup("/api/achats").RequireAuthorization(VerificationDroits.Politique(Droits.AchatsSaisir)).WithTags("Achats");
+        var saisir = app.MapGroup("/api/achats").RequireAuthorization(AccesModuleHandler.Politique(Modules.Achats)).WithTags("Achats");
 
         saisir.MapGet("/references", async (AounAutoDbContext db, CancellationToken ct) => Results.Ok(new ReferencesAchatDto(
             await db.CategoriesProduit.AsNoTracking().Where(c => c.Active).OrderBy(c => c.Ordre)
@@ -70,7 +71,7 @@ public static class AchatsEndpoints
             AounAutoDbContext db, VerificationDroits droits, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             var requete = db.Achats.AsNoTracking();
-            if (!await droits.AAsync(moi, Droits.AchatsVoirTous))
+            if (!await droits.AAsync(moi, Modules.AchatsTous))
             {
                 var id = CaisseEndpoints.IdDe(moi);
                 requete = requete.Where(a => a.CreePar == id);
@@ -101,7 +102,7 @@ public static class AchatsEndpoints
             var achat = await db.Achats.AsNoTracking().Include(a => a.Lignes).SingleOrDefaultAsync(a => a.Id == id, ct);
             if (achat is null || !await PeutVoirAsync(achat, droits, moi))
                 return Results.NotFound();
-            return Results.Ok(await DetailAsync(db, achat, await droits.AAsync(moi, Droits.AchatsValider), ct));
+            return Results.Ok(await DetailAsync(db, achat, await droits.AAsync(moi, Modules.AchatsValider), ct));
         });
 
         saisir.MapPost("", async (HttpRequest requete, AounAutoDbContext db, IStockageFactures stockage, TimeProvider horloge,
@@ -169,7 +170,7 @@ public static class AchatsEndpoints
             return Results.File(flux, piece.TypeContenu, piece.TypeContenu == "application/pdf" ? $"facture-{piece.Id:N}.pdf" : null);
         });
 
-        var valider = app.MapGroup("/api/achats").RequireAuthorization(VerificationDroits.Politique(Droits.AchatsValider)).WithTags("Achats");
+        var valider = app.MapGroup("/api/achats").RequireAuthorization(AccesModuleHandler.Politique(Modules.AchatsValider)).WithTags("Achats");
 
         valider.MapPost("/{id:guid}/valider", async (Guid id, AounAutoDbContext db, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {
@@ -390,7 +391,7 @@ public static class AchatsEndpoints
     }
 
     private static async Task<bool> PeutVoirAsync(Achat achat, VerificationDroits droits, ClaimsPrincipal moi) =>
-        achat.CreePar == CaisseEndpoints.IdDe(moi) || await droits.AAsync(moi, Droits.AchatsVoirTous);
+        achat.CreePar == CaisseEndpoints.IdDe(moi) || await droits.AAsync(moi, Modules.AchatsTous);
 
     private static async Task<AchatDto> DetailAsync(AounAutoDbContext db, Achat a, bool peutValider, CancellationToken ct)
     {

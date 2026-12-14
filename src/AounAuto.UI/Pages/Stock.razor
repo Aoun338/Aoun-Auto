@@ -1,6 +1,7 @@
 @page "/stock"
 @attribute [Authorize]
 @inject ClientApi Api
+@inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 @using static AounAuto.UI.Services.NomsAchats
@@ -9,16 +10,16 @@
 
 <EnTete Sur="Achats et stock" Titre="Stock" Texte="Ce qu'il y a au garage. Les quantités changent par les achats et les corrections, jamais à la main.">
     <div class="d-flex flex-wrap gap-2 mt-3">
-        @if (_droits.Contains("achats.saisir"))
+        @if (_droits.Contains("achats"))
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/achats/nouveau" StartIcon="@Icons.Material.Filled.Add">Nouvel achat</MudButton>
         }
-        @if (_droits.Contains("stock.gerer"))
+        @if (_droits.Contains("produits-fournisseurs"))
         {
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Inventory2" OnClick="@(() => _nouveau = new() { CategorieId = _categories.FirstOrDefault()?.Id ?? 1 })">Nouveau produit</MudButton>
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
         }
-        @if (_droits.Contains("achats.saisir"))
+        @if (_droits.Contains("achats"))
         {
             <MudButton Variant="Variant.Text" Href="/achats">Achats</MudButton>
         }
@@ -39,7 +40,7 @@
 
 @if (_stock is not { } s)
 {
-    @if (_charge && !_droits.Contains("stock.voir"))
+    @if (_charge && !_droits.Contains("stock"))
     {
         <MudAlert Severity="Severity.Info">Votre profil n'a pas accès au stock. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
     }
@@ -126,10 +127,10 @@ else
     {
         try
         {
-            _droits = await Api.MesDroitsAsync(recharger: true);
+            _droits = await Droits.ModulesAsync();
             _charge = true;
             _seulementBas = new Uri(Navigation.Uri).Query.Contains("bas=1");
-            if (_droits.Contains("stock.voir"))
+            if (_droits.Contains("stock"))
             {
                 _categories = await Api.CategoriesProduitAsync() ?? [];
                 _stock = await Api.StockAsync();

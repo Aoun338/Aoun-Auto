@@ -1,6 +1,7 @@
 @page "/achats/{Id:guid}"
 @attribute [Authorize]
 @inject ClientApi Api
+@inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
 @using static AounAuto.UI.Services.NomsAchats
 
@@ -130,7 +131,7 @@ else
         }
     </section>
 
-    @if (a.Statut != "Annule" && _droits.Contains("achats.valider"))
+    @if (a.Statut != "Annule" && _droits.Contains("achats-valider"))
     {
         <div class="d-flex flex-wrap gap-2">
             @if (a.PeutValider)
@@ -167,7 +168,7 @@ else
     {
         try
         {
-            _droits = await Api.MesDroitsAsync();
+            _droits = await Droits.ModulesAsync();
             await ChargerAsync();
         }
         catch (ErreurApi e)

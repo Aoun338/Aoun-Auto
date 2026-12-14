@@ -288,26 +288,8 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<BilanEmploye>?> BilanMoisAsync(int annee, int mois) => GetAsync<List<BilanEmploye>>($"api/personnel/mois/{annee}/{mois}");
 
-    // Accès par profil, achats et stock
+    // Achats et stock
 
-    private HashSet<string>? _mesDroits;
-    private string? _jetonDesDroits;
-
-    /// <summary>Les droits de la personne connectée, gardés tant que la même personne reste connectée.</summary>
-    public async Task<HashSet<string>> MesDroitsAsync(bool recharger = false)
-    {
-        var jeton = await etat.JetonAsync();
-        if (_mesDroits is null || recharger || jeton != _jetonDesDroits)
-        {
-            _mesDroits = (await GetAsync<List<string>>("api/acces/moi"))?.ToHashSet() ?? [];
-            _jetonDesDroits = jeton;
-        }
-        return _mesDroits;
-    }
-
-    public Task<AccesProfils?> AccesAsync() => GetAsync<AccesProfils>("api/acces");
-
-    public Task ReglerAccesAsync(string role, string droit, bool autorise) => PutAsync($"api/acces/{role}/{droit}", new { autorise });
 
     public Task<ReferencesAchat?> ReferencesAchatAsync() => GetAsync<ReferencesAchat>("api/achats/references");
 
@@ -405,6 +387,52 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierFournisseurAsync(FournisseurFiche f) => PutAsync($"api/stock/fournisseurs/{f.Id}", SaisieFournisseur(f));
 
     private static object SaisieFournisseur(FournisseurFiche f) => new { f.Nom, f.MatriculeFiscal, f.Telephone, f.Adresse, f.Note, f.Actif };
+    // Accès des profils
+    public Task<List<string>?> MesModulesAsync() => GetAsync<List<string>>("api/moi/modules");
+
+    public Task<DroitsProfils?> DroitsProfilsAsync() => GetAsync<DroitsProfils>("api/admin/droits");
+
+    public Task ChangerDroitAsync(string role, string module, bool autorise) => PutAsync($"api/admin/droits/{role}/{module}", new { autorise });
+
+    // Postes de travail
+    public Task<MonPoste?> MonPosteAsync() => GetAsync<MonPoste>("api/poste");
+
+    public Task CommencerAsync(Guid passageId) => EnvoyerAsync(HttpMethod.Post, $"api/poste/voitures/{passageId}/commencer", new { });
+
+    public Task EnvoyerAuControleAsync(Guid passageId) => EnvoyerAsync(HttpMethod.Post, $"api/poste/voitures/{passageId}/terminer", new { });
+
+    public Task DemanderAccesMecaniqueAsync(string? motif) => EnvoyerAsync(HttpMethod.Post, "api/poste/acces-mecanique", new { motif });
+
+    public Task<List<AccesMecanique>?> DemandesAccesMecaniqueAsync() => GetAsync<List<AccesMecanique>>("api/gerant/acces-mecanique");
+
+    public Task DeciderAccesMecaniqueAsync(Guid id, string decision) => PutAsync($"api/gerant/acces-mecanique/{id}", new { decision });
+
+    // Contrôle qualité
+    public Task<List<VoitureQualite>?> VoituresQualiteAsync() => GetAsync<List<VoitureQualite>>("api/qualite/voitures");
+
+    public Task<FicheControle?> FicheControleAsync(Guid passageId) => GetAsync<FicheControle>($"api/qualite/passages/{passageId}");
+
+    public Task<FicheControle?> EnregistrerControleAsync(Guid passageId, IEnumerable<PointFiche> points) =>
+        EnvoyerLireAsync<FicheControle>(HttpMethod.Put, $"api/qualite/passages/{passageId}/reponses",
+            new { reponses = points.Where(p => p.Resultat is not null).Select(p => new { pointId = p.Id, resultat = p.Resultat, note = p.Note }) });
+
+    public Task<FicheControle?> ValiderControleAsync(Guid passageId, string? remarque) =>
+        EnvoyerLireAsync<FicheControle>(HttpMethod.Post, $"api/qualite/passages/{passageId}/valider", new { remarque });
+
+    public Task<FicheControle?> DemanderRetoucheAsync(Guid passageId, string? remarque) =>
+        EnvoyerLireAsync<FicheControle>(HttpMethod.Post, $"api/qualite/passages/{passageId}/retouche", new { remarque });
+
+    public Task<ReglageQualite?> ReglageQualiteAsync() => GetAsync<ReglageQualite>("api/qualite/reglage");
+
+    public Task ChangerReglageQualiteAsync(bool obligatoire) => PutAsync("api/qualite/reglage", new { obligatoire });
+
+    public Task<List<PointControleEdition>?> PointsControleAsync() => GetAsync<List<PointControleEdition>>("api/qualite/points");
+
+    public Task AjouterPointControleAsync(PointControleEdition p) =>
+        EnvoyerAsync(HttpMethod.Post, "api/qualite/points", new { p.Section, p.Libelle, p.Postes });
+
+    public Task ModifierPointControleAsync(PointControleEdition p) =>
+        PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif });
 
     private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
 
@@ -466,7 +494,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
             {
                 // 403 sans corps : accès refusé par le rôle.
             }
-            throw new ErreurApi(detail?.Erreur ?? (reponse.StatusCode == HttpStatusCode.Forbidden ? "Accès réservé à l'admin." : "Valeurs refusées."));
+            throw new ErreurApi(detail?.Erreur ?? (reponse.StatusCode == HttpStatusCode.Forbidden ? "Accès refusé pour votre profil." : "Valeurs refusées."));
         }
         throw new ErreurApi($"Erreur du serveur ({(int)reponse.StatusCode}).");
     }

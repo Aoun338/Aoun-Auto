@@ -37,18 +37,6 @@ namespace AounAuto.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "DroitsProfil",
-                columns: table => new
-                {
-                    Role = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
-                    Droit = table.Column<string>(type: "character varying(60)", maxLength: 60, nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_DroitsProfil", x => new { x.Role, x.Droit });
-                });
-
-            migrationBuilder.CreateTable(
                 name: "Fournisseurs",
                 columns: table => new
                 {
@@ -249,16 +237,16 @@ namespace AounAuto.Infrastructure.Migrations
                 });
 
             migrationBuilder.InsertData(
-                table: "DroitsProfil",
-                columns: new[] { "Droit", "Role" },
+                table: "DroitsProfils",
+                columns: new[] { "Module", "Role" },
                 values: new object[,]
                 {
-                    { "achats.saisir", "employe" },
-                    { "stock.voir", "employe" },
-                    { "achats.saisir", "gerant" },
-                    { "achats.voir-tous", "gerant" },
-                    { "stock.gerer", "gerant" },
-                    { "stock.voir", "gerant" }
+                    { "achats", "employe" },
+                    { "stock", "employe" },
+                    { "achats", "gerant" },
+                    { "achats-tous", "gerant" },
+                    { "produits-fournisseurs", "gerant" },
+                    { "stock", "gerant" }
                 });
 
             migrationBuilder.CreateIndex(
@@ -349,9 +337,6 @@ namespace AounAuto.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "DroitsProfil");
-
-            migrationBuilder.DropTable(
                 name: "LignesAchat");
 
             migrationBuilder.DropTable(
@@ -375,6 +360,36 @@ namespace AounAuto.Infrastructure.Migrations
             migrationBuilder.DropIndex(
                 name: "IX_Depenses_AchatId",
                 table: "Depenses");
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "achats", "employe" });
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "stock", "employe" });
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "achats", "gerant" });
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "achats-tous", "gerant" });
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "produits-fournisseurs", "gerant" });
+
+            migrationBuilder.DeleteData(
+                table: "DroitsProfils",
+                keyColumns: new[] { "Module", "Role" },
+                keyValues: new object[] { "stock", "gerant" });
 
             migrationBuilder.DropColumn(
                 name: "AchatId",

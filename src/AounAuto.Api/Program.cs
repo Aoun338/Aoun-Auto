@@ -5,6 +5,7 @@ using AounAuto.Api.Admin;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
+using AounAuto.Api.Equipe;
 using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
@@ -70,22 +71,17 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
-builder.Services.AddScoped<VerificationDroits>();
-builder.Services.AddScoped<IAuthorizationHandler, DroitHandler>();
-var autorisations = builder.Services.AddAuthorizationBuilder();
-// Droits réglables par profil (page « Accès par profil ») : une politique par droit, compte actif obligatoire.
-foreach (var droit in Droits.Tous)
-    autorisations.AddPolicy(VerificationDroits.Politique(droit.Cle),
-        policy => policy.RequireAuthenticatedUser().AddRequirements(new DroitRequirement(droit.Cle), new CompteActifRequirement()));
-autorisations
-    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse) : l'admin seulement.
+builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
+builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
+var autorisations = builder.Services.AddAuthorizationBuilder()
+    // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
-    // Journée du garage (rendez-vous, messages) : l'admin et le gérant, tant que le compte est actif.
-    .AddPolicy("Gerant", policy => policy.RequireRole(Roles.Admin, Roles.Gerant).AddRequirements(new CompteActifRequirement()))
-    // Atelier et caisse : l'admin, le gérant et le comptoir (rôle employé), tant que le compte est actif.
-    .AddPolicy("Atelier", policy => policy.RequireRole(Roles.Admin, Roles.Gerant, Roles.Employe).AddRequirements(new CompteActifRequirement()))
     // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
     .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
+// Journée du garage : un module par politique ; l'admin règle quels profils y ont accès (page « Accès des profils »).
+foreach (var module in Modules.Tous)
+    autorisations.AddPolicy(AccesModuleHandler.Politique(module.Cle),
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement(), new AccesModuleRequirement(module.Cle)));
 
 var app = builder.Build();
 
@@ -142,7 +138,9 @@ app.MapAvantages();
 app.MapOffres();
 app.MapTableauDeBord();
 app.MapPersonnel();
-app.MapAcces();
+app.MapPoste();
+app.MapQualite();
+app.MapDroits();
 app.MapAchats();
 app.MapStock();
 

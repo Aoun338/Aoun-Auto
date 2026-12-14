@@ -1,6 +1,7 @@
 @page "/achats"
 @attribute [Authorize]
 @inject ClientApi Api
+@inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
 @using static AounAuto.UI.Services.NomsAchats
 
@@ -8,22 +9,22 @@
 
 <EnTete Sur="Achats et stock" Titre="Achats" Texte="Factures et tickets fournisseurs, avec leur justificatif.">
     <div class="d-flex flex-wrap gap-2 mt-3">
-        @if (_droits.Contains("achats.saisir"))
+        @if (_droits.Contains("achats"))
         {
             <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/achats/nouveau" StartIcon="@Icons.Material.Filled.Add">Nouvel achat</MudButton>
         }
-        @if (_droits.Contains("stock.voir"))
+        @if (_droits.Contains("stock"))
         {
             <MudButton Variant="Variant.Outlined" Href="/stock" StartIcon="@Icons.Material.Outlined.Inventory2">Stock</MudButton>
         }
-        @if (_droits.Contains("stock.gerer"))
+        @if (_droits.Contains("produits-fournisseurs"))
         {
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
         }
     </div>
 </EnTete>
 
-@if (!_droits.Contains("achats.saisir") && _charge)
+@if (!_droits.Contains("achats") && _charge)
 {
     <MudAlert Severity="Severity.Info">Votre profil n'a pas accès aux achats. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
 }
@@ -110,9 +111,9 @@ else
     {
         try
         {
-            _droits = await Api.MesDroitsAsync(recharger: true);
+            _droits = await Droits.ModulesAsync();
             _charge = true;
-            if (_droits.Contains("achats.saisir"))
+            if (_droits.Contains("achats"))
                 await ChargerAsync();
         }
         catch (ErreurApi e)

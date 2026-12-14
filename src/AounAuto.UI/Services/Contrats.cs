@@ -61,7 +61,7 @@ public sealed record PassageAtelier(
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null);
+    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
@@ -373,9 +373,52 @@ public sealed class FournisseurFiche
     public decimal AchatsAPayer { get; set; }
 }
 
-public sealed record DroitInfo(string Cle, string Module, string Nom, string Detail);
-public sealed record ProfilDroits(string Role, string Nom, List<string> Droits);
-public sealed record AccesProfils(List<DroitInfo> Droits, List<ProfilDroits> Profils);
-
 /// <summary>Réponse 409 d'un achat : doublon possible ou gros paiement en espèces, à confirmer.</summary>
 public sealed record ConflitAchat(string Erreur, Guid? AchatId, string? Confirmation);
+// Postes de travail et contrôle qualité (mêmes noms que l'API ; énumérations en texte).
+public sealed record DefautControle(string Section, string Libelle, string? Note);
+
+public sealed record VoiturePoste(
+    Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
+    string FinPrevue, bool EnRetard, string? Controle, int Tour, string? RemarqueControle, List<DefautControle> Defauts,
+    string? ObjetsLaisses, int Degats);
+
+public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
+    string? DecideePar, DateTimeOffset? DecideeLe);
+
+public sealed record MonPoste(string[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecanique? AccesMecanique, List<VoiturePoste> Voitures);
+
+public sealed record VoitureQualite(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Poste, string Travaux,
+    string Etape, string? Statut, int Tour, DateTimeOffset? DemandeLe, string? DemandePar, string? ControlePar, DateTimeOffset? ControleLe);
+
+public sealed class PointFiche
+{
+    public int Id { get; set; }
+    public string Section { get; set; } = "";
+    public string Libelle { get; set; } = "";
+    public string? Resultat { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed record RappelReception(int? Kilometrage, string? Carburant, string? ObjetsLaisses, int Degats, int Photos);
+
+public sealed record FicheControle(VoitureQualite Voiture, string? Remarque, bool Modifiable, List<PointFiche> Points, RappelReception? Reception);
+
+public sealed class PointControleEdition
+{
+    public int Id { get; set; }
+    public string Section { get; set; } = "";
+    public string Libelle { get; set; } = "";
+    public string[] Postes { get; set; } = [];
+    public int Ordre { get; set; }
+    public bool Actif { get; set; } = true;
+}
+
+public sealed record ReglageQualite(bool Obligatoire);
+
+// Accès des profils
+public sealed record ProfilEquipe(string Role, string Nom);
+
+public sealed record ModuleAppli(string Cle, string Nom, string Description, string Groupe);
+
+public sealed record DroitsProfils(List<ProfilEquipe> Profils, List<ModuleAppli> Modules, Dictionary<string, string[]> Acces);

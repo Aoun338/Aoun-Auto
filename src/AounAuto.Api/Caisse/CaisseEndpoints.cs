@@ -19,7 +19,7 @@ public static class CaisseEndpoints
 
     public static IEndpointRouteBuilder MapCaisse(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/caisse").RequireAuthorization("Atelier").WithTags("Caisse");
+        var groupe = app.MapGroup("/api/caisse").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Caisse)).WithTags("Caisse");
 
         groupe.MapGet(RouteJour, async (DateOnly jour, AounAutoDbContext db, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {

@@ -39,7 +39,7 @@ public static class MatinEndpoints
 
     public static IEndpointRouteBuilder MapMatin(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/gerant/matin", LireAsync).RequireAuthorization("Gerant").WithTags("Page du matin");
+        app.MapGet("/api/gerant/matin", LireAsync).RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Matin)).WithTags("Page du matin");
         return app;
     }
 

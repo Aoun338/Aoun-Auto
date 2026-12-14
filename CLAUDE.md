@@ -112,6 +112,7 @@ Maquette : https://claude.ai/artifact/P3rXfXSE6NtWyXrpocQSQw (fonctionnalités p
 - **Droits** : admin = fiches, salaires, bilan du mois, aucune limite de date. Gérant = voit l'équipe sans les salaires, fait le planning (aujourd'hui et après) et note les présences (7 derniers jours au plus). Comptoir = pas d'accès. API `/api/personnel`, page `/personnel`.
 - `PersonnelEndpoints.LireJourneeAsync` donne qui est prévu / présent par poste pour un jour (utilisable par la page du matin).
 
+<<<<<<< HEAD
 ## Décisions du 14/12/2026 (achats, stock et accès par profil)
 
 Audit et proposition : document « Achats, stock, factures et remboursements (audit Phase 0) », https://claude.ai/artifact/Gbc4WnLY3W4JwKHxuWj1yj. Lot 1 (ce module) ; lot 2 = remboursements, lot 3 = sorties vers une voiture et consommation par prestation, lot 4 = tableau de bord et exports.
@@ -121,8 +122,17 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 - **Caisse** : seul un achat payé par le garage en espèces de la caisse crée une dépense du jour (`Depenses.AchatId`), non modifiable depuis la caisse. Le comptoir ne le fait que pour aujourd'hui, caisse ouverte.
 - **Doublons** : même numéro de facture chez le même fournisseur refusé ; même fichier (SHA-256) refusé ; ticket sans numéro même jour, fournisseur et montant = confirmation. Espèces > 5 000 DT = confirmation.
 - **Validation** : un achat saisi par l'équipe est « à valider » (stock déjà à jour) ; l'admin valide ou annule (motif, stock repris, dépense retirée, achat gardé).
-- **Accès par profil** (`/acces`, table `DroitsProfil`, `Droits.cs`) : l'admin coche les droits de chaque profil ; l'admin a tout. Départ : gérant = voir le stock, saisir, voir tous les achats, gérer produits et fournisseurs ; comptoir = voir le stock et saisir (ses achats seulement, sans les coûts). Politiques d'API `Droit:<droit>`.
+- **Accès** : réglés sur la page « Accès des profils » (`/acces-profils`), groupe « Achats et stock » de `Modules.cs` : `stock` (voir le stock), `achats` (saisir, ses achats seulement, sans les coûts), `achats-tous` (tous les achats, coûts, valeur du stock), `produits-fournisseurs`, `achats-valider` et `stock-corriger` (fermés à tous au départ, l'admin a tout). Départ : gérant = stock, achats, achats-tous, produits-fournisseurs ; comptoir = stock et achats. Politiques d'API `AccesModuleHandler.Politique(module)`.
 - Pas encore de société ni de compte bancaire (14/12/2026) : rien n'est classé comptablement ; points à valider par un comptable dans le document.
+=======
+## Décisions du 14/12/2026 (profils d'atelier et contrôle qualité)
+
+- **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client.
+- **Accès mécanique** : un lavagiste demande au gérant l'accès à la mécanique pour la journée (mécanicien absent) ; le gérant accepte, refuse ou reprend l'accès (page `/acces-mecanique`, alerte WhatsApp `demande_acces_mecanique` à faire valider chez Meta). L'accès s'arrête seul à minuit (heure de Tunis).
+- **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (désactivé au départ) : s'il est actif, « prête » est refusé sans contrôle réussi.
+
+- **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : matin (page du matin), rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Le gérant arrive sur sa page du matin si le module « matin » lui est ouvert, avec dessous ses autres modules. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
+>>>>>>> origin/main
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

@@ -46,4 +46,7 @@ public class ReglagesGarage
 
     /// <summary>Codes de connexion par heure vers des numéros sans compte (protège l'inscription ouverte).</summary>
     public int LimiteCodesNouveauxParHeure { get; set; }
+
+    /// <summary>Vrai : une voiture ne peut être annoncée prête qu'après un contrôle qualité réussi.</summary>
+    public bool ControleQualiteObligatoire { get; set; }
 }

@@ -14,7 +14,7 @@ public static class RendezVousEndpoints
 {
     public static IEndpointRouteBuilder MapRendezVous(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant/rdv").RequireAuthorization("Gerant").WithTags("Rendez-vous");
+        var groupe = app.MapGroup("/api/gerant/rdv").RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.RendezVous)).WithTags("Rendez-vous");
 
         // À traiter ou à rappeler (même anciens), puis les rendez-vous validés à partir d'aujourd'hui.
         groupe.MapGet("", async (AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>

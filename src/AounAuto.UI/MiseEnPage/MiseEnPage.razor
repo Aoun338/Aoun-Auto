@@ -1,6 +1,7 @@
 @inherits LayoutComponentBase
 @inject EtatConnexion Etat
 @inject NavigationManager Navigation
+@inject DroitsConnexion Droits
 @implements IDisposable
 
 <MudThemeProvider Theme="Theme.Aoun" />
@@ -29,7 +30,21 @@
     </MudAppBar>
     <MudMainContent Class="pt-14 px-4 pb-10">
         <MudContainer MaxWidth="MaxWidth.Medium" Gutters="false">
-            @Body
+            @if (Acces is null)
+            {
+                <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-6" />
+            }
+            else if (Acces is false)
+            {
+                <MudAlert Severity="Severity.Warning" Class="mt-6">
+                    Votre profil n'a pas accès à cette page. L'admin règle les accès de chaque profil dans « Accès des profils ».
+                </MudAlert>
+                <MudButton Class="mt-3" Variant="Variant.Outlined" Href="/">Retour à l'accueil</MudButton>
+            }
+            else
+            {
+                @Body
+            }
             <footer class="mt-10 mb-2" style="text-align:center;font-size:.75rem;color:var(--aa-texte-2)">
                 Aoun Auto · <a href="/credits-photos" style="color:inherit">Crédits photos</a>
             </footer>
@@ -39,7 +54,7 @@
 
 @code {
     // Page parente pour le bouton retour : toujours une page qui existe.
-    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; toute autre page → accueil.
+    // /messages/{id} → /messages ; inspection et historique d'un véhicule → /atelier ; fiche de contrôle → /qualite ; toute autre page → accueil.
     private string? Parent
     {
         get
@@ -51,13 +66,63 @@
             if (chemin == "/demandes") return "/caisse";
             if (chemin.StartsWith("/achats/")) return "/achats";
             if (chemin.StartsWith("/stock/") || chemin == "/fournisseurs") return "/stock";
+            if (chemin.StartsWith("/qualite/")) return "/qualite";
             return "/";
         }
     }
 
-    protected override void OnInitialized() => Navigation.LocationChanged += Rafraichir;
+    private HashSet<string>? _modules;
+    private bool _connecte;
+    private bool _charge;
+
+    /// <summary>
+    /// Une page d'un module fermé au profil connecté n'est pas affichée (l'API refuserait de toute façon).
+    /// null = modules pas encore chargés : rien n'est affiché, donc aucun appel refusé.
+    /// </summary>
+    private bool? Acces
+    {
+        get
+        {
+            var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+            if (DroitsConnexion.ModuleDe(chemin) is not { } module)
+                return true;
+            if (!_charge)
+                return null;
+            if (!_connecte)
+                return true; // la page elle-même renvoie vers la connexion
+            return _modules?.Contains(module);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        Navigation.LocationChanged += Rafraichir;
+        Etat.AuthenticationStateChanged += ConnexionChangee;
+        await ChargerModulesAsync();
+    }
+
+    private async Task ChargerModulesAsync()
+    {
+        _connecte = await Etat.JetonAsync() is not null;
+        _modules = _connecte ? await Droits.ModulesAsync() : null;
+        _charge = true;
+    }
+
+    private async void ConnexionChangee(Task<AuthenticationState> _)
+    {
+        _modules = null;
+        Droits.Oublier();
+        await ChargerModulesAsync();
+        StateHasChanged();
+    }
+
     private void Rafraichir(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
-    public void Dispose() => Navigation.LocationChanged -= Rafraichir;
+
+    public void Dispose()
+    {
+        Navigation.LocationChanged -= Rafraichir;
+        Etat.AuthenticationStateChanged -= ConnexionChangee;
+    }
 
     private async Task DeconnecterAsync()
     {

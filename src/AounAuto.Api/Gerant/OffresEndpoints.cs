@@ -116,7 +116,7 @@ public static class OffresEndpoints
             var modifies = await db.Clients.Where(c => c.Telephone == numero)
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.DateNaissance, d.DateNaissance), ct);
             return modifies == 1 ? Results.NoContent() : Results.NotFound();
-        }).RequireAuthorization("Gerant").WithTags("Offres");
+        }).RequireAuthorization(AounAuto.Api.Comptes.AccesModuleHandler.Politique(AounAuto.Domain.Comptes.Modules.Messages)).WithTags("Offres");
 
         return app;
     }

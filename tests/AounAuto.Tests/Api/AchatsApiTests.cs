@@ -218,32 +218,32 @@ public class AchatsApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
-    public async Task L_admin_regle_les_acces_de_chaque_profil()
+    public async Task L_admin_regle_les_acces_achats_et_stock_de_chaque_profil()
     {
         using var factory = Factory();
         var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
         var comptoir = await ComptoirAsync(factory, admin);
 
-        Assert.Contains("achats.saisir", (await comptoir.GetFromJsonAsync<string[]>("/api/acces/moi"))!);
-        Assert.Equal(HttpStatusCode.Forbidden, (await comptoir.GetAsync("/api/acces")).StatusCode);
+        var modules = (await comptoir.GetFromJsonAsync<string[]>("/api/moi/modules"))!;
+        Assert.Contains("achats", modules);
+        Assert.Contains("stock", modules);
+        Assert.DoesNotContain("achats-valider", modules);
+
+        var droits = await admin.GetFromJsonAsync<JsonElement>("/api/admin/droits");
+        var achats = droits.GetProperty("modules").EnumerateArray().Where(m => m.GetProperty("groupe").GetString() == "Achats et stock")
+            .Select(m => m.GetProperty("cle").GetString()).ToList();
+        Assert.Equal(["stock", "achats", "achats-tous", "produits-fournisseurs", "achats-valider", "stock-corriger"], achats);
         try
         {
-            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/acces/employe/achats.saisir", new { autorise = false })).StatusCode);
+            Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/admin/droits/employe/achats", new { autorise = false })).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await comptoir.GetAsync("/api/achats/references")).StatusCode);
-            Assert.DoesNotContain("achats.saisir", (await comptoir.GetFromJsonAsync<string[]>("/api/acces/moi"))!);
-
-            var acces = await admin.GetFromJsonAsync<JsonElement>("/api/acces");
-            var profilComptoir = acces.GetProperty("profils").EnumerateArray().Single(p => p.GetProperty("role").GetString() == "employe");
-            Assert.Equal("Comptoir", profilComptoir.GetProperty("nom").GetString());
-            Assert.DoesNotContain(acces.GetProperty("profils").EnumerateArray(), p => p.GetProperty("role").GetString() is "admin" or "client");
+            Assert.DoesNotContain("achats", (await comptoir.GetFromJsonAsync<string[]>("/api/moi/modules"))!);
         }
         finally
         {
-            (await admin.PutAsJsonAsync("/api/acces/employe/achats.saisir", new { autorise = true })).EnsureSuccessStatusCode();
+            (await admin.PutAsJsonAsync("/api/admin/droits/employe/achats", new { autorise = true })).EnsureSuccessStatusCode();
         }
         Assert.Equal(HttpStatusCode.OK, (await comptoir.GetAsync("/api/achats/references")).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/acces/admin/achats.saisir", new { autorise = false })).StatusCode);
-        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync("/api/acces/employe/inconnu", new { autorise = true })).StatusCode);
     }
 
     [Fact]

@@ -1,5 +1,6 @@
 @page "/atelier"
-@attribute [Authorize(Roles = "admin,gerant,employe")]
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -100,6 +101,12 @@ else
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection à faire</MudButton>
                 }
                 <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Href="@($"/vehicules/{p.VehiculeId}")">Historique</MudButton>
+                @if (p.Controle is not null && p.Etape is "Recue" or "EnCours")
+                {
+                    <span class="aa-puce @(p.Controle switch { "Valide" => "aa-puce--succes", "ARetoucher" => "aa-puce--alerte", _ => "aa-puce--info" })">
+                        @(p.Controle switch { "Valide" => $"Contrôle OK{(p.ControlePar is null ? "" : $" ({p.ControlePar})")}", "ARetoucher" => "En retouche", _ => "Au contrôle qualité" })
+                    </span>
+                }
             </div>
             @if (p.Etape is "Recue" or "EnCours")
             {
