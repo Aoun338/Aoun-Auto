@@ -168,6 +168,7 @@ internal static class DonneesDepart
         new { Id = 112, Marque = "Mercedes-Benz", Modele = "Sprinter", CategorieVehiculeId = 6, Photo = (string?)null },
         new { Id = 113, Marque = "Toyota", Modele = "Hiace", CategorieVehiculeId = 6, Photo = (string?)null },
         new { Id = 114, Marque = "Iveco", Modele = "Daily", CategorieVehiculeId = 6, Photo = (string?)null },
+        new { Id = 115, Marque = "Volkswagen", Modele = "T-Cross", CategorieVehiculeId = 4, Photo = (string?)null },
     ];
 
     public static readonly ReglagesGarage Reglages = new()

@@ -26,7 +26,7 @@
 <MudText Typo="Typo.body2" Class="mb-3">
     Les voitures en 3D de l'écran d'inspection viennent de Sketchfab, sous licence
     <a href="https://creativecommons.org/licenses/by/4.0/deed.fr" target="_blank" rel="noopener">CC BY 4.0</a>.
-    Modifications : simplifié, compressé, plaque d'immatriculation rendue vierge, couleur de carrosserie changée dans l'appli.
+    Modifications : simplifié, compressé, plaque d'immatriculation rendue vierge, logos retirés sur les voitures « toutes marques », couleurs des pièces ajoutées quand le modèle n'en avait pas, couleur de carrosserie changée dans l'appli.
 </MudText>
 <div class="d-flex flex-column gap-2">
     @foreach (var m in Modeles3d)
@@ -64,6 +64,21 @@
         new("Dacia Duster", "Dacia Duster Low Poly", "Danut_Stanciu", "https://sketchfab.com/3d-models/dacia-duster-low-poly-ea275644cd634593b6a97eacf0ede405"),
         new("Kia Sportage", "Kia Sportage", "karaman.arman", "https://sketchfab.com/3d-models/kia-sportage-98a84407998a4bc6b4dee912b289f15b"),
         new("Hyundai Tucson", "2025 Hyundai Tucson Plug- In Hybrid", "007", "https://sketchfab.com/3d-models/2025-hyundai-tucson-plug-in-hybrid-d475600c7ede4ff1ad2c2e7315c869b8"),
+        new("Volkswagen Golf 8", "Volkswagen Golf 8. GTI (A8)", "GT Cars: Hyperspeed", "https://sketchfab.com/3d-models/volkswagen-golf-8-gti-a8-e87d7c0f8937481db236529beb5ecab7"),
+        new("BMW Série 3", "2020_bmw_m340i_xdrive", "007", "https://sketchfab.com/3d-models/2020-bmw-m340i-xdrive-049224d6a9eb40d9b7b7045338a106ef"),
+        new("Mercedes-Benz Classe C", "2022 Mercedes-Benz C-Class", "tonielpro520", "https://sketchfab.com/3d-models/2022-mercedes-benz-c-class-5e1a44c940234b37aa0ffddf53e5f296"),
+        new("Kia Picanto", "2020 Kia Picanto", "tonielpro520", "https://sketchfab.com/3d-models/2020-kia-picanto-8c6c7660627442adb3eda5e60bc37900"),
+        new("Renault Clio", "2024_renault_clio", "valorantquwwi", "https://sketchfab.com/3d-models/2024-renault-clio-1d9e5d8df6a7434ba791379c21734924"),
+        new("Volkswagen Polo", "2021_volkswagen_polo_plus", "007", "https://sketchfab.com/3d-models/2021-volkswagen-polo-plus-b85fded2d30143fa92eedfb7fc3c991a"),
+        new("Seat Ibiza", "2022 Seat Ibiza FR", "007", "https://sketchfab.com/3d-models/2022-seat-ibiza-fr-5c572786b0d344ba9e1979bfc59415f4"),
+        new("Kia Rio", "2021 Kia Rio", "tonielpro520", "https://sketchfab.com/3d-models/2021-kia-rio-82803d9c4afb4cf2867ef364d31e6528"),
+        new("Seat Leon", "2021 Cupra Leon 5Door", "tonielpro520", "https://sketchfab.com/3d-models/2021-cupra-leon-5door-36867fe47085483a9437149a5f0d33cf"),
+        new("Mercedes-Benz Classe A", "2020 Mercedes- Benz A45 S AMG 4 Matic+", "007", "https://sketchfab.com/3d-models/2020-mercedes-benz-a45-s-amg-4-matic-e3ff30ae4bf64076ba9f207b13e7c515"),
+        new("BMW Série 1", "2018 BMW M140i", "Ddiaz Design", "https://sketchfab.com/3d-models/2018-bmw-m140i-24f09cc46773424fb2a3922427f1c37d"),
+        new("BMW Série 5", "BMW 5-Series Sedan (G30) LCI", "Mona x Supercars", "https://sketchfab.com/3d-models/bmw-5-series-sedan-g30-lci-c2910a4e0d154f2ebdc41e6265eaaac3"),
+        new("Peugeot Partner", "Peugeot E-Partner SWB", "Nieve5677", "https://sketchfab.com/3d-models/peugeot-e-partner-swb-3f36023a31b34ede9e9668dd3983b7ab"),
+        new("Volkswagen Caddy", "2022 Volkswagen Caddy", "tonielpro520", "https://sketchfab.com/3d-models/2022-volkswagen-caddy-b737cd468d114792aaee9e68480adfbb"),
+        new("Volkswagen T-Cross", "2021_volkswagen_t-cross_280_tsi", "007", "https://sketchfab.com/3d-models/2021-volkswagen-t-cross-280-tsi-e41ebac851714c9bb8fa657c993c1256"),
     ];
 
     private sealed record Credit(string Modele, string Photo, string Titre, string Auteur, string Source, string Licence, string LienLicence);
