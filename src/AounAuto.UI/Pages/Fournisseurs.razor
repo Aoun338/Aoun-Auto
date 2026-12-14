@@ -1,0 +1,125 @@
+@page "/fournisseurs"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Fournisseurs · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Fournisseurs" Texte="Coordonnées, matricule fiscal et achats de chaque fournisseur.">
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _edition = new())">Nouveau fournisseur</MudButton>
+    </div>
+</EnTete>
+
+@if (_edition is { } e)
+{
+    <MudPaper Class="pa-3 mb-3" Elevation="2">
+        <b>@(e.Id == Guid.Empty ? "Nouveau fournisseur" : "Modifier " + e.Nom)</b>
+        <MudGrid Spacing="2">
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="e.Nom" Label="Nom" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="e.MatriculeFiscal" Label="Matricule fiscal" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="e.Telephone" Label="Téléphone" InputType="InputType.Telephone" /></MudItem>
+            <MudItem xs="12" sm="6"><MudTextField @bind-Value="e.Adresse" Label="Adresse" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="e.Note" Label="Note" Lines="2" /></MudItem>
+            @if (e.Id != Guid.Empty)
+            {
+                <MudItem xs="12"><MudSwitch T="bool" @bind-Value="e.Actif" Color="Color.Primary" Label="@(e.Actif ? "Actif" : "Plus utilisé")" /></MudItem>
+            }
+        </MudGrid>
+        <div class="d-flex gap-2 mt-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _edition = null)">Annuler</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@if (_fournisseurs is null)
+{
+    @if (_refuse)
+    {
+        <MudAlert Severity="Severity.Info">Votre profil ne gère pas les fournisseurs. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    @if (_fournisseurs.Count == 0)
+    {
+        <p class="aa-vide">Aucun fournisseur : ils se créent aussi depuis un nouvel achat.</p>
+    }
+    @foreach (var f in _fournisseurs)
+    {
+        <div class="aa-ligne @(f.Actif ? "" : "aa-ligne--inactive")">
+            <div class="aa-ligne__texte">
+                <b>@f.Nom</b>
+                <div class="aa-ligne__detail">
+                    @(string.Join(" · ", new[] { f.MatriculeFiscal is { } m ? "MF " + m : null, f.Telephone, f.Adresse }.Where(x => x is not null)))
+                    @(f.NombreAchats > 0 ? $" · {f.NombreAchats} achat(s)" : "")
+                    @if (f.AchatsAPayer > 0)
+                    {
+                        <span> · <span class="aa-etiquette aa-etiquette--attente">à payer @Dt(f.AchatsAPayer)</span></span>
+                    }
+                </div>
+            </div>
+            @if (f.TotalAchats > 0)
+            {
+                <div class="aa-ligne__montant">@Dt(f.TotalAchats)</div>
+            }
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="@($"Modifier {f.Nom}")" OnClick="@(() => Modifier(f))" />
+        </div>
+    }
+}
+
+@code {
+    private List<FournisseurFiche>? _fournisseurs;
+    private FournisseurFiche? _edition;
+    private bool _envoi;
+    private bool _refuse;
+
+    protected override async Task OnInitializedAsync() => await ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _fournisseurs = await Api.FournisseursAsync();
+        }
+        catch (ErreurApi e)
+        {
+            _refuse = true;
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private void Modifier(FournisseurFiche f) => _edition = new FournisseurFiche
+    {
+        Id = f.Id, Nom = f.Nom, MatriculeFiscal = f.MatriculeFiscal, Telephone = f.Telephone, Adresse = f.Adresse, Note = f.Note, Actif = f.Actif,
+    };
+
+    private async Task EnregistrerAsync()
+    {
+        _envoi = true;
+        try
+        {
+            if (_edition!.Id == Guid.Empty)
+                await Api.CreerFournisseurAsync(_edition);
+            else
+                await Api.ModifierFournisseurAsync(_edition);
+            _edition = null;
+            Snackbar.Add("Fournisseur enregistré.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

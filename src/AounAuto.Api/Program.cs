@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api;
+using AounAuto.Api.Achats;
 using AounAuto.Api.Admin;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
@@ -41,6 +42,9 @@ builder.Services.AddScoped<AnniversairesDuJour>();
 // Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
 var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
 builder.Services.AddSingleton<AounAuto.Infrastructure.Atelier.IStockagePhotos>(new AounAuto.Infrastructure.Atelier.StockagePhotosDisque(dossierPhotos));
+// Factures et justificatifs d'achat : un sous-dossier du même volume, copié par la même sauvegarde quotidienne.
+var dossierFactures = builder.Configuration["Factures:Dossier"] is { Length: > 0 } df ? df : Path.Combine(dossierPhotos, "factures");
+builder.Services.AddSingleton<AounAuto.Infrastructure.Atelier.IStockageFactures>(new AounAuto.Infrastructure.Atelier.StockageFacturesDisque(dossierFactures));
 
 // Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
 var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
@@ -66,7 +70,14 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
-builder.Services.AddAuthorizationBuilder()
+builder.Services.AddScoped<VerificationDroits>();
+builder.Services.AddScoped<IAuthorizationHandler, DroitHandler>();
+var autorisations = builder.Services.AddAuthorizationBuilder();
+// Droits réglables par profil (page « Accès par profil ») : une politique par droit, compte actif obligatoire.
+foreach (var droit in Droits.Tous)
+    autorisations.AddPolicy(VerificationDroits.Politique(droit.Cle),
+        policy => policy.RequireAuthenticatedUser().AddRequirements(new DroitRequirement(droit.Cle), new CompteActifRequirement()));
+autorisations
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
     // Journée du garage (rendez-vous, messages) : l'admin et le gérant, tant que le compte est actif.
@@ -131,6 +142,9 @@ app.MapAvantages();
 app.MapOffres();
 app.MapTableauDeBord();
 app.MapPersonnel();
+app.MapAcces();
+app.MapAchats();
+app.MapStock();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

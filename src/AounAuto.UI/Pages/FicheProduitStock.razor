@@ -1,0 +1,183 @@
+@page "/stock/{Id:guid}"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Produit · Aoun Auto</PageTitle>
+
+@if (_fiche is not { } f)
+{
+    <EnTete Sur="Stock" Titre="Produit" />
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var p = f.Produit;
+    <EnTete Sur="@($"Stock · {p.Categorie}")" Titre="@p.Nom"
+            Texte="@(string.Join(" · ", new[] { p.Marque, p.Reference is { } r ? "réf. " + r : null, p.Emplacement, p.Fournisseur }.Where(x => x is not null)))" />
+
+    <section class="aa-caisse__total">
+        <div class="aa-caisse__total-libelle">En stock</div>
+        <div class="aa-caisse__total-montant">@Quantite(p.Quantite, p.Unite)</div>
+        <div class="aa-caisse__total-detail">
+            @(p.SeuilMinimum is { } s ? $"Seuil d'alerte : {Quantite(s, p.Unite)}" : "Pas de seuil d'alerte")
+            @if (_droits.Contains("achats.voir-tous"))
+            {
+                <span> · coût moyen @Dt(p.CoutMoyen) · valeur @Dt(p.Valeur)</span>
+            }
+            @if (p.PrixVente is { } pv)
+            {
+                <span> · prix de vente @Dt(pv)</span>
+            }
+        </div>
+    </section>
+    @if (p.SousLeSeuil)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">Stock bas : pensez à recommander.</MudAlert>
+    }
+    @if (p.Compatibilite is { } c)
+    {
+        <p class="mb-3"><b>Compatible :</b> @c</p>
+    }
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        @if (_droits.Contains("stock.gerer"))
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" OnClick="OuvrirModificationAsync">Modifier la fiche</MudButton>
+        }
+        @if (_droits.Contains("stock.corriger"))
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Rule" OnClick="@(() => { _comptee = p.Quantite; _motif = null; _correction = true; })">Corriger après comptage</MudButton>
+        }
+    </div>
+
+    @if (_modification is { } m)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="2">
+            <b>Modifier la fiche</b>
+            <FicheProduitFormulaire Saisie="m" Categories="_categories" Fournisseurs="_fournisseurs" />
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _modification = null)">Annuler</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    @if (_correction)
+    {
+        <MudPaper Class="pa-3 mb-3" Elevation="2">
+            <b>Corriger après comptage</b>
+            <p class="aa-ligne__detail">La différence avec le stock affiché devient un mouvement « Correction », visible dans l'historique.</p>
+            <MudGrid Spacing="2">
+                <MudItem xs="6"><MudNumericField T="decimal" @bind-Value="_comptee" Label="@($"Quantité comptée ({Unite(p.Unite)})")" Min="0m" Format="0.###" /></MudItem>
+                <MudItem xs="12"><MudTextField @bind-Value="_motif" Label="Motif" Placeholder="Inventaire du mois, produit abîmé…" /></MudItem>
+            </MudGrid>
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="CorrigerAsync">Enregistrer la correction</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _correction = false)">Annuler</MudButton>
+            </div>
+        </MudPaper>
+    }
+
+    <h2 class="aa-section">Historique des mouvements</h2>
+    @if (f.Mouvements.Count == 0)
+    {
+        <p class="aa-vide">Aucun mouvement : le stock entre avec le premier achat.</p>
+    }
+    @foreach (var mv in f.Mouvements)
+    {
+        <div class="aa-ligne">
+            <div class="aa-ligne__texte">
+                <b>@Mouvement(mv.Type)</b>
+                @if (mv.AchatId is { } achat)
+                {
+                    <a href="@($"/achats/{achat}")"> · voir l'achat</a>
+                }
+                <div class="aa-ligne__detail">@mv.Le.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy HH:mm") · @mv.FaitPar@(mv.Motif is { } mo ? $" · {mo}" : "")</div>
+            </div>
+            <div class="aa-stock__quantite @(mv.Quantite < 0 ? "aa-negatif" : "")">
+                @(mv.Quantite > 0 ? "+" : "")@mv.Quantite.ToString("0.###")
+                <div class="aa-ligne__detail" style="font-weight:400">reste @mv.QuantiteApres.ToString("0.###")</div>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private FicheProduit? _fiche;
+    private HashSet<string> _droits = [];
+    private List<CategorieProduitDto> _categories = [];
+    private List<FournisseurFiche> _fournisseurs = [];
+    private SaisieProduit? _modification;
+    private bool _correction;
+    private decimal _comptee;
+    private string? _motif;
+    private bool _envoi;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _droits = await Api.MesDroitsAsync();
+            _fiche = await Api.ProduitAsync(Id);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task OuvrirModificationAsync()
+    {
+        try
+        {
+            _categories = await Api.CategoriesProduitAsync() ?? [];
+            _fournisseurs = (await Api.FournisseursAsync() ?? []).Where(f => f.Actif).ToList();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+            return;
+        }
+        var p = _fiche!.Produit;
+        _modification = new SaisieProduit
+        {
+            Nom = p.Nom, CategorieId = p.CategorieId, Marque = p.Marque, Reference = p.Reference, Compatibilite = p.Compatibilite, Unite = p.Unite,
+            PrixVente = p.PrixVente, SeuilMinimum = p.SeuilMinimum, FournisseurId = p.FournisseurId, Emplacement = p.Emplacement, Actif = p.Actif,
+        };
+    }
+
+    private async Task EnregistrerAsync() => await AgirAsync(async () =>
+    {
+        await Api.ModifierProduitAsync(Id, _modification!);
+        _modification = null;
+    }, "Fiche enregistrée.");
+
+    private async Task CorrigerAsync() => await AgirAsync(async () =>
+    {
+        await Api.CorrigerStockAsync(Id, _comptee, _motif ?? "");
+        _correction = false;
+    }, "Stock corrigé.");
+
+    private async Task AgirAsync(Func<Task> action, string succes)
+    {
+        _envoi = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+            _fiche = await Api.ProduitAsync(Id);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

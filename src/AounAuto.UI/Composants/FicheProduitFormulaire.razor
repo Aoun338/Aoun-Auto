@@ -1,0 +1,45 @@
+@using static AounAuto.UI.Services.NomsAchats
+@* Champs d'une fiche produit (création et modification). *@
+<MudGrid Spacing="2">
+    <MudItem xs="12" sm="8"><MudTextField @bind-Value="Saisie.Nom" Label="Nom" Placeholder="Huile moteur 10W-40" /></MudItem>
+    <MudItem xs="6" sm="4">
+        <MudSelect T="string" @bind-Value="Saisie.Unite" Label="Unité de stock">
+            @foreach (var (v, n) in Unites)
+            {
+                <MudSelectItem T="string" Value="v">@n</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="6" sm="6">
+        <MudSelect T="int" @bind-Value="Saisie.CategorieId" Label="Catégorie">
+            @foreach (var c in Categories)
+            {
+                <MudSelectItem T="int" Value="c.Id">@c.Nom</MudSelectItem>
+            }
+        </MudSelect>
+    </MudItem>
+    <MudItem xs="6" sm="3"><MudTextField @bind-Value="Saisie.Marque" Label="Marque" /></MudItem>
+    <MudItem xs="6" sm="3"><MudTextField @bind-Value="Saisie.Reference" Label="Référence" /></MudItem>
+    <MudItem xs="12"><MudTextField @bind-Value="Saisie.Compatibilite" Label="Véhicules ou usage compatibles" Placeholder="Ex. : Golf 7 1.6 TDI, Clio 4" /></MudItem>
+    <MudItem xs="6" sm="4"><MudNumericField T="decimal?" @bind-Value="Saisie.SeuilMinimum" Label="Seuil d'alerte" Min="0m" Format="0.###" HelperText="Stock bas à partir de" /></MudItem>
+    <MudItem xs="6" sm="4"><MudNumericField T="decimal?" @bind-Value="Saisie.PrixVente" Label="Prix de vente TTC" Min="0m" Format="0.000" HelperText="Si vendu au client" /></MudItem>
+    <MudItem xs="12" sm="4"><MudTextField @bind-Value="Saisie.Emplacement" Label="Emplacement" Placeholder="Étagère B2" /></MudItem>
+    @if (Fournisseurs is not null)
+    {
+        <MudItem xs="12" sm="8">
+            <MudSelect T="Guid?" @bind-Value="Saisie.FournisseurId" Label="Fournisseur habituel" Clearable="true">
+                @foreach (var f in Fournisseurs)
+                {
+                    <MudSelectItem T="Guid?" Value="f.Id">@f.Nom</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4"><MudSwitch T="bool" @bind-Value="Saisie.Actif" Color="Color.Primary" Label="@(Saisie.Actif ? "Actif" : "Plus utilisé")" /></MudItem>
+    }
+</MudGrid>
+
+@code {
+    [Parameter, EditorRequired] public SaisieProduit Saisie { get; set; } = new();
+    [Parameter, EditorRequired] public List<CategorieProduitDto> Categories { get; set; } = [];
+    [Parameter] public List<FournisseurFiche>? Fournisseurs { get; set; }
+}

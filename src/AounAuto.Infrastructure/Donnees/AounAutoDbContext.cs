@@ -1,3 +1,4 @@
+using AounAuto.Domain.Achats;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Caisse;
 using AounAuto.Domain.Catalogue;
@@ -45,6 +46,14 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Employe> Employes => Set<Employe>();
     public DbSet<CreneauPlanning> Planning => Set<CreneauPlanning>();
     public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<DroitProfil> DroitsProfil => Set<DroitProfil>();
+    public DbSet<CategorieProduit> CategoriesProduit => Set<CategorieProduit>();
+    public DbSet<Fournisseur> Fournisseurs => Set<Fournisseur>();
+    public DbSet<Produit> Produits => Set<Produit>();
+    public DbSet<MouvementStock> MouvementsStock => Set<MouvementStock>();
+    public DbSet<Achat> Achats => Set<Achat>();
+    public DbSet<LigneAchat> LignesAchat => Set<LigneAchat>();
+    public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

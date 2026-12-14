@@ -11,7 +11,7 @@ namespace AounAuto.Api.Caisse;
 public sealed record RecetteDto(Guid PassageId, string Immatriculation, string? Client, TypePoste Poste, decimal Montant, DateTimeOffset PayeeLe,
     string? Avantage = null, decimal? MontantAvantRemise = null);
 
-public sealed record DepenseDto(Guid Id, string Libelle, decimal Montant, ColonneDepense Colonne);
+public sealed record DepenseDto(Guid Id, string Libelle, decimal Montant, ColonneDepense Colonne, Guid? AchatId = null);
 
 public sealed record AEncaisserDto(Guid PassageId, string Immatriculation, string? Client, string Telephone, decimal Montant, DateTimeOffset? PreteLe);
 
@@ -54,7 +54,7 @@ public static class LectureCaisse
             // Les records se comparent champ par champ : toute colonne ou le nombre de voitures qui bouge est signalé.
             aLaFermeture is not null && aLaFermeture != resume,
             recettes,
-            depenses.Select(d => new DepenseDto(d.Id, d.Libelle, d.Montant, d.Colonne)).ToList(),
+            depenses.Select(d => new DepenseDto(d.Id, d.Libelle, d.Montant, d.Colonne, d.AchatId)).ToList(),
             aEncaisser.Select(p => new AEncaisserDto(p.Id, p.Vehicule.Immatriculation, p.Client.Nom, p.Client.Telephone, p.MontantTtc ?? 0m, p.PreteLe)).ToList(),
             ModifiableParComptoir(jour, cloture is not null, maintenant),
             demandesDto,

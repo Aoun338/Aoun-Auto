@@ -1,0 +1,113 @@
+using AounAuto.Domain.Achats;
+
+namespace AounAuto.Tests.Domain;
+
+public class AchatsTests
+{
+    private static readonly DateTimeOffset Le = new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Moi = Guid.NewGuid();
+
+    private static Achat Creer(IReadOnlyList<SaisieLigne> lignes, decimal timbre = 0, PayePar payePar = PayePar.Garage,
+        ModePaiement mode = ModePaiement.EspecesCaisse, bool paye = true, Guid? employe = null, string? numero = "FA-1") =>
+        Achat.Creer(null, new DateOnly(2026, 12, 14), numero, 1, lignes, timbre, null, payePar, employe, mode, paye, null, Moi, Le);
+
+    [Fact]
+    public void Les_totaux_separent_HT_TVA_et_timbre()
+    {
+        var achat = Creer([
+            new SaisieLigne(null, "Huile 10W-40 5 L", 2, 45.500m, 19, 1.000m),
+            new SaisieLigne(null, "Filtre à huile", 1, 12m, 7, 0),
+        ], timbre: 1m);
+
+        // (2 × 45,500 − 1) = 90,000 HT, TVA 19 % = 17,100 ; 12,000 HT, TVA 7 % = 0,840.
+        Assert.Equal(102.000m, achat.TotalHt);
+        Assert.Equal(17.940m, achat.TotalTva);
+        Assert.Equal(120.940m, achat.TotalTtc);
+        Assert.Equal(StatutAchat.AValider, achat.Statut);
+        Assert.True(achat.SortDeLaCaisse);
+    }
+
+    [Fact]
+    public void Le_taux_de_TVA_doit_etre_un_taux_tunisien()
+    {
+        var e = Assert.Throws<ArgumentException>(() => Creer([new SaisieLigne(null, "X", 1, 10, 20, 0)]));
+        Assert.Contains("0, 7, 13 ou 19", e.Message);
+    }
+
+    [Fact]
+    public void Paye_de_sa_poche_ne_peut_pas_sortir_de_la_caisse()
+    {
+        Assert.Throws<ArgumentException>(() => Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)], payePar: PayePar.Proprietaire));
+        var achat = Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)], payePar: PayePar.Proprietaire, mode: ModePaiement.Carte);
+        Assert.False(achat.SortDeLaCaisse);
+    }
+
+    [Fact]
+    public void Paye_par_un_employe_demande_l_employe()
+    {
+        Assert.Throws<ArgumentException>(() => Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)], payePar: PayePar.Employe, mode: ModePaiement.EspecesHorsCaisse));
+        var id = Guid.NewGuid();
+        Assert.Equal(id, Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)], payePar: PayePar.Employe, mode: ModePaiement.EspecesHorsCaisse, employe: id).EmployeId);
+    }
+
+    [Fact]
+    public void Une_facture_a_payer_plus_tard_ne_sort_pas_de_la_caisse()
+    {
+        var achat = Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)], paye: false);
+        Assert.False(achat.SortDeLaCaisse);
+    }
+
+    [Theory]
+    [InlineData(" fa 2026/015 ", "FA2026/015")]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void Le_numero_de_facture_est_normalise(string? saisi, string? attendu) => Assert.Equal(attendu, Achat.NormaliserNumero(saisi));
+
+    [Fact]
+    public void Le_cout_moyen_pondere_suit_les_entrees()
+    {
+        var huile = Produit.Creer("Huile 10W-40", 1, UniteProduit.Litre, Le);
+        MouvementStock.Appliquer(huile, TypeMouvement.Achat, 10, 9m, null, null, null, Moi, Le);
+        MouvementStock.Appliquer(huile, TypeMouvement.Achat, 5, 12m, null, null, null, Moi, Le);
+
+        Assert.Equal(15m, huile.Quantite);
+        Assert.Equal(10m, huile.CoutMoyen); // (10 × 9 + 5 × 12) / 15
+        Assert.Equal(150m, huile.Valeur);
+
+        var sortie = MouvementStock.Appliquer(huile, TypeMouvement.Correction, -3, 0, null, null, "Fuite d'un bidon", Moi, Le);
+        Assert.Equal(12m, huile.Quantite);
+        Assert.Equal(10m, huile.CoutMoyen); // une sortie ne change pas le coût moyen
+        Assert.Equal(12m, sortie.QuantiteApres);
+        Assert.Equal(10m, sortie.CoutUnitaire);
+    }
+
+    [Fact]
+    public void Une_correction_demande_un_motif()
+    {
+        var p = Produit.Creer("Filtre", 2, UniteProduit.Piece, Le);
+        Assert.Throws<ArgumentException>(() => MouvementStock.Appliquer(p, TypeMouvement.Correction, 2, 0, null, null, " ", Moi, Le));
+        Assert.Equal(0m, p.Quantite);
+    }
+
+    [Fact]
+    public void Le_seuil_signale_un_stock_bas()
+    {
+        var p = Produit.Creer("Shampoing", 4, UniteProduit.Litre, Le);
+        p.Modifier("Shampoing", 4, null, null, null, UniteProduit.Litre, null, 2m, null, null, true);
+        MouvementStock.Appliquer(p, TypeMouvement.Achat, 2, 8m, null, null, null, Moi, Le);
+        Assert.True(p.SousLeSeuil);
+        MouvementStock.Appliquer(p, TypeMouvement.Achat, 1, 8m, null, null, null, Moi, Le);
+        Assert.False(p.SousLeSeuil);
+    }
+
+    [Fact]
+    public void Un_achat_annule_garde_son_motif_et_ne_s_annule_pas_deux_fois()
+    {
+        var achat = Creer([new SaisieLigne(null, "X", 1, 10, 19, 0)]);
+        Assert.Throws<ArgumentException>(() => achat.Annuler("", Moi, Le));
+        achat.Annuler("Saisi deux fois", Moi, Le);
+        Assert.Equal(StatutAchat.Annule, achat.Statut);
+        Assert.Throws<InvalidOperationException>(() => achat.Annuler("Encore", Moi, Le));
+        Assert.Throws<InvalidOperationException>(() => achat.Valider(Moi, Le));
+    }
+}

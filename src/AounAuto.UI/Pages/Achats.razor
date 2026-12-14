@@ -1,0 +1,146 @@
+@page "/achats"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Achats · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Achats" Texte="Factures et tickets fournisseurs, avec leur justificatif.">
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        @if (_droits.Contains("achats.saisir"))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/achats/nouveau" StartIcon="@Icons.Material.Filled.Add">Nouvel achat</MudButton>
+        }
+        @if (_droits.Contains("stock.voir"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/stock" StartIcon="@Icons.Material.Outlined.Inventory2">Stock</MudButton>
+        }
+        @if (_droits.Contains("stock.gerer"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
+        }
+    </div>
+</EnTete>
+
+@if (!_droits.Contains("achats.saisir") && _charge)
+{
+    <MudAlert Severity="Severity.Info">Votre profil n'a pas accès aux achats. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
+}
+else
+{
+    <div class="aa-achats__filtres">
+        <MudDatePicker Label="Du" Date="@Vers(_du)" DateChanged="@(d => ChangerAsync(() => _du = De(d)))" DateFormat="dd/MM/yyyy" Clearable="true" />
+        <MudDatePicker Label="Au" Date="@Vers(_au)" DateChanged="@(d => ChangerAsync(() => _au = De(d)))" DateFormat="dd/MM/yyyy" Clearable="true" />
+        <MudSelect T="string" Label="État" Value="_statut" ValueChanged="@(v => ChangerAsync(() => _statut = v))">
+            <MudSelectItem T="string" Value="@("")">Tous</MudSelectItem>
+            <MudSelectItem T="string" Value="@("AValider")">À valider</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Valide")">Validés</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Annule")">Annulés</MudSelectItem>
+        </MudSelect>
+        <MudSelect T="string" Label="Payé par" Value="_payePar" ValueChanged="@(v => ChangerAsync(() => _payePar = v))">
+            <MudSelectItem T="string" Value="@("")">Tous</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Garage")">Le garage</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Proprietaire")">Le propriétaire</MudSelectItem>
+            <MudSelectItem T="string" Value="@("Employe")">Un employé</MudSelectItem>
+        </MudSelect>
+    </div>
+
+    @if (_achats is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        var actifs = _achats.Where(a => a.Statut != "Annule").ToList();
+        <div class="aa-caisse__colonnes mb-3">
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">Total (hors annulés)</div>
+                <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(actifs.Sum(a => a.TotalTtc))</div>
+                <div class="aa-caisse__colonne-detail">@actifs.Count achat(s)</div>
+            </div>
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">Payé de sa poche</div>
+                <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(actifs.Where(a => a.PayePar != "Garage").Sum(a => a.TotalTtc))</div>
+                <div class="aa-caisse__colonne-detail">À rembourser (lot 2)</div>
+            </div>
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">À valider</div>
+                <div class="aa-caisse__colonne-benef" style="color:var(--aa-alerte)">@_achats.Count(a => a.Statut == "AValider")</div>
+                <div class="aa-caisse__colonne-detail">Factures à payer : @Dt(actifs.Where(a => !a.Paye).Sum(a => a.TotalTtc))</div>
+            </div>
+        </div>
+
+        @if (_achats.Count == 0)
+        {
+            <p class="aa-vide">Aucun achat pour ces filtres.</p>
+        }
+        @foreach (var a in _achats)
+        {
+            <a href="@($"/achats/{a.Id}")" class="aa-ligne @(a.Statut == "Annule" ? "aa-ligne--inactive" : "")" style="color:inherit;text-decoration:none">
+                <div class="aa-ligne__texte">
+                    <b>@(a.Fournisseur ?? "Sans fournisseur")</b>@(a.NumeroFacture is { } n ? $" · n° {n}" : "")
+                    <div class="aa-ligne__detail">
+                        @Date(a.Date) · @a.Categorie · @Payeur(a.PayePar, a.Employe)@(a.Paye ? "" : " · à payer")
+                        @if (a.Justificatifs == 0)
+                        {
+                            <span> · <span class="aa-etiquette aa-etiquette--alerte">sans justificatif</span></span>
+                        }
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="aa-ligne__montant">@Dt(a.TotalTtc)</div>
+                    <span class="@ClasseStatut(a.Statut)">@Statut(a.Statut)</span>
+                </div>
+            </a>
+        }
+    }
+}
+
+@code {
+    private HashSet<string> _droits = [];
+    private bool _charge;
+    private List<AchatResume>? _achats;
+    private DateOnly? _du = DateOnly.FromDateTime(DateTime.Today).AddDays(-30);
+    private DateOnly? _au;
+    private string _statut = "";
+    private string _payePar = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _droits = await Api.MesDroitsAsync(recharger: true);
+            _charge = true;
+            if (_droits.Contains("achats.saisir"))
+                await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerAsync(Action changement)
+    {
+        changement();
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _achats = null;
+        try
+        {
+            _achats = await Api.AchatsAsync(_du, _au, _statut, _payePar) ?? [];
+        }
+        catch (ErreurApi e)
+        {
+            _achats = [];
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private static DateTime? Vers(DateOnly? d) => d?.ToDateTime(TimeOnly.MinValue);
+    private static DateOnly? De(DateTime? d) => d is { } x ? DateOnly.FromDateTime(x) : null;
+}
