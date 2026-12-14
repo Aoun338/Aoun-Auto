@@ -104,6 +104,14 @@ Maquette : https://claude.ai/artifact/P3rXfXSE6NtWyXrpocQSQw (fonctionnalités p
 - **Comptoir** (rôle `employe`) : atelier et caisse du jour.
 - Politiques d'API : `Admin` (admin), `Gerant` (admin ou gérant), `Atelier` (admin, gérant ou comptoir), toujours avec compte actif sauf `Admin`.
 
+## Décisions du 11/12/2026 (gestion du personnel)
+
+- **Employé ≠ compte** : une fiche (nom, téléphone facultatif, postes lavage / detailing / mécanique, salaire, date d'embauche, note). La plupart des employés n'utilisent pas l'appli. Une personne partie est désactivée, pas supprimée (son historique reste) ; elle est retirée du planning à venir.
+- **Planning** : un créneau par employé et par jour (poste + heures), seulement sur un poste de sa fiche ; pas de créneau = repos. « Reprendre la semaine précédente » ne remplace jamais un jour déjà rempli.
+- **Présences** : présent, en retard, absent, congé, malade (heures d'arrivée et de départ, note). Congé et maladie peuvent se noter à l'avance.
+- **Droits** : admin = fiches, salaires, bilan du mois, aucune limite de date. Gérant = voit l'équipe sans les salaires, fait le planning (aujourd'hui et après) et note les présences (7 derniers jours au plus). Comptoir = pas d'accès. API `/api/personnel`, page `/personnel`.
+- `PersonnelEndpoints.LireJourneeAsync` donne qui est prévu / présent par poste pour un jour (utilisable par la page du matin).
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

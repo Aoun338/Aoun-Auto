@@ -246,3 +246,41 @@ public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrect
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
+
+// Personnel
+
+public sealed record HorairesGarage(string Ouverture, string Fermeture);
+
+public sealed class EmployeEquipe
+{
+    public Guid Id { get; set; }
+    public string Nom { get; set; } = "";
+    public string? Telephone { get; set; }
+    public string[] Postes { get; set; } = [];
+    public bool Actif { get; set; } = true;
+    public DateOnly? EmbaucheLe { get; set; }
+    public string? Note { get; set; }
+
+    /// <summary>Toujours null pour le gérant.</summary>
+    public decimal? SalaireMensuel { get; set; }
+}
+
+public sealed record CaseJour(DateOnly Jour, string? Poste, TimeOnly? Debut, TimeOnly? Fin, string? Statut);
+
+public sealed record LigneSemaine(Guid EmployeId, string Nom, string[] Postes, bool Actif, List<CaseJour> Jours);
+
+public sealed record JourSemaine(DateOnly Jour, string Nom, bool Ferme);
+
+public sealed record SemainePersonnel(DateOnly Lundi, List<JourSemaine> Jours, List<LigneSemaine> Employes);
+
+public sealed record LigneJour(Guid EmployeId, string Nom, string? Telephone, string[] Postes, string? Poste, TimeOnly? Debut, TimeOnly? Fin,
+    string? Statut, TimeOnly? Arrivee, TimeOnly? Depart, string? Note);
+
+public sealed record PosteJour(string Poste, int Prevus, int Presents, int NonNotes);
+
+public sealed record JourneePersonnel(DateOnly Jour, bool Ferme, List<LigneJour> Employes, List<PosteJour> Postes);
+
+public sealed record BilanMois(int JoursPrevus, int JoursTravailles, int Retards, int Absences, int Conges, int Maladies, int NonNotes,
+    double HeuresPrevues);
+
+public sealed record BilanEmploye(Guid EmployeId, string Nom, bool Actif, decimal? SalaireMensuel, BilanMois Bilan);

@@ -7,6 +7,7 @@ using AounAuto.Api.Comptes;
 using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
+using AounAuto.Api.Personnel;
 using AounAuto.Api.WhatsApp;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
@@ -129,6 +130,7 @@ app.MapReservation();
 app.MapAvantages();
 app.MapOffres();
 app.MapTableauDeBord();
+app.MapPersonnel();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

@@ -2083,6 +2083,109 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("Participations", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Personnel.CreneauPlanning", b =>
+                {
+                    b.Property<Guid>("EmployeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly>("Debut")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly>("Fin")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Poste")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("EmployeId", "Jour");
+
+                    b.HasIndex("Jour");
+
+                    b.ToTable("Planning", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Personnel.Employe", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("EmbaucheLe")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int[]>("Postes")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
+                    b.Property<decimal?>("SalaireMensuel")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Employes", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Personnel.Presence", b =>
+                {
+                    b.Property<Guid>("EmployeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<TimeOnly?>("Arrivee")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<TimeOnly?>("Depart")
+                        .HasColumnType("time without time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("NoteeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NoteePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("EmployeId", "Jour");
+
+                    b.HasIndex("Jour");
+
+                    b.ToTable("Presences", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Reglages.FonctionActivable", b =>
                 {
                     b.Property<string>("Cle")
@@ -2558,6 +2661,24 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasOne("AounAuto.Domain.Offres.Offre", null)
                         .WithMany()
                         .HasForeignKey("OffreId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Personnel.CreneauPlanning", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Personnel.Employe", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Personnel.Presence", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Personnel.Employe", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
