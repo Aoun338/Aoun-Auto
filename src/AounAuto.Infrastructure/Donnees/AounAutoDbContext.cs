@@ -1,3 +1,4 @@
+using AounAuto.Domain.EspaceClient;
 using AounAuto.Domain.Achats;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Caisse;
@@ -58,10 +59,15 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<ControleQualite> ControlesQualite => Set<ControleQualite>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();
     public DbSet<DroitProfil> DroitsProfils => Set<DroitProfil>();
+    public DbSet<AppareilClient> AppareilsClients => Set<AppareilClient>();
+    public DbSet<AbonnementPush> AbonnementsPush => Set<AbonnementPush>();
+    public DbSet<CarteWallet> CartesWallet => Set<CarteWallet>();
+    public DbSet<CleServeur> ClesServeur => Set<CleServeur>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasSequence<int>("NumerosMembre");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
         modelBuilder.Entity<CodeConnexion>(code =>
         {

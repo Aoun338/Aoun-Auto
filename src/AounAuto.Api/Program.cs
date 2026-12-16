@@ -133,6 +133,7 @@ app.MapRendezVous();
 app.MapMatin();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
+app.MapAppareilsClient();
 app.MapReservation();
 app.MapAvantages();
 app.MapOffres();

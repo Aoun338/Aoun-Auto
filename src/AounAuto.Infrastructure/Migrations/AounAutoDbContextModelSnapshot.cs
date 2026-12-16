@@ -22,6 +22,8 @@ namespace AounAuto.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("NumerosMembre");
+
             modelBuilder.Entity("AounAuto.Domain.Achats.Achat", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2202,6 +2204,144 @@ namespace AounAuto.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.AbonnementPush", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DernierEnvoiLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("IdentifiantAppareil")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId");
+
+                    b.HasIndex("Endpoint")
+                        .IsUnique();
+
+                    b.ToTable("AbonnementsPush", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.AppareilClient", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("DerniereVisiteLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Identifiant")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("Installee")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Modele")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Navigateur")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Plateforme")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("PremiereVisiteLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UserAgent")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("Visites")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientId", "Identifiant")
+                        .IsUnique();
+
+                    b.ToTable("AppareilsClients", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.CarteWallet", b =>
+                {
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Fournisseur")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("MiseAJourLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ObjetId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("ClientId", "Fournisseur");
+
+                    b.ToTable("CartesWallet", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.CleServeur", b =>
+                {
+                    b.Property<string>("Nom")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Valeur")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.HasKey("Nom");
+
+                    b.ToTable("ClesServeur", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Garage.ReglagesGarage", b =>
                 {
                     b.Property<int>("Id")
@@ -2315,12 +2455,20 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<int>("NumeroMembre")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValueSql("nextval('\"NumerosMembre\"')");
+
                     b.Property<string>("Telephone")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("NumeroMembre")
+                        .IsUnique();
 
                     b.HasIndex("Telephone")
                         .IsUnique();
@@ -3703,6 +3851,33 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasOne("AounAuto.Domain.Catalogue.Service", null)
                         .WithMany()
                         .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.AbonnementPush", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Messagerie.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.AppareilClient", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Messagerie.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.EspaceClient.CarteWallet", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Messagerie.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
