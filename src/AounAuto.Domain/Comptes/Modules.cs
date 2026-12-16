@@ -35,6 +35,8 @@ public static class Modules
     public const string ProduitsFournisseurs = "produits-fournisseurs";
     public const string AchatsValider = "achats-valider";
     public const string StockCorriger = "stock-corriger";
+    public const string RemboursementsApprouver = "remboursements-approuver";
+    public const string FournisseursPayer = "fournisseurs-payer";
 
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
@@ -53,6 +55,9 @@ public static class Modules
         new(ProduitsFournisseurs, "Gérer produits et fournisseurs", "Créer et modifier les fiches produits et fournisseurs", GroupeAchats),
         new(AchatsValider, "Valider ou annuler un achat", "Contrôle des achats saisis par l'équipe ; l'annulation reprend le stock", GroupeAchats),
         new(StockCorriger, "Corriger le stock", "Corriger une quantité après comptage, avec un motif", GroupeAchats),
+        new(RemboursementsApprouver, "Approuver et verser les remboursements",
+            "Décider des demandes de remboursement d'achats payés de sa poche, noter les versements", GroupeAchats),
+        new(FournisseursPayer, "Payer les factures fournisseurs", "Noter le paiement des factures « à payer »", GroupeAchats),
     ];
 
     public static bool Existe(string? cle) => Tous.Any(m => m.Cle == cle);

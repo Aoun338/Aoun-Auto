@@ -232,7 +232,8 @@ public class AchatsApiTests(BaseDeTestFixture baseDeTest)
         var droits = await admin.GetFromJsonAsync<JsonElement>("/api/admin/droits");
         var achats = droits.GetProperty("modules").EnumerateArray().Where(m => m.GetProperty("groupe").GetString() == "Achats et stock")
             .Select(m => m.GetProperty("cle").GetString()).ToList();
-        Assert.Equal(["stock", "achats", "achats-tous", "produits-fournisseurs", "achats-valider", "stock-corriger"], achats);
+        Assert.Equal(["stock", "achats", "achats-tous", "produits-fournisseurs", "achats-valider", "stock-corriger", "remboursements-approuver",
+            "fournisseurs-payer"], achats);
         try
         {
             Assert.Equal(HttpStatusCode.NoContent, (await admin.PutAsJsonAsync("/api/admin/droits/employe/achats", new { autorise = false })).StatusCode);

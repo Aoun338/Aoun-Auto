@@ -213,6 +213,127 @@ namespace AounAuto.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Achats.DemandeRemboursement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AchatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AutoApprouvee")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Beneficiaire")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("DecideLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DecidePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EmployeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("MontantApprouve")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("MontantDemande")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("MotifRefus")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("SoumiseLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SoumisePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<decimal>("TotalVerse")
+                        .IsConcurrencyToken()
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AchatId")
+                        .IsUnique()
+                        .HasFilter("\"Statut\" <> 'Refusee'");
+
+                    b.HasIndex("Statut");
+
+                    b.ToTable("DemandesRemboursement", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.EcritureJournal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AchatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Details")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid>("FaitPar")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Objet")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid>("ObjetId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AchatId");
+
+                    b.HasIndex("Le");
+
+                    b.HasIndex("Objet", "ObjetId");
+
+                    b.ToTable("JournalFinancier", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Achats.Fournisseur", b =>
                 {
                     b.Property<Guid>("Id")
@@ -476,6 +597,67 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("Reference");
 
                     b.ToTable("Produits", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.Reglement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AchatId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AnnulationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AnnuleReglementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DemandeRemboursementId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DepenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("FaitLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FaitPar")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Montant")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AchatId");
+
+                    b.HasIndex("AnnuleReglementId")
+                        .IsUnique()
+                        .HasFilter("\"AnnuleReglementId\" IS NOT NULL");
+
+                    b.HasIndex("DemandeRemboursementId");
+
+                    b.ToTable("Reglements", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
@@ -798,11 +980,16 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
+                    b.Property<Guid?>("ReglementId")
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AchatId");
 
                     b.HasIndex("Jour");
+
+                    b.HasIndex("ReglementId");
 
                     b.ToTable("Depenses", (string)null);
                 });
@@ -3525,6 +3712,15 @@ namespace AounAuto.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Achats.DemandeRemboursement", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Achats.Achat", null)
+                        .WithMany()
+                        .HasForeignKey("AchatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Achats.LigneAchat", b =>
                 {
                     b.HasOne("AounAuto.Domain.Achats.Achat", null)
@@ -3569,6 +3765,20 @@ namespace AounAuto.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("FournisseurId")
                         .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.Reglement", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Achats.Achat", null)
+                        .WithMany()
+                        .HasForeignKey("AchatId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Achats.DemandeRemboursement", null)
+                        .WithMany()
+                        .HasForeignKey("DemandeRemboursementId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>

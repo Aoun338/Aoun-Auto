@@ -366,6 +366,38 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public async Task<Guid> CreerFournisseurRapideAsync(string nom) =>
         (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, "api/achats/fournisseurs", new { nom }))!.Id;
 
+    public Task<SuiviAchat?> SuiviAchatAsync(Guid id) => GetAsync<SuiviAchat>($"api/achats/{id}/suivi");
+
+    public Task<ListeRemboursements?> RemboursementsAsync(string? statut) =>
+        GetAsync<ListeRemboursements>("api/remboursements" + (string.IsNullOrEmpty(statut) ? "" : $"?statut={statut}"));
+
+    public Task DemanderRemboursementAsync(Guid achatId, decimal? montant, string? note) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/achats/{achatId}/remboursement", new { montant, note });
+
+    public Task ApprouverRemboursementAsync(Guid id, decimal? montant) => EnvoyerAsync(HttpMethod.Post, $"api/remboursements/{id}/approuver", new { montant });
+
+    public Task RefuserRemboursementAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/remboursements/{id}/refuser", new { motif });
+
+    /// <summary>Versement d'un remboursement ; renvoie la question à confirmer (gros paiement en espèces) au lieu d'une erreur.</summary>
+    public Task<ConflitAchat?> VerserRemboursementAsync(Guid id, SaisieReglement r) => ReglerAsync($"api/remboursements/{id}/versements", r);
+
+    public Task<ConflitAchat?> PayerFournisseurAsync(Guid achatId, SaisieReglement r) => ReglerAsync($"api/achats/{achatId}/paiements", r);
+
+    public Task AnnulerReglementAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/reglements/{id}/annuler", new { motif });
+
+    public Task<List<FactureAPayer>?> FacturesAPayerAsync() => GetAsync<List<FactureAPayer>>("api/achats/a-payer");
+
+    private async Task<ConflitAchat?> ReglerAsync(string url, SaisieReglement r)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, url);
+        requete.Content = JsonContent.Create(r, options: Json);
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.Conflict && await reponse.Content.ReadFromJsonAsync<ConflitAchat>(Json) is { } conflit)
+            return conflit.Confirmation is not null ? conflit : throw new ErreurApi(conflit.Erreur);
+        await VerifierAsync(reponse);
+        return null;
+    }
+
     public Task<EtatStock?> StockAsync() => GetAsync<EtatStock>("api/stock");
 
     public Task<FicheProduit?> ProduitAsync(Guid id) => GetAsync<FicheProduit>($"api/stock/produits/{id}");
