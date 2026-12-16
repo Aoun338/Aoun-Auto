@@ -557,3 +557,4 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-segments--profils { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 600px) { .aa-segments--profils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .aa-segments__choix[aria-checked="true"] .aa-inspection__compte { background: rgba(255, 255, 255, .2); color: #fff; }
+.aa-barre { text-decoration: line-through; opacity: .6; }

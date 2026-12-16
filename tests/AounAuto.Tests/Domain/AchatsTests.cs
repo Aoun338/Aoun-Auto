@@ -111,3 +111,61 @@ public class AchatsTests
         Assert.Throws<InvalidOperationException>(() => achat.Valider(Moi, Le));
     }
 }
+
+public class RemboursementsTests
+{
+    private static readonly DateTimeOffset Le = new(2026, 12, 14, 9, 0, 0, TimeSpan.Zero);
+    private static readonly Guid Moi = Guid.NewGuid();
+
+    private static Achat AchatDePoche() => Achat.Creer(null, new DateOnly(2026, 12, 14), null, 1, [new SaisieLigne(null, "Huile", 1, 100m, 19, 0)],
+        0, null, PayePar.Proprietaire, null, ModePaiement.Carte, true, null, Moi, Le);
+
+    [Fact]
+    public void Une_demande_passe_par_tous_ses_etats()
+    {
+        var d = DemandeRemboursement.Creer(AchatDePoche(), null, null, Moi, Le);
+        Assert.Equal(119m, d.MontantDemande);
+        Assert.Throws<InvalidOperationException>(() => d.Approuver(null, false, Moi, Le));
+        d.Soumettre(Moi, Le);
+        Assert.Throws<ArgumentException>(() => d.Approuver(120m, false, Moi, Le));
+        d.Approuver(100m, true, Moi, Le);
+        Assert.Throws<InvalidOperationException>(() => d.Approuver(100m, true, Moi, Le));
+        d.Verser(30m);
+        Assert.Equal(StatutRemboursement.PartiellementRemboursee, d.Statut);
+        Assert.Throws<InvalidOperationException>(() => d.Refuser("Non", Moi, Le));
+        Assert.Throws<ArgumentException>(() => d.Verser(70.001m));
+        d.Verser(70m);
+        Assert.Equal(StatutRemboursement.Remboursee, d.Statut);
+        Assert.Throws<InvalidOperationException>(() => d.Verser(1m));
+        d.AnnulerVersement(30m);
+        Assert.Equal(StatutRemboursement.PartiellementRemboursee, d.Statut);
+        Assert.Equal(30m, d.Reste);
+        d.AnnulerVersement(70m);
+        Assert.Equal(StatutRemboursement.Approuvee, d.Statut);
+    }
+
+    [Fact]
+    public void Un_achat_paye_par_le_garage_ne_se_rembourse_pas()
+    {
+        var achat = Achat.Creer(null, new DateOnly(2026, 12, 14), null, 1, [new SaisieLigne(null, "Huile", 1, 10m, 19, 0)],
+            0, null, PayePar.Garage, null, ModePaiement.Carte, true, null, Moi, Le);
+        Assert.Throws<ArgumentException>(() => DemandeRemboursement.Creer(achat, null, null, Moi, Le));
+    }
+
+    [Fact]
+    public void Un_reglement_s_annule_une_seule_fois_par_un_montant_inverse()
+    {
+        var r = Reglement.Creer(TypeReglement.PaiementFournisseur, Guid.NewGuid(), null, 50m, new DateOnly(2026, 12, 14), ModePaiement.EspecesCaisse,
+            null, Moi, Le);
+        Assert.True(r.SortDeLaCaisse);
+        Assert.Throws<ArgumentException>(() => r.Annuler(null, new DateOnly(2026, 12, 14), Moi, Le));
+        var annulation = r.Annuler("Erreur", new DateOnly(2026, 12, 14), Moi, Le);
+        Assert.Equal(-50m, annulation.Montant);
+        Assert.True(r.Annule);
+        Assert.False(annulation.SortDeLaCaisse);
+        Assert.Throws<InvalidOperationException>(() => r.Annuler("Encore", new DateOnly(2026, 12, 14), Moi, Le));
+        Assert.Throws<InvalidOperationException>(() => annulation.Annuler("Encore", new DateOnly(2026, 12, 14), Moi, Le));
+        Assert.Throws<ArgumentException>(() =>
+            Reglement.Creer(TypeReglement.Remboursement, Guid.NewGuid(), null, 5m, new DateOnly(2026, 12, 14), ModePaiement.Carte, null, Moi, Le));
+    }
+}

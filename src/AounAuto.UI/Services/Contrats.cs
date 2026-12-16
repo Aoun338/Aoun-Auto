@@ -242,7 +242,8 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
     decimal? EvolutionRecettes, decimal? EvolutionBenefice);
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
-    int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+    int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
@@ -332,6 +333,7 @@ public sealed class SaisieAchat
     public string? Note { get; set; }
     public bool ConfirmerDoublon { get; set; }
     public bool ConfirmerEspeces { get; set; }
+    public bool DemanderRemboursement { get; set; } = true;
 }
 
 public sealed record ProduitStock(Guid Id, string Nom, int CategorieId, string Categorie, string? Marque, string? Reference, string? Compatibilite,
@@ -371,6 +373,36 @@ public sealed class FournisseurFiche
     public int NombreAchats { get; set; }
     public decimal TotalAchats { get; set; }
     public decimal AchatsAPayer { get; set; }
+}
+
+// Remboursements et factures à payer
+public sealed record Reglement(Guid Id, string Type, decimal Montant, DateOnly Jour, string Mode, string? Note, string FaitPar, DateTimeOffset FaitLe,
+    bool Annule, bool EstAnnulation, Guid? DepenseId);
+
+public sealed record Remboursement(Guid Id, Guid AchatId, string Beneficiaire, decimal MontantDemande, decimal? MontantApprouve, decimal TotalVerse,
+    decimal Reste, string Statut, string? Note, string? MotifRefus, bool AutoApprouvee, string CreePar, DateTimeOffset CreeLe,
+    DateTimeOffset? SoumiseLe, string? DecidePar, DateTimeOffset? DecideLe, List<Reglement> Versements);
+
+public sealed record EcritureJournal(string Objet, string Action, string? Details, string? Motif, string FaitPar, DateTimeOffset Le);
+
+public sealed record SuiviAchat(decimal? ResteAPayer, List<Reglement> Paiements, Remboursement? Remboursement, int DemandesRefusees,
+    bool PeutDemander, bool PeutApprouver, bool PeutPayer, List<EcritureJournal> Historique);
+
+public sealed record RemboursementResume(Guid Id, Guid AchatId, DateOnly DateAchat, string? Fournisseur, string Beneficiaire,
+    decimal MontantDemande, decimal? MontantApprouve, decimal TotalVerse, decimal Reste, string Statut, DateTimeOffset? SoumiseLe);
+
+public sealed record ListeRemboursements(List<RemboursementResume> Demandes, decimal AVerser, decimal EnAttente);
+
+public sealed record FactureAPayer(Guid AchatId, DateOnly Date, string? Fournisseur, string? NumeroFacture, decimal TotalTtc, decimal DejaPaye,
+    decimal Reste);
+
+public sealed class SaisieReglement
+{
+    public decimal? Montant { get; set; }
+    public DateOnly Jour { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+    public string Mode { get; set; } = "EspecesCaisse";
+    public string? Note { get; set; }
+    public bool ConfirmerEspeces { get; set; }
 }
 
 /// <summary>Réponse 409 d'un achat : doublon possible ou gros paiement en espèces, à confirmer.</summary>

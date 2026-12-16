@@ -1,0 +1,30 @@
+@using static AounAuto.UI.Services.NomsAchats
+
+@* Paiements au fournisseur ou versements d'un remboursement ; une annulation reste visible (jamais effacée). *@
+@if (Reglements.Count > 0)
+{
+    <div class="mt-2">
+        @foreach (var r in Reglements)
+        {
+            <div class="aa-ligne">
+                <div class="aa-ligne__texte">
+                    <b class="@(r.Annule ? "aa-barre" : "")">@(r.EstAnnulation ? "Annulation" : Date(r.Jour))</b>
+                    <div class="aa-ligne__detail">
+                        @Mode(r.Mode) · @r.FaitPar@(r.Note is { } n ? $" · {n}" : "")@(r.DepenseId is not null ? " · dans la caisse" : "")@(r.Annule ? " · annulé" : "")
+                    </div>
+                </div>
+                <div class="aa-ligne__montant @(r.Annule ? "aa-barre" : "")">@Dt(r.Montant)</div>
+                @if (PeutAnnuler && !r.Annule && !r.EstAnnulation)
+                {
+                    <MudIconButton Icon="@Icons.Material.Outlined.Undo" Size="Size.Small" aria-label="Annuler ce règlement" OnClick="@(() => Annuler.InvokeAsync(r))" />
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<Reglement> Reglements { get; set; } = [];
+    [Parameter] public bool PeutAnnuler { get; set; }
+    [Parameter] public EventCallback<Reglement> Annuler { get; set; }
+}

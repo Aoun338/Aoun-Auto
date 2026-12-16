@@ -126,3 +126,56 @@ internal sealed class PieceJointeConfiguration : IEntityTypeConfiguration<PieceJ
         builder.HasIndex(p => p.AchatId);
     }
 }
+
+internal sealed class DemandeRemboursementConfiguration : IEntityTypeConfiguration<DemandeRemboursement>
+{
+    public void Configure(EntityTypeBuilder<DemandeRemboursement> builder)
+    {
+        builder.ToTable("DemandesRemboursement");
+        builder.Property(d => d.Beneficiaire).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.Statut).HasConversion<string>().HasMaxLength(30);
+        builder.Property(d => d.Note).HasMaxLength(DemandeRemboursement.NoteMaximum);
+        builder.Property(d => d.MotifRefus).HasMaxLength(DemandeRemboursement.MotifMaximum);
+        builder.Property(d => d.TotalVerse).IsConcurrencyToken();
+        builder.Ignore(d => d.Reste);
+        builder.Ignore(d => d.Active);
+        builder.HasOne<Achat>().WithMany().HasForeignKey(d => d.AchatId).OnDelete(DeleteBehavior.Restrict);
+        // Une seule demande en cours par achat (une demande refusée n'empêche pas d'en refaire une).
+        builder.HasIndex(d => d.AchatId).IsUnique().HasFilter("\"Statut\" <> 'Refusee'");
+        builder.HasIndex(d => d.Statut);
+    }
+}
+
+internal sealed class ReglementConfiguration : IEntityTypeConfiguration<Reglement>
+{
+    public void Configure(EntityTypeBuilder<Reglement> builder)
+    {
+        builder.ToTable("Reglements");
+        builder.Property(r => r.Type).HasConversion<string>().HasMaxLength(30);
+        builder.Property(r => r.Mode).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Note).HasMaxLength(Reglement.NoteMaximum);
+        builder.Ignore(r => r.EstAnnulation);
+        builder.Ignore(r => r.Annule);
+        builder.Ignore(r => r.SortDeLaCaisse);
+        builder.HasOne<Achat>().WithMany().HasForeignKey(r => r.AchatId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<DemandeRemboursement>().WithMany().HasForeignKey(r => r.DemandeRemboursementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(r => r.AchatId);
+        // Un règlement ne s'annule qu'une fois.
+        builder.HasIndex(r => r.AnnuleReglementId).IsUnique().HasFilter("\"AnnuleReglementId\" IS NOT NULL");
+    }
+}
+
+internal sealed class EcritureJournalConfiguration : IEntityTypeConfiguration<EcritureJournal>
+{
+    public void Configure(EntityTypeBuilder<EcritureJournal> builder)
+    {
+        builder.ToTable("JournalFinancier");
+        builder.Property(e => e.Objet).HasMaxLength(30);
+        builder.Property(e => e.Action).HasMaxLength(60);
+        builder.Property(e => e.Details).HasColumnType("jsonb");
+        builder.Property(e => e.Motif).HasMaxLength(EcritureJournal.MotifMaximum);
+        builder.HasIndex(e => new { e.Objet, e.ObjetId });
+        builder.HasIndex(e => e.AchatId);
+        builder.HasIndex(e => e.Le);
+    }
+}
