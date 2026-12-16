@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { jeton } from "@/lib/api";
+import { signalerAppareil } from "@/lib/appareil";
+import { enregistrerServiceWorker } from "@/lib/notifications";
 
 interface EtatSession {
   pret: boolean;
@@ -40,7 +42,17 @@ export function Session({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCharge(lire(jeton.lire()));
     setPret(true);
+    // Service worker : notifications du garage et appli installable.
+    void enregistrerServiceWorker();
   }, []);
+
+  const estClient = charge?.role ? ([] as string[]).concat(charge.role).includes("client") : false;
+  useEffect(() => {
+    // Une visite notée par ouverture de l'appli (pas à chaque page).
+    if (!estClient || window.sessionStorage.getItem("aa_visite")) return;
+    window.sessionStorage.setItem("aa_visite", "1");
+    void signalerAppareil();
+  }, [estClient]);
 
   const connecter = useCallback((valeur: string) => {
     jeton.ecrire(valeur);

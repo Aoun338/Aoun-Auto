@@ -232,8 +232,11 @@ else
                 Snackbar.Add("Aucun client à prévenir : personne n'a accepté les offres, ou tous l'ont déjà reçue.", Severity.Info);
                 return;
             }
-            var confirme = await Dialogues.ShowMessageBoxAsync("Envoyer la promo sur WhatsApp",
-                $"« {o.Nom} » part à {apercu.Destinataires} client(s) qui ont accepté les offres. " +
+            var canaux = apercu.ParNotification > 0
+                ? $"{apercu.ParNotification} par notification sur leur téléphone (gratuit), {apercu.ParWhatsApp} sur WhatsApp. "
+                : "";
+            var confirme = await Dialogues.ShowMessageBoxAsync("Envoyer la promo",
+                $"« {o.Nom} » part à {apercu.Destinataires} client(s) qui ont accepté les offres : {canaux}" +
                 $"Coût estimé chez Meta : environ {apercu.CoutEstimeUsd:0.00} $ (estimation, pas le tarif officiel). " +
                 "Chaque client ne la reçoit qu'une fois.", "Envoyer", cancelText: "Annuler");
             if (confirme != true)
