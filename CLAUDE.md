@@ -145,6 +145,14 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 - **Google Wallet** (gratuit) : lien « Ajouter à Google Wallet » signé par le serveur (compte de service), carte mise à jour après chaque paiement, annulation ou correction (`MiseAJourWallet`). Bouton masqué tant que `GoogleWallet:IdEmetteur`, la clé et `GoogleWallet:Origine` (https) ne sont pas renseignés ; mode démo chez Google jusqu'à l'accès de publication. Guide : `docs/mise-en-ligne.md` section 11.
 - **Apple Wallet** : demande un compte Apple Developer payant (99 $/an) ; pas fait, en attente de la décision d'Oussama.
 
+## Décisions du 18/12/2026 (diagnostic IA, MVP)
+
+Guide : `docs/diagnostic.md` ; audit : https://claude.ai/artifact/CWGpFhbCNNiLUX5WH9Y45C.
+
+- **Projet séparé et détachable** `src/AounAuto.Diagnostic` (schéma PostgreSQL `diagnostic`, migrations à part, `GarageId` partout, aucune clé étrangère vers l'appli). Module d'accès `diagnostic` (gérant et mécanicien au départ). Pages `/diagnostic`, `/diagnostic/{id}`, `/diagnostic/connaissances`.
+- **IA** : `Diagnostic:Fournisseur` = `simulation` (défaut), `ollama` (gratuit, d'abord) ou `claude` (ensuite). Base de connaissances **locale** (PostgreSQL plein texte). Banc de comparaison avec d'autres modèles (chinois payants ou gratuits) préparé mais coupé.
+- **Règles** : l'IA propose des hypothèses, le code les vérifie (pas de valeur sans source, pas de conclusion sans mesure, 5 pistes au plus, avertissements de sécurité) ; seul un cas confirmé (mesure + symptôme disparu) alimente la base. Registre plaque → véhicule maison (carte grise lue puis confirmée, VIN, saisie), pas de VehiculeAPI.tn pour l'instant. Pas d'OBD en direct.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

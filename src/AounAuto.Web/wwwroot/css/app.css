@@ -558,3 +558,12 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 @media (min-width: 600px) { .aa-segments--profils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .aa-segments__choix[aria-checked="true"] .aa-inspection__compte { background: rgba(255, 255, 255, .2); color: #fff; }
 .aa-barre { text-decoration: line-through; opacity: .6; }
+
+/* Diagnostic */
+.aa-diag__champ { padding: 8px 0; border-bottom: 1px solid var(--aa-bordure); }
+.aa-diag__champ:last-of-type { border-bottom: 0; }
+.aa-diag__champ-nom { font-size: .8125rem; color: var(--aa-texte-2); display: flex; gap: 6px; align-items: center; }
+.aa-diag__valeur { font-weight: 600; color: var(--aa-texte-2); font-style: italic; }
+.aa-diag__valeur--ok { font-weight: 600; }
+.aa-diag__fait { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--aa-bordure); }
+.aa-diag__test { background: var(--aa-discret); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: .875rem; }

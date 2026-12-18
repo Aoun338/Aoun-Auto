@@ -40,6 +40,10 @@ services:
       WhatsApp__JetonVerification: ${WHATSAPP_JETON_VERIFICATION:-}
       Agent__Modele: ${AGENT_MODELE:-claude}
       Anthropic__CleApi: ${ANTHROPIC_CLE_API:-}
+      # Diagnostic IA : simulation (défaut), ollama ou claude ; plafond de dépense mensuel en dollars.
+      Diagnostic__Fournisseur: ${DIAGNOSTIC_FOURNISSEUR:-simulation}
+      Diagnostic__UrlOllama: ${DIAGNOSTIC_URL_OLLAMA:-http://localhost:11434}
+      Diagnostic__BudgetMensuelUsd: ${DIAGNOSTIC_BUDGET_USD:-20}
       Photos__Dossier: /home/app/photos
       # Notifications du navigateur : adresse de contact demandée par Apple et Google (mailto: ou https://).
       WebPush__Sujet: ${WEBPUSH_SUJET:-}

@@ -2346,6 +2346,11 @@ namespace AounAuto.Infrastructure.Migrations
                         },
                         new
                         {
+                            Role = "gerant",
+                            Module = "diagnostic"
+                        },
+                        new
+                        {
                             Role = "employe",
                             Module = "atelier"
                         },
@@ -2378,6 +2383,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Role = "mecanicien",
                             Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "diagnostic"
                         },
                         new
                         {

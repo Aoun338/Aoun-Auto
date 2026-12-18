@@ -42,6 +42,7 @@ public sealed class DroitsConnexion(ClientApi api)
         if (chemin == "/stock" || chemin.StartsWith("/stock/")) return "stock";
         if (chemin == "/fournisseurs") return "produits-fournisseurs";
         if (chemin == "/remboursements") return "achats";
+        if (chemin == "/diagnostic" || chemin.StartsWith("/diagnostic/")) return "diagnostic";
         return null;
     }
 }

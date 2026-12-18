@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace AounAuto.UI.Services;
 
 /// <summary>Appels à l'API d'Aoun Auto, avec le jeton du gérant quand il est connecté.</summary>
-public sealed class ClientApi(HttpClient http, EtatConnexion etat)
+public sealed partial class ClientApi(HttpClient http, EtatConnexion etat)
 {
     // Mêmes conventions que l'API : camelCase et énumérations en texte.
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
@@ -496,6 +496,14 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         using var requete = await RequeteAsync(methode, url);
         requete.Content = JsonContent.Create(corps, options: Json);
         await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    /// <summary>Envoie une requête préparée (jeton compris) et vérifie la réponse.</summary>
+    private async Task<HttpResponseMessage> EnvoyerVerifierAsync(HttpRequestMessage requete)
+    {
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return reponse;
     }
 
     private async Task<HttpRequestMessage> RequeteAsync(HttpMethod methode, string url)
