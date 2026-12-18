@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AounAuto.Infrastructure\AounAuto.Infrastructure.csproj" />
+    <ProjectReference Include="..\AounAuto.Diagnostic\AounAuto.Diagnostic.csproj" />
     <ProjectReference Include="..\AounAuto.Web\AounAuto.Web.csproj" />
   </ItemGroup>
 

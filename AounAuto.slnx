@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/AounAuto.Api/AounAuto.Api.csproj" />
+    <Project Path="src/AounAuto.Diagnostic/AounAuto.Diagnostic.csproj" />
     <Project Path="src/AounAuto.Domain/AounAuto.Domain.csproj" />
     <Project Path="src/AounAuto.Infrastructure/AounAuto.Infrastructure.csproj" />
     <Project Path="src/AounAuto.UI/AounAuto.UI.csproj" />

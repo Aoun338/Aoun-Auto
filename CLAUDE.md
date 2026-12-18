@@ -131,6 +131,14 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 
 - **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : matin (page du matin), rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Le gérant arrive sur sa page du matin si le module « matin » lui est ouvert, avec dessous ses autres modules. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
 
+## Décisions du 18/12/2026 (diagnostic IA, MVP)
+
+Guide : `docs/diagnostic.md` ; audit : https://claude.ai/artifact/CWGpFhbCNNiLUX5WH9Y45C.
+
+- **Projet séparé et détachable** `src/AounAuto.Diagnostic` (schéma PostgreSQL `diagnostic`, migrations à part, `GarageId` partout, aucune clé étrangère vers l'appli). Module d'accès `diagnostic` (gérant et mécanicien au départ). Pages `/diagnostic`, `/diagnostic/{id}`, `/diagnostic/connaissances`.
+- **IA** : `Diagnostic:Fournisseur` = `simulation` (défaut), `ollama` (gratuit, d'abord) ou `claude` (ensuite). Base de connaissances **locale** (PostgreSQL plein texte). Banc de comparaison avec d'autres modèles (chinois payants ou gratuits) préparé mais coupé.
+- **Règles** : l'IA propose des hypothèses, le code les vérifie (pas de valeur sans source, pas de conclusion sans mesure, 5 pistes au plus, avertissements de sécurité) ; seul un cas confirmé (mesure + symptôme disparu) alimente la base. Registre plaque → véhicule maison (carte grise lue puis confirmée, VIN, saisie), pas de VehiculeAPI.tn pour l'instant. Pas d'OBD en direct.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

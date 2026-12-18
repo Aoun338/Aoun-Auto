@@ -17,6 +17,7 @@ public static class Modules
 {
     public const string GroupeJournee = "Journée du garage";
     public const string GroupeAchats = "Achats et stock";
+    public const string GroupeDiagnostic = "Diagnostic";
 
     public const string Matin = "matin";
     public const string RendezVous = "rendez-vous";
@@ -36,6 +37,9 @@ public static class Modules
     public const string AchatsValider = "achats-valider";
     public const string StockCorriger = "stock-corriger";
 
+    // Diagnostic
+    public const string Diagnostic = "diagnostic";
+
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
         new(Matin, "Page du matin", "Voitures du jour, qui est là, les décisions du jour"),
@@ -53,6 +57,7 @@ public static class Modules
         new(ProduitsFournisseurs, "Gérer produits et fournisseurs", "Créer et modifier les fiches produits et fournisseurs", GroupeAchats),
         new(AchatsValider, "Valider ou annuler un achat", "Contrôle des achats saisis par l'équipe ; l'annulation reprend le stock", GroupeAchats),
         new(StockCorriger, "Corriger le stock", "Corriger une quantité après comptage, avec un motif", GroupeAchats),
+        new(Diagnostic, "Diagnostic IA", "Fiche véhicule (carte grise, VIN), dossiers de panne, hypothèses de l'IA à vérifier, base de connaissances", GroupeDiagnostic),
     ];
 
     public static bool Existe(string? cle) => Tous.Any(m => m.Cle == cle);
@@ -61,10 +66,10 @@ public static class Modules
     public static readonly IReadOnlyDictionary<string, string[]> ParDefaut = new Dictionary<string, string[]>
     {
         [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique,
-            Stock, Achats, AchatsTous, ProduitsFournisseurs],
+            Stock, Achats, AchatsTous, ProduitsFournisseurs, Diagnostic],
         [Roles.Employe] = [Atelier, Caisse, Postes, Stock, Achats],
         [Roles.Lavagiste] = [Postes],
-        [Roles.Mecanicien] = [Postes],
+        [Roles.Mecanicien] = [Postes, Diagnostic],
         [Roles.Apprenti] = [Postes],
         [Roles.Qualite] = [Qualite],
     };
