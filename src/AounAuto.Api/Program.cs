@@ -74,6 +74,7 @@ builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
 builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
 builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
+builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
@@ -145,6 +146,7 @@ app.MapDroits();
 app.MapAchats();
 app.MapStock();
 app.MapRemboursements();
+app.MapConsommation();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

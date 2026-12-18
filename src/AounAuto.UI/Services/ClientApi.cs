@@ -398,6 +398,31 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return null;
     }
 
+    public Task<Fiches?> FichesConsommationAsync() => GetAsync<Fiches>("api/stock/consommations");
+
+    public Task AjouterLigneFicheAsync(SaisieLigneFiche l) => EnvoyerAsync(HttpMethod.Post, "api/stock/consommations", l);
+
+    public Task ModifierLigneFicheAsync(Guid id, decimal quantiteParVoiture, string? note) =>
+        PutAsync($"api/stock/consommations/{id}", new { quantiteParVoiture, note });
+
+    public async Task RetirerLigneFicheAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/stock/consommations/{id}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task ChangerConsommationAutomatiqueAsync(bool active) => PutAsync("api/stock/consommations/automatique", new { active });
+
+    public Task<VoitureStock?> VoitureStockAsync(Guid passageId) => GetAsync<VoitureStock>($"api/stock/voitures/{passageId}");
+
+    public Task SortirVersVoitureAsync(Guid passageId, IEnumerable<(Guid ProduitId, decimal Quantite)> lignes, string? motif) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/stock/voitures/{passageId}/sorties",
+            new { lignes = lignes.Select(l => new { produitId = l.ProduitId, quantite = l.Quantite }), motif });
+
+    public Task AppliquerFicheAsync(Guid passageId) => EnvoyerAsync(HttpMethod.Post, $"api/stock/voitures/{passageId}/fiche", new { });
+
+    public Task AnnulerSortieAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/stock/sorties/{id}/annuler", new { motif });
+
     public Task<EtatStock?> StockAsync() => GetAsync<EtatStock>("api/stock");
 
     public Task<FicheProduit?> ProduitAsync(Guid id) => GetAsync<FicheProduit>($"api/stock/produits/{id}");
