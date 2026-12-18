@@ -34,6 +34,7 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Jwt:DureeJours", "36500");
         builder.UseSetting("Hangfire:Actif", "false"); // la relance est testée directement
         builder.UseSetting("WhatsApp:Simulation", "true");
+        builder.UseSetting("Diagnostic:Fournisseur", "simulation"); // jamais de vrai modèle d'IA dans les tests
         builder.UseSetting("Photos:Dossier", DossierPhotos);
         builder.UseSetting("WhatsApp:SecretApp", SecretAppWhatsApp);
         builder.UseSetting("WhatsApp:JetonVerification", JetonVerificationWhatsApp);

@@ -211,6 +211,23 @@ public class DiagnosticApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Dossier_ouvert_depuis_l_atelier_garde_les_liens()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var vehicule = Guid.NewGuid();
+        var passage = Guid.NewGuid();
+        var fiche = await Json(await admin.PostAsJsonAsync("/api/diagnostic/vehicules", new { plaque = Plaque(), vehiculeAtelierId = vehicule }));
+        Assert.Equal(vehicule, fiche.GetProperty("vehiculeAtelierId").GetGuid());
+        var dossier = await Json(await admin.PostAsJsonAsync("/api/diagnostic/dossiers",
+            new { ficheId = fiche.GetProperty("id").GetGuid(), plainte = "Vidange + bruit au freinage", passageAtelierId = passage }));
+        Assert.Equal(passage, dossier.GetProperty("passageAtelierId").GetGuid());
+        var etat = await admin.GetFromJsonAsync<JsonElement>("/api/diagnostic/etat");
+        Assert.Equal("simulation", etat.GetProperty("fournisseur").GetString());
+        Assert.Equal(JsonValueKind.Null, etat.GetProperty("ollama").ValueKind);
+    }
+
+    [Fact]
     public async Task Acces_par_profil()
     {
         using var factory = new ApiFactory(baseDeTest);

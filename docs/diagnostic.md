@@ -29,26 +29,42 @@ Module « Diagnostic IA » sur la page **Accès des profils**. Départ : gérant
 
 ## Choisir le modèle d'IA (`Diagnostic:Fournisseur`)
 
-| Valeur | Coût | Pour quoi |
+| Valeur | Coût | Où |
 |---|---|---|
-| `simulation` (défaut) | 0 | Tester l'appli : démarche générique à partir des définitions de codes, aucune IA appelée, carte grise non lue. |
-| `ollama` | 0 (matériel) | IA gratuite et locale. Raisonnement : `ModeleOllama` (défaut `qwen2.5:7b`) ; carte grise : `ModeleVisionOllama` (défaut `qwen2.5vl:7b`). |
-| `claude` | payant | `ModeleClaude` (défaut `claude-sonnet-5-5`) pour le raisonnement, `ModeleClaudeVision` (défaut `claude-haiku-5-5`) pour la carte grise. Clé : `Anthropic:CleApi` (la même que l'agent WhatsApp). |
+| `simulation` | 0 | Défaut du code, des tests et de la production tant qu'aucune IA n'est installée : démarche générique à partir des définitions de codes, carte grise non lue. |
+| `ollama` | 0 (matériel) | **Réglé en développement** (`appsettings.Development.json`). Un seul modèle pour le texte et les photos : `gemma4:e4b` (`ModeleOllama`, `ModeleVisionOllama`). |
+| `claude` | payant | Prêt, mais coupé : il faut du **crédit API** de la Console Anthropic (console.anthropic.com). Un abonnement claude.ai ne donne pas accès à l'API. `ModeleClaude` (défaut `claude-sonnet-5-5`) pour le raisonnement, `ModeleClaudeVision` (défaut `claude-haiku-5-5`) pour la carte grise. Clé : `Anthropic:CleApi` (la même que l'agent WhatsApp). |
 
-Ollama sur le PC de développement :
+### Installer Ollama sur le PC (gratuit)
 
 ```powershell
-# https://ollama.com/download puis :
-ollama pull qwen2.5:7b
-ollama pull qwen2.5vl:7b
-dotnet user-secrets set "Diagnostic:Fournisseur" "ollama" -p src/AounAuto.Api
+./docs/scripts/installer-ollama-diagnostic.ps1
 ```
 
-Un modèle 7B tourne sur un PC avec 16 Go de mémoire, lentement sans carte graphique. Le VPS-1 (4 Go) est trop petit pour Ollama : en production, utiliser `claude`, ou un Ollama sur une autre machine (`Diagnostic:UrlOllama`).
+Le script installe Ollama avec winget si besoin, télécharge `gemma4:e4b` (7 à 10 Go selon la version), puis fait un essai et affiche le temps de réponse. L'écran `/diagnostic` dit ensuite si Ollama répond et s'il manque un modèle (avec la commande `ollama pull` à taper).
 
-Claude : la clé vient de la **Console Anthropic** (console.anthropic.com, facturation séparée d'un abonnement claude.ai). Ne jamais la mettre dans Git : user-secrets en développement, `.env` sur le serveur.
+Sans carte graphique, une analyse peut prendre une à plusieurs minutes (l'appli attend jusqu'à 5 minutes côté serveur, 6 côté navigateur). Un autre modèle se règle sans changer le code :
+
+```powershell
+dotnet user-secrets set "Diagnostic:ModeleOllama" "gemma4:e2b" -p src/AounAuto.Api   # plus petit et plus rapide, moins précis
+```
+
+Le VPS-1 (4 Go) est trop petit pour Ollama : en production, laisser `simulation`, ou passer à `claude` le jour où il y a du crédit API, ou pointer `Diagnostic:UrlOllama` vers une machine qui fait tourner Ollama.
+
+### Passer à Claude plus tard
+
+```powershell
+dotnet user-secrets set "Anthropic:CleApi" "<clé créée sur console.anthropic.com>" -p src/AounAuto.Api
+dotnet user-secrets set "Diagnostic:Fournisseur" "claude" -p src/AounAuto.Api
+```
+
+Sur le serveur : `DIAGNOSTIC_FOURNISSEUR=claude` et `ANTHROPIC_CLE_API` dans `.env`. Le plafond `BudgetMensuelUsd` (20 $) bloque les appels payants au-delà.
 
 Tarifs utilisés pour le coût (`Diagnostic:Prix`, en $ par million de jetons, tarifs publiés par Anthropic au 03/11/2026) : Haiku 5.5 0,10 / 0,50 ; Sonnet 5.5 2 / 10 ; Opus 5.5 4 / 20.
+
+## Depuis l'atelier
+
+Sur une voiture du poste mécanique (pages Atelier et Mon poste), le bouton **Diagnostic** ouvre la fiche de la plaque (créée et liée au véhicule de l'atelier si elle n'existe pas) ; le dossier ouvert ensuite est lié au passage, et la plainte est pré-remplie avec les travaux notés à la réception.
 
 ## Banc de comparaison (préparé, coupé)
 

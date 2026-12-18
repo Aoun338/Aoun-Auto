@@ -136,7 +136,7 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 Guide : `docs/diagnostic.md` ; audit : https://claude.ai/artifact/CWGpFhbCNNiLUX5WH9Y45C.
 
 - **Projet séparé et détachable** `src/AounAuto.Diagnostic` (schéma PostgreSQL `diagnostic`, migrations à part, `GarageId` partout, aucune clé étrangère vers l'appli). Module d'accès `diagnostic` (gérant et mécanicien au départ). Pages `/diagnostic`, `/diagnostic/{id}`, `/diagnostic/connaissances`.
-- **IA** : `Diagnostic:Fournisseur` = `simulation` (défaut), `ollama` (gratuit, d'abord) ou `claude` (ensuite). Base de connaissances **locale** (PostgreSQL plein texte). Banc de comparaison avec d'autres modèles (chinois payants ou gratuits) préparé mais coupé.
+- **IA** : `Diagnostic:Fournisseur` = `simulation` (défaut du code, des tests et de la production), `ollama` (gratuit, réglé en développement, modèle `gemma4:e4b`, script `docs/scripts/installer-ollama-diagnostic.ps1`) ou `claude` (prêt mais coupé : Oussama a un abonnement claude.ai, pas de crédit API au 18/12/2026). Base de connaissances **locale** (PostgreSQL plein texte). Banc de comparaison avec d'autres modèles (chinois payants ou gratuits) préparé mais coupé.
 - **Règles** : l'IA propose des hypothèses, le code les vérifie (pas de valeur sans source, pas de conclusion sans mesure, 5 pistes au plus, avertissements de sécurité) ; seul un cas confirmé (mesure + symptôme disparu) alimente la base. Registre plaque → véhicule maison (carte grise lue puis confirmée, VIN, saisie), pas de VehiculeAPI.tn pour l'instant. Pas d'OBD en direct.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)

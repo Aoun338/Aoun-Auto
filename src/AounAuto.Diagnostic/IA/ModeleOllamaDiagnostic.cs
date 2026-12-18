@@ -33,7 +33,8 @@ public sealed class ModeleOllamaDiagnostic(HttpClient http, IOptions<OptionsDiag
             ["model"] = modele,
             ["stream"] = false,
             ["format"] = schema,
-            ["options"] = new JsonObject { ["temperature"] = 0 },
+            // Contexte assez grand pour les consignes, le dossier et le schéma ; réponse bornée pour garder un temps raisonnable.
+            ["options"] = new JsonObject { ["temperature"] = 0, ["num_ctx"] = 8192, ["num_predict"] = 2048 },
             ["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = consignes }, utilisateur),
         };
         try
