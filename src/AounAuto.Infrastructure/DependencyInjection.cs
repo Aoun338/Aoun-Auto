@@ -40,6 +40,14 @@ public static class DependencyInjection
         services.AddScoped<Offres.ServiceAnniversaires>();
         services.AddScoped<Offres.ServicePromos>();
 
+        // Notifications du navigateur (Web Push) et carte fidélité Google Wallet.
+        services.AddScoped<Notifications.ClesVapid>();
+        services.AddHttpClient<Notifications.ServiceNotifications>(http => http.Timeout = TimeSpan.FromSeconds(15));
+        services.AddOptions<Wallet.OptionsGoogleWallet>().BindConfiguration("GoogleWallet");
+        services.AddHttpClient<Wallet.GoogleWallet>(http => http.Timeout = TimeSpan.FromSeconds(20));
+        services.AddSingleton<Wallet.FileMisesAJourWallet>();
+        services.AddHostedService<Wallet.MiseAJourWallet>();
+
         // Agent WhatsApp : outils, boucle, traitement en arrière-plan.
         services.AddOptions<OptionsAgent>().BindConfiguration("Agent");
         services.AddHttpClient<ModeleOllama>(http => http.Timeout = TimeSpan.FromMinutes(2));

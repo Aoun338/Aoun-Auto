@@ -1,3 +1,4 @@
+using AounAuto.Infrastructure.Wallet;
 using System.Globalization;
 using System.Security.Claims;
 using AounAuto.Domain.Atelier;
@@ -154,7 +155,8 @@ public static class AtelierEndpoints
             return modifies == 0 ? Results.NotFound() : Results.NoContent();
         });
 
-        groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, ServiceOffres offres, CancellationToken ct) =>
+        groupe.MapPut("/{id:guid}/correction", async (Guid id, CorrectionPassage c, AounAutoDbContext db, ServiceOffres offres,
+            FileMisesAJourWallet wallet, CancellationToken ct) =>
         {
             var montant = Math.Round(c.MontantTtc, 3, MidpointRounding.AwayFromZero);
             // 0 DT seulement pour un passage offert par un avantage.
@@ -169,11 +171,12 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Seule une voiture payée se corrige ici." });
             await offres.ReevaluerAsync(id, ct);
             await transaction.CommitAsync(ct);
+            wallet.Signaler(await db.Passages.Where(p => p.Id == id).Select(p => p.ClientId).SingleAsync(ct));
             return Results.NoContent();
         }).RequireAuthorization("Admin"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
-            ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
+            ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, FileMisesAJourWallet wallet, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -218,6 +221,7 @@ public static class AtelierEndpoints
                 // Les bons gagnés par ce paiement disparaissent ; un bon déjà utilisé reste (l'admin est prévenu).
                 var bonDejaUtilise = annulee == 1 && await offres.RetirerBonsNesDuPassageAsync(id, ct);
                 await annulation.CommitAsync(ct);
+                wallet.Signaler(passage.ClientId); // tampons repris : la carte du téléphone suit
                 return Results.Ok(new { envoiWhatsApp = (string?)null, bonDejaUtilise });
             }
 
@@ -235,6 +239,8 @@ public static class AtelierEndpoints
                 if (payee == 1)
                     await offres.AttribuerApresPaiementAsync(id, ct); // tampons et bons gagnés, dans la même transaction
                 await paiement.CommitAsync(ct);
+                if (payee == 1)
+                    wallet.Signaler(passage.ClientId); // nouveau tampon : la carte du téléphone suit
                 return Results.Ok(new { envoiWhatsApp = (string?)null });
             }
 

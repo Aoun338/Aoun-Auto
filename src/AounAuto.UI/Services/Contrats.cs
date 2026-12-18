@@ -187,7 +187,7 @@ public sealed record OffreGerant(int Id, string Nom, string? Description, string
     string Declencheur, string? PosteDeclencheur, int? NombrePassages, string Cadeau, string? PosteCadeau, int Quantite,
     decimal? Pourcentage, int? MaxClients, int? ValiditeJours, int Participants, int BonsUtilises, bool Utilisee);
 
-public sealed record ApercuEnvoi(int Destinataires, decimal CoutEstimeUsd);
+public sealed record ApercuEnvoi(int Destinataires, decimal CoutEstimeUsd, int ParNotification = 0, int ParWhatsApp = 0);
 
 public sealed record OffreCreee(int Id);
 
