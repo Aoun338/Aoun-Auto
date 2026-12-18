@@ -37,7 +37,10 @@ public sealed record ConnaissanceDiag(Guid Id, bool Commune, string Type, string
 
 public sealed record SaisieConnaissanceDiag(string? Titre, string? Contenu, string? Source, int Niveau, string? Code, string? Marque, string? Modele, string? Motorisation);
 
-public sealed record EtatDiag(string Fournisseur, bool Payant, bool ComparaisonActive, decimal BudgetMensuelUsd, decimal DepenseDuMoisUsd);
+public sealed record VerificationOllamaDiag(string Url, bool Joignable, List<string> ModelesInstalles, List<string> ModelesManquants);
+
+public sealed record EtatDiag(string Fournisseur, bool Payant, bool ComparaisonActive, decimal BudgetMensuelUsd, decimal DepenseDuMoisUsd,
+    string? Modele = null, VerificationOllamaDiag? Ollama = null);
 
 /// <summary>Libellés français des valeurs du module.</summary>
 public static class NomsDiagnostic

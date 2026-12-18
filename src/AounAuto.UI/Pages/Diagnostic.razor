@@ -14,11 +14,26 @@
         @if (_etat is not null)
         {
             <span class="aa-puce aa-puce--@(_etat.Payant ? "info" : "neutre")" title="Modèle d'IA réglé sur le serveur">
-                @NomsDiagnostic.Fournisseur(_etat.Fournisseur)@(_etat.Payant ? $" · {_etat.DepenseDuMoisUsd:0.00} / {_etat.BudgetMensuelUsd:0} $ ce mois" : "")
+                @NomsDiagnostic.Fournisseur(_etat.Fournisseur)@(_etat.Modele is null ? "" : $" · {_etat.Modele}")@(_etat.Payant ? $" · {_etat.DepenseDuMoisUsd:0.00} / {_etat.BudgetMensuelUsd:0} $ ce mois" : "")
             </span>
         }
     </div>
 </EnTete>
+
+@if (_etat?.Ollama is { } ollama && (!ollama.Joignable || ollama.ModelesManquants.Count > 0))
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3">
+        @if (!ollama.Joignable)
+        {
+            <div><b>L'IA locale (Ollama) ne répond pas</b> à l'adresse @ollama.Url. Lancez l'application Ollama sur le PC (ou le serveur), puis rechargez la page.</div>
+        }
+        else
+        {
+            <div><b>Modèle à installer :</b> dans un terminal, tapez <code>ollama pull @string.Join(" ; ollama pull ", ollama.ModelesManquants)</code></div>
+        }
+        <div class="mt-1">Tout le reste fonctionne : fiche véhicule, dossiers, mesures et base de connaissances.</div>
+    </MudAlert>
+}
 
 <section class="aa-poste" aria-labelledby="titre-plaque">
     <h2 class="aa-section mt-0" id="titre-plaque">Plaque</h2>
@@ -139,6 +154,12 @@ else
         ("premiere-circulation", "1re mise en circulation"), ("boite", "Boîte de vitesses"), ("vin", "VIN (n° de châssis)"),
     ];
 
+    // Venue de l'atelier ou de « Mon poste » : /diagnostic?plaque=…&passage=…&vehicule=…
+    [SupplyParameterFromQuery(Name = "plaque")] public string? PlaqueDemandee { get; set; }
+    [SupplyParameterFromQuery(Name = "passage")] public Guid? Passage { get; set; }
+    [SupplyParameterFromQuery(Name = "vehicule")] public Guid? VehiculeAtelier { get; set; }
+    [SupplyParameterFromQuery(Name = "travaux")] public string? Travaux { get; set; }
+
     private string? _plaque;
     private bool _introuvable;
     private bool _enCours;
@@ -155,7 +176,14 @@ else
         await Essayer(async () =>
         {
             _etat = await Api.EtatDiagnosticAsync();
-            _dossiers = await Api.DossiersDiagnosticAsync();
+            if (!string.IsNullOrWhiteSpace(PlaqueDemandee))
+            {
+                // Depuis l'atelier : la fiche est retrouvée, ou créée et liée au véhicule de l'atelier.
+                _plaque = PlaqueDemandee;
+                _fiche = await Api.FicheParPlaqueAsync(PlaqueDemandee) ?? await Api.OuvrirFicheAsync(PlaqueDemandee, VehiculeAtelier);
+                _plainte ??= Travaux;
+            }
+            await ChargerDossiersAsync();
         });
     }
 
@@ -168,7 +196,7 @@ else
 
     private Task CreerAsync() => Essayer(async () =>
     {
-        _fiche = await Api.OuvrirFicheAsync(_plaque!);
+        _fiche = await Api.OuvrirFicheAsync(_plaque!, VehiculeAtelier);
         _introuvable = false;
         await ChargerDossiersAsync();
     });
@@ -196,7 +224,7 @@ else
 
     private Task OuvrirDossierAsync() => Essayer(async () =>
     {
-        var dossier = await Api.OuvrirDossierAsync(_fiche!.Id, _plainte!, _kilometrage);
+        var dossier = await Api.OuvrirDossierAsync(_fiche!.Id, _plainte!, _kilometrage, Passage);
         if (dossier is not null)
             Navigation.NavigateTo($"/diagnostic/{dossier.Id}");
     });

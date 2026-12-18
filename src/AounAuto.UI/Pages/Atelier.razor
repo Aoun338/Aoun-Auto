@@ -4,6 +4,7 @@
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject DroitsConnexion Droits
 
 <PageTitle>Atelier · Aoun Auto</PageTitle>
 
@@ -101,6 +102,11 @@ else
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection à faire</MudButton>
                 }
                 <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Href="@($"/vehicules/{p.VehiculeId}")">Historique</MudButton>
+                @if (_diagnostic && p.Poste == "Mecanique" && p.Etape is "Recue" or "EnCours")
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Psychology"
+                               Href="@($"/diagnostic?plaque={Uri.EscapeDataString(p.Immatriculation)}&passage={p.Id}&vehicule={p.VehiculeId}&travaux={Uri.EscapeDataString(p.Travaux)}")">Diagnostic</MudButton>
+                }
                 @if (p.Controle is not null && p.Etape is "Recue" or "EnCours")
                 {
                     <span class="aa-puce @(p.Controle switch { "Valide" => "aa-puce--succes", "ARetoucher" => "aa-puce--alerte", _ => "aa-puce--info" })">
@@ -172,10 +178,12 @@ else
 
     [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
     private bool _admin;
+    private bool _diagnostic;
 
     protected override async Task OnInitializedAsync()
     {
         _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
+        _diagnostic = _admin || (await Droits.ModulesAsync()).Contains("diagnostic");
         _formulaireOuvert = _formulaireCree = Nouvelle is "1" or "true";
         await ChargerAsync();
     }

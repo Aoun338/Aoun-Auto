@@ -28,7 +28,8 @@ public sealed record ConnaissanceVue(Guid Id, bool Commune, TypeConnaissance Typ
     string? Marque, string? Modele, string? Motorisation, string Source, int NiveauSource, string Niveau, bool Invalidee,
     Guid? DossierId, string? AjouteePar, DateTimeOffset CreeLe);
 
-public sealed record EtatDiagnostic(string Fournisseur, bool Payant, bool ComparaisonActive, decimal BudgetMensuelUsd, decimal DepenseDuMoisUsd);
+public sealed record EtatDiagnostic(string Fournisseur, bool Payant, bool ComparaisonActive, decimal BudgetMensuelUsd, decimal DepenseDuMoisUsd,
+    string? Modele, VerificationOllama? Ollama);
 
 public sealed record LigneCout(string Fournisseur, string Modele, int Appels, int Echecs, long JetonsEntree, long JetonsSortie, decimal CoutUsd);
 
@@ -106,8 +107,13 @@ public static class DiagnosticEndpoints
         });
 
         // Coûts et état
-        g.MapGet("/etat", async (IModeleDiagnostic modele, BancComparaison banc, ServiceIA ia, IOptions<OptionsDiagnostic> options, CancellationToken ct) =>
-            new EtatDiagnostic(modele.Fournisseur, modele.Payant, banc.Actif, options.Value.BudgetMensuelUsd, await ia.DepenseDuMoisAsync(ct)));
+        g.MapGet("/etat", async (IModeleDiagnostic modele, BancComparaison banc, ServiceIA ia, EtatOllama ollama, IOptions<OptionsDiagnostic> options, CancellationToken ct) =>
+        {
+            var o = options.Value;
+            var nom = modele.Fournisseur switch { "ollama" => o.ModeleOllama, "claude" => o.ModeleClaude, _ => null };
+            return new EtatDiagnostic(modele.Fournisseur, modele.Payant, banc.Actif, o.BudgetMensuelUsd, await ia.DepenseDuMoisAsync(ct), nom,
+                modele.Fournisseur == "ollama" ? await ollama.VerifierAsync(ct) : null);
+        });
         g.MapGet("/couts", async (DiagnosticDbContext db, IOptions<OptionsDiagnostic> options, TimeProvider horloge, CancellationToken ct) =>
         {
             var maintenant = horloge.GetUtcNow();

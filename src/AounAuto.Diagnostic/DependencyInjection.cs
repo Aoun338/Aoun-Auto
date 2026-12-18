@@ -30,6 +30,8 @@ public static class DependencyInjection
 
         services.AddHttpClient("diagnostic-ollama", c => c.Timeout = TimeSpan.FromMinutes(5));
         services.AddHttpClient("diagnostic-comparaison", c => c.Timeout = TimeSpan.FromMinutes(5));
+        services.AddHttpClient(EtatOllama.ClientHttp, c => c.Timeout = TimeSpan.FromSeconds(3));
+        services.AddScoped<EtatOllama>();
         services.AddScoped<IModeleDiagnostic>(sp =>
         {
             var options = sp.GetRequiredService<IOptions<OptionsDiagnostic>>();

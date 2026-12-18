@@ -18,8 +18,8 @@ public sealed partial class ClientApi
         return await reponse.Content.ReadFromJsonAsync<FicheVehiculeDiag>(Json);
     }
 
-    public Task<FicheVehiculeDiag?> OuvrirFicheAsync(string plaque) =>
-        EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Post, "api/diagnostic/vehicules", new { plaque });
+    public Task<FicheVehiculeDiag?> OuvrirFicheAsync(string plaque, Guid? vehiculeAtelierId = null) =>
+        EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Post, "api/diagnostic/vehicules", new { plaque, vehiculeAtelierId });
 
     public Task<FicheVehiculeDiag?> SaisirChampAsync(Guid ficheId, string nom, string valeur) =>
         EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Post, $"api/diagnostic/vehicules/{ficheId}/champs", new { nom, valeur });
@@ -48,8 +48,8 @@ public sealed partial class ClientApi
         return GetAsync<List<DossierResumeDiag>>("api/diagnostic/dossiers" + (filtres.Count == 0 ? "" : "?" + string.Join('&', filtres)));
     }
 
-    public Task<DossierDiag?> OuvrirDossierAsync(Guid ficheId, string plainte, int? kilometrage) =>
-        EnvoyerLireAsync<DossierDiag>(HttpMethod.Post, "api/diagnostic/dossiers", new { ficheId, plainte, kilometrage });
+    public Task<DossierDiag?> OuvrirDossierAsync(Guid ficheId, string plainte, int? kilometrage, Guid? passageAtelierId = null) =>
+        EnvoyerLireAsync<DossierDiag>(HttpMethod.Post, "api/diagnostic/dossiers", new { ficheId, plainte, kilometrage, passageAtelierId });
 
     public Task<DossierDiag?> DossierDiagnosticAsync(Guid id) => GetAsync<DossierDiag>($"api/diagnostic/dossiers/{id}");
 

@@ -89,6 +89,11 @@ else
                     }
                 </div>
             }
+            @if (_diagnostic && v.Poste == "Mecanique" && v.Etape is "Recue" or "EnCours")
+            {
+                <MudButton Class="mt-2" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Psychology"
+                           Href="@($"/diagnostic?plaque={Uri.EscapeDataString(v.Immatriculation)}&passage={v.Id}&travaux={Uri.EscapeDataString(v.Travaux)}")">Diagnostic</MudButton>
+            }
             @if (_poste.PeutAgir)
             {
                 <div class="d-flex flex-wrap gap-2 mt-2">
@@ -115,6 +120,8 @@ else
 
     [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
     private string _profil = "Atelier";
+    private bool _diagnostic;
+    [Inject] private DroitsConnexion Droits { get; set; } = null!;
 
     private string SurTitre => _profil;
 
@@ -124,6 +131,7 @@ else
         _profil = etat?.User.IsInRole("lavagiste") == true ? "Lavage et detailing"
             : etat?.User.IsInRole("mecanicien") == true ? "Mécanique"
             : etat?.User.IsInRole("apprenti") == true ? "Apprenti" : "Tous les postes";
+        _diagnostic = etat?.User.IsInRole("admin") == true || (await Droits.ModulesAsync()).Contains("diagnostic");
         await ChargerAsync();
         // Les voitures arrivent et reviennent du contrôle pendant la journée : la liste se met à jour seule.
         _minuterie = new System.Threading.Timer(_ => InvokeAsync(async () => { if (!_enCours) await ChargerAsync(silencieux: true); }), null, 30_000, 30_000);

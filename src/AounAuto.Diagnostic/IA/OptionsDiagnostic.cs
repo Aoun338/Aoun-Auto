@@ -3,15 +3,19 @@ namespace AounAuto.Diagnostic.IA;
 /// <summary>Réglages du module (section « Diagnostic » de la configuration). Aucune clé d'API ici : elles restent dans les secrets.</summary>
 public sealed class OptionsDiagnostic
 {
-    /// <summary>« simulation » (défaut, aucune IA appelée), « ollama » (gratuit, local) ou « claude ».</summary>
+    /// <summary>
+    /// « simulation » (aucune IA appelée, défaut du code et de la production tant qu'aucune IA n'est installée),
+    /// « ollama » (gratuit, local ; réglé en développement) ou « claude » (payant, crédit API de la Console Anthropic).
+    /// </summary>
     public string Fournisseur { get; set; } = "simulation";
 
     /// <summary>Garage courant. Un seul garage aujourd'hui ; le module est prêt pour plusieurs.</summary>
     public Guid GarageId { get; set; } = new("00000000-0000-0000-0000-000000000001");
 
     public string UrlOllama { get; set; } = "http://localhost:11434";
-    public string ModeleOllama { get; set; } = "qwen2.5:7b";
-    public string ModeleVisionOllama { get; set; } = "qwen2.5vl:7b";
+    /// <summary>Un seul modèle par défaut pour le texte et les photos (gemma4:e4b lit aussi les images) : un seul téléchargement.</summary>
+    public string ModeleOllama { get; set; } = "gemma4:e4b";
+    public string ModeleVisionOllama { get; set; } = "gemma4:e4b";
 
     /// <summary>Raisonnement du diagnostic.</summary>
     public string ModeleClaude { get; set; } = "claude-sonnet-5-5";
