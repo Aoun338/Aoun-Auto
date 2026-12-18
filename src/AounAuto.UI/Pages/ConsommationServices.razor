@@ -1,0 +1,232 @@
+@page "/stock/consommation"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Consommation par service · Aoun Auto</PageTitle>
+
+<EnTete Sur="Stock" Titre="Consommation par service"
+        Texte="Ce qu'un service utilise pour une voiture (dosage). Quand la voiture est prête, ces produits sortent du stock." />
+
+@if (_fiches is not { } f)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <AuthorizeView Roles="admin">
+        <MudSwitch T="bool" Value="f.Automatique" ValueChanged="ChangerAutomatiqueAsync" Color="Color.Primary" Class="mb-2"
+                   Label="@(f.Automatique ? "Sortie automatique quand la voiture est « prête »" : "Sortie automatique désactivée : les produits se sortent à la main")" />
+    </AuthorizeView>
+
+    @if (f.PeutModifier)
+    {
+        <section class="aa-achat__bloc" aria-label="Ajouter un produit à une fiche">
+            <div class="aa-achat__bloc-titre">Ajouter un produit à une fiche</div>
+            @if (f.Produits.Count == 0)
+            {
+                <p class="aa-vide">Créez d'abord le produit dans le stock (shampoing, cire, pâte de polissage…).</p>
+            }
+            else
+            {
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int" @bind-Value="_saisie.ServiceId" Label="Service">
+                            @foreach (var s in f.Services)
+                            {
+                                <MudSelectItem T="int" Value="s.ServiceId">@s.Service</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="Guid?" @bind-Value="_saisie.ProduitId" Label="Produit">
+                            @foreach (var p in f.Produits)
+                            {
+                                <MudSelectItem T="Guid?" Value="p.Id">@p.Nom (@Unite(p.Unite, 1))</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="12" sm="6">
+                        <MudSelect T="int?" @bind-Value="_saisie.CategorieVehiculeId" Label="Véhicules">
+                            <MudSelectItem T="int?" Value="@((int?)null)">Toutes les catégories</MudSelectItem>
+                            @foreach (var c in f.Categories)
+                            {
+                                <MudSelectItem T="int?" Value="c.Id">Seulement : @c.Nom</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="decimal?" Value="_saisie.QuantiteParVoiture" ValueChanged="ChangerQuantite" Label="@($"Par voiture ({UniteChoisie})")"
+                                         Format="0.###" Min="0" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="decimal?" Value="_voitures" ValueChanged="ChangerVoitures" Label="@($"Voitures pour 1 {UniteChoisie}")"
+                                         Format="0.#" Min="0" HideSpinButtons="true" />
+                    </MudItem>
+                    <MudItem xs="12">
+                        <MudTextField @bind-Value="_saisie.Note" Label="Note (facultatif)" HelperText="Ex. : dilution 1:10, d'après la fiche du fabricant" />
+                    </MudItem>
+                </MudGrid>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="_envoi" OnClick="AjouterAsync">Ajouter</MudButton>
+            }
+        </section>
+    }
+
+    var avecFiche = f.Services.Where(s => s.Lignes.Count > 0).ToList();
+    @if (avecFiche.Count == 0)
+    {
+        <p class="aa-vide">Aucune fiche pour l'instant. Exemple : « Lavage complet », shampoing, 1 L pour 10 voitures.</p>
+    }
+    @foreach (var s in avecFiche)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">@s.Service</div>
+            @foreach (var l in s.Lignes)
+            {
+                <div class="aa-ligne">
+                    <div class="aa-ligne__texte">
+                        <b>@l.Produit</b>@(l.CategorieVehicule is { } c ? $" · {c}" : "")
+                        <div class="aa-ligne__detail">
+                            1 @Unite(l.Unite, 1) ≈ @l.VoituresParUnite.ToString("0.#") voitures@(l.CoutParVoiture is { } cout ? $" · {Dt(cout)} par voiture" : "")@(l.Note is { } n ? $" · {n}" : "")
+                        </div>
+                    </div>
+                    <div class="aa-ligne__montant">@Quantite(l.QuantiteParVoiture, l.Unite)</div>
+                    @if (f.PeutModifier)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Edit" Size="Size.Small" aria-label="Modifier la quantité" OnClick="@(() => Editer(l))" />
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="Retirer de la fiche" OnClick="@(() => RetirerAsync(l))" />
+                    }
+                </div>
+                @if (_edition?.Id == l.Id)
+                {
+                    <div class="d-flex flex-wrap align-center gap-2 mb-2">
+                        <MudNumericField T="decimal?" @bind-Value="_quantiteEditee" Label="@($"Par voiture ({Unite(l.Unite, 1)})")" Format="0.###" HideSpinButtons="true" Style="max-width:180px" />
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Disabled="_envoi" OnClick="EnregistrerEditionAsync">Enregistrer</MudButton>
+                        <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => _edition = null)">Annuler</MudButton>
+                    </div>
+                }
+            }
+        </section>
+    }
+    <p class="aa-ligne__detail">Une ligne « Seulement : catégorie » remplace la ligne « toutes catégories » du même produit pour ces véhicules (un SUV utilise plus de shampoing qu'une citadine).</p>
+}
+
+@code {
+    private Fiches? _fiches;
+    private SaisieLigneFiche _saisie = new();
+    private decimal? _voitures;
+    private LigneFiche? _edition;
+    private decimal? _quantiteEditee;
+    private bool _envoi;
+
+    private string UniteChoisie => Unite(_fiches?.Produits.FirstOrDefault(p => p.Id == _saisie.ProduitId)?.Unite, 1) is { Length: > 0 } u ? u : "unité";
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _fiches = await Api.FichesConsommationAsync();
+            if (_saisie.ServiceId == 0 && _fiches?.Services.FirstOrDefault() is { } premier)
+                _saisie.ServiceId = premier.ServiceId;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private void ChangerQuantite(decimal? q)
+    {
+        _saisie.QuantiteParVoiture = q;
+        _voitures = q is > 0 ? Math.Round(1 / q.Value, 1) : null;
+    }
+
+    private void ChangerVoitures(decimal? n)
+    {
+        _voitures = n;
+        _saisie.QuantiteParVoiture = n is > 0 ? Math.Round(1 / n.Value, 3, MidpointRounding.AwayFromZero) : null;
+    }
+
+    private async Task AjouterAsync()
+    {
+        if (_saisie.ProduitId is null || _saisie.QuantiteParVoiture is not > 0)
+        {
+            Snackbar.Add("Choisissez le produit et la quantité par voiture.", Severity.Warning);
+            return;
+        }
+        _envoi = true;
+        try
+        {
+            await Api.AjouterLigneFicheAsync(_saisie);
+            Snackbar.Add("Produit ajouté à la fiche.", Severity.Success);
+            _saisie = new SaisieLigneFiche { ServiceId = _saisie.ServiceId };
+            _voitures = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private void Editer(LigneFiche l)
+    {
+        _edition = l;
+        _quantiteEditee = l.QuantiteParVoiture;
+    }
+
+    private async Task EnregistrerEditionAsync()
+    {
+        if (_edition is not { } l || _quantiteEditee is not > 0)
+            return;
+        _envoi = true;
+        try
+        {
+            await Api.ModifierLigneFicheAsync(l.Id, _quantiteEditee.Value, l.Note);
+            _edition = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task RetirerAsync(LigneFiche l)
+    {
+        try
+        {
+            await Api.RetirerLigneFicheAsync(l.Id);
+            Snackbar.Add($"{l.Produit} retiré de la fiche.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerAutomatiqueAsync(bool active)
+    {
+        try
+        {
+            await Api.ChangerConsommationAutomatiqueAsync(active);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+}

@@ -73,6 +73,9 @@ internal sealed class MouvementStockConfiguration : IEntityTypeConfiguration<Mou
         builder.HasOne<Produit>().WithMany().HasForeignKey(m => m.ProduitId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(m => new { m.ProduitId, m.Le });
         builder.HasIndex(m => m.AchatId);
+        builder.HasIndex(m => m.PassageId);
+        // Une sortie ne s'annule qu'une fois.
+        builder.HasIndex(m => m.MouvementAnnuleId).IsUnique().HasFilter("\"MouvementAnnuleId\" IS NOT NULL");
     }
 }
 
@@ -177,5 +180,19 @@ internal sealed class EcritureJournalConfiguration : IEntityTypeConfiguration<Ec
         builder.HasIndex(e => new { e.Objet, e.ObjetId });
         builder.HasIndex(e => e.AchatId);
         builder.HasIndex(e => e.Le);
+    }
+}
+
+internal sealed class ConsommationServiceConfiguration : IEntityTypeConfiguration<ConsommationService>
+{
+    public void Configure(EntityTypeBuilder<ConsommationService> builder)
+    {
+        builder.ToTable("ConsommationsService");
+        builder.Property(c => c.Note).HasMaxLength(ConsommationService.NoteMaximum);
+        builder.HasOne<Domain.Catalogue.Service>().WithMany().HasForeignKey(c => c.ServiceId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Produit>().WithMany().HasForeignKey(c => c.ProduitId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasOne<Domain.Catalogue.CategorieVehicule>().WithMany().HasForeignKey(c => c.CategorieVehiculeId).OnDelete(DeleteBehavior.Cascade);
+        // Un produit une seule fois par service et par catégorie (NULLS NOT DISTINCT : une seule ligne « toutes catégories »).
+        builder.HasIndex(c => new { c.ServiceId, c.ProduitId, c.CategorieVehiculeId }).IsUnique().AreNullsDistinct(false);
     }
 }

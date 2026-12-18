@@ -1,0 +1,203 @@
+@page "/stock/voitures/{Id:guid}"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Produits utilisés · Aoun Auto</PageTitle>
+
+@if (_voiture is not { } v)
+{
+    <EnTete Sur="Atelier" Titre="Produits utilisés" />
+    @if (_erreur is { } erreur)
+    {
+        <MudAlert Severity="Severity.Warning">@erreur</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <EnTete Sur="Produits utilisés" Titre="@v.Immatriculation" Texte="@($"{v.Modele}{(v.Modele is null ? "" : " · ")}{v.Service ?? v.Travaux}")" />
+
+    @if (v.VoitLesCouts)
+    {
+        <div class="aa-caisse__colonnes mb-3">
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">Coût des produits</div>
+                <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(v.CoutProduits ?? 0)</div>
+                <div class="aa-caisse__colonne-detail">au coût moyen du stock</div>
+            </div>
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">Marge sur produits</div>
+                <div class="aa-caisse__colonne-benef">@(v.Marge is { } m ? Dt(m) : "—")</div>
+                <div class="aa-caisse__colonne-detail">@(v.MontantTtc is { } montant ? $"prix client {Dt(montant)}, sans la main-d'œuvre" : "prix client pas encore saisi")</div>
+            </div>
+        </div>
+    }
+
+    @if (v.Fiche.Count > 0)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Fiche de consommation : @v.Service</div>
+            @foreach (var p in v.Fiche)
+            {
+                <div class="aa-ligne">
+                    <div class="aa-ligne__texte"><b>@p.Produit</b><div class="aa-ligne__detail">en stock : @Quantite(p.Disponible, p.Unite)</div></div>
+                    <div class="aa-ligne__montant">@Quantite(p.Quantite, p.Unite)</div>
+                </div>
+            }
+            @if (v.FicheAppliquee)
+            {
+                <div class="aa-bandeau-info mt-2">Fiche déjà appliquée à cette voiture.</div>
+            }
+            else
+            {
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="_envoi" OnClick="AppliquerAsync">Sortir ces produits du stock</MudButton>
+            }
+        </section>
+    }
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Sorties pour cette voiture</div>
+        @if (v.Sorties.Count == 0)
+        {
+            <p class="aa-vide">Aucun produit sorti pour l'instant.</p>
+        }
+        @foreach (var s in v.Sorties)
+        {
+            <div class="aa-ligne">
+                <div class="aa-ligne__texte">
+                    <b class="@(s.Annulee ? "aa-barre" : "")">@s.Produit</b>
+                    <div class="aa-ligne__detail">@Mouvement(s.Type) · @s.FaitPar · @s.Le.ToLocalTime().ToString("dd/MM HH:mm")@(s.Motif is { } m && m != Mouvement(s.Type) ? $" · {m}" : "")@(s.Annulee ? " · annulée" : "")</div>
+                </div>
+                <div class="text-right @(s.Annulee ? "aa-barre" : "")">
+                    <div class="aa-ligne__montant">@Quantite(s.Quantite, s.Unite)</div>
+                    @if (s.Cout is { } c)
+                    {
+                        <div class="aa-ligne__detail">@Dt(c)</div>
+                    }
+                </div>
+                @if (!s.Annulee)
+                {
+                    <MudIconButton Icon="@Icons.Material.Outlined.Undo" Size="Size.Small" aria-label="Annuler cette sortie" OnClick="@(() => { _aAnnuler = s; _motif = ""; })" />
+                }
+            </div>
+            @if (_aAnnuler?.Id == s.Id)
+            {
+                <MudPaper Class="pa-3 mb-2" Elevation="2">
+                    <MudTextField @bind-Value="_motif" Label="Pourquoi annuler cette sortie ?" HelperText="Le produit revient au stock ; la sortie reste visible, barrée." />
+                    <div class="d-flex gap-2 mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="_envoi" OnClick="AnnulerAsync">Annuler la sortie</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _aAnnuler = null)">Revenir</MudButton>
+                    </div>
+                </MudPaper>
+            }
+        }
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Sortir un produit</div>
+        @if (v.Produits.Count == 0)
+        {
+            <p class="aa-vide">Aucun produit dans le stock.</p>
+        }
+        else
+        {
+            @foreach (var l in _lignes)
+            {
+                <div class="d-flex flex-wrap align-center gap-2 mb-1">
+                    <MudSelect T="Guid?" @bind-Value="l.ProduitId" Label="Produit" Style="min-width:200px;flex:2">
+                        @foreach (var p in v.Produits)
+                        {
+                            <MudSelectItem T="Guid?" Value="p.Id">@p.Nom (reste @Quantite(p.Quantite, p.Unite))</MudSelectItem>
+                        }
+                    </MudSelect>
+                    <MudNumericField T="decimal?" @bind-Value="l.Quantite" Label="@($"Quantité{(v.Produits.FirstOrDefault(p => p.Id == l.ProduitId) is { } choisi ? $" ({Unite(choisi.Unite, 1)})" : "")}")"
+                                     Format="0.###" Min="0" HideSpinButtons="true" Style="max-width:150px;flex:1" />
+                </div>
+            }
+            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _lignes.Add(new()))">Autre produit</MudButton>
+            <MudTextField @bind-Value="_motifSortie" Label="Note (facultatif)" Class="mt-1" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Disabled="_envoi" OnClick="SortirAsync">Sortir du stock</MudButton>
+        }
+    </section>
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private sealed class Ligne
+    {
+        public Guid? ProduitId { get; set; }
+        public decimal? Quantite { get; set; }
+    }
+
+    private VoitureStock? _voiture;
+    private string? _erreur;
+    private List<Ligne> _lignes = [new()];
+    private string? _motifSortie;
+    private SortieStock? _aAnnuler;
+    private string? _motif;
+    private bool _envoi;
+
+    protected override Task OnParametersSetAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _voiture = await Api.VoitureStockAsync(Id);
+            _erreur = _voiture is null ? "Voiture introuvable." : null;
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private Task AppliquerAsync() => ActionAsync(() => Api.AppliquerFicheAsync(Id), "Produits de la fiche sortis du stock.");
+
+    private Task SortirAsync()
+    {
+        var lignes = _lignes.Where(l => l.ProduitId is not null && l.Quantite is > 0).Select(l => (l.ProduitId!.Value, l.Quantite!.Value)).ToList();
+        if (lignes.Count == 0)
+        {
+            Snackbar.Add("Choisissez un produit et sa quantité.", Severity.Warning);
+            return Task.CompletedTask;
+        }
+        return ActionAsync(async () =>
+        {
+            await Api.SortirVersVoitureAsync(Id, lignes, _motifSortie);
+            _lignes = [new()];
+            _motifSortie = null;
+        }, "Sortie enregistrée.");
+    }
+
+    private Task AnnulerAsync() => ActionAsync(async () =>
+    {
+        await Api.AnnulerSortieAsync(_aAnnuler!.Id, _motif ?? "");
+        _aAnnuler = null;
+    }, "Sortie annulée, produit revenu au stock.");
+
+    private async Task ActionAsync(Func<Task> action, string succes)
+    {
+        _envoi = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}
