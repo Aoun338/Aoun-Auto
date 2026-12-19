@@ -567,3 +567,8 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-diag__valeur--ok { font-weight: 600; }
 .aa-diag__fait { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--aa-bordure); }
 .aa-diag__test { background: var(--aa-discret); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-size: .875rem; }
+.aa-fv__proposition { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 6px 10px;
+    border-radius: 10px; background: var(--aa-info-fond); font-size: .8125rem; }
+.aa-fv__utiliser { border: 0; background: transparent; color: var(--aa-primaire); font: inherit; font-weight: 700; min-height: 32px; padding: 0 6px; cursor: pointer; text-decoration: underline; }
+.aa-fv__conflit { margin-top: 6px; font-size: .8125rem; color: var(--aa-alerte); }
+.aa-fv__ignorer { color: var(--aa-texte-2); font-weight: 600; }

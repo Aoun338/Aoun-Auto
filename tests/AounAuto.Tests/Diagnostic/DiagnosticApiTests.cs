@@ -228,6 +228,40 @@ public class DiagnosticApiTests(BaseDeTestFixture baseDeTest)
     }
 
     [Fact]
+    public async Task Formulaire_enregistre_toute_la_fiche_d_un_coup()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var id = await FicheAsync(admin, Plaque());
+        var champs = new Dictionary<string, string?>
+        {
+            ["marque"] = "Peugeot", ["modele"] = "208", ["motorisation"] = "1.2 PureTech 82 ch", ["energie"] = "Essence",
+            ["boite"] = "Manuelle", ["premiere-circulation"] = "15/03/2019", ["vin"] = "VF3CCHMZ6KT123456", ["cylindree"] = "1199",
+            ["puissance-fiscale"] = "5", ["code-moteur"] = null,
+        };
+        static JsonElement? Champ(JsonElement f, string nom) =>
+            f.GetProperty("champs").EnumerateArray().Where(c => c.GetProperty("nom").GetString() == nom).Cast<JsonElement?>().FirstOrDefault();
+        static string? Retenue(JsonElement f, string nom) => Champ(f, nom)?.GetProperty("valeurRetenue").GetString();
+
+        var fiche = await Json(await admin.PutAsJsonAsync($"/api/diagnostic/vehicules/{id}/identite", new { champs }));
+        Assert.Equal("208", Retenue(fiche, "modele"));
+        Assert.Equal("1199", Retenue(fiche, "cylindree"));
+        Assert.Null(Champ(fiche, "code-moteur")); // vide = rien
+        Assert.Empty(fiche.GetProperty("manquants").EnumerateArray());
+        // La marque déduite du VIN (Peugeot) est la même : pas de doublon.
+        Assert.Single(Champ(fiche, "marque")!.Value.GetProperty("valeurs").EnumerateArray());
+
+        // Renvoyer le même formulaire n'ajoute rien ; un VIN faux bloque tout l'enregistrement.
+        fiche = await Json(await admin.PutAsJsonAsync($"/api/diagnostic/vehicules/{id}/identite", new { champs }));
+        Assert.Single(Champ(fiche, "modele")!.Value.GetProperty("valeurs").EnumerateArray());
+        champs["modele"] = "2008";
+        champs["vin"] = "ABC";
+        Assert.Equal(HttpStatusCode.BadRequest, (await admin.PutAsJsonAsync($"/api/diagnostic/vehicules/{id}/identite", new { champs })).StatusCode);
+        fiche = await admin.GetFromJsonAsync<JsonElement>($"/api/diagnostic/vehicules/{id}");
+        Assert.Equal("208", Retenue(fiche, "modele"));
+    }
+
+    [Fact]
     public async Task Acces_par_profil()
     {
         using var factory = new ApiFactory(baseDeTest);
