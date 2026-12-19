@@ -345,6 +345,21 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         await VerifierAsync(await http.SendAsync(requete));
     }
 
+    public Task<TableauAchats?> TableauAchatsAsync(DateOnly du, DateOnly au) =>
+        GetAsync<TableauAchats>($"api/achats/tableau-de-bord?du={du:yyyy-MM-dd}&au={au:yyyy-MM-dd}");
+
+    /// <summary>Export des achats : « excel » ou « pdf ».</summary>
+    public async Task<FichierTelecharge> ExportAchatsAsync(string format, DateOnly du, DateOnly au)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/achats/export/{format}?du={du:yyyy-MM-dd}&au={au:yyyy-MM-dd}");
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        var nom = reponse.Content.Headers.ContentDisposition?.FileNameStar ?? reponse.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+            ?? $"achats.{(format == "pdf" ? "pdf" : "xlsx")}";
+        return new FichierTelecharge(nom, reponse.Content.Headers.ContentType?.MediaType ?? "application/octet-stream",
+            await reponse.Content.ReadAsByteArrayAsync());
+    }
+
     /// <summary>Le justificatif en adresse « data: » (une balise img ou un lien ne savent pas envoyer le jeton).</summary>
     public async Task<string?> JustificatifAsync(Guid id)
     {
