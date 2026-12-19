@@ -8,7 +8,7 @@ Audit et cadrage : document « Diagnostic IA — audit Phase 0 », https://claud
 1. **Fiche véhicule par plaque** (`/diagnostic`). Il n'existe pas d'API officielle des plaques tunisiennes : le garage tient son propre registre.
    - Photo de la carte grise lue par l'IA : chaque champ lu est une **proposition à confirmer** ; la photo n'est **pas gardée** (nom et adresse du propriétaire).
    - VIN : format contrôlé (17 caractères, sans I, O, Q), le code constructeur propose la marque (à confirmer).
-   - Saisie à la main : confirmée d'office par la personne qui saisit. Deux valeurs différentes restent visibles (« Valeurs différentes »).
+   - Formulaire complet (marque et modèle en listes, motorisation, énergie, boîte, 1re mise en circulation, VIN, code moteur, cylindrée, puissance fiscale), enregistré d'un coup et confirmé par la personne qui le remplit. Les valeurs lues sur la carte grise ou déduites du VIN apparaissent sous le champ (« Utiliser » / « Ignorer ») ; deux valeurs différentes restent visibles.
    - La série de la plaque (« 245 » dans 245 TU 1234) est montrée comme indice de période, jamais comme une date.
 2. **Dossier de diagnostic** (`/diagnostic/{id}`) : plainte, kilométrage, faits (codes de la valise Autel, symptômes, mesures, résultats de tests, notes).
 3. **Analyse** : le modèle reçoit un dossier de preuves (identité sans plaque ni VIN, faits, extraits sourcés de la base locale) et répond dans un format JSON imposé. Le **code vérifie** ensuite la réponse :

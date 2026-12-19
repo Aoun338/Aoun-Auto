@@ -67,47 +67,14 @@
             </MudAlert>
         }
 
-        @foreach (var champ in _fiche.Champs)
-        {
-            <div class="aa-diag__champ">
-                <div class="aa-diag__champ-nom">@champ.Libelle @if (champ.Conflit) { <span class="aa-puce aa-puce--alerte">Valeurs différentes</span> }</div>
-                @foreach (var v in champ.Valeurs)
-                {
-                    <div class="d-flex align-center gap-2 flex-wrap">
-                        <span class="@(v.Confirme ? "aa-diag__valeur--ok" : "aa-diag__valeur")">@v.Valeur</span>
-                        <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">
-                            @NomsDiagnostic.Source(v.Source)@(v.Confirme ? $" · confirmé par {v.ConfirmePar}" : $" · confiance {v.Confiance.ToLowerInvariant()}")
-                        </MudText>
-                        @if (!v.Confirme)
-                        {
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" Color="Color.Success" Disabled="_enCours"
-                                       OnClick="@(() => ChampAsync(v.Id, true))">Confirmer</MudButton>
-                            <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => ChampAsync(v.Id, false))">Retirer</MudButton>
-                        }
-                    </div>
-                }
-            </div>
-        }
-
-        <h3 class="aa-section">Carte grise</h3>
-        <label class="aa-achat__depot">
+        <label class="aa-achat__depot mt-2">
             <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" />
-            <span>Photo de la carte grise (lue par l'IA, champs à confirmer ; la photo n'est pas gardée)</span>
+            <span>Lire la carte grise en photo (l'IA remplit les propositions, vous confirmez ; la photo n'est pas gardée)</span>
             <InputFile OnChange="CarteGriseAsync" accept="image/jpeg,image/png,image/webp" capture="environment" class="aa-visuellement-cache" disabled="@_enCours" />
         </label>
-
-        <h3 class="aa-section">Saisir une information</h3>
-        <div class="d-flex gap-2 flex-wrap align-center">
-            <MudSelect T="string" @bind-Value="_nomChamp" Label="Information" Variant="Variant.Outlined" Dense="true" Style="min-width:200px">
-                @foreach (var (cle, libelle) in Champs)
-                {
-                    <MudSelectItem Value="@cle">@libelle</MudSelectItem>
-                }
-            </MudSelect>
-            <MudTextField @bind-Value="_valeurChamp" Label="Valeur" Variant="Variant.Outlined" Class="flex-grow-1" Immediate="true" />
-            <MudButton Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_valeurChamp))" OnClick="SaisirAsync">Ajouter</MudButton>
-        </div>
     </section>
+
+    <FormulaireFicheVehicule @key="_fiche.Id" Fiche="_fiche" OnEnregistre="@(f => _fiche = f)" />
 
     <section class="aa-poste" aria-labelledby="titre-nouveau">
         <h2 class="aa-section mt-0" id="titre-nouveau">Nouveau dossier pour cette voiture</h2>
@@ -147,13 +114,6 @@ else
 }
 
 @code {
-    private static readonly (string Cle, string Libelle)[] Champs =
-    [
-        ("marque", "Marque"), ("modele", "Modèle"), ("motorisation", "Motorisation"), ("code-moteur", "Code moteur"),
-        ("cylindree", "Cylindrée"), ("energie", "Énergie"), ("puissance-fiscale", "Puissance fiscale"),
-        ("premiere-circulation", "1re mise en circulation"), ("boite", "Boîte de vitesses"), ("vin", "VIN (n° de châssis)"),
-    ];
-
     // Venue de l'atelier ou de « Mon poste » : /diagnostic?plaque=…&passage=…&vehicule=…
     [SupplyParameterFromQuery(Name = "plaque")] public string? PlaqueDemandee { get; set; }
     [SupplyParameterFromQuery(Name = "passage")] public Guid? Passage { get; set; }
@@ -166,8 +126,6 @@ else
     private FicheVehiculeDiag? _fiche;
     private List<DossierResumeDiag>? _dossiers;
     private EtatDiag? _etat;
-    private string _nomChamp = "marque";
-    private string? _valeurChamp;
     private string? _plainte;
     private int? _kilometrage;
 
@@ -199,15 +157,6 @@ else
         _fiche = await Api.OuvrirFicheAsync(_plaque!, VehiculeAtelier);
         _introuvable = false;
         await ChargerDossiersAsync();
-    });
-
-    private Task ChampAsync(Guid champId, bool confirmer) => Essayer(async () =>
-        _fiche = confirmer ? await Api.ConfirmerChampAsync(_fiche!.Id, champId) : await Api.RejeterChampAsync(_fiche!.Id, champId));
-
-    private Task SaisirAsync() => Essayer(async () =>
-    {
-        _fiche = await Api.SaisirChampAsync(_fiche!.Id, _nomChamp, _valeurChamp!);
-        _valeurChamp = null;
     });
 
     private Task CarteGriseAsync(InputFileChangeEventArgs e) => Essayer(async () =>

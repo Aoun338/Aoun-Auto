@@ -70,40 +70,63 @@ public sealed class ServiceIdentite(DiagnosticDbContext db, ServiceIA ia, TimePr
     }
 
     /// <summary>Information tapée par l'atelier : confirmée d'office, par la personne qui la saisit.</summary>
-    public async Task<FicheVue> SaisirAsync(Guid ficheId, string nom, string valeur, string auteur, CancellationToken ct)
+    public Task<FicheVue> SaisirAsync(Guid ficheId, string nom, string valeur, string auteur, CancellationToken ct) =>
+        SaisirPlusieursAsync(ficheId, new Dictionary<string, string?> { [nom] = valeur }, auteur, ct, videRefusee: true);
+
+    /// <summary>
+    /// Formulaire de la fiche : toutes les informations d'un coup. Une valeur vide ne change rien (rien n'est effacé) ;
+    /// une valeur identique à celle retenue n'ajoute rien ; tout est vérifié avant d'enregistrer quoi que ce soit.
+    /// </summary>
+    public async Task<FicheVue> SaisirPlusieursAsync(Guid ficheId, IReadOnlyDictionary<string, string?> valeurs, string auteur, CancellationToken ct,
+        bool videRefusee = false)
     {
-        if (!ChampsVehicule.Existe(nom))
-            throw new ErreurMetier("Information inconnue.");
-        var propre = valeur?.Trim() ?? "";
-        if (propre.Length is 0 or > 200)
-            throw new ErreurMetier("Valeur obligatoire (200 caractères au plus).");
+        var propres = new List<(string Nom, string Valeur, LectureVin? Vin)>();
+        foreach (var (nom, valeur) in valeurs)
+        {
+            if (!ChampsVehicule.Existe(nom))
+                throw new ErreurMetier($"Information inconnue : {nom}.");
+            var propre = valeur?.Trim() ?? "";
+            if (propre.Length == 0)
+            {
+                if (videRefusee)
+                    throw new ErreurMetier("Valeur obligatoire (200 caractères au plus).");
+                continue;
+            }
+            if (propre.Length > 200)
+                throw new ErreurMetier($"{ChampsVehicule.Libelle(nom)} : 200 caractères au plus.");
+            LectureVin? vin = null;
+            if (nom == ChampsVehicule.Vin)
+            {
+                vin = Vin.Lire(propre);
+                if (!vin.FormatValide)
+                    throw new ErreurMetier(vin.Erreur!);
+                propre = vin.Vin;
+            }
+            propres.Add((nom, propre, vin));
+        }
         var fiche = await db.FichesVehicules.Include(f => f.Champs).FirstOrDefaultAsync(f => f.Id == ficheId, ct) ?? throw new KeyNotFoundException();
         var maintenant = horloge.GetUtcNow();
-        if (nom == ChampsVehicule.Vin)
+        foreach (var (nom, propre, vin) in propres)
         {
-            var vin = Vin.Lire(propre);
-            if (!vin.FormatValide)
-                throw new ErreurMetier(vin.Erreur!);
-            propre = vin.Vin;
-            AjouterDepuisVin(fiche, vin, maintenant);
-        }
-        // La même valeur déjà proposée (carte grise, VIN) : on la confirme au lieu de la répéter.
-        if (fiche.Champs.FirstOrDefault(c => c.Nom == nom && string.Equals(c.Valeur, propre, StringComparison.OrdinalIgnoreCase)) is { } existante)
-        {
-            if (!existante.Confirme)
+            // La même valeur déjà présente (saisie, carte grise, VIN) : on la confirme au lieu de la répéter.
+            if (fiche.Champs.FirstOrDefault(c => c.Nom == nom && string.Equals(c.Valeur, propre, StringComparison.OrdinalIgnoreCase)) is { } existante)
             {
-                existante.Confirme = true;
-                existante.ConfirmePar = auteur;
-                existante.ConfirmeLe = maintenant;
-                await db.SaveChangesAsync(ct);
+                if (!existante.Confirme)
+                {
+                    existante.Confirme = true;
+                    existante.ConfirmePar = auteur;
+                    existante.ConfirmeLe = maintenant;
+                }
+                continue;
             }
-            return Vue(fiche);
+            if (vin is not null)
+                AjouterDepuisVin(fiche, vin, maintenant);
+            fiche.Champs.Add(new ChampIdentite
+            {
+                Id = Guid.NewGuid(), Nom = nom, Valeur = propre, Source = SourceInfo.Saisie, Confiance = Confiance.Haute,
+                Confirme = true, ConfirmePar = auteur, RecueLe = maintenant, ConfirmeLe = maintenant,
+            });
         }
-        fiche.Champs.Add(new ChampIdentite
-        {
-            Id = Guid.NewGuid(), Nom = nom, Valeur = propre, Source = SourceInfo.Saisie, Confiance = Confiance.Haute,
-            Confirme = true, ConfirmePar = auteur, RecueLe = maintenant, ConfirmeLe = maintenant,
-        });
         await db.SaveChangesAsync(ct);
         return Vue(fiche);
     }

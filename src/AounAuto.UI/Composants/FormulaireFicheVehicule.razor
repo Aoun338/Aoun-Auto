@@ -1,0 +1,415 @@
+@* Fiche véhicule du diagnostic : toutes les informations d'un coup, dans le style du formulaire « Nouvelle voiture ».
+   Les valeurs lues sur la carte grise ou déduites du VIN sont proposées à côté du champ ; rien n'est retenu sans une personne. *@
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<form class="aa-nv" novalidate @onsubmit="EnregistrerAsync" aria-label="Fiche du véhicule">
+    @if (_tentative && _erreurs.Count > 0)
+    {
+        <div class="aa-nv__resume" role="alert">
+            <p class="aa-nv__resume-titre">@(_erreurs.Count == 1 ? "1 champ à corriger" : $"{_erreurs.Count} champs à corriger")</p>
+            <ul>
+                @foreach (var (champ, message) in _erreurs)
+                {
+                    <li><b>@Libelle(champ)</b> : @message</li>
+                }
+            </ul>
+        </div>
+    }
+
+    <section class="aa-nv__bloc" aria-labelledby="fv-identite">
+        <div class="aa-nv__bloc-tete" style="cursor:default">
+            <span class="aa-nv__bloc-icone aa-nv__bloc-icone--@(IdentiteComplete ? "complete" : "acompleter")" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.DirectionsCar" /></span>
+            <span class="aa-nv__bloc-textes">
+                <span class="aa-nv__bloc-titre" id="fv-identite"><span class="aa-nv__bloc-num">01</span> Identification</span>
+                <span class="aa-nv__bloc-sous">Comme sur la carte grise : marque, modèle, motorisation, énergie.</span>
+            </span>
+            <span class="aa-nv__pastille aa-nv__pastille--@(IdentiteComplete ? "complete" : "encours")">@(IdentiteComplete ? "Complète" : "À compléter")</span>
+        </div>
+        <div class="aa-nv__champs">
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-marque">Marque <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                <MudSelect T="string" InputId="fv-marque" Value="_marqueChoisie" ValueChanged="ChoisirMarque" Variant="Variant.Outlined"
+                           Placeholder="Choisir la marque" AnchorOrigin="Origin.BottomCenter" Error="@Err("marque")" ErrorText="@Msg("marque")">
+                    @foreach (var m in Marques)
+                    {
+                        <MudSelectItem T="string" Value="@m">@m</MudSelectItem>
+                    }
+                    <MudSelectItem T="string" Value="@Autre">Autre marque</MudSelectItem>
+                </MudSelect>
+                @if (_marqueChoisie == Autre)
+                {
+                    <MudTextField @bind-Value="_marqueLibre" @bind-Value:after="Changer" Immediate="true" Variant="Variant.Outlined" Placeholder="Ex. Dacia" Class="mt-2" MaxLength="60" aria-label="Autre marque" />
+                }
+                @Proposition("marque")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-modele">Modèle <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                @if (_marqueChoisie is null || _marqueChoisie == Autre || !ModelesDeLaMarque.Any())
+                {
+                    <MudTextField T="string" InputId="fv-modele" @bind-Value="_modeleLibre" @bind-Value:after="Changer" Immediate="true" Variant="Variant.Outlined" Placeholder="Ex. Golf 7, 208, Classe C"
+                                  MaxLength="60" Error="@Err("modele")" ErrorText="@Msg("modele")" />
+                }
+                else
+                {
+                    <MudSelect T="string" InputId="fv-modele" Value="_modeleChoisi" ValueChanged="ChoisirModele" Variant="Variant.Outlined"
+                               Placeholder="Choisir le modèle" AnchorOrigin="Origin.BottomCenter" Error="@Err("modele")" ErrorText="@Msg("modele")">
+                        @foreach (var m in ModelesDeLaMarque)
+                        {
+                            <MudSelectItem T="string" Value="@m">@m</MudSelectItem>
+                        }
+                        <MudSelectItem T="string" Value="@Autre">Autre modèle</MudSelectItem>
+                    </MudSelect>
+                    @if (_modeleChoisi == Autre)
+                    {
+                        <MudTextField @bind-Value="_modeleLibre" @bind-Value:after="Changer" Immediate="true" Variant="Variant.Outlined" Placeholder="Ex. Passat" Class="mt-2" MaxLength="60" aria-label="Autre modèle" />
+                    }
+                }
+                @Proposition("modele")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-motorisation">Motorisation <span class="aa-nv__facultatif">Conseillé</span></label>
+                <MudTextField T="string" InputId="fv-motorisation" @bind-Value="_motorisation" @bind-Value:after="Changer" Immediate="true" Variant="Variant.Outlined"
+                              Placeholder="Ex. 1.6 TDI 105 ch" MaxLength="60" HelperText="Cylindrée, type et puissance réelle, comme sur la carte grise." />
+                @Proposition("motorisation")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-energie">Énergie <span class="aa-nv__requis" aria-hidden="true">*</span></label>
+                <MudSelect T="string" InputId="fv-energie" Value="_energie" ValueChanged="ChoisirEnergie" Variant="Variant.Outlined"
+                           Placeholder="Choisir" AnchorOrigin="Origin.BottomCenter" Error="@Err("energie")" ErrorText="@Msg("energie")">
+                    @foreach (var e in Energies)
+                    {
+                        <MudSelectItem T="string" Value="@e">@e</MudSelectItem>
+                    }
+                </MudSelect>
+                @Proposition("energie")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-boite">Boîte de vitesses <span class="aa-nv__facultatif">Facultatif</span></label>
+                <MudSelect T="string" InputId="fv-boite" Value="_boite" ValueChanged="ChoisirBoite" Variant="Variant.Outlined"
+                           Placeholder="Choisir" AnchorOrigin="Origin.BottomCenter" Clearable="true">
+                    @foreach (var b in Boites)
+                    {
+                        <MudSelectItem T="string" Value="@b">@b</MudSelectItem>
+                    }
+                </MudSelect>
+                @Proposition("boite")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-circulation">1re mise en circulation <span class="aa-nv__facultatif">Facultatif</span></label>
+                <MudDatePicker InputId="fv-circulation" @bind-Date="_circulation" @bind-Date:after="Changer" Variant="Variant.Outlined" Placeholder="jj/mm/aaaa" DateFormat="dd/MM/yyyy"
+                               MaxDate="DateTime.Today" OpenTo="OpenTo.Year" Editable="true" Clearable="true" Error="@Err("premiere-circulation")" ErrorText="@Msg("premiere-circulation")" />
+                @Proposition("premiere-circulation")
+            </div>
+        </div>
+    </section>
+
+    <section class="aa-nv__bloc" aria-labelledby="fv-technique">
+        <div class="aa-nv__bloc-tete" style="cursor:default">
+            <span class="aa-nv__bloc-icone" aria-hidden="true"><MudIcon Icon="@Icons.Material.Outlined.Settings" /></span>
+            <span class="aa-nv__bloc-textes">
+                <span class="aa-nv__bloc-titre" id="fv-technique"><span class="aa-nv__bloc-num">02</span> Détails techniques</span>
+                <span class="aa-nv__bloc-sous">Pour retrouver les bonnes valeurs constructeur et les bonnes pièces.</span>
+            </span>
+            <span class="aa-nv__pastille aa-nv__pastille--acompleter">Facultatif</span>
+        </div>
+        <div class="aa-nv__champs">
+            <div class="aa-nv__champ aa-nv__champ--large">
+                <label class="aa-nv__label" for="fv-vin">VIN (numéro de châssis, case E de la carte grise)</label>
+                <MudTextField T="string" InputId="fv-vin" Value="_vin" ValueChanged="ChangerVin" Immediate="true" Variant="Variant.Outlined"
+                              Placeholder="17 caractères, ex. WVWZZZAUZFW123456" MaxLength="20" Class="aa-nv__plaque" autocomplete="off"
+                              Error="@Err("vin")" ErrorText="@Msg("vin")" HelperText="@AideVin" />
+                @Proposition("vin")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-code">Code moteur</label>
+                <MudTextField T="string" InputId="fv-code" @bind-Value="_codeMoteur" @bind-Value:after="Changer" Immediate="true" Variant="Variant.Outlined" Placeholder="Ex. CXXB" MaxLength="20" Class="aa-nv__plaque" />
+                @Proposition("code-moteur")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-cylindree">Cylindrée (cm³)</label>
+                <MudNumericField T="int?" InputId="fv-cylindree" @bind-Value="_cylindree" @bind-Value:after="Changer" Variant="Variant.Outlined" Placeholder="Ex. 1598" HideSpinButtons="true"
+                                 Error="@Err("cylindree")" ErrorText="@Msg("cylindree")" />
+                @Proposition("cylindree")
+            </div>
+            <div class="aa-nv__champ">
+                <label class="aa-nv__label" for="fv-puissance">Puissance fiscale (CV)</label>
+                <MudNumericField T="int?" InputId="fv-puissance" @bind-Value="_puissance" @bind-Value:after="Changer" Variant="Variant.Outlined" Placeholder="Ex. 6" HideSpinButtons="true"
+                                 Error="@Err("puissance-fiscale")" ErrorText="@Msg("puissance-fiscale")" />
+                @Proposition("puissance-fiscale")
+            </div>
+        </div>
+    </section>
+
+    <div class="aa-nv__actions">
+        <p class="aa-nv__actions-etat" role="status">
+            @if (_modifie)
+            {
+                <span>Modifications non enregistrées</span>
+            }
+            else if (IdentiteComplete)
+            {
+                <span class="aa-nv__actions-pret">Fiche à jour</span>
+            }
+            else
+            {
+                <span>Marque, modèle et énergie suffisent pour commencer.</span>
+            }
+        </p>
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Class="aa-nv__envoyer" Disabled="_envoi">
+            @(_envoi ? "Enregistrement…" : "Enregistrer la fiche")
+        </MudButton>
+    </div>
+</form>
+
+@code {
+    [Parameter, EditorRequired] public FicheVehiculeDiag Fiche { get; set; } = null!;
+    [Parameter] public EventCallback<FicheVehiculeDiag> OnEnregistre { get; set; }
+
+    private const string Autre = "__autre__";
+    public static readonly string[] Energies = ["Essence", "Diesel", "Hybride", "Hybride rechargeable", "Électrique", "GPL", "Essence + GPL"];
+    public static readonly string[] Boites = ["Manuelle", "Automatique", "Robotisée", "CVT (variation continue)"];
+
+    private List<ModeleVehicule> _modeles = [];
+    private string? _motorisation, _energie, _boite, _vin, _codeMoteur;
+    private string? _marqueChoisie, _marqueLibre, _modeleChoisi, _modeleLibre;
+    private DateTime? _circulation;
+    private int? _cylindree, _puissance;
+    private Dictionary<string, string> _erreurs = [];
+    private bool _tentative, _envoi, _modifie;
+    private Guid _ficheChargee;
+
+    private IEnumerable<string> Marques => _modeles.Select(m => m.Marque).Distinct().OrderBy(m => m, StringComparer.OrdinalIgnoreCase);
+    private IEnumerable<string> ModelesDeLaMarque => _modeles.Where(m => m.Marque == _marqueChoisie).Select(m => m.Modele).Distinct().OrderBy(m => m);
+
+    private string? Marque => _marqueChoisie == Autre ? _marqueLibre?.Trim() : _marqueChoisie;
+    private string? Modele => _marqueChoisie is null || _marqueChoisie == Autre || !ModelesDeLaMarque.Any() || _modeleChoisi == Autre ? _modeleLibre?.Trim() : _modeleChoisi;
+    private bool IdentiteComplete => !string.IsNullOrWhiteSpace(Retenue("marque")) && !string.IsNullOrWhiteSpace(Retenue("modele")) && !string.IsNullOrWhiteSpace(Retenue("energie"));
+
+    private string AideVin
+    {
+        get
+        {
+            var vin = (_vin ?? "").Replace(" ", "").ToUpperInvariant();
+            return vin.Length == 0 ? "Facultatif. Il donne le constructeur et évite les erreurs de version." : $"{vin.Length} / 17 caractères";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _modeles = await Api.ModelesVehiculeAsync() ?? [];
+        }
+        catch (ErreurApi)
+        {
+            // Sans la liste, marque et modèle se tapent à la main.
+        }
+        Remplir();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (Fiche.Id != _ficheChargee && _modeles.Count > 0)
+            Remplir();
+    }
+
+    /// <summary>Le formulaire part des valeurs retenues (confirmées) de la fiche.</summary>
+    private void Remplir()
+    {
+        _ficheChargee = Fiche.Id;
+        var marque = Retenue("marque");
+        if (marque is null)
+            _marqueChoisie = null;
+        else if (Marques.FirstOrDefault(m => string.Equals(m, marque, StringComparison.OrdinalIgnoreCase)) is { } connue)
+            _marqueChoisie = connue;
+        else
+        {
+            _marqueChoisie = Autre;
+            _marqueLibre = marque;
+        }
+        var modele = Retenue("modele");
+        if (modele is not null && ModelesDeLaMarque.FirstOrDefault(m => string.Equals(m, modele, StringComparison.OrdinalIgnoreCase)) is { } m)
+            _modeleChoisi = m;
+        else
+        {
+            _modeleChoisi = modele is null ? null : Autre;
+            _modeleLibre = modele;
+        }
+        _motorisation = Retenue("motorisation");
+        _energie = Retenue("energie");
+        _boite = Retenue("boite");
+        _vin = Retenue("vin");
+        _codeMoteur = Retenue("code-moteur");
+        _circulation = DateTime.TryParseExact(Retenue("premiere-circulation"), "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+        _cylindree = int.TryParse(Retenue("cylindree"), out var c) ? c : null;
+        _puissance = int.TryParse(Retenue("puissance-fiscale"), out var p) ? p : null;
+        _modifie = false;
+    }
+
+    private string? Retenue(string nom) => Fiche.Champs.FirstOrDefault(c => c.Nom == nom)?.ValeurRetenue;
+
+    private void ChoisirMarque(string? marque)
+    {
+        _marqueChoisie = marque;
+        _modeleChoisi = null;
+        Changer();
+    }
+
+    private void ChoisirModele(string? v) { _modeleChoisi = v; Changer(); }
+    private void ChoisirEnergie(string? v) { _energie = v; Changer(); }
+    private void ChoisirBoite(string? v) { _boite = v; Changer(); }
+    private void ChangerVin(string? v) { _vin = v; Changer(); }
+
+    private void Changer()
+    {
+        _modifie = true;
+        if (_tentative)
+            _erreurs = Valider();
+    }
+
+    private Dictionary<string, string?> Valeurs() => new()
+    {
+        ["marque"] = Marque,
+        ["modele"] = Modele,
+        ["motorisation"] = _motorisation,
+        ["energie"] = _energie,
+        ["boite"] = _boite,
+        ["premiere-circulation"] = _circulation?.ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture),
+        ["vin"] = string.IsNullOrWhiteSpace(_vin) ? null : _vin!.Replace(" ", "").Replace("-", "").ToUpperInvariant(),
+        ["code-moteur"] = _codeMoteur?.ToUpperInvariant(),
+        ["cylindree"] = _cylindree?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+        ["puissance-fiscale"] = _puissance?.ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+
+    /// <summary>Mêmes règles que le serveur pour le VIN ; bornes de bon sens pour les nombres.</summary>
+    public static Dictionary<string, string> Valider(IReadOnlyDictionary<string, string?> v, DateTime aujourdhui)
+    {
+        var e = new Dictionary<string, string>();
+        if (string.IsNullOrWhiteSpace(v.GetValueOrDefault("marque"))) e["marque"] = "Choisissez la marque.";
+        if (string.IsNullOrWhiteSpace(v.GetValueOrDefault("modele"))) e["modele"] = "Indiquez le modèle.";
+        if (string.IsNullOrWhiteSpace(v.GetValueOrDefault("energie"))) e["energie"] = "Choisissez l'énergie.";
+        if (v.GetValueOrDefault("vin") is { Length: > 0 } vin)
+        {
+            if (vin.Length != 17) e["vin"] = $"Un VIN a 17 caractères (ici {vin.Length}).";
+            else if (vin.Any(c => c is 'I' or 'O' or 'Q' || !char.IsAsciiLetterOrDigit(c))) e["vin"] = "Lettres et chiffres seulement, sans I, O ni Q.";
+        }
+        if (int.TryParse(v.GetValueOrDefault("cylindree"), out var cyl) && cyl is < 50 or > 10000) e["cylindree"] = "Entre 50 et 10 000 cm³.";
+        if (int.TryParse(v.GetValueOrDefault("puissance-fiscale"), out var cv) && cv is < 1 or > 100) e["puissance-fiscale"] = "Entre 1 et 100 CV.";
+        if (DateTime.TryParseExact(v.GetValueOrDefault("premiere-circulation"), "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var d) && (d > aujourdhui || d.Year < 1950))
+            e["premiere-circulation"] = "Date entre 1950 et aujourd'hui.";
+        return e;
+    }
+
+    private Dictionary<string, string> Valider() => Valider(Valeurs(), DateTime.Today);
+
+    private async Task EnregistrerAsync()
+    {
+        _tentative = true;
+        _erreurs = Valider();
+        if (_erreurs.Count > 0)
+            return;
+        _envoi = true;
+        try
+        {
+            var fiche = await Api.EnregistrerIdentiteAsync(Fiche.Id, Valeurs());
+            if (fiche is not null)
+            {
+                Fiche = fiche;
+                _modifie = false;
+                _tentative = false;
+                Snackbar.Add("Fiche enregistrée.", Severity.Success);
+                await OnEnregistre.InvokeAsync(fiche);
+            }
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    /// <summary>Valeur lue sur la carte grise ou déduite du VIN, pas encore confirmée : « Utiliser » la met dans le champ.</summary>
+    private RenderFragment Proposition(string nom) => __builder =>
+    {
+        var champ = Fiche.Champs.FirstOrDefault(c => c.Nom == nom);
+        var propositions = champ?.Valeurs.Where(v => !v.Confirme && !string.Equals(v.Valeur, champ.ValeurRetenue, StringComparison.OrdinalIgnoreCase)).ToList() ?? [];
+        foreach (var p in propositions)
+        {
+            <div class="aa-fv__proposition">
+                <span><MudIcon Icon="@Icons.Material.Outlined.AutoAwesome" Size="Size.Small" /> @NomsDiagnostic.Source(p.Source) : <b>@p.Valeur</b></span>
+                <span>
+                    <button type="button" class="aa-fv__utiliser" @onclick="() => Utiliser(nom, p.Valeur)">Utiliser</button>
+                    <button type="button" class="aa-fv__utiliser aa-fv__ignorer" @onclick="() => IgnorerAsync(p.Id)">Ignorer</button>
+                </span>
+            </div>
+        }
+        if (champ?.Conflit == true && champ.Confirme)
+        {
+            <div class="aa-fv__conflit">Valeurs différentes dans l'historique : vérifiez sur la carte grise.</div>
+        }
+    };
+
+    private void Utiliser(string nom, string valeur)
+    {
+        switch (nom)
+        {
+            case "marque":
+                ChoisirMarque(Marques.FirstOrDefault(m => string.Equals(m, valeur, StringComparison.OrdinalIgnoreCase)) ?? Autre);
+                if (_marqueChoisie == Autre) _marqueLibre = valeur;
+                break;
+            case "modele":
+                if (ModelesDeLaMarque.FirstOrDefault(m => string.Equals(m, valeur, StringComparison.OrdinalIgnoreCase)) is { } connu) _modeleChoisi = connu;
+                else { _modeleChoisi = Autre; _modeleLibre = valeur; }
+                break;
+            case "premiere-circulation":
+                if (DateTime.TryParseExact(valeur, "dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)) _circulation = d;
+                break;
+            case "cylindree":
+                _cylindree = int.TryParse(new string(valeur.Where(char.IsDigit).ToArray()), out var c) ? c : _cylindree;
+                break;
+            case "puissance-fiscale":
+                _puissance = int.TryParse(new string(valeur.Where(char.IsDigit).ToArray()), out var p) ? p : _puissance;
+                break;
+            case "energie":
+                _energie = Energies.FirstOrDefault(e => valeur.Contains(e, StringComparison.OrdinalIgnoreCase)) ?? valeur;
+                break;
+            case "motorisation": _motorisation = valeur; break;
+            case "boite": _boite = valeur; break;
+            case "vin": _vin = valeur; break;
+            case "code-moteur": _codeMoteur = valeur; break;
+        }
+        Changer();
+    }
+
+    /// <summary>Lecture fausse : la proposition est retirée de la fiche.</summary>
+    private async Task IgnorerAsync(Guid champId)
+    {
+        try
+        {
+            if (await Api.RejeterChampAsync(Fiche.Id, champId) is { } fiche)
+            {
+                Fiche = fiche;
+                await OnEnregistre.InvokeAsync(fiche);
+            }
+        }
+        catch (ErreurApi ex)
+        {
+            Snackbar.Add(ex.Message, Severity.Error);
+        }
+    }
+
+    private bool Err(string champ) => _erreurs.ContainsKey(champ);
+    private string? Msg(string champ) => _erreurs.GetValueOrDefault(champ);
+
+    private static string Libelle(string champ) => champ switch
+    {
+        "marque" => "Marque", "modele" => "Modèle", "energie" => "Énergie", "vin" => "VIN", "cylindree" => "Cylindrée",
+        "puissance-fiscale" => "Puissance fiscale", "premiere-circulation" => "1re mise en circulation", _ => champ,
+    };
+}

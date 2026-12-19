@@ -14,6 +14,9 @@ public sealed record SaisiePlaque(string? Plaque, Guid? VehiculeAtelierId);
 
 public sealed record SaisieChamp(string? Nom, string? Valeur);
 
+/// <summary>Formulaire de la fiche : clé d'information (marque, modele, energie…) → valeur ; vide = inchangé.</summary>
+public sealed record SaisieIdentite(Dictionary<string, string?>? Champs);
+
 public sealed record SaisieDossier(Guid FicheId, Guid? PassageAtelierId, string? Plainte, int? Kilometrage);
 
 public sealed record SaisieObservation(TypeObservation Type, string? Texte, string? Valeur, string? Unite,
@@ -55,6 +58,8 @@ public static class DiagnosticEndpoints
             s.OuvrirAsync(saisie.Plaque ?? "", saisie.VehiculeAtelierId, ct));
         g.MapPost("/vehicules/{id:guid}/champs", (Guid id, SaisieChamp saisie, HttpContext http, ServiceIdentite s, CancellationToken ct) =>
             s.SaisirAsync(id, saisie.Nom ?? "", saisie.Valeur ?? "", Auteur(http), ct));
+        g.MapPut("/vehicules/{id:guid}/identite", (Guid id, SaisieIdentite saisie, HttpContext http, ServiceIdentite s, CancellationToken ct) =>
+            s.SaisirPlusieursAsync(id, saisie.Champs ?? [], Auteur(http), ct));
         g.MapPost("/vehicules/{id:guid}/champs/{champId:guid}/confirmer", (Guid id, Guid champId, HttpContext http, ServiceIdentite s, CancellationToken ct) =>
             s.ConfirmerAsync(id, champId, Auteur(http), ct));
         g.MapPost("/vehicules/{id:guid}/champs/{champId:guid}/rejeter", (Guid id, Guid champId, ServiceIdentite s, CancellationToken ct) =>

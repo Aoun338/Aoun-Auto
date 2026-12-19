@@ -24,6 +24,9 @@ public sealed partial class ClientApi
     public Task<FicheVehiculeDiag?> SaisirChampAsync(Guid ficheId, string nom, string valeur) =>
         EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Post, $"api/diagnostic/vehicules/{ficheId}/champs", new { nom, valeur });
 
+    public Task<FicheVehiculeDiag?> EnregistrerIdentiteAsync(Guid ficheId, Dictionary<string, string?> champs) =>
+        EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Put, $"api/diagnostic/vehicules/{ficheId}/identite", new { champs });
+
     public Task<FicheVehiculeDiag?> ConfirmerChampAsync(Guid ficheId, Guid champId) =>
         EnvoyerLireAsync<FicheVehiculeDiag>(HttpMethod.Post, $"api/diagnostic/vehicules/{ficheId}/champs/{champId}/confirmer", new { });
 
