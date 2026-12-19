@@ -35,6 +35,9 @@ export interface Journee { jour: string; dureeMinutes: number; creneaux: Creneau
 export interface Reservation {
   id: string; statut: StatutRdv; service: string; debut: string; fin: string; vehicule: string | null;
   categorie: string | null; statutPrix: StatutTarif | null; prixTtc: number | null; options: string | null;
+  annee: number | null; immatriculation: string | null; telephoneContact: string | null; commentaire: string | null;
 }
+
+export interface Profil { nom: string; telephone: string; dateNaissance: string | null; accepteOffres: boolean }
 
 export interface Garage { nom: string; adresse: string; lienGoogleMaps: string | null; telephone: string; ouverture: string; fermeture: string; joursFermeture: string[] }

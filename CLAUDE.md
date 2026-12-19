@@ -131,6 +131,15 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 
 - **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : matin (page du matin), rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Le gérant arrive sur sa page du matin si le module « matin » lui est ouvert, avec dessous ses autres modules. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
 
+## Décisions du 19/12/2026 (écran de réservation premium)
+
+Détails : `docs/reservation-premium.md`.
+
+- Page `/reserver` du front client refaite en 5 étapes (prestation, véhicule, date et heure, coordonnées, confirmation), fond photo plein écran sous dégradé noir, cartes en verre dépoli, couleurs `#080808` / `#E50914` / `#A5A5A5` (jetons `noir`, `rouge-vif`, `metal`, propres à cet écran).
+- La demande garde en plus l'année du véhicule, l'immatriculation, un numéro à appeler (si différent du WhatsApp du compte) et un commentaire ; visibles sur la page Rendez-vous du gérant.
+- La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
+- Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

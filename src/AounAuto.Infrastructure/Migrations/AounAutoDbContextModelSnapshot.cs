@@ -2009,6 +2009,17 @@ namespace AounAuto.Infrastructure.Migrations
                             Nom = "Autres travaux",
                             Ordre = 4,
                             PrestationCle = "mecanique-rapide"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Actif = false,
+                            Categorie = "Detailing",
+                            EstForfait = true,
+                            Nom = "Rénovation des phares",
+                            Ordre = 5,
+                            PrestationCle = "renovation-phares",
+                            PrixTtc = 60.000m
                         });
                 });
 
@@ -3235,11 +3246,18 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("AnneeVehicule")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("CategorieVehiculeId")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
+
+                    b.Property<string>("Commentaire")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<DateTimeOffset>("CreeLe")
                         .HasColumnType("timestamp with time zone");
@@ -3249,6 +3267,10 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<DateTimeOffset>("Fin")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Immatriculation")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("NotificationClient")
                         .HasMaxLength(300)
@@ -3284,6 +3306,10 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasColumnType("character varying(20)");
 
                     b.Property<string>("StatutPrixAnnonce")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("TelephoneContact")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 

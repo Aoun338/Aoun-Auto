@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Catalogue;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
@@ -26,9 +27,11 @@ public sealed record JourneeDto(DateOnly Jour, int DureeMinutes, List<CreneauDto
 
 /// <summary>Le client n'envoie jamais de prix : le serveur le recalcule depuis la grille.</summary>
 public sealed record DemandeReservation(int ServiceId, DateTimeOffset Debut, Guid? VehiculeId, int? ModeleVehiculeId, string? Vehicule,
-    int? CategorieVehiculeId, int[]? Options);
+    int? CategorieVehiculeId, int[]? Options, int? Annee = null, string? Immatriculation = null, string? TelephoneContact = null,
+    string? Commentaire = null);
 public sealed record ReservationDto(Guid Id, StatutRdv Statut, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string? Vehicule,
-    string? Categorie, StatutTarif? StatutPrix, decimal? PrixTtc, string? Options);
+    string? Categorie, StatutTarif? StatutPrix, decimal? PrixTtc, string? Options, int? Annee = null, string? Immatriculation = null,
+    string? TelephoneContact = null, string? Commentaire = null);
 
 /// <summary>
 /// Réservation en ligne : prestations et prix par catégorie (public), véhicules, créneaux réels et demande de rendez-vous
@@ -37,6 +40,8 @@ public sealed record ReservationDto(Guid Id, StatutRdv Statut, string Service, D
 public static class ReservationEndpoints
 {
     public const int VehiculeMaximum = 100;
+    public const int CommentaireMaximum = 500;
+    public const int AnneeMinimum = 1950;
 
     public static IEndpointRouteBuilder MapReservation(this IEndpointRouteBuilder app)
     {
@@ -58,7 +63,7 @@ public static class ReservationEndpoints
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
             if (client is null)
                 return Results.NotFound();
-            var immatriculation = string.Join(' ', (n.Immatriculation ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+            var immatriculation = NettoyerImmatriculation(n.Immatriculation);
             if (immatriculation.Length is 0 or > 30)
                 return Results.BadRequest(new { erreur = "Indiquez l'immatriculation (30 caractères au maximum)." });
             var modele = string.IsNullOrWhiteSpace(n.Modele) ? null : n.Modele.Trim();
@@ -122,6 +127,8 @@ public static class ReservationEndpoints
                 return Results.NotFound();
             if (await rdv.ServiceReservableAsync(d.ServiceId, ct) is not { } service)
                 return Results.BadRequest(new { erreur = "Cette prestation n'est pas encore réservable en ligne : contactez le garage sur WhatsApp." });
+            if (Complements(d, rdv.Aujourdhui) is not { } complements)
+                return Results.BadRequest(new { erreur = ErreurComplements(d, rdv.Aujourdhui) });
 
             // Véhicule : un des siens, un modèle de référence, ou décrit à la main.
             string description;
@@ -133,6 +140,7 @@ public static class ReservationEndpoints
                 if (vehicule is null)
                     return Results.BadRequest(new { erreur = "Véhicule inconnu." });
                 (vehiculeId, description, categorieId) = (vehicule.Id, vehicule.Modele ?? vehicule.Immatriculation, vehicule.CategorieVehiculeId ?? d.CategorieVehiculeId);
+                complements = complements with { Immatriculation = complements.Immatriculation ?? vehicule.Immatriculation };
             }
             else if (d.ModeleVehiculeId is { } idModele)
             {
@@ -177,6 +185,10 @@ public static class ReservationEndpoints
                 demande.StatutPrixAnnonce = prix.Statut;
                 demande.PrixAnnonceTtc = prix.PrixTtc;
                 demande.Options = options.Count == 0 ? null : string.Join(" ; ", options);
+                demande.AnneeVehicule = complements.Annee;
+                demande.Immatriculation = complements.Immatriculation;
+                demande.TelephoneContact = complements.TelephoneContact;
+                demande.Commentaire = complements.Commentaire;
             }, ct);
             if (resultat.CreneauIndisponible)
                 return Results.Conflict(new { erreur = "Ce créneau vient d'être pris : choisissez-en un autre." });
@@ -193,6 +205,32 @@ public static class ReservationEndpoints
 
     private static bool PermetOptions(Service service) => service.Categorie != Categorie.Mecanique;
 
+    /// <summary>Année, immatriculation, numéro à appeler et commentaire, nettoyés ; null si une valeur est refusée.</summary>
+    internal sealed record ComplementsDemande(int? Annee, string? Immatriculation, string? TelephoneContact, string? Commentaire);
+
+    internal static ComplementsDemande? Complements(DemandeReservation d, DateOnly aujourdhui) =>
+        ErreurComplements(d, aujourdhui) is not null ? null : new ComplementsDemande(
+            d.Annee,
+            NettoyerImmatriculation(d.Immatriculation) is { Length: > 0 } immat ? immat : null,
+            string.IsNullOrWhiteSpace(d.TelephoneContact) ? null : NumeroTelephone.TryNormaliser(d.TelephoneContact, out var e164) ? e164 : null,
+            string.IsNullOrWhiteSpace(d.Commentaire) ? null : d.Commentaire.Trim());
+
+    internal static string? ErreurComplements(DemandeReservation d, DateOnly aujourdhui)
+    {
+        if (d.Annee is { } annee && (annee < AnneeMinimum || annee > aujourdhui.Year + 1))
+            return $"Année du véhicule invalide (entre {AnneeMinimum} et {aujourdhui.Year + 1}).";
+        if (NettoyerImmatriculation(d.Immatriculation).Length > 30)
+            return "Immatriculation trop longue (30 caractères au maximum).";
+        if (!string.IsNullOrWhiteSpace(d.TelephoneContact) && !NumeroTelephone.TryNormaliser(d.TelephoneContact, out _))
+            return "Numéro de téléphone invalide : 8 chiffres tunisiens (ex. 22 123 456).";
+        if (d.Commentaire?.Trim().Length > CommentaireMaximum)
+            return $"Commentaire trop long ({CommentaireMaximum} caractères au maximum).";
+        return null;
+    }
+
+    private static string NettoyerImmatriculation(string? saisie) =>
+        string.Join(' ', (saisie ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+
     private static readonly System.Linq.Expressions.Expression<Func<Vehicule, VehiculeClientDto>> VehiculeVersDto = v =>
         new VehiculeClientDto(v.Id, v.Immatriculation, v.Modele, v.CategorieVehiculeId,
             v.Categorie == null ? null : v.Categorie.Nom, v.Categorie == null ? null : v.Categorie.Silhouette,
@@ -200,7 +238,8 @@ public static class ReservationEndpoints
 
     private static ReservationDto VersDto(DemandeRdv r, Dictionary<int, string> categories) =>
         new(r.Id, r.Statut, r.Service.Nom, HeureTunisie.De(r.Debut), HeureTunisie.De(r.Fin), r.VehiculeDescription,
-            r.CategorieVehiculeId is { } c && categories.TryGetValue(c, out var nom) ? nom : null, r.StatutPrixAnnonce, r.PrixAnnonceTtc, r.Options);
+            r.CategorieVehiculeId is { } c && categories.TryGetValue(c, out var nom) ? nom : null, r.StatutPrixAnnonce, r.PrixAnnonceTtc, r.Options,
+            r.AnneeVehicule, r.Immatriculation, r.TelephoneContact, r.Commentaire);
 
     public static async Task<CatalogueReservationDto> CatalogueAsync(AounAutoDbContext db, int? categorieId, CancellationToken ct)
     {
