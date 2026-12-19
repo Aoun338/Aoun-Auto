@@ -17,6 +17,7 @@ const credits: Credit[] = [
   { sujet: "Nettoyage vapeur", photo: "prestations/nettoyage-vapeur", titre: "Water sprays from a power washer onto a black car as steam rises…", auteur: shixart, fichier: "Water sprays from a power washer onto a black car as steam rises, highlighting the cleaning process.jpg", licence: "CC BY 2.0", modifications: etalonnage },
   { sujet: "Lavage et detailing intérieur", photo: "prestations/lavage-interieur", titre: "Cleaning interior", auteur: "Juanacosta84", fichier: "Cleaning interior.jpg", licence: "CC BY-SA 4.0", modifications: `recadrages sans visage ni logo, ${etalonnage}` },
   { sujet: "Mécanique rapide", photo: "prestations/mecanique-rapide", titre: "Close up of a car mechanic pulling the oil stick…", auteur: shixart, fichier: "Close up of a car mechanic pulling the oil stick from the car and checking oil levels.jpg", licence: "CC BY 2.0", modifications: etalonnage },
+  { sujet: "Fond de la réservation", photo: "vehicules/bmw-serie-3", titre: "BMW G20 320d Black Sapphire Metallic (7)", auteur: "Damian B Oh", fichier: "BMW G20 320d Black Sapphire Metallic (7).jpg", licence: "CC BY-SA 4.0", modifications: "désaturation, assombrissement, reflets rouges ajoutés" },
   { sujet: "Polissage, protection, detailing complet", photo: "prestations/polissage", titre: "Recadrages des photos Mercedes, Golf et BMW ci-dessus", auteur: "Damian B Oh, Alexander-93", fichier: "Mercedes-Benz W206 C300 AMG Line Obsidian Black (3).jpg", licence: "CC BY-SA 4.0", modifications: "recadrages des photos de véhicules" },
 ];
 

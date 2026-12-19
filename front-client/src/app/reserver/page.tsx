@@ -1,66 +1,88 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { Banknote, Check, Plus } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
+  ShieldCheck, Sofa, Sparkles, Wind, Wrench,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Alerte, BarreAction, Bloc, BoutonRetour, MentionPhoto, Progression } from "@/components/communs";
 import { Silhouette } from "@/components/icones";
 import { useClient } from "@/components/session";
+import {
+  Champ, Chargement, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
+} from "@/components/reservation/decor";
 import { api, ErreurApi } from "@/lib/api";
-import { duree, heure, jourCourt, jourLong, majuscule, mois, numeroJour, photo, prix } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
+import { duree, heure, jourLong, majuscule, montant, numeroJour, photo, prix } from "@/lib/format";
+import {
+  annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation,
+  type Erreurs, type SaisieClient, type SaisieVehicule,
+} from "@/lib/reservation";
+import { lienWhatsApp, useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import type {
-  Calendrier, CatalogueReservation, CategorieVehicule, Formule, Journee, ModeleVehicule, Prestation, Reservation, VehiculeClient,
+  Calendrier, CatalogueReservation, CategorieVehicule, Formule, Garage, Journee, ModeleVehicule, Prestation, Profil, Reservation,
+  VehiculeClient,
 } from "@/lib/types";
 
-/** Voiture choisie : une des siennes, un modèle de référence, ou décrite à la main. */
-type Choix =
-  | { type: "vehicule"; id: string; nom: string; detail: string; categorieId: number | null; photo: string | null }
-  | { type: "modele"; id: number; nom: string; detail: string; categorieId: number; photo: string | null }
-  | { type: "autre"; texte: string; nom: string; detail: string; categorieId: number | null; photo: null };
+type NumeroEtape = 1 | 2 | 3 | 4 | 5;
 
 interface Etat {
-  etape: 1 | 2 | 3 | 4;
-  choix: Choix | null;
+  etape: NumeroEtape;
   cle: string | null;
   serviceId: number | null;
   options: number[];
+  vehicule: SaisieVehicule & { enregistrer: boolean };
   jour: string | null;
   debut: string | null;
+  client: SaisieClient;
 }
 
-const vide: Etat = { etape: 1, choix: null, cle: null, serviceId: null, options: [], jour: null, debut: null };
-const CLE_BROUILLON = "aa_reservation";
-const TOTAL = 4;
-
-const glisse = {
-  initial: { opacity: 0, x: 24 },
-  animate: { opacity: 1, x: 0 },
-  exit: { opacity: 0, x: -24 },
-  transition: { duration: .25, ease: "easeOut" as const },
+const vide: Etat = {
+  etape: 1, cle: null, serviceId: null, options: [],
+  vehicule: { mode: "nouveau", vehiculeId: null, marque: "", modele: "", annee: "", immatriculation: "", enregistrer: true },
+  jour: null, debut: null,
+  client: { nom: "", memeNumero: true, telephone: "", commentaire: "" },
 };
+const CLE_BROUILLON = "aa_reservation_v2";
+
+/** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
+const icones: Record<string, typeof Droplets> = {
+  "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
+  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "mecanique-rapide": Wrench,
+};
+
+/** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
+const MARQUES_COURANTES = [
+  "Audi", "BMW", "Chery", "Citroën", "Dacia", "Fiat", "Ford", "Geely", "Haval", "Honda", "Hyundai", "Isuzu", "Jeep", "Kia", "Land Rover",
+  "Mahindra", "Mazda", "Mercedes-Benz", "MG", "Mitsubishi", "Nissan", "Opel", "Peugeot", "Porsche", "Renault", "Seat", "Skoda", "Suzuki",
+  "Toyota", "Volkswagen", "Volvo",
+];
 
 export default function Reserver() {
   const session = useClient();
-  const router = useRouter();
+  const reduit = useReducedMotion();
   const [etat, setEtat] = useState<Etat>(vide);
+  const [erreurs, setErreurs] = useState<Erreurs>({});
   const [envoyee, setEnvoyee] = useState<Reservation | null>(null);
+  const titre = useRef<HTMLHeadingElement>(null);
 
-  // Les choix survivent au retour arrière et à un rechargement de la page.
+  // Les choix survivent au retour arrière et à un rechargement de la page (brouillon dans l'onglet).
   useEffect(() => {
     const brouillon = sessionStorage.getItem(CLE_BROUILLON);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (brouillon) setEtat({ ...vide, ...JSON.parse(brouillon) });
+    if (brouillon) {
+      try {
+        const lu = JSON.parse(brouillon) as Partial<Etat>;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setEtat({ ...vide, ...lu, vehicule: { ...vide.vehicule, ...lu.vehicule }, client: { ...vide.client, ...lu.client } });
+      } catch {
+        sessionStorage.removeItem(CLE_BROUILLON);
+      }
+    }
     history.replaceState({ etape: 1 }, "");
-    const surRetour = (e: PopStateEvent) => {
-      const etape = (e.state?.etape ?? 1) as Etat["etape"];
-      setEtat((x) => ({ ...x, etape }));
-    };
+    const surRetour = (e: PopStateEvent) => setEtat((x) => ({ ...x, etape: (e.state?.etape ?? 1) as NumeroEtape }));
     window.addEventListener("popstate", surRetour);
     return () => window.removeEventListener("popstate", surRetour);
   }, []);
@@ -69,344 +91,356 @@ export default function Reserver() {
   }, [etat, envoyee]);
 
   const maj = useCallback((partiel: Partial<Etat>) => setEtat((x) => ({ ...x, ...partiel })), []);
-  const aller = useCallback((etape: Etat["etape"]) => {
-    setEtat((x) => ({ ...x, etape }));
-    history.pushState({ etape }, "");
-    window.scrollTo({ top: 0 });
+  const majVehicule = useCallback((partiel: Partial<Etat["vehicule"]>) => {
+    setEtat((x) => ({ ...x, vehicule: { ...x.vehicule, ...partiel } }));
+    setErreurs((e) => ({ ...e, ...Object.fromEntries(Object.keys(partiel).map((k) => [k, undefined])), vehicule: undefined }));
   }, []);
-  const retour = () => (etat.etape === 1 ? router.push("/") : history.back());
+  const majClient = useCallback((partiel: Partial<SaisieClient>) => {
+    setEtat((x) => ({ ...x, client: { ...x.client, ...partiel } }));
+    setErreurs((e) => ({ ...e, ...Object.fromEntries(Object.keys(partiel).map((k) => [k, undefined])) }));
+  }, []);
 
+  const aller = useCallback((etape: NumeroEtape, empiler = true) => {
+    setEtat((x) => ({ ...x, etape }));
+    setErreurs({});
+    if (empiler) history.pushState({ etape }, "");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    // Le lecteur d'écran annonce la nouvelle étape.
+    setTimeout(() => titre.current?.focus({ preventScroll: true }), 50);
+  }, []);
+  const revenir = (etape: number) => (etape < etat.etape ? history.go(etape - etat.etape) : undefined);
+
+  // Données du garage (aucune valeur inventée côté appli).
   const categories = useApi<CategorieVehicule[]>("/api/tarifs/categories");
-  const categorieId = etat.choix?.categorieId ?? null;
+  const modeles = useApi<ModeleVehicule[]>("/api/tarifs/modeles");
+  const vehicules = useApi<VehiculeClient[]>(session.client ? "/api/client/vehicules" : null);
+  const profil = useApi<Profil>(session.client ? "/api/client/profil" : null);
+  const garage = useApi<Garage>("/api/garage");
+
+  // Véhicule choisi → gabarit (catégorie) : celui de la voiture enregistrée, ou celui du modèle reconnu, sinon à confirmer.
+  const enregistre = etat.vehicule.mode === "enregistre" ? vehicules.donnees?.find((v) => v.id === etat.vehicule.vehiculeId) ?? null : null;
+  const reconnu = etat.vehicule.mode === "nouveau" ? modeleReconnu(etat.vehicule.marque, etat.vehicule.modele, modeles.donnees ?? []) : null;
+  const categorieId = enregistre?.categorieVehiculeId ?? reconnu?.categorieVehiculeId ?? null;
+  const categorie = categories.donnees?.find((c) => c.id === categorieId) ?? null;
+  const nomVehicule = enregistre ? enregistre.modele ?? enregistre.immatriculation
+    : [etat.vehicule.marque.trim(), etat.vehicule.modele.trim()].filter(Boolean).join(" ");
+  const vehiculeConnu = enregistre !== null || (etat.vehicule.mode === "nouveau" && !!etat.vehicule.marque.trim() && !!etat.vehicule.modele.trim());
+
   const catalogue = useApi<CatalogueReservation>(`/api/prestations${categorieId ? `?categorieId=${categorieId}` : ""}`);
   const prestation = catalogue.donnees?.prestations.find((p) => p.cle === etat.cle) ?? null;
   const formule = prestation?.formules.find((f) => f.serviceId === etat.serviceId) ?? null;
-  const categorie = categories.donnees?.find((c) => c.id === categorieId) ?? null;
+  const optionsChoisies = catalogue.donnees?.options.filter((o) => etat.options.includes(o.id)).map((o) => o.nom) ?? [];
 
-  if (!session.client) return <main className="mx-auto max-w-md p-5"><Bloc className="h-96" /></main>;
-  if (envoyee) return <Confirmation reservation={envoyee} />;
-
-  return (
-    <main className="mx-auto min-h-dvh max-w-md pb-36">
-      <header className="sticky top-0 z-20 bg-nuit/95 px-5 pb-3 pt-4 backdrop-blur">
-        <div className="flex items-center justify-between">
-          <BoutonRetour onClick={retour} label={etat.etape === 1 ? "Retour à l'accueil" : "Étape précédente"} />
-          <span className="surtitre">Étape {etat.etape} sur {TOTAL}</span>
-          <span className="w-11" />
-        </div>
-        <div className="mt-4"><Progression etape={etat.etape} total={TOTAL} /></div>
-      </header>
-
-      <AnimatePresence mode="wait">
-        <motion.div key={etat.etape} {...glisse}>
-          {etat.etape === 1 && (
-            <EtapeVehicule etat={etat} maj={maj} categories={categories.donnees} />
-          )}
-          {etat.etape === 2 && (
-            <EtapePrestation etat={etat} maj={maj} aller={aller} catalogue={catalogue.donnees} erreur={catalogue.erreur} categorie={categorie} />
-          )}
-          {etat.etape === 3 && etat.serviceId && (
-            <EtapeCreneau etat={etat} maj={maj} prestation={prestation} formule={formule} />
-          )}
-          {etat.etape === 4 && (
-            <EtapeRecap etat={etat} prestation={prestation} formule={formule} categorie={categorie}
-              options={catalogue.donnees?.options.filter((o) => etat.options.includes(o.id)).map((o) => o.nom) ?? []}
-              surConflit={() => { maj({ debut: null }); aller(3); }}
-              surEnvoi={(r) => { sessionStorage.removeItem(CLE_BROUILLON); setEnvoyee(r); window.scrollTo({ top: 0 }); }} />
-          )}
-        </motion.div>
-      </AnimatePresence>
-
-      {etat.etape < 4 && (
-        <BarreAction>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">
-              {etat.etape === 1 && (etat.choix?.nom ?? "Choisissez votre voiture")}
-              {etat.etape === 2 && (prestation ? `${prestation.nom} · ${etat.choix?.nom}` : "Choisissez une prestation")}
-              {etat.etape === 3 && (etat.debut ? majuscule(jourLong(etat.debut)) : "Choisissez un créneau")}
-            </p>
-            <p className="truncate text-xs text-gris">
-              {etat.etape === 1 && (etat.choix ? (categorie ? `Gabarit ${categorie.nom}` : "Gabarit à confirmer par le garage") : "Marque et modèle")}
-              {etat.etape === 2 && (formule ? `${formule.dureeConnue ? duree(formule.dureeMinutes) : "Durée à confirmer"} · ${prix(formule.statutPrix, formule.prixTtc)}` : `Tarifs ${categorie?.nom ?? ""}`)}
-              {etat.etape === 3 && etat.debut && formule && `${heure(etat.debut)} → ${heure(new Date(new Date(etat.debut).getTime() + formule.dureeMinutes * 60000).toISOString())}`}
-            </p>
-          </div>
-          <Button className="px-7" disabled={
-            (etat.etape === 1 && !etat.choix) ||
-            (etat.etape === 2 && !etat.serviceId) ||
-            (etat.etape === 3 && !etat.debut)}
-            onClick={() => aller((etat.etape + 1) as Etat["etape"])}>
-            Continuer
-          </Button>
-        </BarreAction>
-      )}
-    </main>
-  );
-}
-
-/* ---------- Étape 1 : la voiture ; l'appli en déduit le gabarit ---------- */
-
-const champ = "h-12 w-full rounded-[14px] border-[1.5px] border-[#2c2e33] bg-[#111215] px-3.5 text-[15px] text-creme focus:border-rouge-clair focus:outline-none";
-const AUTRE = "__autre";
-
-function EtapeVehicule({ etat, maj, categories }: { etat: Etat; maj: (p: Partial<Etat>) => void; categories: CategorieVehicule[] | null }) {
-  const vehicules = useApi<VehiculeClient[]>("/api/client/vehicules");
-  const modeles = useApi<ModeleVehicule[]>("/api/tarifs/modeles");
-  const [ouvert, setOuvert] = useState(etat.choix?.type === "modele" || etat.choix?.type === "autre");
-  const [marque, setMarque] = useState(etat.choix?.type === "modele" ? modeles.donnees?.find((m) => m.id === (etat.choix as { id: number }).id)?.marque ?? "" : etat.choix?.type === "autre" ? AUTRE : "");
-  const [texte, setTexte] = useState(etat.choix?.type === "autre" ? etat.choix.texte : "");
-  const [immat, setImmat] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [envoi, setEnvoi] = useState(false);
-
-  // Sans voiture enregistrée, le formulaire est ouvert d'emblée.
+  // Nom et prénom : repris du compte une fois chargé.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (vehicules.donnees?.length === 0) setOuvert(true);
-  }, [vehicules.donnees]);
-  // Le modèle déjà choisi retrouve sa marque une fois la liste chargée.
+    if (profil.donnees && !etat.client.nom) majClient({ nom: profil.donnees.nom });
+  }, [profil.donnees, etat.client.nom, majClient]);
+  // Des voitures enregistrées et rien de saisi : la première est proposée d'emblée (une seule fois).
+  const propose = useRef(false);
   useEffect(() => {
-    if (etat.choix?.type === "modele" && !marque && modeles.donnees) {
-      const id = etat.choix.id;
+    const liste = vehicules.donnees;
+    if (!liste || propose.current) return;
+    propose.current = true;
+    if (liste.length > 0 && etat.vehicule.mode === "nouveau" && !etat.vehicule.marque && !etat.vehicule.modele)
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      setMarque(modeles.donnees.find((m) => m.id === id)?.marque ?? "");
-    }
-  }, [modeles.donnees, etat.choix, marque]);
+      majVehicule({ mode: "enregistre", vehiculeId: liste[0].id });
+  }, [vehicules.donnees, etat.vehicule.mode, etat.vehicule.marque, etat.vehicule.modele, majVehicule]);
 
-  const marques = useMemo(() => Array.from(new Set((modeles.donnees ?? []).map((m) => m.marque))).sort((a, b) => a.localeCompare(b, "fr")), [modeles.donnees]);
-  const modelesMarque = (modeles.donnees ?? []).filter((m) => m.marque === marque).sort((a, b) => a.modele.localeCompare(b.modele, "fr", { numeric: true }));
-  const categorie = categories?.find((c) => c.id === etat.choix?.categorieId) ?? null;
-  const choisir = (choix: Choix | null) => maj({ choix, cle: null, serviceId: null, options: [], jour: null, debut: null });
-
-  function choisirModele(valeur: string) {
-    if (valeur === AUTRE) {
-      setMarque(AUTRE);
-      choisir(texte.trim() ? autre(texte) : null);
+  function continuer() {
+    let e: Erreurs = {};
+    if (etat.etape === 1 && !etat.serviceId)
+      e = { prestation: prestation && prestation.formules.length > 1 ? "Choisissez une formule." : "Choisissez une prestation." };
+    if (etat.etape === 2) e = erreursVehicule(etat.vehicule);
+    if (etat.etape === 3 && !etat.debut) e = { creneau: "Choisissez un jour puis un créneau libre." };
+    if (etat.etape === 4) e = erreursClient(etat.client);
+    if (Object.values(e).some(Boolean)) {
+      setErreurs(e);
+      // Le premier champ en erreur reçoit le focus.
+      const premier = Object.keys(e).find((k) => e[k]);
+      setTimeout(() => (document.getElementById(`champ-${premier}`) as HTMLElement | null)?.focus(), 30);
       return;
     }
-    const m = modeles.donnees?.find((x) => String(x.id) === valeur);
-    if (m) choisir({ type: "modele", id: m.id, nom: `${m.marque} ${m.modele}`, detail: "Votre voiture", categorieId: m.categorieVehiculeId, photo: m.photo });
+    aller((etat.etape + 1) as NumeroEtape);
   }
-  const autre = (t: string): Choix => ({ type: "autre", texte: t.trim(), nom: t.trim(), detail: "Votre voiture", categorieId: null, photo: null });
 
-  async function enregistrer() {
-    if (!etat.choix || etat.choix.type === "vehicule") return;
-    setErreur(null);
-    setEnvoi(true);
-    try {
-      // Le serveur reconnaît le modèle et fixe lui-même le gabarit.
-      const v = await api<VehiculeClient>("/api/client/vehicules", { methode: "POST", corps: { immatriculation: immat, modele: etat.choix.nom } });
-      vehicules.recharger();
-      setOuvert(false);
-      setImmat("");
-      choisir({ type: "vehicule", id: v.id, nom: v.modele ?? v.immatriculation, detail: v.immatriculation, categorieId: v.categorieVehiculeId, photo: v.photo });
-    } catch (e) {
-      setErreur(e instanceof ErreurApi ? e.message : "Enregistrement impossible.");
-    } finally {
-      setEnvoi(false);
-    }
+  if (!session.client) {
+    return (
+      <div className="relative min-h-dvh"><FondReservation />
+        <main className="relative z-10 mx-auto max-w-6xl px-5 pt-24"><Chargement className="h-96 max-w-2xl" /></main>
+      </div>
+    );
   }
+  if (envoyee) return <Envoyee reservation={envoyee} garage={garage.donnees} />;
+
+  const glisse = reduit
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: .15 } }
+    : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: .28, ease: "easeOut" as const } };
+
+  const resume = { prestation, formule, optionsChoisies, nomVehicule, vehiculeConnu, categorie, etat };
 
   return (
-    <div className="px-5">
-      <h1 className="titre mt-3 text-[30px] font-bold leading-tight">Quelle voiture amenez-vous ?</h1>
-      <p className="mt-2 text-sm text-gris">Indiquez sa marque et son modèle : l&apos;appli en déduit le gabarit, qui fixe le prix.</p>
+    <div className="relative min-h-dvh bg-noir text-white">
+      <FondReservation />
+      <div className="relative z-10 mx-auto max-w-6xl px-5 pb-40 pt-[max(16px,env(safe-area-inset-top))] lg:px-10 lg:pb-16">
+        <header className="flex items-center justify-between py-2">
+          <Link href="/" aria-label="Aoun Auto, retour à l'accueil" className="flex min-h-11 items-center">
+            <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={132} height={40} priority className="h-9 w-auto lg:h-10" />
+          </Link>
+          <Link href="/" className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm text-metal hover:text-white">
+            <ArrowLeft className="size-4" aria-hidden="true" /> Accueil
+          </Link>
+        </header>
 
-      {(vehicules.chargement || (vehicules.donnees?.length ?? 0) > 0) && (
-        <>
-          <h2 className="surtitre mb-2.5 mt-6">Mes voitures</h2>
-          <div className="flex flex-col gap-2.5" role="radiogroup" aria-label="Mes voitures">
-            {vehicules.chargement && <Bloc className="h-24" />}
-            {vehicules.donnees?.map((v) => (
-              <CarteVoiture key={v.id} actif={etat.choix?.type === "vehicule" && etat.choix.id === v.id}
-                photo={v.photo} nom={v.modele ?? v.immatriculation} detail={v.immatriculation} badge={v.categorie ?? "Gabarit à confirmer"} silhouette={v.silhouette}
-                onClick={() => { setOuvert(false); choisir({ type: "vehicule", id: v.id, nom: v.modele ?? v.immatriculation, detail: v.immatriculation, categorieId: v.categorieVehiculeId, photo: v.photo }); }} />
-            ))}
-          </div>
-        </>
-      )}
+        <section className={cn("mt-6 max-w-3xl lg:mt-14", etat.etape > 1 && "max-lg:mt-3")}>
+          <p className="surtitre !text-rouge-vif">Aoun Auto · Lavage · Detailing · Mécanique</p>
+          <h1 className={cn("titre mt-3 font-bold tracking-tight", etat.etape > 1 ? "text-[28px]/[1.1] lg:text-[52px]/[1.05]" : "text-[38px]/[1.05] lg:text-[52px]/[1.05]")}>
+            Réservez votre rendez-vous
+          </h1>
+          <p className={cn("mt-3 text-base text-[#cfcfcf] lg:text-lg", etat.etape > 1 && "max-lg:hidden")}>Votre véhicule mérite le meilleur soin</p>
+        </section>
 
-      <section className={cn("mt-5 rounded-[20px] border-[1.5px] p-4", ouvert ? "border-ligne bg-carte" : "border-dashed border-ligne-2")}>
-        <button type="button" className="titre flex w-full items-center gap-2 text-left text-[17px] font-semibold" aria-expanded={ouvert}
-          onClick={() => setOuvert((o) => !o)}>
-          <Plus className="size-5" aria-hidden="true" /> {(vehicules.donnees?.length ?? 0) > 0 ? "Une autre voiture" : "Votre voiture"}
-        </button>
-        {ouvert && (
-          <div className="mt-4 flex flex-col gap-3">
-            <label className="flex flex-col gap-1.5 text-xs text-gris">Marque
-              <select className={champ} value={marque} onChange={(e) => { setMarque(e.target.value); if (e.target.value === AUTRE) choisirModele(AUTRE); else if (etat.choix?.type !== "vehicule") choisir(null); }}>
-                <option value="" disabled>Choisir la marque</option>
-                {marques.map((m) => <option key={m} value={m}>{m}</option>)}
-                <option value={AUTRE}>Autre marque</option>
-              </select>
-            </label>
-            {marque && marque !== AUTRE && (
-              <label className="flex flex-col gap-1.5 text-xs text-gris">Modèle
-                <select className={champ} value={etat.choix?.type === "modele" ? String(etat.choix.id) : etat.choix?.type === "autre" ? AUTRE : ""}
-                  onChange={(e) => choisirModele(e.target.value)}>
-                  <option value="" disabled>Choisir le modèle</option>
-                  {modelesMarque.map((m) => <option key={m.id} value={m.id}>{m.modele}</option>)}
-                  <option value={AUTRE}>Mon modèle n&apos;est pas dans la liste</option>
-                </select>
-              </label>
-            )}
-            {(marque === AUTRE || etat.choix?.type === "autre") && (
-              <label className="flex flex-col gap-1.5 text-xs text-gris">Marque et modèle
-                <input className={champ} placeholder="Ex. : Peugeot 5008" maxLength={100} value={texte} autoFocus
-                  onChange={(e) => { setTexte(e.target.value); choisir(e.target.value.trim() ? autre(e.target.value) : null); }} />
-              </label>
-            )}
-            {etat.choix && etat.choix.type !== "vehicule" && (
-              <>
-                <label className="flex flex-col gap-1.5 text-xs text-gris">Immatriculation (facultatif, pour la retrouver la prochaine fois)
-                  <input className={`${champ} uppercase`} placeholder="123 TU 4567" maxLength={30} value={immat} onChange={(e) => setImmat(e.target.value)} />
-                </label>
-                {immat.trim() && <Button variant="contour" size="moyen" disabled={envoi} onClick={enregistrer}>Enregistrer dans mes voitures</Button>}
-                {erreur && <Alerte>{erreur}</Alerte>}
-              </>
-            )}
-          </div>
-        )}
-      </section>
+        <div className="mt-7 lg:mt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
+          <div className="min-w-0">
+            <Etapes etape={etat.etape} onAller={revenir} />
+            <div className="verre-fort mt-5 rounded-[28px] p-5 shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)] sm:p-7">
+              <p className="text-xs font-semibold uppercase tracking-[.16em] text-metal">Étape {etat.etape} sur 5 · {NOMS_ETAPES[etat.etape - 1]}</p>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div key={etat.etape} {...glisse}>
+                  {etat.etape === 1 && (
+                    <EtapePrestation titre={titre} etat={etat} maj={(p) => { maj(p); setErreurs({}); }} catalogue={catalogue.donnees} erreurCatalogue={catalogue.erreur}
+                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage.donnees} />
+                  )}
+                  {etat.etape === 2 && (
+                    <EtapeVehicule titre={titre} etat={etat} majVehicule={majVehicule} erreurs={erreurs} vehicules={vehicules.donnees}
+                      chargementVehicules={vehicules.chargement} modeles={modeles.donnees ?? []} categorie={categorie}
+                      reconnu={reconnu !== null || enregistre?.categorieVehiculeId != null} formule={formule} nomVehicule={nomVehicule} />
+                  )}
+                  {etat.etape === 3 && etat.serviceId && (
+                    <EtapeCreneau titre={titre} etat={etat} maj={(p) => { maj(p); setErreurs({}); }} formule={formule} erreur={erreurs.creneau} />
+                  )}
+                  {etat.etape === 4 && (
+                    <EtapeClient titre={titre} client={etat.client} majClient={majClient} erreurs={erreurs} profil={profil.donnees} />
+                  )}
+                  {etat.etape === 5 && (
+                    <EtapeConfirmation titre={titre} {...resume} profil={profil.donnees} garage={garage.donnees} aller={revenir}
+                      categorieId={categorieId} reconnuId={reconnu?.id ?? null}
+                      surConnexion={session.connecter}
+                      surVehiculeEnregistre={(id) => { majVehicule({ mode: "enregistre", vehiculeId: id }); vehicules.recharger(); }}
+                      surConflit={() => { maj({ debut: null }); history.go(3 - etat.etape); }}
+                      surEnvoi={(r) => { sessionStorage.removeItem(CLE_BROUILLON); setEnvoyee(r); window.scrollTo({ top: 0 }); }} />
+                  )}
+                </motion.div>
+              </AnimatePresence>
 
-      {etat.choix && (
-        <motion.section key={`${etat.choix.nom}-${etat.choix.categorieId}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-          className="mt-5 flex items-center gap-4 rounded-[20px] border border-rouge/50 bg-rouge/10 p-4" aria-live="polite">
-          <span className="grid h-14 w-20 shrink-0 place-items-center rounded-[14px] bg-nuit text-creme">
-            <Silhouette type={categorie?.silhouette ?? "berline"} />
-          </span>
-          <div>
-            <p className="surtitre">Gabarit</p>
-            {categorie ? (
-              <>
-                <p className="titre mt-0.5 text-xl font-bold">{categorie.nom}</p>
-                <p className="text-[13px] text-gris-2">Déterminé par l&apos;appli pour {etat.choix.nom}. Les prix suivants sont ceux de ce gabarit.</p>
-              </>
-            ) : (
-              <>
-                <p className="titre mt-0.5 text-xl font-bold">À confirmer</p>
-                <p className="text-[13px] text-gris-2">Le garage confirmera le gabarit de cette voiture, et donc son prix.</p>
-              </>
-            )}
+              {etat.etape < 5 && (
+                <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/90 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+                  <div className="mx-auto flex max-w-6xl items-center gap-3">
+                    <div className="min-w-0 flex-1 lg:hidden">
+                      <ResumeCourt {...resume} />
+                    </div>
+                    {etat.etape > 1 && (
+                      <Button variant="contour" className="hidden border-white/20 lg:inline-flex" onClick={() => history.back()}>
+                        <ArrowLeft className="size-4" aria-hidden="true" /> Retour
+                      </Button>
+                    )}
+                    <span className="hidden flex-1 lg:block" />
+                    <Button className="bg-rouge-vif px-7 shadow-[0_10px_30px_-10px_rgba(229,9,20,.8)] hover:bg-[#c40812]" onClick={continuer}>
+                      Continuer <ArrowRight className="size-4" aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </motion.section>
-      )}
-      <p className="mt-3 text-[11px] text-[#74777d]">Photos d&apos;illustration</p>
+
+          <aside className="sticky top-8 hidden lg:block" aria-label="Votre réservation">
+            <ResumeLateral {...resume} />
+          </aside>
+        </div>
+      </div>
     </div>
   );
 }
 
-function CarteVoiture({ actif, photo: base, nom, detail, badge, silhouette, onClick }: {
-  actif: boolean; photo: string | null; nom: string; detail: string; badge: string | null; silhouette: string | null; onClick: () => void;
-}) {
-  const src = photo(base);
+/* ---------- Résumés (barre du bas sur téléphone, colonne sur ordinateur) ---------- */
+
+interface Resume {
+  prestation: Prestation | null; formule: Formule | null; optionsChoisies: string[]; nomVehicule: string; vehiculeConnu: boolean;
+  categorie: CategorieVehicule | null; etat: Etat;
+}
+
+function libellePrestation(prestation: Prestation | null, formule: Formule | null) {
+  if (!prestation) return null;
+  return formule && prestation.formules.length > 1 ? `${prestation.nom} · ${formule.nom}` : prestation.nom;
+}
+
+function prixAffiche(formule: Formule | null, vehiculeConnu: boolean, categorie: CategorieVehicule | null) {
+  if (!formule) return null;
+  if (formule.statutPrix === "SurDevis") return "Sur devis";
+  // Avant de connaître la voiture, le prix dépend du gabarit : on ne montre pas « à confirmer » trop tôt.
+  if (!vehiculeConnu) return "Prix selon votre véhicule";
+  if (!categorie) return "Prix à confirmer";
+  return prix(formule.statutPrix, formule.prixTtc);
+}
+
+function ResumeCourt({ prestation, formule, nomVehicule, vehiculeConnu, categorie, etat }: Resume) {
+  const ligne1 = libellePrestation(prestation, formule) ?? "Choisissez une prestation";
+  const ligne2 = [vehiculeConnu ? nomVehicule : null, etat.debut ? `${majuscule(jourLong(etat.debut))} · ${heure(etat.debut)}` : null,
+    prixAffiche(formule, vehiculeConnu, categorie)].filter(Boolean).join(" · ");
   return (
-    <motion.button type="button" role="radio" aria-checked={actif} onClick={onClick} whileTap={{ scale: .985 }}
-      className={cn("flex w-full items-center gap-3.5 rounded-[20px] border-[1.5px] bg-carte py-2 pl-2 pr-3.5 text-left transition-[border-color,box-shadow]",
-        actif ? "border-rouge shadow-[0_0_0_3px_rgba(200,16,46,.22)]" : "border-ligne hover:border-ligne-2")}>
-      <span className="relative grid h-[78px] w-[120px] shrink-0 place-items-center overflow-hidden rounded-[14px] bg-[#111215] text-gris">
-        {src ? <Image src={src} alt="" fill sizes="120px" className="object-cover" /> : <Silhouette type={silhouette ?? "berline"} />}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="titre block truncate text-[17px] font-semibold">{nom}</span>
-        <span className="mt-0.5 block truncate text-xs text-gris">{detail}</span>
-        {badge && <span className={cn("mt-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold", actif ? "bg-rouge text-white" : "bg-ligne text-gris-2")}>{badge}</span>}
-      </span>
-      <span aria-hidden="true" className={cn("grid size-6 shrink-0 place-items-center rounded-full", actif ? "bg-rouge" : "border-[1.5px] border-[#4a4d53]")}>
-        {actif && <Check className="size-3.5" strokeWidth={3} />}
-      </span>
-    </motion.button>
+    <>
+      <p className="truncate text-sm font-semibold">{ligne1}</p>
+      <p className="truncate text-xs text-metal">{ligne2 || "Lavage, detailing ou mécanique"}</p>
+    </>
   );
 }
 
-/* ---------- Étape 2 : la prestation, aux prix du gabarit ---------- */
+function ResumeLateral({ prestation, formule, optionsChoisies, nomVehicule, vehiculeConnu, categorie, etat }: Resume) {
+  const src = photo(prestation?.photo, 960);
+  const lignes: [string, string | null][] = [
+    ["Prestation", libellePrestation(prestation, formule)],
+    ["Options", optionsChoisies.length ? optionsChoisies.join(", ") : null],
+    ["Véhicule", vehiculeConnu ? [nomVehicule, etat.vehicule.mode === "nouveau" ? etat.vehicule.annee : null].filter(Boolean).join(" · ") : null],
+    ["Gabarit", vehiculeConnu ? categorie?.nom ?? "À confirmer par le garage" : null],
+    ["Date", etat.debut ? majuscule(jourLong(etat.debut)) : null],
+    ["Heure", etat.debut ? heure(etat.debut) : null],
+  ];
+  const tarif = prixAffiche(formule, vehiculeConnu, categorie);
+  return (
+    <div className="verre overflow-hidden rounded-[28px]">
+      <div className="relative h-36 bg-noir">
+        {src ? <Image src={src} alt="" fill sizes="340px" className="object-cover opacity-80" />
+          : <div className="absolute inset-0 grid place-items-center text-metal"><Sparkles className="size-8" aria-hidden="true" /></div>}
+        <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_30%,rgba(8,8,8,.95))]" />
+        {src && <span className="absolute right-3 top-3 rounded-full bg-noir/60 px-2 py-0.5 text-[10px] text-[#e6e6e6]">Photo d&apos;illustration</span>}
+        <p className="absolute bottom-3 left-5 text-xs font-semibold uppercase tracking-[.16em] text-metal">Votre réservation</p>
+      </div>
+      <dl className="px-5 py-2">
+        {lignes.filter(([, v]) => v).map(([cle, valeur]) => (
+          <div key={cle} className="flex justify-between gap-4 border-b border-white/[.07] py-3 text-sm last:border-0">
+            <dt className="text-metal">{cle}</dt>
+            <dd className="text-right font-medium">{valeur}</dd>
+          </div>
+        ))}
+        {lignes.every(([, v]) => !v) && <p className="py-4 text-sm text-metal">Vos choix s&apos;afficheront ici.</p>}
+      </dl>
+      {tarif && (
+        <div className="flex items-baseline justify-between border-t border-white/10 px-5 py-4">
+          <span className="text-sm text-metal">Prix</span>
+          <span className="titre text-xl font-bold">{tarif}</span>
+        </div>
+      )}
+      <p className="flex items-center gap-2 border-t border-white/10 px-5 py-3.5 text-xs text-metal">
+        <Banknote className="size-4 text-rouge-vif" aria-hidden="true" /> Paiement sur place, en espèces
+      </p>
+    </div>
+  );
+}
 
-function EtapePrestation({ etat, maj, aller, catalogue, erreur, categorie }: {
-  etat: Etat; maj: (p: Partial<Etat>) => void; aller: (e: Etat["etape"]) => void;
-  catalogue: CatalogueReservation | null; erreur: string | null; categorie: CategorieVehicule | null;
+/* ---------- Étape 1 : la prestation ---------- */
+
+function TitreEtape({ titre, children, sous }: { titre: React.RefObject<HTMLHeadingElement | null>; children: React.ReactNode; sous?: React.ReactNode }) {
+  return (
+    <div className="mb-5 mt-2">
+      <h2 ref={titre} tabIndex={-1} className="titre text-[26px] font-bold leading-tight outline-none sm:text-[30px]">{children}</h2>
+      {sous && <p className="mt-1.5 text-sm text-metal">{sous}</p>}
+    </div>
+  );
+}
+
+function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharger, categorieConnue, erreur, garage }: {
+  titre: React.RefObject<HTMLHeadingElement | null>; etat: Etat; maj: (p: Partial<Etat>) => void; catalogue: CatalogueReservation | null;
+  erreurCatalogue: string | null; recharger: () => void; categorieConnue: boolean; erreur?: string; garage: Garage | null;
 }) {
-  const choisie = catalogue?.prestations.find((p) => p.cle === etat.cle);
-  const choisirPrestation = (p: Prestation) => {
-    const seule = p.formules.length === 1 ? p.formules[0].serviceId : null;
-    maj({ cle: p.cle, serviceId: seule, options: [], jour: null, debut: null });
-  };
-  const src = photo(etat.choix?.photo);
+  const choisie = catalogue?.prestations.find((p) => p.cle === etat.cle) ?? null;
+  const choisir = (p: Prestation) =>
+    maj({ cle: p.cle, serviceId: p.formules.length === 1 ? p.formules[0].serviceId : null, options: [], jour: null, debut: null });
+  const whatsapp = lienWhatsApp(garage?.telephone);
 
   return (
-    <div className="px-5">
-      <h1 className="titre mt-3 text-[30px] font-bold leading-tight">Choisissez la prestation</h1>
-      <button type="button" onClick={() => aller(1)}
-        className="mt-4 flex w-full items-center gap-3 rounded-[18px] border border-ligne bg-carte py-2 pl-2 pr-3.5 text-left">
-        <span className="relative grid h-12 w-[72px] shrink-0 place-items-center overflow-hidden rounded-xl bg-[#111215] text-gris">
-          {src ? <Image src={src} alt="" fill sizes="72px" className="object-cover" /> : <Silhouette type={categorie?.silhouette ?? "berline"} />}
-        </span>
-        <span className="flex-1">
-          <b className="block text-[15px]">{etat.choix?.nom}</b>
-          <span className="text-xs text-gris">{categorie ? "Tarifs du gabarit " : "Gabarit à confirmer : prix à confirmer"}</span>{categorie && <span className="text-xs font-semibold text-rose">{categorie.nom}</span>}
-        </span>
-        <span className="text-[13px] font-semibold text-rouge-clair">Changer</span>
-      </button>
-
-      {erreur && <div className="mt-4"><Alerte>{erreur}</Alerte></div>}
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        {!catalogue && Array.from({ length: 6 }, (_, i) => <Bloc key={i} className="h-52" />)}
+    <div>
+      <TitreEtape titre={titre} sous="Les photos sont des illustrations ; durées et prix viennent du catalogue du garage.">Choisissez une prestation</TitreEtape>
+      {erreurCatalogue && (
+        <MessageErreur action={<Button size="moyen" variant="contour" className="h-10 border-white/20" onClick={recharger}>Réessayer</Button>}>
+          {erreurCatalogue}
+        </MessageErreur>
+      )}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Prestations" id="champ-prestation" tabIndex={-1}>
+        {!catalogue && !erreurCatalogue && Array.from({ length: 6 }, (_, i) => <Chargement key={i} className="h-48" />)}
         {catalogue?.prestations.map((p) => {
           const actif = p.cle === etat.cle;
-          const f = p.formules;
-          const etiquette = !p.reservable ? "Sur WhatsApp" : f.length === 1 ? prix(f[0].statutPrix, f[0].prixTtc) : prixMini(f);
+          const Icone = icones[p.cle] ?? Sparkles;
+          const src = photo(p.photo);
           return (
-            <motion.button key={p.cle} type="button" aria-pressed={actif} disabled={!p.reservable} whileTap={{ scale: .98 }}
-              onClick={() => choisirPrestation(p)}
-              className={cn("relative overflow-hidden rounded-[18px] border-[1.5px] bg-carte text-left transition-[border-color,box-shadow]",
-                actif ? "border-rouge shadow-[0_0_0_3px_rgba(200,16,46,.22)]" : "border-ligne hover:border-ligne-2", !p.reservable && "opacity-55")}>
-              <Image src={photo(p.photo)!} alt="" width={480} height={270} className="h-[100px] w-full object-cover" />
-              {actif && <span aria-hidden="true" className="absolute left-2.5 top-2.5 grid size-6 place-items-center rounded-full bg-rouge"><Check className="size-3.5" strokeWidth={3} /></span>}
-              <span className="block px-3 pb-3 pt-2.5">
+            <motion.button key={p.cle} type="button" role="radio" aria-checked={actif} disabled={!p.reservable} onClick={() => choisir(p)}
+              whileTap={{ scale: .98 }}
+              className={cn("group relative overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-[border-color,box-shadow,transform] duration-200",
+                actif ? "halo-rouge border-transparent" : "border-white/10 hover:-translate-y-0.5 hover:border-white/25",
+                !p.reservable && "cursor-not-allowed opacity-50 hover:translate-y-0")}>
+              <span className="relative block h-24 sm:h-28">
+                {src && <Image src={src} alt="" fill sizes="(min-width: 640px) 220px, 45vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
+                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.1),rgba(8,8,8,.85))]" />
+                <span className={cn("absolute left-2.5 top-2.5 grid size-9 place-items-center rounded-full border backdrop-blur-md",
+                  actif ? "border-transparent bg-rouge-vif" : "border-white/20 bg-noir/50")}>
+                  {actif ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : <Icone className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />}
+                </span>
+              </span>
+              <span className="block px-3 pb-3 pt-2">
                 <span className="titre block text-[15px] font-semibold leading-snug">{p.nom}</span>
-                <span className="mb-2 mt-0.5 block text-xs text-gris">{dureesDe(f)}</span>
-                <span className="inline-block whitespace-nowrap rounded-full bg-ligne px-2 py-0.5 text-[11px] font-semibold text-gris-2">{etiquette}</span>
+                <span className="mt-1 flex items-center gap-1 text-xs text-metal"><Clock className="size-3" aria-hidden="true" />{p.reservable ? dureesDe(p.formules) : "Bientôt en ligne"}</span>
+                <span className="mt-2 inline-block whitespace-nowrap rounded-full bg-white/[.08] px-2 py-0.5 text-[11px] font-semibold text-[#e0e0e0]">
+                  {p.reservable ? etiquettePrix(p.formules, categorieConnue) : "Sur WhatsApp"}
+                </span>
               </span>
             </motion.button>
           );
         })}
       </div>
-      <p className="mt-2.5 text-[11px] text-[#74777d]">Photos d&apos;illustration · les prix viennent de la grille du garage</p>
+      {catalogue?.prestations.some((p) => !p.reservable) && whatsapp && (
+        <p className="mt-3 text-xs text-metal">
+          Prestation grisée : pas encore réservable en ligne.{" "}
+          <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline underline-offset-2">Demandez sur WhatsApp</a>
+        </p>
+      )}
 
-      {choisie && (
-        <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-5 rounded-[20px] border border-ligne bg-carte p-4">
-          <p className="surtitre mb-1.5">{choisie.nom}</p>
-          <p className="mb-3 text-[13px] text-gris">{choisie.description}</p>
+      {choisie && (choisie.formules.length > 1 || (choisie.optionsPossibles && (catalogue?.options.length ?? 0) > 0)) && (
+        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-[20px] border border-white/10 bg-noir/40 p-4 sm:p-5">
+          <p className="text-sm text-[#d0d0d0]">{choisie.description}</p>
           {choisie.formules.length > 1 && (
-            <div className="flex flex-col gap-2" role="radiogroup" aria-label="Formule">
-              {choisie.formules.map((f) => {
-                const actif = f.serviceId === etat.serviceId;
-                return (
-                  <button key={f.serviceId} type="button" role="radio" aria-checked={actif}
-                    onClick={() => maj({ serviceId: f.serviceId, jour: null, debut: null })}
-                    className={cn("flex min-h-[60px] items-center gap-3 rounded-[14px] px-3.5 py-2.5 text-left transition-colors",
-                      actif ? "bg-creme text-[#141517]" : "border-[1.5px] border-[#2c2e33] text-creme hover:border-ligne-2")}>
-                    <span className="flex-1">
-                      <b className="block text-[15px]">{f.nom}</b>
-                      <span className={cn("text-xs", actif ? "text-[#5a5d63]" : "text-gris")}>{f.dureeConnue ? duree(f.dureeMinutes) : "Durée à confirmer"}</span>
-                    </span>
-                    <span className="text-[13px] font-bold">{prix(f.statutPrix, f.prixTtc)}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <p className="surtitre mb-2.5 mt-4">Formule</p>
+              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Formule">
+                {choisie.formules.map((f) => {
+                  const actif = f.serviceId === etat.serviceId;
+                  return (
+                    <button key={f.serviceId} type="button" role="radio" aria-checked={actif}
+                      onClick={() => maj({ serviceId: f.serviceId, jour: null, debut: null })}
+                      className={cn("flex min-h-[60px] items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors",
+                        actif ? "bg-white text-noir" : "border border-white/15 hover:border-white/35")}>
+                      <span className="flex-1">
+                        <b className="block text-[15px]">{f.nom}</b>
+                        <span className={cn("text-xs", actif ? "text-[#555]" : "text-metal")}>{f.dureeConnue ? duree(f.dureeMinutes) : "Durée à confirmer"}</span>
+                      </span>
+                      <span className="text-[13px] font-bold">{etiquettePrix([f], categorieConnue)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
           )}
           {choisie.optionsPossibles && (catalogue?.options.length ?? 0) > 0 && (
             <>
-              <p className="surtitre mb-2.5 mt-4">Options <span className="normal-case tracking-normal font-medium">· prix confirmé sur place</span></p>
+              <p className="surtitre mb-2.5 mt-5">Options <span className="font-medium normal-case tracking-normal">· prix confirmé sur place</span></p>
               <div className="flex flex-wrap gap-2">
                 {catalogue!.options.map((o) => {
                   const actif = etat.options.includes(o.id);
                   return (
                     <button key={o.id} type="button" aria-pressed={actif}
                       onClick={() => maj({ options: actif ? etat.options.filter((x) => x !== o.id) : [...etat.options, o.id] })}
-                      className={cn("h-10 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                        actif ? "bg-rouge text-white" : "border-[1.5px] border-[#2c2e33] hover:border-ligne-2")}>
-                      {actif && "✓ "}{o.nom}
+                      className={cn("min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors",
+                        actif ? "bg-rouge-vif text-white" : "border border-white/15 hover:border-white/35")}>
+                      {actif && <Check className="-mt-0.5 mr-1 inline size-3.5" strokeWidth={3} aria-hidden="true" />}{o.nom}
                     </button>
                   );
                 })}
@@ -415,6 +449,7 @@ function EtapePrestation({ etat, maj, aller, catalogue, erreur, categorie }: {
           )}
         </motion.section>
       )}
+      {erreur && <p role="alert" className="mt-4 text-sm text-[#ff7b82]">{erreur}</p>}
     </div>
   );
 }
@@ -426,91 +461,233 @@ function dureesDe(f: Formule[]) {
   return min === max ? duree(min) : `${duree(min)} à ${duree(max)}`;
 }
 
-function prixMini(f: Formule[]) {
-  const prixFixes = f.filter((x) => x.statutPrix === "Prix" && x.prixTtc != null).map((x) => x.prixTtc!);
-  if (prixFixes.length === 0) return f.every((x) => x.statutPrix === "SurDevis") ? "Sur devis" : "Prix à confirmer";
-  return `Dès ${prix("Prix", Math.min(...prixFixes))}`;
+/** Prix d'une ou plusieurs formules ; avant de connaître la voiture, seul « Sur devis » est sûr. */
+function etiquettePrix(f: Formule[], categorieConnue: boolean) {
+  if (f.length > 0 && f.every((x) => x.statutPrix === "SurDevis")) return "Sur devis";
+  if (!categorieConnue) return "Prix selon véhicule";
+  const fixes = f.filter((x) => x.statutPrix === "Prix" && x.prixTtc != null).map((x) => x.prixTtc!);
+  if (fixes.length === 0) return "Prix à confirmer";
+  return f.length === 1 ? montant(fixes[0]) : `Dès ${montant(Math.min(...fixes))}`;
 }
 
-/* ---------- Étape 3 : le jour et l'heure, créneaux réels ---------- */
+/* ---------- Étape 2 : le véhicule ; l'appli en déduit le gabarit ---------- */
 
-function EtapeCreneau({ etat, maj, prestation, formule }: {
-  etat: Etat; maj: (p: Partial<Etat>) => void; prestation: Prestation | null; formule: Formule | null;
+function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargementVehicules, modeles, categorie, reconnu, formule, nomVehicule }: {
+  titre: React.RefObject<HTMLHeadingElement | null>; etat: Etat; majVehicule: (p: Partial<Etat["vehicule"]>) => void; erreurs: Erreurs;
+  vehicules: VehiculeClient[] | null; chargementVehicules: boolean; modeles: ModeleVehicule[]; categorie: CategorieVehicule | null;
+  reconnu: boolean; formule: Formule | null; nomVehicule: string;
+}) {
+  const v = etat.vehicule;
+  const marques = useMemo(() => Array.from(new Set([...modeles.map((m) => m.marque), ...MARQUES_COURANTES])).sort((a, b) => a.localeCompare(b, "fr")), [modeles]);
+  const modelesMarque = modeles.filter((m) => m.marque.toLowerCase() === v.marque.trim().toLowerCase());
+  const listeAnnees = useMemo(() => annees(), []);
+  const aDesVoitures = (vehicules?.length ?? 0) > 0;
+  const montrerGabarit = v.mode === "enregistre" ? !!v.vehiculeId : !!(v.marque.trim() && v.modele.trim());
+
+  return (
+    <div>
+      <TitreEtape titre={titre} sous="Le gabarit (catégorie) est déduit du modèle : c'est lui qui fixe le prix.">Votre véhicule</TitreEtape>
+
+      {(chargementVehicules || aDesVoitures) && (
+        <>
+          <p className="surtitre mb-2.5">Mes voitures</p>
+          <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="Mes voitures" id="champ-vehicule" tabIndex={-1}>
+            {chargementVehicules && <Chargement className="h-20" />}
+            {vehicules?.map((x) => {
+              const actif = v.mode === "enregistre" && v.vehiculeId === x.id;
+              const src = photo(x.photo);
+              return (
+                <button key={x.id} type="button" role="radio" aria-checked={actif} onClick={() => majVehicule({ mode: "enregistre", vehiculeId: x.id })}
+                  className={cn("flex items-center gap-3 rounded-2xl border bg-noir/40 p-2 pr-4 text-left transition-colors",
+                    actif ? "halo-rouge border-transparent" : "border-white/10 hover:border-white/25")}>
+                  <span className="relative grid h-14 w-20 shrink-0 place-items-center overflow-hidden rounded-xl bg-noir text-metal">
+                    {src ? <Image src={src} alt="" fill sizes="80px" className="object-cover" /> : <Silhouette type={x.silhouette ?? "berline"} />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-[15px]">{x.modele ?? x.immatriculation}</b>
+                    <span className="block truncate text-xs text-metal">{x.immatriculation} · {x.categorie ?? "Gabarit à confirmer"}</span>
+                  </span>
+                </button>
+              );
+            })}
+            <button type="button" role="radio" aria-checked={v.mode === "nouveau"} onClick={() => majVehicule({ mode: "nouveau", vehiculeId: null })}
+              className={cn("flex min-h-[72px] items-center gap-3 rounded-2xl border border-dashed px-4 text-left text-[15px] font-semibold transition-colors",
+                v.mode === "nouveau" ? "border-rouge-vif bg-rouge-vif/10" : "border-white/20 hover:border-white/40")}>
+              <Car className="size-5" aria-hidden="true" /> Une autre voiture
+            </button>
+          </div>
+          {erreurs.vehicule && <p role="alert" className="mt-2 text-[13px] text-[#ff7b82]">{erreurs.vehicule}</p>}
+        </>
+      )}
+
+      {v.mode === "nouveau" && (
+        <div className={cn("grid gap-4 sm:grid-cols-2", aDesVoitures && "mt-6")}>
+          <Champ label="Marque" id="champ-marque" erreur={erreurs.marque}>
+            <input {...etatChamp("champ-marque", erreurs.marque)} className="champ-premium" list="liste-marques" autoComplete="off" maxLength={40}
+              placeholder="Ex. : Peugeot" value={v.marque} onChange={(e) => majVehicule({ marque: e.target.value })} />
+            <datalist id="liste-marques">{marques.map((m) => <option key={m} value={m} />)}</datalist>
+          </Champ>
+          <Champ label="Modèle" id="champ-modele" erreur={erreurs.modele}>
+            <input {...etatChamp("champ-modele", erreurs.modele)} className="champ-premium" list="liste-modeles" autoComplete="off" maxLength={60}
+              placeholder="Ex. : 208" value={v.modele} onChange={(e) => majVehicule({ modele: e.target.value })} />
+            <datalist id="liste-modeles">{modelesMarque.map((m) => <option key={m.id} value={m.modele} />)}</datalist>
+          </Champ>
+          <Champ label="Année" id="champ-annee" erreur={erreurs.annee}>
+            <select {...etatChamp("champ-annee", erreurs.annee)} className="champ-premium" value={v.annee} onChange={(e) => majVehicule({ annee: e.target.value })}>
+              <option value="" disabled>Choisir l&apos;année</option>
+              {listeAnnees.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </Champ>
+          <Champ label="Immatriculation (facultative)" id="champ-immatriculation" erreur={erreurs.immatriculation} aide="Pour retrouver votre voiture la prochaine fois.">
+            <input {...etatChamp("champ-immatriculation", erreurs.immatriculation, true)} className="champ-premium uppercase placeholder:normal-case" maxLength={30}
+              autoComplete="off" placeholder="Ex. : 123 TU 4567" value={v.immatriculation} onChange={(e) => majVehicule({ immatriculation: e.target.value })} />
+          </Champ>
+          {nettoyerImmatriculation(v.immatriculation) && (
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:col-span-2">
+              <input type="checkbox" className="size-5 accent-[#e50914]" checked={v.enregistrer} onChange={(e) => majVehicule({ enregistrer: e.target.checked })} />
+              Enregistrer cette voiture dans « Mes voitures »
+            </label>
+          )}
+        </div>
+      )}
+
+      {montrerGabarit && (
+        <motion.section key={`${nomVehicule}-${categorie?.id}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} aria-live="polite"
+          className="mt-6 flex items-center gap-4 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,rgba(229,9,20,.14),rgba(8,8,8,.4)_60%)] p-4">
+          <span className="grid h-14 w-20 shrink-0 place-items-center rounded-2xl bg-noir text-white"><Silhouette type={categorie?.silhouette ?? "berline"} /></span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13px] font-medium text-[#d6d6d6]">Catégorie du véhicule</p>
+            <p className="titre mt-0.5 text-xl font-bold">{categorie?.nom ?? "À confirmer"}</p>
+            <p className="text-[13px] text-metal">
+              {categorie && reconnu ? `Déterminée automatiquement pour ${nomVehicule}.` : "Modèle pas encore dans notre liste : le garage confirmera la catégorie, donc le prix."}
+            </p>
+          </div>
+          {formule && (
+            <div className="hidden text-right sm:block">
+              <p className="text-[13px] text-metal">Prix</p>
+              <p className="titre text-lg font-bold">{categorie || formule.statutPrix === "SurDevis" ? prix(formule.statutPrix, formule.prixTtc) : "À confirmer"}</p>
+            </div>
+          )}
+        </motion.section>
+      )}
+    </div>
+  );
+}
+
+/* ---------- Étape 3 : date et heure, créneaux réels du garage ---------- */
+
+const JOURS_SEMAINE = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
+
+function EtapeCreneau({ titre, etat, maj, formule, erreur }: {
+  titre: React.RefObject<HTMLHeadingElement | null>; etat: Etat; maj: (p: Partial<Etat>) => void; formule: Formule | null; erreur?: string;
 }) {
   const calendrier = useApi<Calendrier>(`/api/client/disponibilites?serviceId=${etat.serviceId}`);
-  const jours = calendrier.donnees?.jours ?? [];
-  const jour = etat.jour ?? jours.find((j) => !j.ferme && j.libres > 0)?.jour ?? null;
+  const jours = useMemo(() => calendrier.donnees?.jours ?? [], [calendrier.donnees]);
+  const parJour = useMemo(() => new Map(jours.map((j) => [j.jour, j])), [jours]);
+  const premierLibre = jours.find((j) => !j.ferme && j.libres > 0)?.jour ?? null;
+  const jour = etat.jour && parJour.has(etat.jour) ? etat.jour : premierLibre;
+  const listeMois = useMemo(() => moisDe(jours.map((j) => j.jour)), [jours]);
+  const [moisVu, setMoisVu] = useState<string | null>(null);
+  const mois = moisVu ?? jour?.slice(0, 7) ?? listeMois[0] ?? null;
   const journee = useApi<Journee>(jour ? `/api/client/creneaux?serviceId=${etat.serviceId}&jour=${jour}` : null);
 
   useEffect(() => {
-    if (!etat.jour && jour) maj({ jour });
+    if (jour && etat.jour !== jour) maj({ jour });
   }, [etat.jour, jour, maj]);
 
   const creneaux = journee.donnees?.jour === jour ? journee.donnees.creneaux : [];
   const matin = creneaux.filter((c) => Number(heure(c.debut).slice(0, 2)) < 12);
   const apresMidi = creneaux.filter((c) => Number(heure(c.debut).slice(0, 2)) >= 12);
-  const fermes = jours.filter((j) => j.ferme).map((j) => majuscule(jourCourt(j.jour)));
-  const src = photo(etat.choix?.photo, 960);
+  const indexMois = mois ? listeMois.indexOf(mois) : -1;
+  const nomMois = (m: string) => majuscule(new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${m}-15T12:00:00Z`)));
+  const aucunJour = calendrier.donnees && !premierLibre;
 
   return (
-    <div className="px-5">
-      <section className="relative mt-3 h-[120px] overflow-hidden rounded-[20px] bg-carte">
-        {src && <Image src={src} alt="" fill sizes="448px" className="object-cover object-[50%_45%]" />}
-        <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,12,14,.95)_0%,rgba(11,12,14,.55)_60%,rgba(11,12,14,.2)_100%)]" />
-        <div className="absolute inset-y-0 left-4 flex flex-col justify-center">
-          <p className="surtitre">{etat.choix?.nom}</p>
-          <p className="titre mt-1 text-xl font-semibold">{prestation?.nom}</p>
-          <p className="mt-0.5 text-[13px] text-gris-2">{formule && (formule.dureeConnue ? `Durée estimée ${duree(formule.dureeMinutes)}` : "Durée à confirmer")}</p>
-        </div>
-      </section>
+    <div>
+      <TitreEtape titre={titre} sous={formule ? `Durée estimée : ${formule.dureeConnue ? duree(formule.dureeMinutes) : "à confirmer"}. Seuls les créneaux réellement libres sont proposés.` : undefined}>
+        Date et heure
+      </TitreEtape>
+      {calendrier.erreur && (
+        <MessageErreur action={<Button size="moyen" variant="contour" className="h-10 border-white/20" onClick={calendrier.recharger}>Réessayer</Button>}>
+          {calendrier.erreur}
+        </MessageErreur>
+      )}
+      {aucunJour && <MessageErreur>Aucun créneau libre dans les 30 prochains jours pour cette prestation. Contactez le garage sur WhatsApp.</MessageErreur>}
 
-      <h1 className="titre mb-3 mt-6 text-[26px] font-bold">{jour ? majuscule(mois(jour)) : "Choisissez un jour"}</h1>
-      {calendrier.erreur && <Alerte>{calendrier.erreur}</Alerte>}
-      <div className="-mx-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]" role="radiogroup" aria-label="Jour">
-        {calendrier.chargement && Array.from({ length: 6 }, (_, i) => <Bloc key={i} className="h-[78px] w-[58px] shrink-0" />)}
-        {jours.map((j) => {
-          const actif = j.jour === jour;
-          const indispo = j.ferme || j.libres === 0;
-          return (
-            <button key={j.jour} type="button" role="radio" aria-checked={actif} disabled={indispo}
-              aria-label={`${jourCourt(j.jour)} ${numeroJour(j.jour)}${j.ferme ? ", fermé" : j.libres === 0 ? ", complet" : ""}`}
-              onClick={() => maj({ jour: j.jour, debut: null })}
-              className={cn("flex h-[78px] w-[58px] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-[18px] border-[1.5px] transition-colors",
-                actif ? "border-rouge bg-rouge" : "border-ligne bg-carte hover:border-ligne-2", indispo && "opacity-40")}>
-              <small className={cn("text-[11px] uppercase tracking-wide", actif ? "text-[#ffd5db]" : "text-gris")}>{jourCourt(j.jour)}</small>
-              <b className={cn("titre text-[22px]", indispo && "line-through")}>{numeroJour(j.jour)}</b>
-            </button>
-          );
-        })}
-      </div>
-      {fermes.length > 0 && <p className="mt-2.5 text-xs text-gris">Fermé : {Array.from(new Set(fermes)).join(", ")}</p>}
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <section aria-label="Calendrier" className="rounded-[20px] border border-white/10 bg-noir/40 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <button type="button" aria-label="Mois précédent" disabled={indexMois <= 0} onClick={() => setMoisVu(listeMois[indexMois - 1])}
+              className="grid size-11 place-items-center rounded-full hover:bg-white/10 disabled:opacity-25"><ChevronLeft className="size-5" aria-hidden="true" /></button>
+            <p className="titre text-lg font-semibold" aria-live="polite">{mois ? nomMois(mois) : "…"}</p>
+            <button type="button" aria-label="Mois suivant" disabled={indexMois < 0 || indexMois >= listeMois.length - 1} onClick={() => setMoisVu(listeMois[indexMois + 1])}
+              className="grid size-11 place-items-center rounded-full hover:bg-white/10 disabled:opacity-25"><ChevronRight className="size-5" aria-hidden="true" /></button>
+          </div>
+          {calendrier.chargement ? <Chargement className="h-64" /> : mois && (
+            <table className="w-full table-fixed border-separate border-spacing-1 text-center" role="grid">
+              <thead>
+                <tr>{JOURS_SEMAINE.map((j) => <th key={j} scope="col" className="pb-1 text-[11px] font-semibold uppercase tracking-wide text-metal">{j}</th>)}</tr>
+              </thead>
+              <tbody>
+                {grilleMois(mois).map((semaine, i) => (
+                  <tr key={i}>
+                    {semaine.map((j, k) => {
+                      if (!j) return <td key={k} />;
+                      const info = parJour.get(j);
+                      const libre = !!info && !info.ferme && info.libres > 0;
+                      const actif = j === jour;
+                      const etatJour = !info ? "indisponible" : info.ferme ? "fermé" : info.libres === 0 ? "complet" : `${info.libres} créneau${info.libres > 1 ? "x" : ""} libre${info.libres > 1 ? "s" : ""}`;
+                      return (
+                        <td key={k}>
+                          <button type="button" disabled={!libre} aria-pressed={actif} onClick={() => maj({ jour: j, debut: null })}
+                            aria-label={`${majuscule(jourLong(`${j}T12:00:00+01:00`))}, ${etatJour}`}
+                            className={cn("relative mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full text-[15px] font-semibold transition-colors",
+                              actif ? "bg-rouge-vif text-white shadow-[0_0_20px_rgba(229,9,20,.5)]"
+                                : libre ? "text-white hover:bg-white/10" : "text-white/25",
+                              info && (info.ferme || info.libres === 0) && "line-through")}>
+                            {numeroJour(j)}
+                            {libre && !actif && <span aria-hidden="true" className="absolute bottom-1 size-1 rounded-full bg-rouge-vif" />}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-metal">
+            <span className="flex items-center gap-1.5"><i className="size-1.5 rounded-full bg-rouge-vif" />disponible</span>
+            <span className="line-through">12</span> fermé ou complet
+          </p>
+        </section>
 
-      <div className="mt-6 flex items-center justify-between">
-        <h2 className="titre text-lg font-semibold">Matin</h2>
-        <span className="flex items-center gap-1.5 text-xs text-gris">
-          <i className="size-3 rounded border-[1.5px] border-ligne-2" />libre
-          <i className="pris ml-2 size-3 rounded" />pris
-        </span>
+        <section aria-label="Créneaux horaires" id="champ-creneau" tabIndex={-1} className="outline-none">
+          <p className="titre text-lg font-semibold">{jour ? majuscule(jourLong(`${jour}T12:00:00+01:00`)) : "Choisissez un jour"}</p>
+          {journee.erreur && <div className="mt-3"><MessageErreur action={<Button size="moyen" variant="contour" className="h-10 border-white/20" onClick={journee.recharger}>Réessayer</Button>}>{journee.erreur}</MessageErreur></div>}
+          <p className="surtitre mb-2 mt-4">Matin</p>
+          <Creneaux liste={matin} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
+          <p className="surtitre mb-2 mt-5">Après-midi</p>
+          <Creneaux liste={apresMidi} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
+          {erreur && <p role="alert" className="mt-4 text-sm text-[#ff7b82]">{erreur}</p>}
+        </section>
       </div>
-      <Grille creneaux={matin} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
-      <h2 className="titre mb-3 mt-6 text-lg font-semibold">Après-midi</h2>
-      <Grille creneaux={apresMidi} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
     </div>
   );
 }
 
-function Grille({ creneaux, choisi, chargement, onChoisir }: { creneaux: { debut: string; libre: boolean }[]; choisi: string | null; chargement: boolean; onChoisir: (d: string) => void }) {
-  if (chargement) return <Bloc className="mt-3 h-28" />;
-  if (creneaux.length === 0) return <p className="mt-3 text-sm text-gris">Aucun créneau.</p>;
+function Creneaux({ liste, choisi, chargement, onChoisir }: { liste: { debut: string; libre: boolean }[]; choisi: string | null; chargement: boolean; onChoisir: (d: string) => void }) {
+  if (chargement) return <Chargement className="h-24" />;
+  if (liste.length === 0) return <p className="text-sm text-metal">Aucun créneau.</p>;
   return (
-    <div className="mt-3 grid grid-cols-4 gap-2" role="radiogroup">
-      {creneaux.map((c) => {
+    <div className="grid grid-cols-4 gap-2" role="radiogroup">
+      {liste.map((c) => {
         const actif = c.debut === choisi;
         return (
           <button key={c.debut} type="button" role="radio" aria-checked={actif} disabled={!c.libre}
-            aria-label={c.libre ? heure(c.debut) : `${heure(c.debut)} déjà pris`} onClick={() => onChoisir(c.debut)}
-            className={cn("h-12 rounded-[14px] border-[1.5px] text-[15px] font-semibold transition-colors",
-              actif ? "border-creme bg-creme text-[#141517]" : c.libre ? "border-ligne-2 bg-carte hover:border-gris" : "pris border-transparent text-[#6b6e74] line-through")}>
+            aria-label={c.libre ? heure(c.debut) : `${heure(c.debut)}, déjà pris`} onClick={() => onChoisir(c.debut)}
+            className={cn("h-12 rounded-[14px] border text-[15px] font-semibold transition-colors",
+              actif ? "border-white bg-white text-noir" : c.libre ? "border-white/15 bg-noir/40 hover:border-white/45" : "pris border-transparent text-white/30 line-through")}>
             {heure(c.debut)}
           </button>
         );
@@ -519,123 +696,257 @@ function Grille({ creneaux, choisi, chargement, onChoisir }: { creneaux: { debut
   );
 }
 
-/* ---------- Étape 4 : récapitulatif et envoi ---------- */
+/* ---------- Étape 4 : coordonnées ---------- */
 
-function EtapeRecap({ etat, prestation, formule, categorie, options, surConflit, surEnvoi }: {
-  etat: Etat; prestation: Prestation | null; formule: Formule | null; categorie: CategorieVehicule | null; options: string[];
+const formatNumero = (e164: string) => e164.replace(/^\+216(\d{2})(\d{3})(\d{3})$/, "+216 $1 $2 $3");
+
+function EtapeClient({ titre, client, majClient, erreurs, profil }: {
+  titre: React.RefObject<HTMLHeadingElement | null>; client: SaisieClient; majClient: (p: Partial<SaisieClient>) => void; erreurs: Erreurs; profil: Profil | null;
+}) {
+  return (
+    <div>
+      <TitreEtape titre={titre} sous="Le garage vous confirme le rendez-vous sur WhatsApp.">Vos coordonnées</TitreEtape>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Champ label="Nom et prénom" id="champ-nom" erreur={erreurs.nom} className="sm:col-span-2">
+          <input {...etatChamp("champ-nom", erreurs.nom)} className="champ-premium" autoComplete="name" maxLength={60}
+            placeholder="Ex. : Sami Ben Ali" value={client.nom} onChange={(e) => majClient({ nom: e.target.value })} />
+        </Champ>
+        <Champ label="WhatsApp" id="champ-whatsapp" aide="Numéro vérifié par le code reçu à la connexion.">
+          <div className="relative">
+            <input id="champ-whatsapp" aria-describedby="champ-whatsapp-aide" className="champ-premium pr-28" readOnly value={profil ? formatNumero(profil.telephone) : "…"} />
+            <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1 rounded-full bg-[#25d366]/15 px-2.5 py-1 text-xs font-semibold text-[#7ee2a8]">
+              <ShieldCheck className="size-3.5" aria-hidden="true" /> Vérifié
+            </span>
+          </div>
+        </Champ>
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13px] font-medium text-[#d6d6d6]">Téléphone</span>
+          <div className="flex min-h-[52px] items-center rounded-[14px] border border-white/10 bg-noir/40 px-4">
+            <Interrupteur id="champ-meme" actif={client.memeNumero} onChange={(memeNumero) => majClient({ memeNumero })} label="Même numéro pour m'appeler" />
+          </div>
+        </div>
+        {!client.memeNumero && (
+          <Champ label="Téléphone pour vous appeler" id="champ-telephone" erreur={erreurs.telephone} className="sm:col-span-2">
+            <input {...etatChamp("champ-telephone", erreurs.telephone)} className="champ-premium" type="tel" inputMode="tel" autoComplete="tel"
+              placeholder="Ex. : 22 123 456" maxLength={20} value={client.telephone} onChange={(e) => majClient({ telephone: e.target.value })} />
+          </Champ>
+        )}
+        <Champ label="Commentaire (facultatif)" id="champ-commentaire" erreur={erreurs.commentaire} className="sm:col-span-2"
+          aide={`${client.commentaire.length} / ${COMMENTAIRE_MAXIMUM} · bruit, rayure à regarder, contrainte d'horaire…`}>
+          <textarea {...etatChamp("champ-commentaire", erreurs.commentaire, true)} rows={3} maxLength={COMMENTAIRE_MAXIMUM}
+            className="champ-premium h-auto min-h-[96px] resize-y py-3" placeholder="Ce que le garage doit savoir"
+            value={client.commentaire} onChange={(e) => majClient({ commentaire: e.target.value })} />
+        </Champ>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- Étape 5 : récapitulatif et envoi ---------- */
+
+function EtapeConfirmation({
+  titre, prestation, formule, optionsChoisies, nomVehicule, vehiculeConnu, categorie, etat, profil, garage, aller, categorieId, reconnuId,
+  surConnexion, surVehiculeEnregistre, surConflit, surEnvoi,
+}: Resume & {
+  titre: React.RefObject<HTMLHeadingElement | null>; profil: Profil | null; garage: Garage | null; aller: (e: number) => void;
+  categorieId: number | null; reconnuId: number | null; surConnexion: (jeton: string) => void; surVehiculeEnregistre: (id: string) => void;
   surConflit: () => void; surEnvoi: (r: Reservation) => void;
 }) {
-  const [erreur, setErreur] = useState<string | null>(null);
+  const [erreur, setErreur] = useState<{ message: string; reseau: boolean } | null>(null);
   const [envoi, setEnvoi] = useState(false);
-  const src = photo(etat.choix?.photo, 960);
+  const v = etat.vehicule;
+  const c = etat.client;
+  const whatsapp = lienWhatsApp(garage?.telephone);
 
-  async function envoyer() {
-    if (!etat.choix || !etat.serviceId || !etat.debut) return;
+  async function confirmer() {
+    if (!etat.serviceId || !etat.debut || envoi) return;
     setErreur(null);
     setEnvoi(true);
-    const c = etat.choix;
     try {
+      // 1. Nom du compte, s'il a changé.
+      const nom = c.nom.trim();
+      if (profil && nom !== profil.nom) {
+        const r = await api<{ jeton: string }>("/api/client/nom", { methode: "PUT", corps: { nom } });
+        surConnexion(r.jeton);
+      }
+      // 2. Nouvelle voiture avec immatriculation : enregistrée dans « Mes voitures » si le client l'a demandé.
+      let vehiculeId = v.mode === "enregistre" ? v.vehiculeId : null;
+      const immatriculation = nettoyerImmatriculation(v.immatriculation);
+      if (v.mode === "nouveau" && immatriculation && v.enregistrer) {
+        try {
+          const cree = await api<VehiculeClient>("/api/client/vehicules", { methode: "POST", corps: { immatriculation, modele: nomVehicule } });
+          vehiculeId = cree.id;
+          surVehiculeEnregistre(cree.id);
+        } catch (e) {
+          // Déjà enregistrée : on réserve avec la description, sans bloquer le client.
+          if (!(e instanceof ErreurApi && e.statut === 409)) throw e;
+        }
+      }
+      // 3. La demande : le serveur recalcule le prix et vérifie que le créneau est encore libre.
       const r = await api<Reservation>("/api/client/reservations", {
         methode: "POST",
         corps: {
           serviceId: etat.serviceId,
           debut: etat.debut,
-          vehiculeId: c.type === "vehicule" ? c.id : null,
-          modeleVehiculeId: c.type === "modele" ? c.id : null,
-          vehicule: c.type === "autre" ? c.texte : null,
-          categorieVehiculeId: c.categorieId,
+          vehiculeId,
+          modeleVehiculeId: !vehiculeId && reconnuId ? reconnuId : null,
+          vehicule: !vehiculeId && !reconnuId ? nomVehicule : null,
+          categorieVehiculeId: vehiculeId || reconnuId ? categorieId : null,
           options: etat.options,
+          annee: v.mode === "nouveau" && v.annee ? Number(v.annee) : null,
+          immatriculation: v.mode === "nouveau" ? immatriculation || null : null,
+          telephoneContact: c.memeNumero ? null : c.telephone,
+          commentaire: c.commentaire.trim() || null,
         },
       });
       surEnvoi(r);
     } catch (e) {
       if (e instanceof ErreurApi && e.statut === 409) {
-        setErreur(e.message);
-        setTimeout(surConflit, 1600);
+        setErreur({ message: `${e.message} Retour au choix du créneau…`, reseau: false });
+        setTimeout(surConflit, 1800);
       } else {
-        setErreur(e instanceof ErreurApi ? e.message : "Envoi impossible, réessayez.");
+        setErreur({ message: e instanceof ErreurApi ? e.message : "Envoi impossible, réessayez.", reseau: !(e instanceof ErreurApi) || e.statut === 0 || e.statut >= 500 });
       }
     } finally {
       setEnvoi(false);
     }
   }
 
-  const lignes: [string, React.ReactNode][] = [
-    ["Véhicule", etat.choix?.nom],
-    ["Gabarit", categorie?.nom ?? "À confirmer par le garage"],
-    ["Prestation", formule && prestation && prestation.formules.length > 1 ? formule.nom : prestation?.nom],
-    ...(options.length ? [["Options", options.join(", ")] as [string, React.ReactNode]] : []),
-    ["Date", etat.debut && majuscule(jourLong(etat.debut))],
-    ["Heure", etat.debut && `${heure(etat.debut)}${formule?.dureeConnue ? ` · durée ${duree(formule.dureeMinutes)}` : ""}`],
-    ["Prix", <span key="p">{prix(formule?.statutPrix, formule?.prixTtc)}{options.length > 0 && <span className="block text-xs font-medium text-gris">+ options, prix confirmé sur place</span>}</span>],
+  const sections: { titre: string; etape: number; lignes: [string, React.ReactNode][] }[] = [
+    { titre: "Prestation", etape: 1, lignes: [
+      ["Prestation", libellePrestation(prestation, formule)],
+      ...(optionsChoisies.length ? [["Options", `${optionsChoisies.join(", ")} (prix confirmé sur place)`] as [string, string]] : []),
+      ["Durée", formule ? (formule.dureeConnue ? duree(formule.dureeMinutes) : "À confirmer") : null],
+    ] },
+    { titre: "Véhicule", etape: 2, lignes: [
+      ["Véhicule", nomVehicule],
+      ...(v.mode === "nouveau" ? [["Année", v.annee] as [string, string]] : []),
+      ...(v.mode === "nouveau" && nettoyerImmatriculation(v.immatriculation) ? [["Immatriculation", nettoyerImmatriculation(v.immatriculation)] as [string, string]] : []),
+      ["Catégorie", categorie?.nom ?? "À confirmer par le garage"],
+    ] },
+    { titre: "Date et heure", etape: 3, lignes: [
+      ["Date", etat.debut ? majuscule(jourLong(etat.debut)) : null],
+      ["Heure", etat.debut ? heure(etat.debut) : null],
+    ] },
+    { titre: "Coordonnées", etape: 4, lignes: [
+      ["Nom", c.nom.trim()],
+      ["WhatsApp", profil ? formatNumero(profil.telephone) : null],
+      ...(!c.memeNumero ? [["Téléphone", c.telephone] as [string, string]] : []),
+      ...(c.commentaire.trim() ? [["Commentaire", c.commentaire.trim()] as [string, string]] : []),
+    ] },
   ];
 
   return (
     <div>
-      <section className="relative -mt-2 h-[220px] overflow-hidden">
-        {src && <Image src={src} alt="" fill sizes="448px" className="object-cover" />}
-        <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.3)_0%,rgba(11,12,14,.1)_35%,#0b0c0e_100%)]" />
-        {src && <MentionPhoto className="absolute right-5 top-4" />}
-        <h1 className="titre absolute inset-x-5 bottom-4 text-[30px] font-bold leading-tight">Vérifiez votre demande</h1>
-      </section>
-      <div className="px-5">
-        <dl className="rounded-[20px] border border-ligne bg-carte px-4 py-1">
-          {lignes.map(([cle, valeur]) => (
-            <div key={cle} className="flex justify-between gap-4 border-b border-ligne py-3 text-sm last:border-0">
-              <dt className="text-gris">{cle}</dt>
-              <dd className="text-right font-semibold">{valeur}</dd>
+      <TitreEtape titre={titre} sous="Vérifiez votre demande avant de l'envoyer au garage.">Récapitulatif</TitreEtape>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {sections.map((s) => (
+          <section key={s.titre} className="rounded-[20px] border border-white/10 bg-noir/40 p-4">
+            <div className="mb-1 flex items-center justify-between">
+              <h3 className="text-xs font-semibold uppercase tracking-[.16em] text-metal">{s.titre}</h3>
+              <button type="button" onClick={() => aller(s.etape)} aria-label={`Modifier : ${s.titre}`}
+                className="flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] font-semibold text-white hover:text-rouge-vif">
+                <Pencil className="size-3.5" aria-hidden="true" /> Modifier
+              </button>
             </div>
-          ))}
-        </dl>
-
-        <div className="mt-3.5 flex items-start gap-3.5 rounded-[20px] border border-[#4a1520] bg-[linear-gradient(135deg,#2a0910_0%,#17181b_70%)] p-4">
-          <Banknote className="size-[30px] shrink-0 text-rouge-clair" strokeWidth={1.6} aria-hidden="true" />
-          <div>
-            <p className="font-semibold">Paiement sur place, en espèces uniquement</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-gris">Pas de carte, pas de TPE, pas de paiement en ligne. Le prix vous est confirmé avant les travaux.</p>
-          </div>
-        </div>
-        <p className="mx-0.5 mt-4 text-[13px] leading-relaxed text-gris">Le garage valide votre demande et vous envoie la confirmation sur WhatsApp.</p>
-        {erreur && <div className="mt-4"><Alerte>{erreur}</Alerte></div>}
+            <dl>
+              {s.lignes.filter(([, x]) => x).map(([cle, valeur]) => (
+                <div key={cle} className="flex justify-between gap-4 border-b border-white/[.07] py-2.5 text-sm last:border-0">
+                  <dt className="shrink-0 text-metal">{cle}</dt>
+                  <dd className="min-w-0 break-words text-right font-medium">{valeur}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))}
       </div>
 
-      <BarreAction>
-        <Button variant="contour" className="px-5" onClick={() => history.back()}>Retour</Button>
-        <Button className="flex-1" disabled={envoi} onClick={envoyer}>{envoi ? "Envoi…" : "Envoyer la demande"}</Button>
-      </BarreAction>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,rgba(229,9,20,.16),rgba(8,8,8,.4)_60%)] p-4">
+        <div>
+          <p className="text-sm text-metal">Prix</p>
+          <p className="titre text-2xl font-bold">{prixAffiche(formule, vehiculeConnu, categorie)}</p>
+        </div>
+        <p className="flex max-w-xs items-start gap-2 text-[13px] text-[#d0d0d0]">
+          <Banknote className="mt-0.5 size-4 shrink-0 text-rouge-vif" aria-hidden="true" />
+          Paiement sur place, en espèces uniquement. Le prix est confirmé avant les travaux.
+        </p>
+      </div>
+
+      <p className="mt-4 text-[13px] text-metal">Votre rendez-vous sera confirmé par le garage sur WhatsApp. Jusque-là, la demande reste en attente.</p>
+      {erreur && (
+        <div className="mt-4">
+          <MessageErreur action={erreur.reseau && whatsapp ? (
+            <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="flex min-h-10 items-center gap-1.5 rounded-full border border-white/20 px-3 text-[13px] font-semibold text-white">
+              <MessageCircle className="size-4" aria-hidden="true" /> WhatsApp
+            </a>
+          ) : undefined}>{erreur.message}</MessageErreur>
+        </div>
+      )}
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/90 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+        <div className="mx-auto flex max-w-6xl gap-3">
+          <Button variant="contour" className="border-white/20 px-5" onClick={() => history.back()} disabled={envoi}>
+            <ArrowLeft className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Retour</span>
+          </Button>
+          <Button className="flex-1 bg-rouge-vif shadow-[0_10px_30px_-10px_rgba(229,9,20,.8)] hover:bg-[#c40812] lg:flex-none lg:px-10" onClick={confirmer} disabled={envoi} aria-busy={envoi}>
+            {envoi ? <><Loader2 className="size-5 animate-spin" aria-hidden="true" /> Envoi en cours…</> : "Confirmer mon rendez-vous"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }
 
 /* ---------- Demande envoyée : affichée seulement après la réponse du serveur ---------- */
 
-function Confirmation({ reservation }: { reservation: Reservation }) {
+function Envoyee({ reservation, garage }: { reservation: Reservation; garage: Garage | null }) {
+  const whatsapp = lienWhatsApp(garage?.telephone);
+  const titre = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titre.current?.focus(), []);
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center bg-[radial-gradient(120%_60%_at_50%_0%,#2a0910_0%,#0b0c0e_60%)] px-6 pb-8 pt-24 text-center">
-      <svg width="120" height="120" viewBox="0 0 120 120" fill="none" aria-hidden="true">
-        <circle cx="60" cy="60" r="56" stroke="#2c2e33" strokeWidth="2" />
-        <motion.circle cx="60" cy="60" r="46" stroke="#c8102e" strokeWidth="4" transform="rotate(-90 60 60)"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .8, ease: "easeOut" }} />
-        <motion.path d="M40 61 L54 75 L81 46" stroke="#f5f3ef" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .6, duration: .45 }} />
-      </svg>
-      <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .5 }} className="flex w-full flex-col items-center">
-        <h1 className="titre mt-7 text-[32px] font-bold">Demande envoyée</h1>
-        <p className="mt-3 max-w-[310px] text-[15px] leading-relaxed text-[#c9c7c2]">
-          Le garage a reçu votre demande pour <b className="text-creme">{jourLong(reservation.debut)} à {heure(reservation.debut)}</b>. Vous recevez la confirmation sur WhatsApp.
-        </p>
-        <div className="mt-7 w-full rounded-[20px] border border-ligne bg-carte p-4 text-left">
-          <p className="titre font-semibold">{reservation.service}</p>
-          <p className="mt-0.5 text-[13px] text-gris">{[reservation.vehicule, reservation.categorie, prix(reservation.statutPrix, reservation.prixTtc), "espèces sur place"].filter(Boolean).join(" · ")}</p>
+    <div className="relative min-h-dvh bg-noir text-white">
+      <FondReservation />
+      <main className="relative z-10 mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 py-10">
+        <div className="verre-fort rounded-[28px] p-6 text-center sm:p-8">
+          <svg width="96" height="96" viewBox="0 0 120 120" fill="none" aria-hidden="true" className="mx-auto">
+            <circle cx="60" cy="60" r="56" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
+            <motion.circle cx="60" cy="60" r="46" stroke="#e50914" strokeWidth="4" transform="rotate(-90 60 60)"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .8, ease: "easeOut" }} />
+            <motion.path d="M40 61 L54 75 L81 46" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
+              initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .6, duration: .45 }} />
+          </svg>
+          <h1 ref={titre} tabIndex={-1} className="titre mt-5 text-[30px] font-bold outline-none">Demande envoyée</h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-[#d0d0d0]">
+            Le garage a bien reçu votre demande pour <b className="text-white">{jourLong(reservation.debut)} à {heure(reservation.debut)}</b>.
+            Vous recevrez la confirmation sur WhatsApp.
+          </p>
+          <span className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#e0a33a]/15 px-3.5 py-2 text-[13px] text-[#f5d9a8]">
+            <span className="size-2 rounded-full bg-[#e0a33a]" />En attente de validation du garage
+          </span>
+          <dl className="mt-6 rounded-[20px] border border-white/10 bg-noir/40 px-4 py-1 text-left">
+            {([
+              ["Prestation", reservation.service],
+              ["Véhicule", [reservation.vehicule, reservation.annee, reservation.immatriculation].filter(Boolean).join(" · ")],
+              ["Catégorie", reservation.categorie ?? "À confirmer"],
+              ["Prix", prix(reservation.statutPrix, reservation.prixTtc)],
+              ["Paiement", "Espèces, sur place"],
+            ] as [string, string][]).filter(([, x]) => x).map(([cle, valeur]) => (
+              <div key={cle} className="flex justify-between gap-4 border-b border-white/[.07] py-2.5 text-sm last:border-0">
+                <dt className="text-metal">{cle}</dt><dd className="text-right font-medium">{valeur}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-6 flex flex-col gap-2.5">
+            {whatsapp && (
+              <Button asChild className="bg-[#25d366] text-noir hover:bg-[#1ebe5b]">
+                <a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-5" aria-hidden="true" /> Écrire au garage sur WhatsApp</a>
+              </Button>
+            )}
+            <Button asChild variant="contour" className="border-white/20"><Link href="/">Retour à l&apos;accueil</Link></Button>
+            <a href="/reserver" className="mt-1 text-sm text-metal underline underline-offset-4 hover:text-white">Nouvelle réservation</a>
+          </div>
         </div>
-        <span className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#9a5b00]/20 px-3.5 py-2 text-[13px] text-[#f5d9a8]">
-          <span className="size-2 rounded-full bg-[#e0a33a]" />En attente de validation du garage
-        </span>
-      </motion.div>
-      <div className="mt-auto flex w-full flex-col gap-2.5 pt-10">
-        <Button asChild><Link href="/">Retour à l&apos;accueil</Link></Button>
-        <Button asChild variant="contour"><a href="/reserver">Nouvelle réservation</a></Button>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -170,6 +170,54 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
     }
 
     [Fact]
+    public async Task Complements_annee_immatriculation_numero_et_commentaire_gardes_et_vus_du_gerant()
+    {
+        using var factory = Factory();
+        var client = await factory.ClientConnecteAsync(NumeroAuHasard());
+        var debut = A(JourOuvre(), 9);
+
+        var reponse = await client.PostAsJsonAsync("/api/client/reservations", new
+        {
+            serviceId = 1, debut, modeleVehiculeId = 2, annee = 2021, immatriculation = " 123  tu 4567 ",
+            telephoneContact = "98 765 432", commentaire = "  Petite rayure sur la portière arrière.  ",
+        });
+
+        Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
+        var corps = await reponse.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((2021, "123 TU 4567", "+21698765432", "Petite rayure sur la portière arrière."),
+            (corps.GetProperty("annee").GetInt32(), corps.GetProperty("immatriculation").GetString(),
+                corps.GetProperty("telephoneContact").GetString(), corps.GetProperty("commentaire").GetString()));
+
+        var gerant = await factory.ClientConnecteAsync(TelephoneGerant);
+        var liste = await gerant.GetFromJsonAsync<JsonElement>("/api/gerant/rdv");
+        var rdv = liste.EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == corps.GetProperty("id").GetGuid());
+        Assert.Equal(("Application", "BMW Série 3", 2021, "Berline", "Petite rayure sur la portière arrière."),
+            (rdv.GetProperty("origine").GetString(), rdv.GetProperty("vehicule").GetString(), rdv.GetProperty("annee").GetInt32(),
+                rdv.GetProperty("categorie").GetString(), rdv.GetProperty("commentaire").GetString()));
+    }
+
+    [Theory]
+    [InlineData(1949, null, null, "Année")]
+    [InlineData(null, "12345", null, "téléphone")]
+    [InlineData(null, null, 501, "Commentaire")]
+    public async Task Complements_invalides_refuses(int? annee, string? telephone, int? longueurCommentaire, string mot)
+    {
+        using var factory = Factory();
+        var client = await factory.ClientConnecteAsync(NumeroAuHasard());
+
+        var reponse = await client.PostAsJsonAsync("/api/client/reservations", new
+        {
+            serviceId = 1, debut = A(JourOuvre(), 10), modeleVehiculeId = 2, annee, telephoneContact = telephone,
+            commentaire = longueurCommentaire is { } n ? new string('a', n) : null,
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, reponse.StatusCode);
+        Assert.Contains(mot, (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("erreur").GetString());
+        await using var db = baseDeTest.CreerContexte();
+        Assert.False(await db.RendezVous.AnyAsync());
+    }
+
+    [Fact]
     public async Task Creneau_deja_pris_refuse_en_conflit()
     {
         using var factory = Factory();
