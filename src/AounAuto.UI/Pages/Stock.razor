@@ -20,6 +20,10 @@
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
         }
         <MudButton Variant="Variant.Outlined" Href="/stock/consommation" StartIcon="@Icons.Material.Outlined.Science">Consommation par service</MudButton>
+        @if (_droits.Contains("achats-tous"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/tableau-de-bord" StartIcon="@Icons.Material.Outlined.Insights">En chiffres et exports</MudButton>
+        }
         @if (_droits.Contains("achats"))
         {
             <MudButton Variant="Variant.Text" Href="/achats">Achats</MudButton>

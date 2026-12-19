@@ -486,3 +486,25 @@ public sealed record ProfilEquipe(string Role, string Nom);
 public sealed record ModuleAppli(string Cle, string Nom, string Description, string Groupe);
 
 public sealed record DroitsProfils(List<ProfilEquipe> Profils, List<ModuleAppli> Modules, Dictionary<string, string[]> Acces);
+
+// ---------- Tableau de bord des achats (lot 4) ----------
+
+public sealed record MontantParNom(string Nom, decimal Montant, int Nombre);
+
+public sealed record RemboursementsPeriode(int Demandes, decimal MontantDemande, decimal MontantApprouve, int Refusees, decimal Verse,
+    int EnAttenteDecision, decimal ResteARembourser);
+
+public sealed record StockPeriode(decimal ValeurActuelle, int Produits, int SousLeSeuil, decimal Entrees, decimal SortiesVoitures, decimal Corrections);
+
+public sealed record ProduitConsomme(string Nom, string Unite, decimal Quantite, decimal Cout);
+
+public sealed record ConsommationParService(string Service, int Voitures, decimal Cout, decimal CoutMoyen);
+
+public sealed record TableauAchats(DateOnly Du, DateOnly Au, decimal TotalTtc, decimal TotalHt, decimal TotalTva, decimal Timbres,
+    int NombreAchats, int AValider, decimal MontantAValider, int Annules, decimal FacturesAPayer, int NombreFacturesAPayer,
+    List<MontantParNom> ParCategorie, List<MontantParNom> ParFournisseur, List<MontantParNom> ParPayeur, List<MontantParNom> ParMode,
+    List<MontantParNom> ParMois, RemboursementsPeriode Remboursements, StockPeriode Stock, List<ProduitConsomme> ProduitsConsommes,
+    List<ConsommationParService> ConsommationParService);
+
+/// <summary>Un fichier reçu de l'API, à enregistrer sur l'appareil.</summary>
+public sealed record FichierTelecharge(string Nom, string Type, byte[] Contenu);

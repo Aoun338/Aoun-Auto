@@ -558,3 +558,17 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 @media (min-width: 600px) { .aa-segments--profils { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .aa-segments__choix[aria-checked="true"] .aa-inspection__compte { background: rgba(255, 255, 255, .2); color: #fff; }
 .aa-barre { text-decoration: line-through; opacity: .6; }
+
+/* Achats en chiffres (lot 4) */
+.aa-tableau-achats__periodes { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.aa-tableau-achats__dates { color: var(--aa-texte-2); font-size: .875rem; margin: 0 0 8px; }
+.aa-tableau-achats__chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 900px) { .aa-tableau-achats__chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.aa-tableau-achats__lien { color: inherit; text-decoration: none; transition: border-color var(--aa-transition); }
+.aa-tableau-achats__lien:hover, .aa-tableau-achats__lien:focus-visible { border-color: var(--aa-secondaire); }
+.aa-tableau-achats__note { font-size: .8125rem; color: var(--aa-texte-2); margin: 8px 0 0; }
+.aa-repartition { padding: 6px 0; }
+.aa-repartition__texte { display: flex; justify-content: space-between; gap: 12px; font-size: .875rem; margin-bottom: 4px; }
+.aa-repartition__texte b { white-space: nowrap; }
+.aa-repartition__fond { height: 8px; border-radius: 4px; background: var(--aa-discret); }
+.aa-repartition__plein { height: 100%; border-radius: 4px; background: var(--aa-secondaire); }
