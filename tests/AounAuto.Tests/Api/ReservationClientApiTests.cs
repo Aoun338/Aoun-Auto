@@ -55,7 +55,7 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
         var reponse = await Factory().CreateClient().GetFromJsonAsync<JsonElement>("/api/prestations?categorieId=3");
 
         var prestations = reponse.GetProperty("prestations").EnumerateArray().ToList();
-        Assert.Equal(9, prestations.Count);
+        Assert.Equal(10, prestations.Count);
         var polissage = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.Polissage);
         Assert.True(polissage.GetProperty("reservable").GetBoolean());
         var formules = polissage.GetProperty("formules").EnumerateArray().ToList();
@@ -66,6 +66,11 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
         var vapeur = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.NettoyageVapeur);
         Assert.False(vapeur.GetProperty("reservable").GetBoolean());
         Assert.Empty(vapeur.GetProperty("formules").EnumerateArray());
+        // Prestation ajoutée le 19/12/2026 : son service est masqué tant que l'admin ne l'a pas activé.
+        var phares = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.RenovationPhares);
+        Assert.Equal("Rénovation des phares", phares.GetProperty("nom").GetString());
+        Assert.False(phares.GetProperty("reservable").GetBoolean());
+        Assert.Equal("Lavage Premium", prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.LavageComplet).GetProperty("nom").GetString());
         // « Autres travaux » reste sur devis quelle que soit la taille.
         var autres = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.MecaniqueRapide)
             .GetProperty("formules").EnumerateArray().Single(f => f.GetProperty("serviceId").GetInt32() == 11);

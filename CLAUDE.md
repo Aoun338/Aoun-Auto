@@ -138,6 +138,7 @@ Détails : `docs/reservation-premium.md`.
 - Page `/reserver` du front client refaite en 5 étapes (prestation, véhicule, date et heure, coordonnées, confirmation), fond photo plein écran sous dégradé noir, cartes en verre dépoli, couleurs `#080808` / `#E50914` / `#A5A5A5` (jetons `noir`, `rouge-vif`, `metal`, propres à cet écran).
 - La demande garde en plus l'année du véhicule, l'immatriculation, un numéro à appeler (si différent du WhatsApp du compte) et un commentaire ; visibles sur la page Rendez-vous du gérant.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
+- Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

@@ -6,18 +6,18 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
-  ShieldCheck, Sofa, Sparkles, Wind, Wrench,
+  Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Silhouette } from "@/components/icones";
 import { useClient } from "@/components/session";
 import {
-  Champ, Chargement, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
+  Champ, Chargement, EnTetePhoto, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
 } from "@/components/reservation/decor";
 import { api, ErreurApi } from "@/lib/api";
 import { duree, heure, jourLong, majuscule, montant, numeroJour, photo, prix } from "@/lib/format";
 import {
-  annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation,
+  annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation, simplifier,
   type Erreurs, type SaisieClient, type SaisieVehicule,
 } from "@/lib/reservation";
 import { lienWhatsApp, useApi } from "@/lib/use-api";
@@ -51,7 +51,7 @@ const CLE_BROUILLON = "aa_reservation_v2";
 /** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
 const icones: Record<string, typeof Droplets> = {
   "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "mecanique-rapide": Wrench,
+  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
 };
 
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
@@ -182,6 +182,7 @@ export default function Reserver() {
   return (
     <div className="relative min-h-dvh bg-noir text-white">
       <FondReservation />
+      <EnTetePhoto />
       <div className="relative z-10 mx-auto max-w-6xl px-5 pb-40 pt-[max(16px,env(safe-area-inset-top))] lg:px-10 lg:pb-16">
         <header className="flex items-center justify-between py-2">
           <Link href="/" aria-label="Aoun Auto, retour à l'accueil" className="flex min-h-11 items-center">
@@ -192,7 +193,7 @@ export default function Reserver() {
           </Link>
         </header>
 
-        <section className={cn("mt-6 max-w-3xl lg:mt-14", etat.etape > 1 && "max-lg:mt-3")}>
+        <section className="mt-[210px] max-w-3xl lg:mt-14">
           <p className="surtitre !text-rouge-vif">Aoun Auto · Lavage · Detailing · Mécanique</p>
           <h1 className={cn("titre mt-3 font-bold tracking-tight", etat.etape > 1 ? "text-[28px]/[1.1] lg:text-[52px]/[1.05]" : "text-[38px]/[1.05] lg:text-[52px]/[1.05]")}>
             Réservez votre rendez-vous
@@ -378,15 +379,30 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
               className={cn("group relative overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-[border-color,box-shadow,transform] duration-200",
                 actif ? "halo-rouge border-transparent" : "border-white/10 hover:-translate-y-0.5 hover:border-white/25",
                 !p.reservable && "cursor-not-allowed opacity-50 hover:translate-y-0")}>
-              <span className="relative block h-24 sm:h-28">
-                {src && <Image src={src} alt="" fill sizes="(min-width: 640px) 220px, 45vw" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
+              {/* Téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels Aoun Auto). */}
+              <span className="relative block h-[168px] sm:hidden">
+                {src && <Image src={src} alt="" fill sizes="50vw" className="object-cover" />}
+                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_15%,rgba(8,8,8,.6)_50%,rgba(8,8,8,.96)_100%)]" />
+                <span className="absolute inset-x-3 bottom-3 block">
+                  <Icone className="size-6 text-rouge-vif drop-shadow-[0_0_8px_rgba(229,9,20,.6)]" strokeWidth={1.8} aria-hidden="true" />
+                  <span className="titre mt-1 block pr-9 text-[15px] font-semibold leading-tight">{p.nom}</span>
+                  <span className="mt-1 block truncate text-[11px] text-[#cfcfcf]">{p.reservable ? (categorieConnue ? `${dureesDe(p.formules)} · ${etiquettePrix(p.formules, true)}` : dureesDe(p.formules)) : "Bientôt en ligne"}</span>
+                </span>
+                {p.reservable && <span aria-hidden="true" className={cn("absolute bottom-9 right-3 grid size-8 place-items-center rounded-full shadow-[0_0_16px_rgba(229,9,20,.55)]",
+                  actif ? "bg-white text-rouge-vif" : "bg-rouge-vif text-white")}>
+                  {actif ? <Check className="size-4" strokeWidth={3} /> : <ArrowRight className="size-4" strokeWidth={2.4} />}
+                </span>}
+              </span>
+              {/* Tablette et ordinateur : présentation d'origine. */}
+              <span className="relative hidden h-28 sm:block">
+                {src && <Image src={src} alt="" fill sizes="220px" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
                 <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.1),rgba(8,8,8,.85))]" />
                 <span className={cn("absolute left-2.5 top-2.5 grid size-9 place-items-center rounded-full border backdrop-blur-md",
                   actif ? "border-transparent bg-rouge-vif" : "border-white/20 bg-noir/50")}>
                   {actif ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : <Icone className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />}
                 </span>
               </span>
-              <span className="block px-3 pb-3 pt-2">
+              <span className="hidden px-3 pb-3 pt-2 sm:block">
                 <span className="titre block text-[15px] font-semibold leading-snug">{p.nom}</span>
                 <span className="mt-1 flex items-center gap-1 text-xs text-metal"><Clock className="size-3" aria-hidden="true" />{p.reservable ? dureesDe(p.formules) : "Bientôt en ligne"}</span>
                 <span className="mt-2 inline-block whitespace-nowrap rounded-full bg-white/[.08] px-2 py-0.5 text-[11px] font-semibold text-[#e0e0e0]">
@@ -482,6 +498,9 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
   const modelesMarque = modeles.filter((m) => m.marque.toLowerCase() === v.marque.trim().toLowerCase());
   const listeAnnees = useMemo(() => annees(), []);
   const aDesVoitures = (vehicules?.length ?? 0) > 0;
+  // Vitrine du téléphone : Mercedes Classe C et BMW Série 3, modèles de référence avec photo.
+  const raccourcis = modeles.filter((m) => m.photo && ["mercedes-classe-c", "bmw-serie-3"].some((x) => m.photo!.endsWith(x)))
+    .sort((a, b) => b.marque.localeCompare(a.marque));
   const montrerGabarit = v.mode === "enregistre" ? !!v.vehiculeId : !!(v.marque.trim() && v.modele.trim());
 
   return (
@@ -520,8 +539,32 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
         </>
       )}
 
+      {v.mode === "nouveau" && raccourcis.length > 0 && (
+        <div className={cn("lg:hidden", aDesVoitures && "mt-6")}>
+          <p className="surtitre mb-2.5">Modèles reconnus</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {raccourcis.map((m) => {
+              const actif = simplifier(v.marque) === simplifier(m.marque) && simplifier(v.modele) === simplifier(m.modele);
+              return (
+                <button key={m.id} type="button" aria-pressed={actif} onClick={() => majVehicule({ marque: m.marque, modele: m.modele })}
+                  className={cn("relative h-28 overflow-hidden rounded-2xl border text-left", actif ? "halo-rouge border-transparent" : "border-white/10")}>
+                  <Image src={photo(m.photo)!} alt="" fill sizes="50vw" className="object-cover" />
+                  <span className="absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(8,8,8,.92))]" />
+                  <span className="absolute inset-x-3 bottom-2.5">
+                    <b className="block text-sm leading-tight">{m.marque === "Mercedes-Benz" ? "Mercedes" : m.marque} {m.modele}</b>
+                    <span className="text-[11px] text-[#cfcfcf]">Photo d&apos;illustration</span>
+                  </span>
+                  {actif && <span aria-hidden="true" className="absolute right-2.5 top-2.5 grid size-6 place-items-center rounded-full bg-rouge-vif"><Check className="size-3.5" strokeWidth={3} /></span>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-metal">Ou indiquez votre voiture ci-dessous.</p>
+        </div>
+      )}
+
       {v.mode === "nouveau" && (
-        <div className={cn("grid gap-4 sm:grid-cols-2", aDesVoitures && "mt-6")}>
+        <div className={cn("grid gap-4 sm:grid-cols-2", (aDesVoitures || raccourcis.length > 0) && "mt-6 lg:mt-0", aDesVoitures && "lg:mt-6")}>
           <Champ label="Marque" id="champ-marque" erreur={erreurs.marque}>
             <input {...etatChamp("champ-marque", erreurs.marque)} className="champ-premium" list="liste-marques" autoComplete="off" maxLength={40}
               placeholder="Ex. : Peugeot" value={v.marque} onChange={(e) => majVehicule({ marque: e.target.value })} />

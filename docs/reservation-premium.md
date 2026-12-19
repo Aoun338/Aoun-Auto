@@ -12,6 +12,11 @@ Page `/reserver` du front client (Next.js). Parcours en 5 étapes : prestation �
 - Nouvelles données de la demande (`RendezVous`) : `AnneeVehicule`, `Immatriculation`, `TelephoneContact`, `Commentaire` (migration `ReservationComplements`). Le gérant les voit sur la page Rendez-vous.
 - Après l'envoi : « Demande envoyée, en attente de validation du garage ». Jamais « confirmé » avant la validation du gérant.
 
+## Retouches du 19/12/2026 (d'après les visuels d'Oussama)
+
+- Ordinateur : inchangé. Téléphone : en-tête avec la photo du studio fournie par Oussama (`img/reservation/fond-mobile.webp`, sans flou à sa demande ; on y voit les marques RUPES et Bigfoot), cartes de prestation au style des visuels (titre sur la photo, icône rouge, flèche dans un rond rouge), vitrine « Modèles reconnus » (Mercedes Classe C, BMW Série 3) qui remplit marque et modèle d'un geste.
+- Catalogue (choix d'Oussama) : Lavage complet → **Lavage Premium**, Lavage intérieur → **Nettoyage intérieur**, Protection carrosserie → **Protection céramique** ; nouvelle prestation **Rénovation des phares** (service n° 12, migration `PrestationRenovationPhares`, **masqué** au départ). Pour l'ouvrir : Catalogue → saisir la durée, vérifier le prix, « Proposé », puis masquer l'option « Rénovation des phares » ; la grille de prix par gabarit reste à remplir dans Tarifs.
+
 ## Photo de fond
 
 Fichier : `front-client/public/img/reservation/fond-studio.webp` (1600 × 900, WebP). Si elle ne charge pas, le dégradé noir et rouge reste seul.

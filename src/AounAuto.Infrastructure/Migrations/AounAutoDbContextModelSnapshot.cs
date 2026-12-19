@@ -2009,6 +2009,17 @@ namespace AounAuto.Infrastructure.Migrations
                             Nom = "Autres travaux",
                             Ordre = 4,
                             PrestationCle = "mecanique-rapide"
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Actif = false,
+                            Categorie = "Detailing",
+                            EstForfait = true,
+                            Nom = "Rénovation des phares",
+                            Ordre = 5,
+                            PrestationCle = "renovation-phares",
+                            PrixTtc = 60.000m
                         });
                 });
 
