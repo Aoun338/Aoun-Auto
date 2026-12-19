@@ -1,0 +1,119 @@
+@page "/diagnostic/connaissances"
+@* Accès réglé par module (« diagnostic ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Base de connaissances · Aoun Auto</PageTitle>
+
+<EnTete Sur="Diagnostic" Titre="Base de connaissances"
+        Texte="Ce que l'IA a le droit de citer : définitions des codes, documentation avec sa source, et les pannes confirmées par l'atelier. Les réponses de l'IA n'y entrent jamais." />
+
+<EditForm Model="this" OnValidSubmit="ChercherAsync" class="d-flex gap-2 align-center flex-wrap">
+    <MudTextField @bind-Value="_code" Label="Code (ex. P0171)" Variant="Variant.Outlined" Immediate="true" Style="max-width:160px" />
+    <MudTextField @bind-Value="_texte" Label="Mots (ex. ralenti instable froid)" Variant="Variant.Outlined" Immediate="true" Class="flex-grow-1" />
+    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours">Chercher</MudButton>
+</EditForm>
+
+@if (_fiches is not null)
+{
+    @if (_fiches.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">Rien trouvé.</MudAlert>
+    }
+    @foreach (var f in _fiches)
+    {
+        <article class="aa-poste mt-2">
+            <div class="d-flex align-center gap-2">
+                <div class="aa-poste__plaque flex-grow-1">@f.Titre</div>
+                <span class="aa-puce aa-puce--@(f.Type == "CasConfirme" ? "succes" : "neutre")">@Type(f.Type)</span>
+            </div>
+            <MudText Typo="Typo.body2" Style="white-space:pre-line" Class="mt-1">@f.Contenu</MudText>
+            <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">Source : @f.Source · @f.Niveau@(f.Marque is null ? "" : $" · {f.Marque} {f.Modele}")</MudText>
+            @if (!f.Commune)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours" OnClick="@(() => InvaliderAsync(f))">Marquer comme fausse</MudButton>
+            }
+        </article>
+    }
+}
+
+<section class="aa-poste mt-4" aria-labelledby="titre-ajout">
+    <h2 class="aa-section mt-0" id="titre-ajout">Ajouter une documentation</h2>
+    <MudText Typo="Typo.body2" Class="mb-2">Sans source, une information ne sert pas au diagnostic.</MudText>
+    <MudTextField @bind-Value="_nTitre" Label="Titre" Variant="Variant.Outlined" Immediate="true" />
+    <MudTextField @bind-Value="_nContenu" Label="Contenu" Variant="Variant.Outlined" Lines="4" Class="mt-2" Immediate="true" />
+    <MudTextField @bind-Value="_nSource" Label="Source (document, page, bulletin, base)" Variant="Variant.Outlined" Class="mt-2" Immediate="true" />
+    <div class="d-flex gap-2 mt-2 flex-wrap">
+        <MudSelect T="int" @bind-Value="_nNiveau" Label="Type de source" Variant="Variant.Outlined" Style="min-width:240px">
+            <MudSelectItem Value="1">Constructeur</MudSelectItem>
+            <MudSelectItem Value="2">Fournisseur officiel</MudSelectItem>
+            <MudSelectItem Value="3">Base professionnelle</MudSelectItem>
+            <MudSelectItem Value="4">Documentation vérifiée</MudSelectItem>
+            <MudSelectItem Value="6">Publication technique</MudSelectItem>
+            <MudSelectItem Value="7">Web non vérifié</MudSelectItem>
+        </MudSelect>
+        <MudTextField @bind-Value="_nCode" Label="Code" Variant="Variant.Outlined" Immediate="true" Style="max-width:120px" />
+        <MudTextField @bind-Value="_nMarque" Label="Marque" Variant="Variant.Outlined" Immediate="true" />
+        <MudTextField @bind-Value="_nModele" Label="Modèle" Variant="Variant.Outlined" Immediate="true" />
+    </div>
+    <div class="d-flex justify-end mt-2">
+        <MudButton Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nTitre) || string.IsNullOrWhiteSpace(_nSource))" OnClick="AjouterAsync">Ajouter</MudButton>
+    </div>
+</section>
+
+@code {
+    private List<ConnaissanceDiag>? _fiches;
+    private bool _enCours;
+    private string? _code;
+    private string? _texte;
+    private string? _nTitre;
+    private string? _nContenu;
+    private string? _nSource;
+    private int _nNiveau = 4;
+    private string? _nCode;
+    private string? _nMarque;
+    private string? _nModele;
+
+    private static string Type(string type) => type switch
+    {
+        "DefinitionCode" => "Définition (norme)",
+        "CasConfirme" => "Panne confirmée",
+        _ => "Documentation",
+    };
+
+    private Task ChercherAsync() => Essayer(async () => _fiches = await Api.ConnaissancesAsync(_texte, _code));
+
+    private Task AjouterAsync() => Essayer(async () =>
+    {
+        var fiche = await Api.AjouterConnaissanceAsync(new SaisieConnaissanceDiag(_nTitre, _nContenu, _nSource, _nNiveau, _nCode, _nMarque, _nModele, null));
+        Snackbar.Add("Documentation ajoutée.", Severity.Success);
+        _nTitre = _nContenu = _nSource = _nCode = _nMarque = _nModele = null;
+        if (fiche is not null)
+            _fiches = [fiche, .. _fiches ?? []];
+    });
+
+    private Task InvaliderAsync(ConnaissanceDiag f) => Essayer(async () =>
+    {
+        await Api.InvaliderConnaissanceAsync(f.Id);
+        _fiches?.Remove(f);
+        Snackbar.Add("Fiche marquée comme fausse : elle ne sert plus, elle reste dans l'historique.", Severity.Info);
+    });
+
+    private async Task Essayer(Func<Task> action)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

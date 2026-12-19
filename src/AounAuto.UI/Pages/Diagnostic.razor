@@ -1,0 +1,201 @@
+@page "/diagnostic"
+@* Accès réglé par module (« diagnostic », page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+
+<PageTitle>Diagnostic · Aoun Auto</PageTitle>
+
+<EnTete Sur="Mécanique" Titre="Diagnostic"
+        Texte="Retrouvez la voiture par sa plaque, vérifiez son identité, puis ouvrez un dossier. L'IA propose des pistes à vérifier ; c'est le mécanicien qui confirme.">
+    <div class="d-flex gap-2 mt-2 flex-wrap">
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.MenuBook" Href="/diagnostic/connaissances">Base de connaissances</MudButton>
+        @if (_etat is not null)
+        {
+            <span class="aa-puce aa-puce--@(_etat.Payant ? "info" : "neutre")" title="Modèle d'IA réglé sur le serveur">
+                @NomsDiagnostic.Fournisseur(_etat.Fournisseur)@(_etat.Modele is null ? "" : $" · {_etat.Modele}")@(_etat.Payant ? $" · {_etat.DepenseDuMoisUsd:0.00} / {_etat.BudgetMensuelUsd:0} $ ce mois" : "")
+            </span>
+        }
+    </div>
+</EnTete>
+
+@if (_etat?.Ollama is { } ollama && (!ollama.Joignable || ollama.ModelesManquants.Count > 0))
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-3">
+        @if (!ollama.Joignable)
+        {
+            <div><b>L'IA locale (Ollama) ne répond pas</b> à l'adresse @ollama.Url. Lancez l'application Ollama sur le PC (ou le serveur), puis rechargez la page.</div>
+        }
+        else
+        {
+            <div><b>Modèle à installer :</b> dans un terminal, tapez <code>ollama pull @string.Join(" ; ollama pull ", ollama.ModelesManquants)</code></div>
+        }
+        <div class="mt-1">Tout le reste fonctionne : fiche véhicule, dossiers, mesures et base de connaissances.</div>
+    </MudAlert>
+}
+
+<section class="aa-poste" aria-labelledby="titre-plaque">
+    <h2 class="aa-section mt-0" id="titre-plaque">Plaque</h2>
+    <EditForm Model="this" OnValidSubmit="ChercherAsync" class="d-flex gap-2 align-center">
+        <MudTextField @bind-Value="_plaque" Label="Ex. 245 TU 1234" Variant="Variant.Outlined" Class="flex-grow-1" Immediate="true" AutoFocus="true" />
+        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_plaque))">Chercher</MudButton>
+    </EditForm>
+    @if (_introuvable)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mt-2">
+            Cette plaque n'a pas encore de fiche.
+            <MudButton Variant="Variant.Text" Color="Color.Primary" Disabled="_enCours" OnClick="CreerAsync">Créer la fiche</MudButton>
+        </MudAlert>
+    }
+</section>
+
+@if (_fiche is not null)
+{
+    <section class="aa-poste" aria-labelledby="titre-fiche">
+        <div class="d-flex align-center gap-2">
+            <h2 class="aa-poste__plaque flex-grow-1" id="titre-fiche">@_fiche.Immatriculation</h2>
+            @if (_fiche.Serie is { } serie)
+            {
+                <span class="aa-puce aa-puce--neutre" title="La série indique une période d'immatriculation, pas une date">Série @serie</span>
+            }
+        </div>
+        @if (_fiche.Manquants.Count > 0)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="my-2">
+                À confirmer avant de se fier à des valeurs propres au moteur : @string.Join(", ", _fiche.Manquants).
+            </MudAlert>
+        }
+
+        <label class="aa-achat__depot mt-2">
+            <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" />
+            <span>Lire la carte grise en photo (l'IA remplit les propositions, vous confirmez ; la photo n'est pas gardée)</span>
+            <InputFile OnChange="CarteGriseAsync" accept="image/jpeg,image/png,image/webp" capture="environment" class="aa-visuellement-cache" disabled="@_enCours" />
+        </label>
+    </section>
+
+    <FormulaireFicheVehicule @key="_fiche.Id" Fiche="_fiche" OnEnregistre="@(f => _fiche = f)" />
+
+    <section class="aa-poste" aria-labelledby="titre-nouveau">
+        <h2 class="aa-section mt-0" id="titre-nouveau">Nouveau dossier pour cette voiture</h2>
+        <MudTextField @bind-Value="_plainte" Label="Plainte du client (ce qu'il constate, quand, depuis quand)" Variant="Variant.Outlined" Lines="3" Immediate="true" />
+        <div class="d-flex gap-2 align-center mt-2">
+            <MudNumericField @bind-Value="_kilometrage" Label="Kilométrage" Variant="Variant.Outlined" Min="0" HideSpinButtons="true" Style="max-width:180px" />
+            <MudSpacer />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_plainte))" OnClick="OuvrirDossierAsync">Ouvrir le dossier</MudButton>
+        </div>
+    </section>
+}
+
+<h2 class="aa-section">@(_fiche is null ? "Derniers dossiers" : "Dossiers de cette voiture")</h2>
+@if (_dossiers is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_dossiers.Count == 0)
+{
+    <MudAlert Severity="Severity.Info" Dense="true">Aucun dossier.</MudAlert>
+}
+else
+{
+    @foreach (var d in _dossiers)
+    {
+        <a class="aa-poste d-block" href="@($"/diagnostic/{d.Id}")" style="text-decoration:none;color:inherit">
+            <div class="d-flex align-center gap-2">
+                <div class="flex-grow-1">
+                    <div class="aa-poste__plaque">@d.Immatriculation @(d.Vehicule is null ? "" : $"· {d.Vehicule}")</div>
+                    <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">@Court(d.Plainte)</MudText>
+                    <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">@d.OuvertLe.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM HH:mm") · @d.OuvertPar · @d.Codes code(s)</MudText>
+                </div>
+                <span class="aa-puce aa-puce--@(d.Etat == "Ouvert" ? "alerte" : d.Etat == "Confirme" ? "succes" : "neutre")">@NomsDiagnostic.Etat(d.Etat)</span>
+            </div>
+        </a>
+    }
+}
+
+@code {
+    // Venue de l'atelier ou de « Mon poste » : /diagnostic?plaque=…&passage=…&vehicule=…
+    [SupplyParameterFromQuery(Name = "plaque")] public string? PlaqueDemandee { get; set; }
+    [SupplyParameterFromQuery(Name = "passage")] public Guid? Passage { get; set; }
+    [SupplyParameterFromQuery(Name = "vehicule")] public Guid? VehiculeAtelier { get; set; }
+    [SupplyParameterFromQuery(Name = "travaux")] public string? Travaux { get; set; }
+
+    private string? _plaque;
+    private bool _introuvable;
+    private bool _enCours;
+    private FicheVehiculeDiag? _fiche;
+    private List<DossierResumeDiag>? _dossiers;
+    private EtatDiag? _etat;
+    private string? _plainte;
+    private int? _kilometrage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Essayer(async () =>
+        {
+            _etat = await Api.EtatDiagnosticAsync();
+            if (!string.IsNullOrWhiteSpace(PlaqueDemandee))
+            {
+                // Depuis l'atelier : la fiche est retrouvée, ou créée et liée au véhicule de l'atelier.
+                _plaque = PlaqueDemandee;
+                _fiche = await Api.FicheParPlaqueAsync(PlaqueDemandee) ?? await Api.OuvrirFicheAsync(PlaqueDemandee, VehiculeAtelier);
+                _plainte ??= Travaux;
+            }
+            await ChargerDossiersAsync();
+        });
+    }
+
+    private Task ChercherAsync() => Essayer(async () =>
+    {
+        _fiche = await Api.FicheParPlaqueAsync(_plaque!);
+        _introuvable = _fiche is null;
+        await ChargerDossiersAsync();
+    });
+
+    private Task CreerAsync() => Essayer(async () =>
+    {
+        _fiche = await Api.OuvrirFicheAsync(_plaque!, VehiculeAtelier);
+        _introuvable = false;
+        await ChargerDossiersAsync();
+    });
+
+    private Task CarteGriseAsync(InputFileChangeEventArgs e) => Essayer(async () =>
+    {
+        await using var flux = e.File.OpenReadStream(8 * 1024 * 1024);
+        var lecture = await Api.LireCarteGriseAsync(_fiche!.Id, flux, e.File.ContentType);
+        if (lecture is null)
+            return;
+        _fiche = lecture.Fiche;
+        Snackbar.Add(lecture.ChampsProposes > 0
+            ? $"{lecture.ChampsProposes} information(s) lue(s) : vérifiez-les une par une avec la carte grise."
+            : lecture.Remarque ?? "Rien de lisible : saisissez les informations à la main.", lecture.ChampsProposes > 0 ? Severity.Success : Severity.Info);
+    });
+
+    private Task OuvrirDossierAsync() => Essayer(async () =>
+    {
+        var dossier = await Api.OuvrirDossierAsync(_fiche!.Id, _plainte!, _kilometrage, Passage);
+        if (dossier is not null)
+            Navigation.NavigateTo($"/diagnostic/{dossier.Id}");
+    });
+
+    private async Task ChargerDossiersAsync() => _dossiers = await Api.DossiersDiagnosticAsync(_fiche?.Id);
+
+    private async Task Essayer(Func<Task> action)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string Court(string texte) => texte.Length > 120 ? texte[..120] + "…" : texte;
+}

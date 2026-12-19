@@ -76,6 +76,11 @@
                         {
                             <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
                         }
+                        @if (_modules.Contains("diagnostic"))
+                        {
+                            <Tuile Href="/diagnostic" Icone="@Icons.Material.Outlined.Psychology" Titre="Diagnostic" Accent="@(client.User.IsInRole("mecanicien"))"
+                                   Texte="Fiche véhicule, codes de la valise, pistes à vérifier" />
+                        }
                         @if (_modules.Contains("postes"))
                         {
                             <Tuile Href="/poste" Icone="@Icons.Material.Outlined.Garage" Titre="Mon poste" Accent="@(!_modules.Contains("atelier"))"

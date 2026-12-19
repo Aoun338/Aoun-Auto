@@ -11,6 +11,8 @@ using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
 using AounAuto.Api.Personnel;
 using AounAuto.Api.WhatsApp;
+using AounAuto.Diagnostic;
+using AounAuto.Diagnostic.Api;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
 using AounAuto.Infrastructure.Comptes;
@@ -30,6 +32,8 @@ var connexion = builder.Configuration.GetConnectionString("AounAuto")
     ?? throw new InvalidOperationException(
         "ConnectionStrings:AounAuto manquante. En développement : dotnet user-secrets set \"ConnectionStrings:AounAuto\" \"...\" -p src/AounAuto.Api");
 builder.Services.AddInfrastructure(connexion);
+// Diagnostic IA : projet détachable (ses tables dans le schéma « diagnostic »), réglages dans la section « Diagnostic ».
+builder.Services.AddDiagnostic(connexion, builder.Configuration);
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.AddOpenApi();
 
@@ -91,6 +95,7 @@ if (app.Configuration.GetValue("Base:MigrerAuDemarrage", app.Environment.IsDevel
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<AounAutoDbContext>().Database.MigrateAsync();
+    await app.Services.MigrerDiagnosticAsync();
 }
 
 // Derrière Caddy : l'adresse du client et le HTTPS d'origine viennent des en-têtes X-Forwarded-*.
@@ -115,6 +120,7 @@ app.MapStaticAssets();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 // Point de santé : utilisé par Docker et par la surveillance du serveur.
 app.MapGet("/sante", () => new { statut = "ok" });
@@ -143,6 +149,7 @@ app.MapQualite();
 app.MapDroits();
 app.MapAchats();
 app.MapStock();
+app.MapDiagnostic(AccesModuleHandler.Politique(Modules.Diagnostic));
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

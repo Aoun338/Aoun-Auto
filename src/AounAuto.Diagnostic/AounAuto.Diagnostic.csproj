@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Module Diagnostic : volontairement indépendant des autres projets d'Aoun Auto (aucune référence au domaine du garage).
+    Ses tables vivent dans le schéma PostgreSQL « diagnostic », chaque ligne porte un GarageId : le module pourra devenir
+    un service séparé, partagé par plusieurs garages, sans réécriture.
+  -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Anthropic" Version="13.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AounAuto.Tests" />
+  </ItemGroup>
+</Project>

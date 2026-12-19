@@ -1,0 +1,324 @@
+@page "/diagnostic/{Id:guid}"
+@* Accès réglé par module (« diagnostic ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Dossier de diagnostic · Aoun Auto</PageTitle>
+
+@if (_dossier is null)
+{
+    <EnTete Sur="Diagnostic" Titre="Dossier" />
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var ouvert = _dossier.Etat == "Ouvert";
+    <EnTete Sur="@($"Diagnostic · {_dossier.Vehicule.Immatriculation}")" Titre="@(Libelle(_dossier.Vehicule) ?? "Dossier de diagnostic")"
+            Texte="@($"Ouvert le {_dossier.OuvertLe.ToOffset(TimeSpan.FromHours(1)):dd/MM à HH:mm} par {_dossier.OuvertPar}{(_dossier.Kilometrage is { } km ? $" · {Km(km)} km" : "")}")">
+        <div class="d-flex gap-2 mt-2 flex-wrap">
+            <span class="aa-puce aa-puce--@(ouvert ? "alerte" : _dossier.Etat == "Confirme" ? "succes" : "neutre")">@NomsDiagnostic.Etat(_dossier.Etat)</span>
+            <MudButton Variant="Variant.Text" Size="Size.Small" Href="/diagnostic">Tous les dossiers</MudButton>
+        </div>
+    </EnTete>
+
+    @if (_dossier.Vehicule.Manquants.Count > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-2">
+            Identité incomplète (@string.Join(", ", _dossier.Vehicule.Manquants)) : les valeurs propres au moteur restent à vérifier dans la documentation.
+        </MudAlert>
+    }
+
+    <section class="aa-poste" aria-labelledby="titre-plainte">
+        <h2 class="aa-section mt-0" id="titre-plainte">Plainte du client</h2>
+        <MudText Style="white-space:pre-line">@_dossier.Plainte</MudText>
+    </section>
+
+    <section class="aa-poste" aria-labelledby="titre-faits">
+        <h2 class="aa-section mt-0" id="titre-faits">Faits relevés</h2>
+        @if (_dossier.Observations.Count == 0)
+        {
+            <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">Rien encore. Commencez par lire les codes à la valise (tous les calculateurs).</MudText>
+        }
+        @foreach (var o in _dossier.Observations)
+        {
+            <div class="aa-diag__fait">
+                <span class="aa-puce aa-puce--@(o.Type is "Mesure" or "ResultatTest" ? "succes" : o.Type == "CodeDefaut" ? "alerte" : "neutre")">@NomsDiagnostic.Observation(o.Type)</span>
+                <span><strong>@o.Texte</strong>@(o.Valeur is null ? "" : $" = {o.Valeur} {o.Unite}")</span>
+                <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">
+                    @(o.Moment == "ApresReparation" ? "après réparation · " : "")@(o.Source == "Valise" ? "valise · " : "")@o.Auteur
+                </MudText>
+            </div>
+        }
+
+        @if (ouvert || _apresReparation)
+        {
+            <h3 class="aa-section">Ajouter</h3>
+            <MudChipSet T="string" @bind-SelectedValue="_type" SelectionMode="SelectionMode.SingleSelection" CheckMark="true">
+                <MudChip T="string" Value="@("CodeDefaut")">Code défaut</MudChip>
+                <MudChip T="string" Value="@("Symptome")">Symptôme</MudChip>
+                <MudChip T="string" Value="@("Mesure")">Mesure</MudChip>
+                <MudChip T="string" Value="@("ResultatTest")">Résultat de test</MudChip>
+                <MudChip T="string" Value="@("Note")">Note</MudChip>
+            </MudChipSet>
+            <MudTextField @bind-Value="_texte" Label="@LibelleTexte" Variant="Variant.Outlined" Immediate="true" Class="mt-2" />
+            @if (_type is "Mesure" or "ResultatTest")
+            {
+                <div class="d-flex gap-2 mt-2">
+                    <MudTextField @bind-Value="_valeur" Label="Valeur mesurée" Variant="Variant.Outlined" Immediate="true" />
+                    <MudTextField @bind-Value="_unite" Label="Unité (V, bar, g/s…)" Variant="Variant.Outlined" Immediate="true" Style="max-width:160px" />
+                </div>
+            }
+            <div class="d-flex gap-2 mt-2 align-center flex-wrap">
+                @if (_type == "CodeDefaut")
+                {
+                    <MudCheckBox @bind-Value="_valise" Label="Lu à la valise Autel" Color="Color.Primary" />
+                }
+                @if (!ouvert)
+                {
+                    <MudText Typo="Typo.caption">Dossier clos : seulement des contrôles après réparation.</MudText>
+                }
+                <MudSpacer />
+                <MudButton Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_texte))" OnClick="AjouterAsync">Ajouter</MudButton>
+            </div>
+        }
+    </section>
+
+    @if (ouvert)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" Class="my-3" Disabled="_enCours"
+                   StartIcon="@Icons.Material.Outlined.Psychology" OnClick="AnalyserAsync">
+            @(_dossier.DerniereAnalyse is null ? "Demander des pistes à l'IA" : "Relancer l'analyse avec les nouveaux faits")
+        </MudButton>
+        @if (_enCours)
+        {
+            <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mb-2" />
+        }
+    }
+
+    @if (_dossier.DerniereAnalyse is { } analyse)
+    {
+        var r = analyse.Resultat;
+        <section aria-labelledby="titre-analyse">
+            <h2 class="aa-section" id="titre-analyse">Pistes à vérifier · analyse @analyse.Numero (@NomsDiagnostic.Fournisseur(analyse.Fournisseur))</h2>
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-2">
+                Ce sont des hypothèses, pas un diagnostic. Aucune pièce ne se commande avant qu'un test l'ait confirmée.
+            </MudAlert>
+            @foreach (var a in r.AvertissementsSecurite)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="mb-1" Icon="@Icons.Material.Outlined.Warning">@a</MudAlert>
+            }
+            <MudText Class="my-2">@r.Resume</MudText>
+            @if (r.InformationsManquantes.Count > 0)
+            {
+                <MudText Typo="Typo.body2" Class="mb-2"><strong>À relever :</strong> @string.Join(" ; ", r.InformationsManquantes)</MudText>
+            }
+            @foreach (var h in r.Hypotheses)
+            {
+                <article class="aa-poste" aria-label="@($"Hypothèse {h.Rang}")">
+                    <div class="d-flex align-center gap-2">
+                        <div class="aa-poste__plaque flex-grow-1">@h.Rang. @h.Composant</div>
+                        <span class="aa-puce aa-puce--@(h.Niveau == "forte" ? "info" : "neutre")">Piste @h.Niveau</span>
+                    </div>
+                    <MudText Typo="Typo.caption" Style="color:var(--aa-texte-2)">@h.Statut</MudText>
+                    @if (!string.IsNullOrEmpty(h.Explication))
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">@h.Explication</MudText>
+                    }
+                    @if (h.PreuvesPour.Count > 0)
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1"><strong>Pour :</strong> @string.Join(" ; ", h.PreuvesPour)</MudText>
+                    }
+                    @if (h.PreuvesContre.Count > 0)
+                    {
+                        <MudText Typo="Typo.body2"><strong>Contre :</strong> @string.Join(" ; ", h.PreuvesContre)</MudText>
+                    }
+                    @if (h.Test is not null)
+                    {
+                        <div class="aa-diag__test">
+                            <strong>Test : </strong>@h.Test
+                            @if (h.CommentFaire is not null)
+                            {
+                                <div>@h.CommentFaire</div>
+                            }
+                            <div><strong>Valeur attendue : </strong>@h.ValeurAttendue@(h.ValeurSourcee ? $" (source : {h.SourceValeur})" : "")</div>
+                        </div>
+                    }
+                    @if (h.PiecesPossibles.Count > 0)
+                    {
+                        <MudText Typo="Typo.caption">Pièces à prévoir seulement si le test le confirme : @string.Join(", ", h.PiecesPossibles)</MudText>
+                    }
+                    @if (h.Securite is not null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">@h.Securite</MudText>
+                    }
+                </article>
+            }
+            @if (r.Conclusion is not null)
+            {
+                <MudAlert Severity="Severity.Success" Dense="true">Conclusion proposée (appuyée par vos mesures) : @r.Conclusion</MudAlert>
+            }
+            @if (r.Controles.Count > 0)
+            {
+                <MudExpansionPanels Elevation="0" Class="mt-2">
+                    <MudExpansionPanel Text="@($"Contrôles faits par l'appli ({r.Controles.Count})")">
+                        @foreach (var c in r.Controles)
+                        {
+                            <MudText Typo="Typo.body2">• @c</MudText>
+                        }
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
+            }
+        </section>
+    }
+
+    @if (_etat?.ComparaisonActive == true)
+    {
+        <section class="aa-poste mt-3" aria-labelledby="titre-banc">
+            <h2 class="aa-section mt-0" id="titre-banc">Banc de comparaison</h2>
+            <MudText Typo="Typo.body2">Le même dossier, sans plaque ni VIN, rejoué sur d'autres modèles. À noter une fois la panne connue.</MudText>
+            @if (ouvert)
+            {
+                <MudButton Variant="Variant.Outlined" Class="mt-2" Disabled="_enCours" OnClick="ComparerAsync">Lancer la comparaison</MudButton>
+            }
+            @foreach (var c in _dossier.Comparaisons)
+            {
+                <div class="aa-diag__fait">
+                    <strong>@c.Fournisseur · @c.Modele</strong>
+                    <span>@string.Join(" ; ", c.Resultat.Hypotheses.Select(h => $"{h.Rang}. {h.Composant}"))</span>
+                    @if (!ouvert)
+                    {
+                        <MudRating SelectedValue="@(c.Note ?? 0)" SelectedValueChanged="@(n => NoterAsync(c, n))" MaxValue="5" Size="Size.Small" />
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (ouvert)
+    {
+        <section class="aa-poste mt-3" aria-labelledby="titre-cloture">
+            <h2 class="aa-section mt-0" id="titre-cloture">Clore le dossier</h2>
+            <MudText Typo="Typo.body2" Class="mb-2">
+                Une panne confirmée (cause, au moins une mesure ou un test, symptôme disparu) rejoint la base de connaissances du garage.
+            </MudText>
+            <MudTextField @bind-Value="_cause" Label="Cause confirmée" Variant="Variant.Outlined" Immediate="true" />
+            <MudTextField @bind-Value="_travaux" Label="Travaux réalisés" Variant="Variant.Outlined" Lines="2" Class="mt-2" Immediate="true" />
+            <MudTextField @bind-Value="_pieces" Label="Pièces remplacées" Variant="Variant.Outlined" Class="mt-2" Immediate="true" />
+            <MudTextField @bind-Value="_essai" Label="Essai routier (distance, résultat)" Variant="Variant.Outlined" Class="mt-2" Immediate="true" />
+            <MudCheckBox @bind-Value="_symptomeDisparu" Label="Le symptôme a disparu" Color="Color.Success" Class="mt-1" />
+            <div class="d-flex gap-2 mt-2 justify-end flex-wrap">
+                <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => CloreAsync(false))">Clore sans confirmation</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Success" Disabled="@(_enCours || !_symptomeDisparu || string.IsNullOrWhiteSpace(_cause))"
+                           OnClick="@(() => CloreAsync(true))">Confirmer la panne</MudButton>
+            </div>
+        </section>
+    }
+    else
+    {
+        <section class="aa-poste mt-3" aria-labelledby="titre-resultat">
+            <h2 class="aa-section mt-0" id="titre-resultat">Résultat</h2>
+            @if (_dossier.CauseConfirmee is not null) { <MudText><strong>Cause :</strong> @_dossier.CauseConfirmee</MudText> }
+            @if (_dossier.TravauxRealises is not null) { <MudText><strong>Travaux :</strong> @_dossier.TravauxRealises</MudText> }
+            @if (_dossier.PiecesRemplacees is not null) { <MudText><strong>Pièces :</strong> @_dossier.PiecesRemplacees</MudText> }
+            @if (_dossier.EssaiRoutier is not null) { <MudText><strong>Essai routier :</strong> @_dossier.EssaiRoutier</MudText> }
+            <MudText Typo="Typo.caption">Clos par @_dossier.CloturePar le @_dossier.ClotureLe?.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM à HH:mm")</MudText>
+            @if (!_apresReparation)
+            {
+                <MudButton Variant="Variant.Text" Class="mt-1" OnClick="@(() => { _apresReparation = true; _type = "CodeDefaut"; })">Noter un contrôle après réparation</MudButton>
+            }
+        </section>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DossierDiag? _dossier;
+    private EtatDiag? _etat;
+    private bool _enCours;
+    private bool _apresReparation;
+    private string _type = "CodeDefaut";
+    private string? _texte;
+    private string? _valeur;
+    private string? _unite;
+    private bool _valise = true;
+    private string? _cause;
+    private string? _travaux;
+    private string? _pieces;
+    private string? _essai;
+    private bool _symptomeDisparu;
+
+    private string LibelleTexte => _type switch
+    {
+        "CodeDefaut" => "Code et libellé de la valise (ex. P0101 débitmètre plage/performance)",
+        "Symptome" => "Ce que vous constatez (bruit, voyant, à froid, en charge…)",
+        "Mesure" => "Ce qui est mesuré (ex. tension sonde lambda amont au ralenti)",
+        "ResultatTest" => "Test fait et résultat (ex. test fumigène : fuite sur durite d'admission)",
+        _ => "Note",
+    };
+
+    protected override async Task OnParametersSetAsync() => await Essayer(async () =>
+    {
+        _dossier = await Api.DossierDiagnosticAsync(Id);
+        _etat = await Api.EtatDiagnosticAsync();
+    });
+
+    private Task AjouterAsync() => Essayer(async () =>
+    {
+        var source = _type == "CodeDefaut" && _valise ? "Valise" : "Saisie";
+        var moment = _dossier!.Etat == "Ouvert" ? "AvantReparation" : "ApresReparation";
+        _dossier = await Api.AjouterObservationAsync(Id, _type, _texte!, _valeur, _unite, source, moment);
+        _texte = _valeur = _unite = null;
+    });
+
+    private Task AnalyserAsync() => Essayer(async () => _dossier = await Api.AnalyserDossierAsync(Id));
+
+    private Task ComparerAsync() => Essayer(async () =>
+    {
+        var resultat = await Api.ComparerDossierAsync(Id);
+        if (resultat is null)
+            return;
+        _dossier = resultat.Dossier;
+        Snackbar.Add($"{resultat.Ajoutees} modèle(s) ont répondu.", Severity.Info);
+    });
+
+    private Task NoterAsync(AnalyseDiag analyse, int note) => Essayer(async () =>
+    {
+        await Api.NoterAnalyseAsync(Id, analyse.Id, note);
+        _dossier = await Api.DossierDiagnosticAsync(Id);
+    });
+
+    private Task CloreAsync(bool confirmer) => Essayer(async () =>
+    {
+        _dossier = await Api.CloreDossierAsync(Id, new SaisieClotureDiag(_cause, _travaux, _pieces, _essai, confirmer && _symptomeDisparu));
+        Snackbar.Add(_dossier?.Etat == "Confirme" ? "Panne confirmée : le cas rejoint la base de connaissances." : "Dossier clos.", Severity.Success);
+    });
+
+    private async Task Essayer(Func<Task> action)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string Km(int km) => km.ToString("#,0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = " " });
+
+    private static string? Libelle(FicheVehiculeDiag f)
+    {
+        var morceaux = new[] { "marque", "modele", "motorisation" }
+            .Select(n => f.Champs.FirstOrDefault(c => c.Nom == n)).Where(c => c is not null)
+            .Select(c => c!.ValeurRetenue ?? c.Valeurs[0].Valeur).ToList();
+        return morceaux.Count == 0 ? null : string.Join(' ', morceaux);
+    }
+}
