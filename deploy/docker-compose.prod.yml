@@ -1,4 +1,4 @@
-# Production sur le VPS OVH : l'appli (API + PWA), PostgreSQL et Caddy (HTTPS automatique).
+# Production sur le VPS OVH : l'appli (API + PWA du gérant), le site client (Next.js), PostgreSQL et Caddy (HTTPS automatique).
 # Sur le serveur, dans /srv/aoun-auto : ce fichier, Caddyfile et .env (copié de .env.exemple, jamais dans Git).
 #   docker compose -f docker-compose.prod.yml up -d
 name: aounauto
@@ -47,17 +47,28 @@ services:
       # Photos des inspections à la réception (copiées par sauvegarde.sh, une archive par mois).
       - photos:/home/app/photos
 
+  client:
+    # Site client Next.js (réservation, suivi, fidélité). Il n'a besoin d'aucun secret : il parle à l'API par Caddy.
+    image: ${AOUN_IMAGE_CLIENT:-ghcr.io/aoun338/aoun-auto-client:latest}
+    restart: unless-stopped
+    depends_on:
+      - api
+    # Le VPS-1 n'a que 4 Go : on borne le site client pour qu'il ne prenne jamais la mémoire de l'API ou de la base.
+    mem_limit: 384m
+
   caddy:
     image: caddy:2
     restart: unless-stopped
     depends_on:
       - api
+      - client
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     environment:
       DOMAINE: ${DOMAINE:?DOMAINE manquant dans .env}
+      DOMAINE_CLIENT: ${DOMAINE_CLIENT:?DOMAINE_CLIENT manquant dans .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-donnees:/data

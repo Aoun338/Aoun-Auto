@@ -1,5 +1,19 @@
-# Caddy obtient et renouvelle seul le certificat HTTPS (Let's Encrypt) pour le domaine de .env.
+# Caddy obtient et renouvelle seul les certificats HTTPS (Let's Encrypt) pour les deux domaines de .env.
+
+# Appli du gérant et de l'atelier (API + PWA Blazor), webhook WhatsApp, /sante.
 {$DOMAINE} {
 	encode zstd gzip
 	reverse_proxy api:8080
+}
+
+# Site client Next.js. Les appels /api/* vont directement à l'API, sans passer par Next.js
+# (même adresse pour le navigateur : pas de CORS, la connexion du client reste valable).
+{$DOMAINE_CLIENT} {
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle {
+		reverse_proxy client:3000
+	}
 }

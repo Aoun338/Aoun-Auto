@@ -14,3 +14,25 @@ jobs:
           dotnet-version: 10.0.x
       - name: Tests (PostgreSQL jetable via Testcontainers)
         run: dotnet test --nologo
+
+  site-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front-client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+      # Construit l'image Docker sans la publier : une erreur de build se voit dès la pull request.
+      - name: Image Docker du site client (sans publication)
+        working-directory: .
+        run: docker build front-client
