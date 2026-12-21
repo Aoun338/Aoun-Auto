@@ -169,3 +169,41 @@ public class RemboursementsTests
             Reglement.Creer(TypeReglement.Remboursement, Guid.NewGuid(), null, 5m, new DateOnly(2026, 12, 14), ModePaiement.Carte, null, Moi, Le));
     }
 }
+
+public class ConsommationTests
+{
+    [Fact]
+    public void La_ligne_de_la_categorie_remplace_la_ligne_generale_du_meme_produit()
+    {
+        var shampoing = Guid.NewGuid();
+        var cire = Guid.NewGuid();
+        var fiche = new[]
+        {
+            ConsommationService.Creer(1, shampoing, null, 0.1m, null),
+            ConsommationService.Creer(1, shampoing, 4, 0.2m, null),
+            ConsommationService.Creer(1, cire, 2, 0.05m, null),
+        };
+        var suv = ConsommationService.PourVoiture(fiche, 4);
+        Assert.Equal(0.2m, Assert.Single(suv).QuantiteParVoiture);
+        var berline = ConsommationService.PourVoiture(fiche, 2);
+        Assert.Equal(2, berline.Count);
+        Assert.Equal(0.1m, berline.Single(c => c.ProduitId == shampoing).QuantiteParVoiture);
+        Assert.Equal(0.1m, Assert.Single(ConsommationService.PourVoiture(fiche, null)).QuantiteParVoiture);
+        Assert.Throws<ArgumentException>(() => ConsommationService.Creer(1, cire, null, 0, null));
+    }
+
+    [Fact]
+    public void Une_sortie_vers_une_voiture_ne_depasse_pas_le_stock()
+    {
+        var produit = Produit.Creer("Cire", 4, UniteProduit.Litre, DateTimeOffset.UtcNow);
+        MouvementStock.Appliquer(produit, TypeMouvement.Achat, 1, 20m, null, null, null, Guid.NewGuid(), DateTimeOffset.UtcNow);
+        Assert.Throws<ArgumentException>(() =>
+            MouvementStock.Appliquer(produit, TypeMouvement.SortieVoiture, -1.5m, 0, null, null, null, Guid.NewGuid(), DateTimeOffset.UtcNow, Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() =>
+            MouvementStock.Appliquer(produit, TypeMouvement.SortieVoiture, -0.5m, 0, null, null, null, Guid.NewGuid(), DateTimeOffset.UtcNow));
+        var sortie = MouvementStock.Appliquer(produit, TypeMouvement.SortieVoiture, -0.5m, 0, null, null, null, Guid.NewGuid(), DateTimeOffset.UtcNow,
+            Guid.NewGuid());
+        Assert.Equal(20m, sortie.CoutUnitaire);
+        Assert.Equal(0.5m, produit.Quantite);
+    }
+}

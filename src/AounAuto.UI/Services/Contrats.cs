@@ -84,6 +84,9 @@ public sealed class NouveauPassage
     public int? DureeMinutes { get; set; }
     public int? CategorieVehiculeId { get; set; }
     public string? Couleur { get; set; }
+
+    /// <summary>Service du catalogue choisi (null pour « Autre ») : sa fiche de consommation sort les produits du stock.</summary>
+    public int? ServiceId { get; set; }
 }
 
 /// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
@@ -403,6 +406,35 @@ public sealed class SaisieReglement
     public string Mode { get; set; } = "EspecesCaisse";
     public string? Note { get; set; }
     public bool ConfirmerEspeces { get; set; }
+}
+
+// Consommation par service et sorties vers les voitures
+public sealed record LigneFiche(Guid Id, Guid ProduitId, string Produit, string Unite, int? CategorieVehiculeId, string? CategorieVehicule,
+    decimal QuantiteParVoiture, decimal VoituresParUnite, decimal? CoutParVoiture, string? Note);
+
+public sealed record ServiceFiche(int ServiceId, string Service, List<LigneFiche> Lignes);
+public sealed record ChoixProduit(Guid Id, string Nom, string Unite, decimal Quantite);
+public sealed record ChoixCategorie(int Id, string Nom);
+
+public sealed record Fiches(List<ServiceFiche> Services, List<ChoixProduit> Produits, List<ChoixCategorie> Categories, bool Automatique,
+    bool PeutModifier, bool VoitLesCouts);
+
+public sealed record SortieStock(Guid Id, Guid ProduitId, string Produit, string Unite, decimal Quantite, decimal? Cout, string Type, string? Motif,
+    string FaitPar, DateTimeOffset Le, bool Annulee);
+
+public sealed record PropositionFiche(Guid ProduitId, string Produit, string Unite, decimal Quantite, decimal Disponible);
+
+public sealed record VoitureStock(Guid PassageId, string Immatriculation, string? Modele, string Travaux, string? Service, string Etape,
+    decimal? MontantTtc, List<SortieStock> Sorties, decimal? CoutProduits, decimal? Marge, List<PropositionFiche> Fiche, bool FicheAppliquee,
+    List<ChoixProduit> Produits, bool VoitLesCouts);
+
+public sealed class SaisieLigneFiche
+{
+    public int ServiceId { get; set; }
+    public Guid? ProduitId { get; set; }
+    public int? CategorieVehiculeId { get; set; }
+    public decimal? QuantiteParVoiture { get; set; }
+    public string? Note { get; set; }
 }
 
 /// <summary>Réponse 409 d'un achat : doublon possible ou gros paiement en espèces, à confirmer.</summary>

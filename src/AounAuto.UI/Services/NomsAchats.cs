@@ -78,6 +78,9 @@ public static class NomsAchats
         "Achat" => "Achat",
         "AnnulationAchat" => "Achat annulé",
         "Correction" => "Correction",
+        "SortieVoiture" => "Sortie vers une voiture",
+        "ConsommationPrestation" => "Fiche de consommation",
+        "AnnulationSortie" => "Sortie annulée",
         _ => type,
     };
 
