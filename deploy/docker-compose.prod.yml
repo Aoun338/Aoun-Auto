@@ -43,10 +43,10 @@ services:
       Photos__Dossier: /home/app/photos
       # Notifications du navigateur : adresse de contact demandée par Apple et Google (mailto: ou https://).
       WebPush__Sujet: ${WEBPUSH_SUJET:-}
-      # Google Wallet : vide = bouton masqué. Clé JSON du compte de service posée dans /srv/aoun-auto/secrets.
+      # Google Wallet : vide = bouton masqué. Origine = le site client, où se trouve le bouton. Clé JSON du compte de service posée dans /srv/aoun-auto/secrets.
       GoogleWallet__IdEmetteur: ${GOOGLE_WALLET_ID_EMETTEUR:-}
       GoogleWallet__FichierCompteService: /run/secrets-aoun/google-wallet.json
-      GoogleWallet__Origine: https://${DOMAINE}
+      GoogleWallet__Origine: https://${DOMAINE_CLIENT}
     volumes:
       # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
       - cles:/home/app/.aspnet/DataProtection-Keys
