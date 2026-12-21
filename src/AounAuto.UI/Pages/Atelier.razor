@@ -2,6 +2,7 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
@@ -101,6 +102,10 @@ else
                     <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection à faire</MudButton>
                 }
                 <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Filled.History" Href="@($"/vehicules/{p.VehiculeId}")">Historique</MudButton>
+                @if (_modules.Contains("stock-sortir"))
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Inventory2" Href="@($"/stock/voitures/{p.Id}")">Produits</MudButton>
+                }
                 @if (p.Controle is not null && p.Etape is "Recue" or "EnCours")
                 {
                     <span class="aa-puce @(p.Controle switch { "Valide" => "aa-puce--succes", "ARetoucher" => "aa-puce--alerte", _ => "aa-puce--info" })">
@@ -172,10 +177,12 @@ else
 
     [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
     private bool _admin;
+    private HashSet<string> _modules = [];
 
     protected override async Task OnInitializedAsync()
     {
         _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
+        _modules = await Droits.ModulesAsync();
         _formulaireOuvert = _formulaireCree = Nouvelle is "1" or "true";
         await ChargerAsync();
     }

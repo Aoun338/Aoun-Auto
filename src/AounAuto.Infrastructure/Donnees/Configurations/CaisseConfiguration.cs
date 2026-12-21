@@ -13,6 +13,7 @@ internal sealed class DepenseConfiguration : IEntityTypeConfiguration<Depense>
         builder.Property(d => d.Colonne).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(d => d.Jour);
         builder.HasIndex(d => d.AchatId);
+        builder.HasIndex(d => d.ReglementId);
     }
 }
 

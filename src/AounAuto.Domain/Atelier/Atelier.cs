@@ -54,6 +54,9 @@ public class Passage
     public Guid VehiculeId { get; set; }
     public Vehicule Vehicule { get; set; } = null!;
     public string Travaux { get; set; } = "";
+
+    /// <summary>Service du catalogue choisi à l'arrivée (null = travaux écrits à la main).</summary>
+    public int? ServiceId { get; set; }
     public EtapePassage Etape { get; set; } = EtapePassage.Recue;
     public decimal? MontantTtc { get; set; }
 

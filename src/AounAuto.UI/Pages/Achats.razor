@@ -21,12 +21,24 @@
         {
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
         }
+        @if (_droits.Contains("achats"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/remboursements" StartIcon="@Icons.Material.Outlined.Payments">Remboursements</MudButton>
+        }
+        @if (_droits.Contains("achats-tous"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/tableau-de-bord" StartIcon="@Icons.Material.Outlined.Insights">En chiffres et exports</MudButton>
+        }
+        @if (_droits.Contains("fournisseurs-payer"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/a-payer" StartIcon="@Icons.Material.Outlined.RequestQuote">Factures à payer</MudButton>
+        }
     </div>
 </EnTete>
 
 @if (!_droits.Contains("achats") && _charge)
 {
-    <MudAlert Severity="Severity.Info">Votre profil n'a pas accès aux achats. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
+    <MudAlert Severity="Severity.Info">Votre profil n'a pas accès aux achats. L'admin peut l'ouvrir dans « Accès des profils ».</MudAlert>
 }
 else
 {
@@ -63,7 +75,7 @@ else
             <div class="aa-caisse__colonne">
                 <div class="aa-caisse__colonne-nom">Payé de sa poche</div>
                 <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(actifs.Where(a => a.PayePar != "Garage").Sum(a => a.TotalTtc))</div>
-                <div class="aa-caisse__colonne-detail">À rembourser (lot 2)</div>
+                <div class="aa-caisse__colonne-detail"><a href="/remboursements">Voir les remboursements</a></div>
             </div>
             <div class="aa-caisse__colonne">
                 <div class="aa-caisse__colonne-nom">À valider</div>
@@ -99,6 +111,8 @@ else
 }
 
 @code {
+    [SupplyParameterFromQuery(Name = "statut")] public string? StatutDemande { get; set; }
+
     private HashSet<string> _droits = [];
     private bool _charge;
     private List<AchatResume>? _achats;
@@ -113,6 +127,11 @@ else
         {
             _droits = await Droits.ModulesAsync();
             _charge = true;
+            if (StatutDemande is "AValider" or "Valide" or "Annule")
+            {
+                _statut = StatutDemande;
+                _du = null; // tous les achats de cet état, quelle que soit leur date
+            }
             if (_droits.Contains("achats"))
                 await ChargerAsync();
         }

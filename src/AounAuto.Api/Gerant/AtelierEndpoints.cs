@@ -25,7 +25,7 @@ public sealed record PassageDto(
     string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -134,6 +134,8 @@ public static class AtelierEndpoints
                 Client = client,
                 Vehicule = vehicule,
                 Travaux = n.Travaux.Trim(),
+                // Service du catalogue (s'il existe encore) : sa fiche de consommation sert quand la voiture est prête.
+                ServiceId = n.ServiceId is { } sid && await db.Services.AnyAsync(s => s.Id == sid, ct) ? sid : null,
                 MontantTtc = n.MontantTtc,
                 Poste = poste,
                 RecueLe = maintenant,
@@ -176,7 +178,8 @@ public static class AtelierEndpoints
         }).RequireAuthorization("Admin"); // l'admin seulement ; le comptoir passe par une demande de correction
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
-            ServiceOffres offres, TimeProvider horloge, ClaimsPrincipal moi, FileMisesAJourWallet wallet, CancellationToken ct) =>
+            ServiceOffres offres, Achats.ServiceConsommation consommation, ILoggerFactory journaux, TimeProvider horloge, ClaimsPrincipal moi,
+            FileMisesAJourWallet wallet, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -261,6 +264,7 @@ public static class AtelierEndpoints
                         .SetProperty(x => x.PreteLe, maintenant), ct);
                 if (annonce == 0)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
+                await SortirConsommationAsync(id, db, consommation, journaux, maintenant, moi, ct);
                 passage.MontantTtc = montant;
                 return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, offre?.Nom, db, messages, ct) });
             }
@@ -297,4 +301,26 @@ public static class AtelierEndpoints
         avantage, p.MontantAvantRemise, nombreAvantages,
         p.Vehicule.Categorie?.Nom, p.Vehicule.Categorie?.Silhouette, p.Vehicule.ModeleReference?.Photo, p.VehiculeId, inspectee,
         p.Vehicule.Couleur, p.Vehicule.ModeleVehiculeId);
+
+    /// <summary>
+    /// Voiture prête : les produits de la fiche de consommation de son service sortent du stock (si le réglage est actif).
+    /// Un souci de stock n'empêche jamais d'annoncer la voiture : il est noté dans les journaux.
+    /// </summary>
+    private static async Task SortirConsommationAsync(Guid passageId, AounAutoDbContext db, Achats.ServiceConsommation consommation,
+        ILoggerFactory journaux, DateTimeOffset maintenant, ClaimsPrincipal moi, CancellationToken ct)
+    {
+        if (!await db.Reglages.AnyAsync(r => r.ConsommationAutomatique, ct))
+            return;
+        try
+        {
+            if (await consommation.AppliquerAsync(passageId, Caisse.CaisseEndpoints.IdDe(moi), maintenant, ct) > 0)
+                await db.SaveChangesAsync(ct);
+        }
+        catch (Exception e) when (e is DbUpdateException or ArgumentException)
+        {
+            db.ChangeTracker.Clear();
+            journaux.CreateLogger("Consommation").LogWarning(e, "Fiche de consommation non appliquée à la voiture {Id}", passageId);
+        }
+    }
+
 }

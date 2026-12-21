@@ -55,6 +55,10 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Achat> Achats => Set<Achat>();
     public DbSet<LigneAchat> LignesAchat => Set<LigneAchat>();
     public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
+    public DbSet<DemandeRemboursement> DemandesRemboursement => Set<DemandeRemboursement>();
+    public DbSet<Reglement> Reglements => Set<Reglement>();
+    public DbSet<EcritureJournal> JournalFinancier => Set<EcritureJournal>();
+    public DbSet<ConsommationService> ConsommationsService => Set<ConsommationService>();
     public DbSet<PointControle> PointsControle => Set<PointControle>();
     public DbSet<ControleQualite> ControlesQualite => Set<ControleQualite>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();

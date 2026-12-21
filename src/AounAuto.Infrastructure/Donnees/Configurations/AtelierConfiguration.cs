@@ -22,6 +22,7 @@ internal sealed class PassageConfiguration : IEntityTypeConfiguration<Passage>
     public void Configure(EntityTypeBuilder<Passage> builder)
     {
         builder.Property(p => p.Travaux).HasMaxLength(500);
+        builder.HasOne<Domain.Catalogue.Service>().WithMany().HasForeignKey(p => p.ServiceId).OnDelete(DeleteBehavior.SetNull);
         builder.Property(p => p.Poste).HasConversion<string>().HasMaxLength(20);
         builder.Property(p => p.Etape).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(p => new { p.ClientId, p.Etape });

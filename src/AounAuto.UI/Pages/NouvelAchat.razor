@@ -202,7 +202,12 @@ else
         </MudGrid>
         @if (a.PayePar != "Garage")
         {
-            <div class="aa-bandeau-info mt-2">Payé de sa poche : l'achat est noté comme une dette du garage. La demande de remboursement arrive avec le lot 2.</div>
+            <MudCheckBox T="bool" @bind-Value="a.DemanderRemboursement" Color="Color.Primary" Class="mt-2"
+                         Label="Demander le remboursement (envoyé à l'admin avec l'achat)" />
+            @if (!a.DemanderRemboursement)
+            {
+                <div class="aa-bandeau-info mt-1">Vous pourrez le demander plus tard depuis la fiche de l'achat.</div>
+            }
         }
         else if (a.ModePaiement == "EspecesCaisse" && a.Paye)
         {
