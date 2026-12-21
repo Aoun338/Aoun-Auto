@@ -139,6 +139,12 @@ public enum TypeMouvement
     AnnulationAchat = 2,
     /// <summary>Correction après comptage, avec un motif.</summary>
     Correction = 3,
+    /// <summary>Produit sorti à la main pour une voiture à l'atelier.</summary>
+    SortieVoiture = 4,
+    /// <summary>Produit sorti par la fiche de consommation du service (dosage par voiture).</summary>
+    ConsommationPrestation = 5,
+    /// <summary>Annulation d'une sortie vers une voiture : le produit revient au stock.</summary>
+    AnnulationSortie = 6,
 }
 
 /// <summary>Une entrée ou une sortie de stock. Jamais modifiée ni supprimée.</summary>
@@ -156,6 +162,12 @@ public class MouvementStock
     public decimal QuantiteApres { get; private set; }
     public Guid? AchatId { get; private set; }
     public Guid? LigneAchatId { get; private set; }
+
+    /// <summary>Voiture à l'atelier (passage) pour une sortie ou son annulation.</summary>
+    public Guid? PassageId { get; private set; }
+
+    /// <summary>Sur une annulation de sortie : la sortie annulée (une seule annulation par sortie).</summary>
+    public Guid? MouvementAnnuleId { get; private set; }
     public string? Motif { get; private set; }
     public Guid FaitPar { get; private set; }
     public DateTimeOffset Le { get; private set; }
@@ -164,13 +176,24 @@ public class MouvementStock
 
     /// <summary>Applique le mouvement au produit et le renvoie : la seule façon de changer une quantité.</summary>
     public static MouvementStock Appliquer(Produit produit, TypeMouvement type, decimal quantite, decimal coutUnitaire, Guid? achatId,
-        Guid? ligneAchatId, string? motif, Guid par, DateTimeOffset le)
+        Guid? ligneAchatId, string? motif, Guid par, DateTimeOffset le, Guid? passageId = null, Guid? mouvementAnnuleId = null)
     {
         quantite = Arrondi.Quantite(quantite);
         if (quantite == 0)
             throw new ArgumentException("Le mouvement doit changer la quantité.");
         if (type == TypeMouvement.Correction && string.IsNullOrWhiteSpace(motif))
             throw new ArgumentException("Indiquez le motif de la correction.");
+        if (type is TypeMouvement.SortieVoiture or TypeMouvement.ConsommationPrestation)
+        {
+            if (quantite > 0)
+                throw new ArgumentException("Une sortie diminue le stock.");
+            if (passageId is null)
+                throw new ArgumentException("Une sortie vers une voiture indique la voiture.");
+            if (-quantite > produit.Quantite)
+                throw new ArgumentException($"Il ne reste que {produit.Quantite:0.###} en stock pour « {produit.Nom} ».");
+        }
+        if (type == TypeMouvement.AnnulationSortie && (mouvementAnnuleId is null || string.IsNullOrWhiteSpace(motif)))
+            throw new ArgumentException("Indiquez pourquoi la sortie est annulée.");
         if (quantite > 0)
             produit.Entrer(quantite, coutUnitaire);
         else
@@ -179,7 +202,8 @@ public class MouvementStock
         {
             Id = Guid.NewGuid(), ProduitId = produit.Id, Type = type, Quantite = quantite,
             CoutUnitaire = quantite > 0 ? Arrondi.Dinars(coutUnitaire) : produit.CoutMoyen,
-            QuantiteApres = produit.Quantite, AchatId = achatId, LigneAchatId = ligneAchatId,
+            QuantiteApres = produit.Quantite, AchatId = achatId, LigneAchatId = ligneAchatId, PassageId = passageId,
+            MouvementAnnuleId = mouvementAnnuleId,
             Motif = Texte.Facultatif(motif, MotifMaximum, "Le motif"), FaitPar = par, Le = le,
         };
     }
@@ -369,6 +393,14 @@ public class Achat
 
     public void LierDepense(Guid depenseId) => DepenseId = depenseId;
 
+    /// <summary>Facture « à payer » soldée par ses paiements au fournisseur (ou de nouveau à payer après l'annulation d'un paiement).</summary>
+    public void ChangerEtatPaiement(bool paye)
+    {
+        if (PayePar != PayePar.Garage)
+            throw new InvalidOperationException("Un achat payé de sa poche se règle par un remboursement.");
+        Paye = paye;
+    }
+
     public void Valider(Guid par, DateTimeOffset le)
     {
         if (Statut == StatutAchat.Annule)
@@ -430,4 +462,56 @@ public static class Arrondi
 {
     public static decimal Dinars(decimal montant) => Math.Round(montant, 3, MidpointRounding.AwayFromZero);
     public static decimal Quantite(decimal quantite) => Math.Round(quantite, 3, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>
+/// Fiche de consommation : quantité d'un produit utilisée pour une voiture par un service du catalogue
+/// (« Lavage complet » : 0,1 L de shampoing, soit 10 voitures par litre). Une ligne propre à une catégorie de véhicule
+/// remplace la ligne « toutes catégories » du même produit.
+/// </summary>
+public class ConsommationService
+{
+    public const int NoteMaximum = 200;
+    public const decimal QuantiteMaximum = 1000m;
+
+    public Guid Id { get; private set; }
+    public int ServiceId { get; private set; }
+    public Guid ProduitId { get; private set; }
+
+    /// <summary>null = toutes les catégories de véhicule.</summary>
+    public int? CategorieVehiculeId { get; private set; }
+    public decimal QuantiteParVoiture { get; private set; }
+    public string? Note { get; private set; }
+
+    private ConsommationService() { }
+
+    public static ConsommationService Creer(int serviceId, Guid produitId, int? categorieVehiculeId, decimal quantiteParVoiture, string? note)
+    {
+        var c = new ConsommationService { Id = Guid.NewGuid(), ServiceId = serviceId, ProduitId = produitId, CategorieVehiculeId = categorieVehiculeId };
+        c.Modifier(quantiteParVoiture, note);
+        return c;
+    }
+
+    public void Modifier(decimal quantiteParVoiture, string? note)
+    {
+        var q = Arrondi.Quantite(quantiteParVoiture);
+        if (q <= 0)
+            throw new ArgumentException("Indiquez la quantité utilisée pour une voiture.");
+        if (q > QuantiteMaximum)
+            throw new ArgumentException("Quantité trop grande pour une seule voiture : vérifiez l'unité.");
+        QuantiteParVoiture = q;
+        Note = Texte.Facultatif(note, NoteMaximum, "La note");
+    }
+
+    /// <summary>
+    /// Les quantités à sortir pour une voiture de cette catégorie : pour chaque produit, la ligne de la catégorie
+    /// si elle existe, sinon la ligne « toutes catégories ».
+    /// </summary>
+    public static IReadOnlyList<ConsommationService> PourVoiture(IEnumerable<ConsommationService> fiche, int? categorieVehiculeId) =>
+        fiche.GroupBy(c => c.ProduitId)
+            .Select(g => g.FirstOrDefault(c => c.CategorieVehiculeId is not null && c.CategorieVehiculeId == categorieVehiculeId)
+                         ?? g.FirstOrDefault(c => c.CategorieVehiculeId is null))
+            .Where(c => c is not null)
+            .Select(c => c!)
+            .ToList();
 }

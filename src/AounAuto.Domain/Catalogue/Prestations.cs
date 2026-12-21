@@ -18,18 +18,20 @@ public static class Prestations
     public const string Polissage = "polissage";
     public const string ProtectionCarrosserie = "protection-carrosserie";
     public const string MecaniqueRapide = "mecanique-rapide";
+    public const string RenovationPhares = "renovation-phares";
 
     public static readonly IReadOnlyList<Prestation> Toutes =
     [
         new(LavageExterieur, "Lavage extérieur", "Carrosserie, jantes et vitres lavées à la main, séchage microfibre.", "img/prestations/lavage-exterieur", 1),
-        new(LavageInterieur, "Lavage intérieur", "Aspiration complète, plastiques, vitres intérieures et tapis.", "img/prestations/lavage-interieur", 2),
-        new(LavageComplet, "Lavage complet", "Intérieur et extérieur dans la même visite.", "img/prestations/lavage-complet", 3),
+        new(LavageInterieur, "Nettoyage intérieur", "Aspiration complète, plastiques, vitres intérieures et tapis : un habitacle propre et sain.", "img/prestations/lavage-interieur", 2),
+        new(LavageComplet, "Lavage Premium", "Un nettoyage en profondeur, intérieur et extérieur, pour une brillance durable.", "img/prestations/lavage-complet", 3),
         new(NettoyageVapeur, "Nettoyage vapeur", "La vapeur assainit sièges, aérations et recoins sans produit agressif.", "img/prestations/nettoyage-vapeur", 4),
         new(DetailingInterieur, "Detailing intérieur", "Shampoing des sièges et moquettes, plastiques rénovés, odeurs traitées.", "img/prestations/detailing-interieur", 5),
         new(DetailingComplet, "Detailing complet", "Remise en état intérieur et extérieur, de la décontamination aux finitions.", "img/prestations/detailing-complet", 6),
         new(Polissage, "Polissage", "Correction des micro-rayures et retour de la brillance de la peinture.", "img/prestations/polissage", 7),
-        new(ProtectionCarrosserie, "Protection carrosserie", "Une couche protectrice qui garde la peinture brillante et facile à laver.", "img/prestations/protection-carrosserie", 8),
-        new(MecaniqueRapide, "Mécanique rapide", "Diagnostic, vidange, plaquettes : les interventions courantes.", "img/prestations/mecanique-rapide", 9),
+        new(ProtectionCarrosserie, "Protection céramique", "Une protection longue durée qui garde la peinture brillante et facile à laver.", "img/prestations/protection-carrosserie", 8),
+        new(RenovationPhares, "Rénovation des phares", "Phares ternis ou jaunis remis à neuf, pour mieux voir et être vu.", "img/prestations/renovation-phares", 9),
+        new(MecaniqueRapide, "Mécanique rapide", "Diagnostic, vidange, plaquettes : les interventions courantes.", "img/prestations/mecanique-rapide", 10),
     ];
 
     public static Prestation? Trouver(string? cle) => Toutes.FirstOrDefault(p => p.Cle == cle);

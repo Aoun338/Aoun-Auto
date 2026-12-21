@@ -57,6 +57,18 @@ public class DemandeRdv
 
     /// <summary>Options demandées (noms du catalogue, séparés par « ; »), à confirmer sur place.</summary>
     public string? Options { get; set; }
+
+    /// <summary>Année du véhicule indiquée par le client dans l'appli.</summary>
+    public int? AnneeVehicule { get; set; }
+
+    /// <summary>Immatriculation indiquée par le client (facultative), en majuscules.</summary>
+    public string? Immatriculation { get; set; }
+
+    /// <summary>Numéro pour appeler le client s'il diffère de son numéro WhatsApp (celui du compte), au format E.164.</summary>
+    public string? TelephoneContact { get; set; }
+
+    /// <summary>Commentaire libre du client (bruit, rayure à regarder, contrainte d'horaire…).</summary>
+    public string? Commentaire { get; set; }
 }
 
 /// <summary>Période pendant laquelle un poste est occupé.</summary>

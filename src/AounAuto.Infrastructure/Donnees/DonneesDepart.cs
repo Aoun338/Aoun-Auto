@@ -25,6 +25,9 @@ internal static class DonneesDepart
         Service(9, Categorie.Mecanique, "Vidange + filtres (main d'œuvre, hors pièces)", null, 40.000m, 2, Prestations.MecaniqueRapide),
         Service(10, Categorie.Mecanique, "Plaquettes de frein (main d'œuvre)", null, 60.000m, 3, Prestations.MecaniqueRapide),
         Service(11, Categorie.Mecanique, "Autres travaux", null, null, 4, Prestations.MecaniqueRapide, estForfait: false),
+        // 19/12/2026 : la rénovation des phares devient une prestation. Désactivée au départ : l'admin saisit la durée,
+        // vérifie le prix, l'active dans Catalogue, puis désactive l'option du même nom.
+        Service(12, Categorie.Detailing, "Rénovation des phares", null, 60.000m, 5, Prestations.RenovationPhares, actif: false),
     ];
 
     public static readonly object[] Options =

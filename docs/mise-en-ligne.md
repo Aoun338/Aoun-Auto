@@ -187,6 +187,29 @@ Le serveur doit alors être connecté aux paquets GitHub (`docker login ghcr.io`
 cd /srv/aoun-auto && docker compose -f docker-compose.prod.yml up -d
 ```
 
+## 11. Carte fidélité dans Google Wallet (gratuit, facultatif)
+
+Sans ces réglages, l'appli marche normalement : le bouton « Ajouter à Google Wallet » n'apparaît simplement pas.
+
+1. Sur https://pay.google.com/business/console, avec le compte Google du garage : créer le compte émetteur (nom public « Aoun Auto »), accepter les conditions. Noter l'**identifiant émetteur** (Issuer ID).
+2. Sur https://console.cloud.google.com : créer un projet, activer **Google Wallet API**, créer un **compte de service**, puis une **clé JSON** (téléchargée sur le PC).
+3. Dans la Wallet Console, onglet **Utilisateurs** : inviter l'adresse e-mail du compte de service avec le rôle **Développeur**.
+4. Copier la clé sur le serveur et renseigner `.env` :
+
+```powershell
+ssh aoun@IP_DU_VPS "mkdir -p /srv/aoun-auto/secrets && chmod 700 /srv/aoun-auto/secrets"
+scp C:\chemin\vers\cle.json aoun@IP_DU_VPS:/srv/aoun-auto/secrets/google-wallet.json
+```
+
+```bash
+cd /srv/aoun-auto && chmod 644 secrets/google-wallet.json && nano .env   # GOOGLE_WALLET_ID_EMETTEUR=338800000…
+docker compose -f docker-compose.prod.yml up -d
+```
+
+5. Tant que Google n'a pas validé le compte (mode démo), seuls les comptes Google ajoutés comme testeurs peuvent enregistrer la carte. Pour l'ouvrir à tous les clients : Wallet Console → **Demander l'accès de publication** (Google relit la carte, quelques jours).
+
+Apple Wallet (iPhone) demande un compte Apple Developer payant (99 $ par an) : pas branché pour l'instant.
+
 ## Commandes utiles sur le serveur
 
 ```bash

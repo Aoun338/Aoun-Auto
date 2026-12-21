@@ -11,6 +11,10 @@
   --color-rouge: #c8102e;
   --color-rouge-clair: #ff8a9b;
   --color-rose: #ffb4bf;
+  /* Écran de réservation premium (direction du 19/12/2026) */
+  --color-noir: #080808;
+  --color-rouge-vif: #e50914;
+  --color-metal: #a5a5a5;
   --font-sans: var(--font-dm-sans);
   --font-titre: var(--font-outfit);
 }
@@ -27,3 +31,15 @@ body { background: var(--color-nuit); color: var(--color-creme); font-family: va
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Réservation : verre dépoli maîtrisé, halo rouge discret */
+.verre { background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03)); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); }
+.verre-fort { background: rgba(12,12,12,.72); border: 1px solid rgba(255,255,255,.09); backdrop-filter: blur(26px) saturate(140%); -webkit-backdrop-filter: blur(26px) saturate(140%); }
+.halo-rouge { box-shadow: 0 0 0 1px var(--color-rouge-vif), 0 0 0 4px rgba(229,9,20,.18), 0 18px 40px -18px rgba(229,9,20,.55); }
+.champ-premium { height: 52px; width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,.14); background: rgba(8,8,8,.55); padding: 0 14px; font-size: 16px; color: #fff; transition: border-color .15s, box-shadow .15s; }
+.champ-premium::placeholder { color: #6f6f6f; }
+.champ-premium:focus { outline: none; border-color: var(--color-rouge-vif); box-shadow: 0 0 0 3px rgba(229,9,20,.25); }
+.champ-premium[aria-invalid="true"] { border-color: #ff4d57; }
+.champ-premium:disabled { opacity: .7; }
+select.champ-premium { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none'%3E%3Cpath stroke='%23a5a5a5' stroke-width='1.6' d='m1 1.5 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+select.champ-premium option { background: #111; }

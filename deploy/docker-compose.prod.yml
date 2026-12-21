@@ -41,11 +41,19 @@ services:
       Agent__Modele: ${AGENT_MODELE:-claude}
       Anthropic__CleApi: ${ANTHROPIC_CLE_API:-}
       Photos__Dossier: /home/app/photos
+      # Notifications du navigateur : adresse de contact demandée par Apple et Google (mailto: ou https://).
+      WebPush__Sujet: ${WEBPUSH_SUJET:-}
+      # Google Wallet : vide = bouton masqué. Clé JSON du compte de service posée dans /srv/aoun-auto/secrets.
+      GoogleWallet__IdEmetteur: ${GOOGLE_WALLET_ID_EMETTEUR:-}
+      GoogleWallet__FichierCompteService: /run/secrets-aoun/google-wallet.json
+      GoogleWallet__Origine: https://${DOMAINE}
     volumes:
       # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
       - cles:/home/app/.aspnet/DataProtection-Keys
       # Photos des inspections à la réception (copiées par sauvegarde.sh, une archive par mois).
       - photos:/home/app/photos
+      # Clés de services externes (Google Wallet), en lecture seule.
+      - ./secrets:/run/secrets-aoun:ro
 
   client:
     # Site client Next.js (réservation, suivi, fidélité). Il n'a besoin d'aucun secret : il parle à l'API par Caddy.

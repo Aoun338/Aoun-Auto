@@ -22,6 +22,9 @@ internal sealed class DemandeRdvConfiguration : IEntityTypeConfiguration<Demande
         builder.Property(r => r.PrixAnnonceTtc).HasPrecision(10, 3);
         builder.Property(r => r.VehiculeDescription).HasMaxLength(100);
         builder.Property(r => r.Options).HasMaxLength(300);
+        builder.Property(r => r.Immatriculation).HasMaxLength(30);
+        builder.Property(r => r.TelephoneContact).HasMaxLength(20);
+        builder.Property(r => r.Commentaire).HasMaxLength(500);
         builder.HasOne<AounAuto.Domain.Atelier.Vehicule>().WithMany().HasForeignKey(r => r.VehiculeId).OnDelete(DeleteBehavior.SetNull);
         builder.HasOne<AounAuto.Domain.Catalogue.CategorieVehicule>().WithMany().HasForeignKey(r => r.CategorieVehiculeId).OnDelete(DeleteBehavior.SetNull);
     }
