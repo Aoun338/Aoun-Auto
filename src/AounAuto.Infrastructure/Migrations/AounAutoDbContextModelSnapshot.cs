@@ -1984,6 +1984,13 @@ namespace AounAuto.Infrastructure.Migrations
                             CategorieVehiculeId = 6,
                             Marque = "Iveco",
                             Modele = "Daily"
+                        },
+                        new
+                        {
+                            Id = 115,
+                            CategorieVehiculeId = 4,
+                            Marque = "Volkswagen",
+                            Modele = "T-Cross"
                         });
                 });
 
