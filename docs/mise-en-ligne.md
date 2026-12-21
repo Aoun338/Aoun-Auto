@@ -2,13 +2,14 @@
 
 Guide pas à pas, à suivre une seule fois. Ensuite, chaque mise à jour part toute seule de GitHub.
 
-Sur le serveur tournent trois conteneurs Docker :
+Sur le serveur tournent quatre conteneurs Docker :
 
 - **api** : l'appli (API + PWA du gérant) ;
+- **client** : le site des clients en Next.js (réservation, suivi de la voiture, fidélité) ;
 - **postgres** : la base, jamais ouverte sur Internet ;
-- **caddy** : le HTTPS (certificat Let's Encrypt gratuit, renouvelé seul).
+- **caddy** : le HTTPS (certificats Let's Encrypt gratuits, renouvelés seuls) et l'aiguillage entre les deux domaines.
 
-Fichiers utiles : `Dockerfile`, `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/.env.exemple`, `deploy/preparer-serveur.sh`, `deploy/sauvegarde.sh`, `deploy/restaurer.sh`, `.github/workflows/deploiement.yml`, `docs/scripts/recuperer-sauvegardes.ps1`.
+Fichiers utiles : `Dockerfile`, `front-client/Dockerfile`, `deploy/docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/.env.exemple`, `deploy/preparer-serveur.sh`, `deploy/sauvegarde.sh`, `deploy/restaurer.sh`, `.github/workflows/deploiement.yml`, `docs/scripts/recuperer-sauvegardes.ps1`.
 
 > **Sécurité.** Ne jamais mettre dans Git, ni envoyer par message : le fichier `.env`, les clés SSH privées, les jetons Meta ou la clé Anthropic. Tant que `WHATSAPP_SIMULATION=true`, aucun message WhatsApp ne part.
 
@@ -38,17 +39,27 @@ Sur https://www.ovhcloud.com/fr/vps/configurator/ :
 
 Vérifier le total TTC avant de payer. Si OVH le propose, coller la clé publique SSH de l'étape 1. OVH envoie ensuite par e-mail l'**adresse IP** du VPS et le nom d'utilisateur (`ubuntu`).
 
-## 3. Le nom de domaine
+## 3. Les noms de domaine
 
-L'appli a besoin d'un nom (ex. `app.aoun-auto.tn`) pour le HTTPS et pour le webhook de Meta.
+Il faut deux noms, sur le même domaine acheté une seule fois :
 
-1. Acheter un domaine (chez OVH ou ailleurs) ou utiliser un sous-domaine que vous possédez déjà.
-2. Dans sa zone DNS, créer un enregistrement **A** : nom `app` (ou vide), valeur = l'adresse IP du VPS.
+| Variable | Exemple | Ce qu'on y trouve |
+| --- | --- | --- |
+| `DOMAINE` | `app.aoun-auto.tn` | l'appli du gérant et de l'atelier, le webhook de Meta, `/sante` |
+| `DOMAINE_CLIENT` | `aoun-auto.tn` | le site des clients (réservation, suivi, fidélité) |
+
+Sur `DOMAINE_CLIENT`, Caddy envoie les adresses `/api/...` directement à l'API et le reste au site Next.js : pour le navigateur du client, tout vient de la même adresse.
+
+1. Acheter un domaine (chez OVH ou ailleurs) ou utiliser des sous-domaines que vous possédez déjà.
+2. Dans sa zone DNS, créer deux enregistrements **A**, tous les deux vers l'adresse IP du VPS : nom `app`, et nom vide (le domaine lui-même) pour le site client.
 3. Vérifier depuis le PC (la réponse doit être l'IP du VPS ; cela peut prendre jusqu'à quelques heures) :
 
 ```powershell
 Resolve-DnsName app.aoun-auto.tn
+Resolve-DnsName aoun-auto.tn
 ```
+
+Les deux noms doivent pointer vers le VPS **avant** le premier déploiement, sinon Caddy ne peut pas obtenir les certificats.
 
 ## 4. Préparer le serveur (une fois)
 
@@ -89,7 +100,7 @@ cd /srv/aoun-auto
 chmod 600 .env
 openssl rand -hex 24   # à copier dans POSTGRES_PASSWORD
 openssl rand -hex 32   # à copier dans JWT_CLE
-nano .env              # remplir DOMAINE, POSTGRES_PASSWORD, JWT_CLE ; enregistrer avec Ctrl+O, quitter avec Ctrl+X
+nano .env              # remplir DOMAINE, DOMAINE_CLIENT, POSTGRES_PASSWORD, JWT_CLE ; enregistrer avec Ctrl+O, quitter avec Ctrl+X
 ```
 
 Garder `WHATSAPP_SIMULATION=true` pour le premier démarrage. `POSTGRES_PASSWORD` ne doit plus changer ensuite : la base est créée avec ce mot de passe.
@@ -117,13 +128,13 @@ ssh-keyscan -t ed25519 IP_DU_VPS
 4. Sur GitHub, dépôt **Aoun-Auto** → **Settings** → **Environments** → **New environment** : `production`. On peut y cocher **Required reviewers** pour valider chaque déploiement d'un clic.
 5. **Settings** → **Secrets and variables** → **Actions** :
    - secrets : `SSH_HOTE` = IP du VPS ; `SSH_UTILISATEUR` = `aoun` ; `SSH_CLE` = tout le contenu de `aoun-deploiement` (le fichier **sans** `.pub`) ; `SSH_HOTE_CONNU` = la ligne affichée à l'étape 3 ;
-   - variable (onglet **Variables**) : `DOMAINE` = le domaine de l'étape 3 du guide.
+   - variables (onglet **Variables**) : `DOMAINE` et `DOMAINE_CLIENT` = les deux noms de l'étape 3 du guide.
 
 ## 7. Premier déploiement
 
-GitHub ne propose le bouton **Run workflow** que si le fichier `.github/workflows/deploiement.yml` est sur `main`. Il faut donc d'abord fusionner les branches des étapes dans `main`, par une pull request (jamais de commit direct sur `main`). Dès que cette fusion arrive sur `main`, le déploiement part tout seul (si les secrets et la variable ci-dessus manquent, le workflow fait les tests et l’image puis s’arrête proprement, sans toucher de serveur) ; ensuite, chaque push sur `main` redéploie. On peut aussi relancer à la main : GitHub → **Actions** → **Déploiement** → **Run workflow**.
+GitHub ne propose le bouton **Run workflow** que si le fichier `.github/workflows/deploiement.yml` est sur `main`. Il faut donc d'abord fusionner les branches des étapes dans `main`, par une pull request (jamais de commit direct sur `main`). Dès que cette fusion arrive sur `main`, le déploiement part tout seul (si les secrets et les variables ci-dessus manquent, le workflow fait les tests et les images puis s’arrête proprement, sans toucher de serveur) ; ensuite, chaque push sur `main` redéploie. On peut aussi relancer à la main : GitHub → **Actions** → **Déploiement** → **Run workflow**.
 
-Le workflow lance les tests, construit l'image, la range dans les paquets GitHub (privés), sauvegarde la base, met à jour le serveur, puis vérifie `https://DOMAINE/sante`. Au premier démarrage, l'appli crée les tables et le compte du gérant.
+Le workflow lance les tests (.NET et site client), construit les deux images (`aoun-auto` et `aoun-auto-client`), les range dans les paquets GitHub (privés), sauvegarde la base, met à jour le serveur, puis vérifie `https://DOMAINE/sante` et `https://DOMAINE_CLIENT`. Au premier démarrage, l'appli crée les tables et le compte du gérant.
 
 **Se connecter** : ouvrir `https://DOMAINE`, saisir le numéro du gérant. Tant que WhatsApp est simulé, le code n'est envoyé nulle part : il est écrit dans le journal du serveur, que seul l'administrateur peut lire :
 
@@ -132,6 +143,8 @@ cd /srv/aoun-auto && docker compose -f docker-compose.prod.yml logs api | grep "
 ```
 
 Sur l'iPhone : Safari → `https://DOMAINE` → Partager → **Sur l'écran d'accueil**. Plus besoin de tunnel.
+
+**Site client** : ouvrir `https://DOMAINE_CLIENT` sur un téléphone, se connecter avec un numéro client (même code dans le journal tant que WhatsApp est simulé) et faire une réservation : elle arrive dans les rendez-vous du gérant.
 
 ## 8. Sauvegardes
 
@@ -155,11 +168,11 @@ Pour restaurer une copie du PC, l'envoyer d'abord : `scp fichier.dump aoun@IP_DU
 
 ## 9. Revenir à la version précédente
 
-Les versions déployées sont listées dans `/srv/aoun-auto/deploiements.log`. Sur le serveur :
+Les versions déployées sont listées dans `/srv/aoun-auto/deploiements.log` (une ligne par déploiement : image de l'appli, puis image du site client). Sur le serveur :
 
 ```bash
 cd /srv/aoun-auto
-AOUN_IMAGE=ghcr.io/aoun338/aoun-auto:<sha de la version voulue> docker compose -f docker-compose.prod.yml up -d
+AOUN_IMAGE=ghcr.io/aoun338/aoun-auto:<sha> AOUN_IMAGE_CLIENT=ghcr.io/aoun338/aoun-auto-client:<sha> docker compose -f docker-compose.prod.yml up -d
 ```
 
 Le serveur doit alors être connecté aux paquets GitHub (`docker login ghcr.io` avec un jeton GitHub qui a le droit `read:packages`). Si la version récente a modifié la base, restaurer aussi la sauvegarde faite juste avant le déploiement.
@@ -203,6 +216,7 @@ Apple Wallet (iPhone) demande un compte Apple Developer payant (99 $ par an) : p
 cd /srv/aoun-auto
 docker compose -f docker-compose.prod.yml ps            # état des conteneurs
 docker compose -f docker-compose.prod.yml logs -f api   # journal de l'appli (Ctrl+C pour sortir)
+docker compose -f docker-compose.prod.yml logs -f client   # journal du site client
 docker compose -f docker-compose.prod.yml restart api   # redémarrer l'appli
 df -h /                                                  # place restante sur le disque
 ```

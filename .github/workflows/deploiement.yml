@@ -1,7 +1,7 @@
-# Teste, construit l'image Docker et la déploie sur le VPS OVH.
+# Teste, construit les deux images Docker (appli .NET et site client Next.js) et les déploie sur le VPS OVH.
 # Se lance à chaque push sur main, ou à la main (onglet Actions > Déploiement > Run workflow).
 # Réglages du dépôt nécessaires (Settings > Secrets and variables > Actions), voir docs/mise-en-ligne.md :
-#   secrets : SSH_HOTE, SSH_UTILISATEUR, SSH_CLE, SSH_HOTE_CONNU ; variable : DOMAINE
+#   secrets : SSH_HOTE, SSH_UTILISATEUR, SSH_CLE, SSH_HOTE_CONNU ; variables : DOMAINE, DOMAINE_CLIENT
 name: Déploiement
 
 on:
@@ -28,8 +28,26 @@ jobs:
       - name: Tests (PostgreSQL jetable via Testcontainers)
         run: dotnet test --nologo
 
+  tests-client:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: front-client
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: front-client/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Tests
+        run: npm test
+
   image:
-    needs: tests
+    needs: [tests, tests-client]
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.nom.outputs.image }}
@@ -51,8 +69,31 @@ jobs:
             ${{ steps.nom.outputs.image }}:${{ github.sha }}
             ${{ steps.nom.outputs.image }}:latest
 
+  image-client:
+    needs: [tests, tests-client]
+    runs-on: ubuntu-latest
+    outputs:
+      image: ${{ steps.nom.outputs.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: nom
+        name: Nom de l'image du site client
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}-client" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: front-client
+          push: true
+          tags: |
+            ${{ steps.nom.outputs.image }}:${{ github.sha }}
+            ${{ steps.nom.outputs.image }}:latest
+
   deploiement:
-    needs: image
+    needs: [image, image-client]
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -65,12 +106,13 @@ jobs:
           SSH_CLE: ${{ secrets.SSH_CLE }}
           SSH_HOTE_CONNU: ${{ secrets.SSH_HOTE_CONNU }}
           DOMAINE: ${{ vars.DOMAINE }}
+          DOMAINE_CLIENT: ${{ vars.DOMAINE_CLIENT }}
         run: |
-          if [ -n "$SSH_HOTE" ] && [ -n "$SSH_UTILISATEUR" ] && [ -n "$SSH_CLE" ] && [ -n "$SSH_HOTE_CONNU" ] && [ -n "$DOMAINE" ]; then
+          if [ -n "$SSH_HOTE" ] && [ -n "$SSH_UTILISATEUR" ] && [ -n "$SSH_CLE" ] && [ -n "$SSH_HOTE_CONNU" ] && [ -n "$DOMAINE" ] && [ -n "$DOMAINE_CLIENT" ]; then
             echo "pret=true" >> "$GITHUB_OUTPUT"
           else
             echo "pret=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Déploiement ignoré::Secrets SSH ou variable DOMAINE absents (voir docs/mise-en-ligne.md). Tests et image faits, serveur non touché."
+            echo "::notice title=Déploiement ignoré::Secrets SSH ou variables DOMAINE / DOMAINE_CLIENT absents (voir docs/mise-en-ligne.md). Tests et images faits, serveur non touché."
           fi
       - if: steps.verif.outputs.pret == 'true'
         uses: actions/checkout@v4
@@ -91,23 +133,24 @@ jobs:
         name: Sauvegarder la base, puis mettre à jour
         env:
           IMAGE: ${{ needs.image.outputs.image }}:${{ github.sha }}
+          IMAGE_CLIENT: ${{ needs.image-client.outputs.image }}:${{ github.sha }}
           JETON: ${{ secrets.GITHUB_TOKEN }}
           ACTEUR: ${{ github.actor }}
         run: |
           ssh "${{ secrets.SSH_UTILISATEUR }}@${{ secrets.SSH_HOTE }}" \
-            "IMAGE='$IMAGE' JETON='$JETON' ACTEUR='$ACTEUR' bash -s" <<'SCRIPT'
+            "IMAGE='$IMAGE' IMAGE_CLIENT='$IMAGE_CLIENT' JETON='$JETON' ACTEUR='$ACTEUR' bash -s" <<'SCRIPT'
           set -euo pipefail
           cd /srv/aoun-auto
           chmod +x sauvegarde.sh restaurer.sh
           # Sauvegarde avant chaque mise à jour (sauf au tout premier déploiement).
           if docker compose -f docker-compose.prod.yml ps --status running postgres | grep -q postgres; then ./sauvegarde.sh; fi
           echo "$JETON" | docker login ghcr.io -u "$ACTEUR" --password-stdin
-          export AOUN_IMAGE="$IMAGE"
-          docker compose -f docker-compose.prod.yml pull api
+          export AOUN_IMAGE="$IMAGE" AOUN_IMAGE_CLIENT="$IMAGE_CLIENT"
+          docker compose -f docker-compose.prod.yml pull api client
           docker compose -f docker-compose.prod.yml up -d --remove-orphans
           docker logout ghcr.io
           # Version déployée, pour pouvoir revenir en arrière (voir docs/mise-en-ligne.md).
-          echo "$IMAGE" >> deploiements.log
+          echo "$IMAGE $IMAGE_CLIENT" >> deploiements.log
           docker image prune -f
           SCRIPT
       - if: steps.verif.outputs.pret == 'true'
@@ -118,3 +161,11 @@ jobs:
             sleep 5
           done
           echo "L'appli ne répond pas sur https://${{ vars.DOMAINE }}/sante" && exit 1
+      - if: steps.verif.outputs.pret == 'true'
+        name: Vérifier que le site client répond (page et API)
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS -o /dev/null "https://${{ vars.DOMAINE_CLIENT }}/" && curl -fsS -o /dev/null "https://${{ vars.DOMAINE_CLIENT }}/api/garage"; then exit 0; fi
+            sleep 5
+          done
+          echo "Le site client ne répond pas sur https://${{ vars.DOMAINE_CLIENT }}" && exit 1
