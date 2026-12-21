@@ -38,3 +38,6 @@ export interface Reservation {
 }
 
 export interface Garage { nom: string; adresse: string; lienGoogleMaps: string | null; telephone: string; ouverture: string; fermeture: string; joursFermeture: string[] }
+
+export interface Profil { nom: string; telephone: string; dateNaissance: string | null; accepteOffres: boolean }
+export interface CarteMembre { numero: string; nom: string; membreDepuis: string; googleWallet: boolean; notificationsActives: boolean }

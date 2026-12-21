@@ -14,6 +14,9 @@ public class Client
     /// <summary>Accord du client pour recevoir les offres sur WhatsApp (règle Meta pour les messages marketing).</summary>
     public bool AccepteOffres { get; set; }
     public DateTimeOffset? AccepteOffresLe { get; set; }
+
+    /// <summary>Numéro de membre imprimé sur la carte fidélité (1, 2, 3… dans l'ordre d'arrivée), donné par la base.</summary>
+    public int NumeroMembre { get; set; }
 }
 
 public enum StatutConversation
