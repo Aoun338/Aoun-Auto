@@ -221,6 +221,7 @@ public sealed class SaisieNouvelleVoiture
         DureeMinutes = DureeMinutes,
         CategorieVehiculeId = CategorieVehiculeId,
         Couleur = Couleur,
+        ServiceId = ServiceId is > 0 ? ServiceId : null,
     };
 
     /// <summary>« 1 h 30 », « 45 min »…</summary>

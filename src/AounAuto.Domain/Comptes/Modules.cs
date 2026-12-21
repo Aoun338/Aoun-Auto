@@ -16,6 +16,7 @@ public sealed record ModuleAppli(string Cle, string Nom, string Description, str
 public static class Modules
 {
     public const string GroupeJournee = "Journée du garage";
+    public const string GroupeAchats = "Achats et stock";
 
     public const string Matin = "matin";
     public const string RendezVous = "rendez-vous";
@@ -26,6 +27,17 @@ public static class Modules
     public const string Postes = "postes";
     public const string Qualite = "qualite";
     public const string AccesMecanique = "acces-mecanique";
+
+    // Achats et stock
+    public const string Stock = "stock";
+    public const string Achats = "achats";
+    public const string AchatsTous = "achats-tous";
+    public const string ProduitsFournisseurs = "produits-fournisseurs";
+    public const string AchatsValider = "achats-valider";
+    public const string StockCorriger = "stock-corriger";
+    public const string RemboursementsApprouver = "remboursements-approuver";
+    public const string FournisseursPayer = "fournisseurs-payer";
+    public const string StockSortir = "stock-sortir";
 
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
@@ -38,6 +50,16 @@ public static class Modules
         new(Postes, "Mon poste", "Voitures du poste, sans nom ni montant du client ; envoi au contrôle qualité"),
         new(Qualite, "Contrôle qualité", "Liste de contrôle avant la remise, validation ou retouche"),
         new(AccesMecanique, "Accès mécanique", "Répondre aux lavagistes qui demandent la mécanique pour la journée"),
+        new(Stock, "Voir le stock", "Quantités en stock et produits sous le seuil", GroupeAchats),
+        new(Achats, "Saisir un achat", "Nouvelle facture ou ticket avec sa photo ; ne voit que ses propres achats", GroupeAchats),
+        new(AchatsTous, "Voir tous les achats et les coûts", "Achats de toute l'équipe, coûts et valeur du stock, montants dus aux fournisseurs", GroupeAchats),
+        new(ProduitsFournisseurs, "Gérer produits et fournisseurs", "Créer et modifier les fiches produits et fournisseurs", GroupeAchats),
+        new(AchatsValider, "Valider ou annuler un achat", "Contrôle des achats saisis par l'équipe ; l'annulation reprend le stock", GroupeAchats),
+        new(StockCorriger, "Corriger le stock", "Corriger une quantité après comptage, avec un motif", GroupeAchats),
+        new(RemboursementsApprouver, "Approuver et verser les remboursements",
+            "Décider des demandes de remboursement d'achats payés de sa poche, noter les versements", GroupeAchats),
+        new(FournisseursPayer, "Payer les factures fournisseurs", "Noter le paiement des factures « à payer »", GroupeAchats),
+        new(StockSortir, "Sortir du stock vers une voiture", "Noter les produits utilisés pour une voiture de l'atelier, annuler une sortie", GroupeAchats),
     ];
 
     public static bool Existe(string? cle) => Tous.Any(m => m.Cle == cle);
@@ -45,8 +67,9 @@ public static class Modules
     /// <summary>Accès de départ de chaque profil (ce que faisait l'appli avant la page des accès).</summary>
     public static readonly IReadOnlyDictionary<string, string[]> ParDefaut = new Dictionary<string, string[]>
     {
-        [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique],
-        [Roles.Employe] = [Atelier, Caisse, Postes],
+        [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique,
+            Stock, Achats, AchatsTous, ProduitsFournisseurs, StockSortir],
+        [Roles.Employe] = [Atelier, Caisse, Postes, Stock, Achats, StockSortir],
         [Roles.Lavagiste] = [Postes],
         [Roles.Mecanicien] = [Postes],
         [Roles.Apprenti] = [Postes],

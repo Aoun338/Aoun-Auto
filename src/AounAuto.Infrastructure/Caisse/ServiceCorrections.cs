@@ -30,6 +30,8 @@ public sealed class ServiceCorrections(AounAutoDbContext db, IEnvoiWhatsApp envo
     /// <summary>Modèle Meta à faire valider (Utilité) : « {{1}} demande une correction de la caisse du {{2}} : {{3}}. Ouvrez l'appli pour valider. »</summary>
     public const string ModeleDemande = "demande_correction_caisse";
 
+    public const string MessageDepenseAchat = "Cette dépense vient d'un achat : c'est l'achat qui se corrige (page Achats).";
+
     /// <exception cref="ArgumentException">Demande incomplète ou cible inexistante.</exception>
     public async Task<DemandeCorrection> CreerAsync(SaisieDemande s, Guid par, CancellationToken ct)
     {
@@ -40,6 +42,8 @@ public sealed class ServiceCorrections(AounAutoDbContext db, IEnvoiWhatsApp envo
             s.Poste, s.Motif, par, maintenant);
         if (demande.DepenseId is { } depenseId && !await db.Depenses.AnyAsync(d => d.Id == depenseId, ct))
             throw new ArgumentException("Cette dépense n'existe pas.");
+        if (demande.DepenseId is { } idAchat && await db.Depenses.AnyAsync(d => d.Id == idAchat && d.AchatId != null, ct))
+            throw new ArgumentException(MessageDepenseAchat);
         if (demande.PassageId is { } passageId && !await db.Passages.AnyAsync(p => p.Id == passageId && p.Etape == EtapePassage.Payee, ct))
             throw new ArgumentException("Seule une voiture payée peut être corrigée ainsi.");
 

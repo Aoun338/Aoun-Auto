@@ -1,0 +1,174 @@
+@page "/stock"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject DroitsConnexion Droits
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Stock · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Stock" Texte="Ce qu'il y a au garage. Les quantités changent par les achats, les sorties vers les voitures et les corrections, jamais à la main.">
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        @if (_droits.Contains("achats"))
+        {
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="/achats/nouveau" StartIcon="@Icons.Material.Filled.Add">Nouvel achat</MudButton>
+        }
+        @if (_droits.Contains("produits-fournisseurs"))
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Inventory2" OnClick="@(() => _nouveau = new() { CategorieId = _categories.FirstOrDefault()?.Id ?? 1 })">Nouveau produit</MudButton>
+            <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" Href="/stock/consommation" StartIcon="@Icons.Material.Outlined.Science">Consommation par service</MudButton>
+        @if (_droits.Contains("achats-tous"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/tableau-de-bord" StartIcon="@Icons.Material.Outlined.Insights">En chiffres et exports</MudButton>
+        }
+        @if (_droits.Contains("achats"))
+        {
+            <MudButton Variant="Variant.Text" Href="/achats">Achats</MudButton>
+        }
+    </div>
+</EnTete>
+
+@if (_nouveau is { } n)
+{
+    <MudPaper Class="pa-3 mb-3" Elevation="2">
+        <b>Nouveau produit</b>
+        <FicheProduitFormulaire Saisie="n" Categories="_categories" />
+        <div class="d-flex gap-2 mt-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="CreerAsync">Créer</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _nouveau = null)">Annuler</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@if (_stock is not { } s)
+{
+    @if (_charge && !_droits.Contains("stock"))
+    {
+        <MudAlert Severity="Severity.Info">Votre profil n'a pas accès au stock. L'admin peut l'ouvrir dans « Accès des profils ».</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <div class="aa-caisse__colonnes mb-3">
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">Produits suivis</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@s.Produits.Count(p => p.Actif)</div>
+        </div>
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">Stock bas</div>
+            <div class="aa-caisse__colonne-benef" style="color:@(s.SousLeSeuil > 0 ? "var(--aa-action)" : "var(--aa-succes)")">@s.SousLeSeuil</div>
+        </div>
+        @if (s.VoitLesCouts)
+        {
+            <div class="aa-caisse__colonne">
+                <div class="aa-caisse__colonne-nom">Valeur du stock</div>
+                <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(s.ValeurTotale)</div>
+                <div class="aa-caisse__colonne-detail">Au coût moyen</div>
+            </div>
+        }
+    </div>
+
+    <div class="aa-achats__filtres">
+        <MudTextField @bind-Value="_recherche" Label="Chercher" Placeholder="Nom, marque, référence, emplacement" Immediate="true" Clearable="true"
+                      Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" />
+        <MudSelect T="int" @bind-Value="_categorie" Label="Catégorie">
+            <MudSelectItem T="int" Value="0">Toutes</MudSelectItem>
+            @foreach (var c in _categories)
+            {
+                <MudSelectItem T="int" Value="c.Id">@c.Nom</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSwitch T="bool" @bind-Value="_seulementBas" Color="Color.Error" Label="Stock bas seulement" />
+    </div>
+
+    var liste = Filtrer(s.Produits).ToList();
+    @if (liste.Count == 0)
+    {
+        <p class="aa-vide">@(s.Produits.Count == 0 ? "Aucun produit pour l'instant : ils se créent avec les achats." : "Aucun produit pour ces filtres.")</p>
+    }
+    @foreach (var p in liste)
+    {
+        <a href="@($"/stock/{p.Id}")" class="aa-ligne @(p.Actif ? "" : "aa-ligne--inactive")" style="color:inherit;text-decoration:none">
+            <div class="aa-ligne__texte">
+                <b>@p.Nom</b>@(p.Marque is { } m ? $" · {m}" : "")
+                <div class="aa-ligne__detail">
+                    @p.Categorie@(p.Reference is { } r ? $" · réf. {r}" : "")@(p.Emplacement is { } e ? $" · {e}" : "")
+                    @if (p.SousLeSeuil)
+                    {
+                        <span> · <span class="aa-etiquette aa-etiquette--alerte">stock bas</span></span>
+                    }
+                </div>
+            </div>
+            <div class="aa-stock__quantite @(p.Quantite < 0 ? "aa-negatif" : "")">
+                @Quantite(p.Quantite, p.Unite)
+                @if (s.VoitLesCouts && p.Valeur != 0)
+                {
+                    <div class="aa-ligne__detail" style="font-weight:400">@Dt(p.Valeur)</div>
+                }
+            </div>
+        </a>
+    }
+}
+
+@code {
+    private HashSet<string> _droits = [];
+    private bool _charge;
+    private EtatStock? _stock;
+    private List<CategorieProduitDto> _categories = [];
+    private string? _recherche;
+    private int _categorie;
+    private bool _seulementBas;
+    private SaisieProduit? _nouveau;
+    private bool _envoi;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _droits = await Droits.ModulesAsync();
+            _charge = true;
+            _seulementBas = new Uri(Navigation.Uri).Query.Contains("bas=1");
+            if (_droits.Contains("stock"))
+            {
+                _categories = await Api.CategoriesProduitAsync() ?? [];
+                _stock = await Api.StockAsync();
+            }
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private IEnumerable<ProduitStock> Filtrer(List<ProduitStock> produits) => produits
+        .Where(p => _categorie == 0 || p.CategorieId == _categorie)
+        .Where(p => !_seulementBas || (p.Actif && p.SousLeSeuil))
+        .Where(p => string.IsNullOrWhiteSpace(_recherche)
+            || $"{p.Nom} {p.Marque} {p.Reference} {p.Emplacement} {p.Compatibilite}".Contains(_recherche.Trim(), StringComparison.OrdinalIgnoreCase))
+        .OrderBy(p => !p.Actif).ThenByDescending(p => p.SousLeSeuil).ThenBy(p => p.Nom);
+
+    private async Task CreerAsync()
+    {
+        _envoi = true;
+        try
+        {
+            var id = await Api.CreerProduitAsync(_nouveau!);
+            Navigation.NavigateTo($"/stock/{id}");
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

@@ -57,6 +57,8 @@ public static class CaisseEndpoints
             var depense = await db.Depenses.SingleOrDefaultAsync(d => d.Id == id, ct);
             if (depense is null)
                 return Results.NotFound();
+            if (depense.AchatId is not null)
+                return Results.BadRequest(new { erreur = AounAuto.Infrastructure.Caisse.ServiceCorrections.MessageDepenseAchat });
             if (!await PeutModifierAsync(db, depense.Jour, moi, horloge.GetUtcNow(), ct))
                 return Results.Json(new { erreur = MessageCorrection }, statusCode: StatusCodes.Status403Forbidden);
             try
@@ -77,6 +79,8 @@ public static class CaisseEndpoints
             var depense = await db.Depenses.SingleOrDefaultAsync(d => d.Id == id, ct);
             if (depense is null)
                 return Results.NotFound();
+            if (depense.AchatId is not null)
+                return Results.BadRequest(new { erreur = AounAuto.Infrastructure.Caisse.ServiceCorrections.MessageDepenseAchat });
             if (!await PeutModifierAsync(db, depense.Jour, moi, horloge.GetUtcNow(), ct))
                 return Results.Json(new { erreur = MessageCorrection }, statusCode: StatusCodes.Status403Forbidden);
             db.Depenses.Remove(depense);

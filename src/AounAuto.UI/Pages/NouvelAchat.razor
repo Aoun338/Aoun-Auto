@@ -1,0 +1,440 @@
+@page "/achats/nouveau"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogues
+@inject NavigationManager Navigation
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Nouvel achat · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats" Titre="Nouvel achat" Texte="Photo de la facture, lignes, qui a payé. Le stock se met à jour à l'enregistrement." />
+
+@if (_refs is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var a = _achat;
+
+    <section class="aa-achat__bloc" aria-labelledby="bloc-facture">
+        <div class="aa-achat__bloc-titre" id="bloc-facture"><span class="aa-achat__numero">1</span> Facture</div>
+
+        <label class="aa-achat__depot">
+            <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" />
+            <span>@(_fichiers.Count == 0 ? "Photo ou PDF de la facture" : "Ajouter un autre justificatif")</span>
+            <InputFile OnChange="FichiersChoisisAsync" multiple accept="image/*,application/pdf" class="aa-visuellement-cache" disabled="@_lecture" />
+        </label>
+        @if (_lecture)
+        {
+            <MudProgressLinear Indeterminate="true" Class="mt-2" />
+        }
+        @if (_fichiers.Count > 0)
+        {
+            <div class="aa-achat__fichiers">
+                @foreach (var f in _fichiers)
+                {
+                    <div class="aa-achat__fichier">
+                        @if (f.Type == "application/pdf")
+                        {
+                            <span><MudIcon Icon="@Icons.Material.Outlined.PictureAsPdf" /><br />@f.Nom</span>
+                        }
+                        else
+                        {
+                            <img src="@f.Apercu" alt="Justificatif @f.Nom" />
+                        }
+                        <MudIconButton Icon="@Icons.Material.Filled.Close" Size="Size.Small" aria-label="@($"Retirer {f.Nom}")"
+                                       Style="position:absolute;top:2px;right:2px;background:#fff" OnClick="@(() => _fichiers.Remove(f))" />
+                    </div>
+                }
+            </div>
+        }
+
+        <MudGrid Spacing="2" Class="mt-1">
+            <MudItem xs="12" sm="6">
+                <MudAutocomplete T="Choix" Label="Fournisseur" Value="_fournisseur" ValueChanged="ChoisirFournisseur" SearchFunc="ChercherFournisseurs"
+                                 ToStringFunc="@(f => f?.Nom ?? "")" Clearable="true" ResetValueOnEmptyText="true" CoerceText="false"
+                                 HelperText="Tapez le nom ; « + Nouveau » s'il n'existe pas encore" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudDatePicker Label="Date de la facture" Date="@a.Date.ToDateTime(TimeOnly.MinValue)" DateChanged="@(d => { if (d is { } x) a.Date = DateOnly.FromDateTime(x); })"
+                               DateFormat="dd/MM/yyyy" MaxDate="DateTime.Today" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="a.NumeroFacture" Label="Numéro de facture" HelperText="Laisser vide pour un ticket sans numéro" />
+            </MudItem>
+            <MudItem xs="12" sm="6">
+                <MudSelect T="int" @bind-Value="a.CategorieId" Label="Catégorie">
+                    @foreach (var c in _refs.Categories)
+                    {
+                        <MudSelectItem T="int" Value="c.Id">@c.Nom</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+    </section>
+
+    <section class="aa-achat__bloc" aria-labelledby="bloc-lignes">
+        <div class="aa-achat__bloc-titre" id="bloc-lignes"><span class="aa-achat__numero">2</span> Ce qui a été acheté</div>
+        @for (var i = 0; i < a.Lignes.Count; i++)
+        {
+            var l = a.Lignes[i];
+            var numero = i + 1;
+            <div class="aa-achat__ligne">
+                <div class="d-flex align-center gap-2">
+                    <b>Ligne @numero</b>
+                    <MudSpacer />
+                    @if (a.Lignes.Count > 1)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" Size="Size.Small" aria-label="@($"Retirer la ligne {numero}")"
+                                       OnClick="@(() => a.Lignes.Remove(l))" />
+                    }
+                </div>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12">
+                        <MudAutocomplete T="ProduitChoix" Label="Produit en stock" Value="@ProduitDe(l)" ValueChanged="@(p => ChoisirProduit(l, p))"
+                                         SearchFunc="ChercherProduits" ToStringFunc="@(p => p is null ? "" : NomProduit(p))" Clearable="true"
+                                         ResetValueOnEmptyText="true" CoerceText="false"
+                                         HelperText="Vide = hors stock (outil, service, frais) : remplissez alors le libellé" />
+                    </MudItem>
+                    @if (l.ProduitId is null)
+                    {
+                        <MudItem xs="12">
+                            <MudTextField @bind-Value="l.Libelle" Label="Libellé" Placeholder="Ex. : chiffons, réparation compresseur" />
+                        </MudItem>
+                    }
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="decimal?" @bind-Value="l.Quantite" Label="@($"Quantité{(ProduitDe(l) is { } p ? " (" + Unite(p.Unite) + ")" : "")}")" Min="0m" Format="0.###" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="decimal?" @bind-Value="l.PrixUnitaireHt" Label="Prix unitaire HT" Min="0m" Format="0.000" />
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudSelect T="decimal" @bind-Value="l.TauxTva" Label="TVA">
+                            @foreach (var t in new[] { 19m, 13m, 7m, 0m })
+                            {
+                                <MudSelectItem T="decimal" Value="t">@t %</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudNumericField T="decimal?" @bind-Value="l.Remise" Label="Remise HT" Min="0m" Format="0.000" />
+                    </MudItem>
+                </MudGrid>
+                <div class="aa-ligne__detail mt-1">Total de la ligne : @Dt(TotalLigne(l)) TTC</div>
+            </div>
+        }
+        <div class="d-flex flex-wrap gap-2">
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => a.Lignes.Add(new()))">Ajouter une ligne</MudButton>
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Inventory2" OnClick="@(() => _nouveauProduit = new() { CategorieId = a.CategorieId })">
+                Nouveau produit
+            </MudButton>
+        </div>
+
+        @if (_nouveauProduit is { } np)
+        {
+            <MudPaper Class="pa-3 mt-3" Elevation="2">
+                <b>Nouveau produit en stock</b>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="np.Nom" Label="Nom" Placeholder="Huile moteur 10W-40" /></MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudSelect T="string" @bind-Value="np.Unite" Label="Unité">
+                            @foreach (var (v, n) in Unites)
+                            {
+                                <MudSelectItem T="string" Value="v">@n</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6" sm="3">
+                        <MudSelect T="int" @bind-Value="np.CategorieId" Label="Catégorie">
+                            @foreach (var c in _refs.Categories)
+                            {
+                                <MudSelectItem T="int" Value="c.Id">@c.Nom</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="np.Marque" Label="Marque" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="np.Reference" Label="Référence" /></MudItem>
+                </MudGrid>
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="CreerProduitAsync">Créer et ajouter</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _nouveauProduit = null)">Annuler</MudButton>
+                </div>
+            </MudPaper>
+        }
+    </section>
+
+    <section class="aa-achat__bloc" aria-labelledby="bloc-paiement">
+        <div class="aa-achat__bloc-titre" id="bloc-paiement"><span class="aa-achat__numero">3</span> Paiement</div>
+        <MudRadioGroup T="string" Value="a.PayePar" ValueChanged="ChoisirPayeur">
+            @foreach (var (v, n) in PayeursAchat)
+            {
+                <MudRadio T="string" Value="v" Color="Color.Primary">@n</MudRadio>
+            }
+        </MudRadioGroup>
+        <MudGrid Spacing="2">
+            @if (a.PayePar == "Employe")
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="Guid?" @bind-Value="a.EmployeId" Label="Employé qui a payé">
+                        @foreach (var e in _refs.Employes)
+                        {
+                            <MudSelectItem T="Guid?" Value="e.Id">@e.Nom</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
+            <MudItem xs="12" sm="6">
+                <MudSelect T="string" @bind-Value="a.ModePaiement" Label="Mode de paiement">
+                    @foreach (var (v, n) in Modes.Where(m => a.PayePar == "Garage" || m.Valeur != "EspecesCaisse"))
+                    {
+                        <MudSelectItem T="string" Value="v">@n</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            @if (a.PayePar == "Garage")
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSwitch T="bool" @bind-Value="a.Paye" Color="Color.Primary" Label="@(a.Paye ? "Déjà payé" : "À payer plus tard (crédit fournisseur)")" />
+                </MudItem>
+            }
+        </MudGrid>
+        @if (a.PayePar != "Garage")
+        {
+            <MudCheckBox T="bool" @bind-Value="a.DemanderRemboursement" Color="Color.Primary" Class="mt-2"
+                         Label="Demander le remboursement (envoyé à l'admin avec l'achat)" />
+            @if (!a.DemanderRemboursement)
+            {
+                <div class="aa-bandeau-info mt-1">Vous pourrez le demander plus tard depuis la fiche de l'achat.</div>
+            }
+        }
+        else if (a.ModePaiement == "EspecesCaisse" && a.Paye)
+        {
+            <div class="aa-bandeau-info mt-2">L'achat sera ajouté aux dépenses de la caisse du @Date(a.Date).</div>
+        }
+    </section>
+
+    <section class="aa-achat__bloc" aria-labelledby="bloc-verif">
+        <div class="aa-achat__bloc-titre" id="bloc-verif"><span class="aa-achat__numero">4</span> Vérification</div>
+        <MudGrid Spacing="2">
+            <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="a.Timbre" Label="Timbre fiscal" Min="0m" Format="0.000" HelperText="S'il figure sur la facture" /></MudItem>
+            <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="a.TotalFacture" Label="Total imprimé (TTC)" Min="0m" Format="0.000" HelperText="Pour vérifier le calcul" /></MudItem>
+            <MudItem xs="12"><MudTextField @bind-Value="a.Note" Label="Note" Lines="2" /></MudItem>
+        </MudGrid>
+        <div class="aa-achat__totaux mt-3">
+            <span>Total HT</span><b>@Dt(TotalHt)</b>
+            <span>TVA</span><b>@Dt(TotalTva)</b>
+            <span>Timbre</span><b>@Dt(a.Timbre ?? 0)</b>
+            <span class="aa-achat__total">Total TTC</span><b class="aa-achat__total">@Dt(TotalTtc)</b>
+        </div>
+        @if (a.TotalFacture is { } imprime && Math.Abs(imprime - TotalTtc) > 0.010m)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">Écart de @Dt(TotalTtc - imprime) avec le total imprimé : vérifiez les lignes.</MudAlert>
+        }
+        @if (_fichiers.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-2">Aucun justificatif : vous pourrez l'ajouter plus tard sur la fiche de l'achat.</MudAlert>
+        }
+        @if (_existant is { } existant)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-2">Déjà enregistré : <a href="@($"/achats/{existant}")">ouvrir l'achat existant</a>.</MudAlert>
+        }
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" Class="mt-3" Disabled="_envoi" OnClick="EnregistrerAsync">
+            @(_envoi ? "Enregistrement…" : "Enregistrer l'achat")
+        </MudButton>
+    </section>
+}
+
+@code {
+    private sealed record Fichier(byte[] Contenu, string Type, string Nom, string? Apercu);
+
+    private ReferencesAchat? _refs;
+    private readonly SaisieAchat _achat = new() { Date = DateOnly.FromDateTime(DateTime.Today) };
+    private readonly List<Fichier> _fichiers = [];
+    private Choix? _fournisseur;
+    private SaisieProduit? _nouveauProduit;
+    private bool _envoi;
+    private bool _lecture;
+    private Guid? _existant;
+
+    private static readonly Choix NouveauFournisseur = new(Guid.Empty, "");
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _refs = await Api.ReferencesAchatAsync();
+            _achat.CategorieId = _refs?.Categories.FirstOrDefault()?.Id ?? 0;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private decimal TotalLigne(SaisieLigneAchat l)
+    {
+        var ht = Math.Round((l.Quantite ?? 0) * (l.PrixUnitaireHt ?? 0) - (l.Remise ?? 0), 3, MidpointRounding.AwayFromZero);
+        return ht + Math.Round(ht * l.TauxTva / 100m, 3, MidpointRounding.AwayFromZero);
+    }
+
+    private decimal TotalHt => _achat.Lignes.Sum(l => Math.Round((l.Quantite ?? 0) * (l.PrixUnitaireHt ?? 0) - (l.Remise ?? 0), 3, MidpointRounding.AwayFromZero));
+    private decimal TotalTva => _achat.Lignes.Sum(l => TotalLigne(l)) - TotalHt;
+    private decimal TotalTtc => TotalHt + TotalTva + (_achat.Timbre ?? 0);
+
+    private Task<IEnumerable<Choix>> ChercherFournisseurs(string? texte, CancellationToken ct)
+    {
+        var liste = _refs!.Fournisseurs.Where(f => string.IsNullOrWhiteSpace(texte) || f.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (!string.IsNullOrWhiteSpace(texte) && !liste.Any(f => f.Nom.Equals(texte.Trim(), StringComparison.OrdinalIgnoreCase)))
+            liste.Add(NouveauFournisseur with { Nom = $"+ Nouveau : {texte.Trim()}" });
+        return Task.FromResult<IEnumerable<Choix>>(liste);
+    }
+
+    private async Task ChoisirFournisseur(Choix? choix)
+    {
+        if (choix is { Id: var id } && id == Guid.Empty)
+        {
+            var nom = choix.Nom["+ Nouveau : ".Length..];
+            try
+            {
+                var cree = new Choix(await Api.CreerFournisseurRapideAsync(nom), nom);
+                _refs!.Fournisseurs.Add(cree);
+                choix = cree;
+                Snackbar.Add($"Fournisseur « {nom} » créé.", Severity.Success);
+            }
+            catch (ErreurApi e)
+            {
+                Snackbar.Add(e.Message, Severity.Error);
+                choix = null;
+            }
+        }
+        _fournisseur = choix;
+        _achat.FournisseurId = choix?.Id;
+    }
+
+    private Task<IEnumerable<ProduitChoix>> ChercherProduits(string? texte, CancellationToken ct) =>
+        Task.FromResult(_refs!.Produits.Where(p => string.IsNullOrWhiteSpace(texte) || NomProduit(p).Contains(texte, StringComparison.OrdinalIgnoreCase)).Take(30));
+
+    private static string NomProduit(ProduitChoix p) => p.Nom + (p.Marque is { } m ? " · " + m : "") + (p.Reference is { } r ? " · " + r : "");
+
+    private ProduitChoix? ProduitDe(SaisieLigneAchat l) => l.ProduitId is { } id ? _refs!.Produits.FirstOrDefault(p => p.Id == id) : null;
+
+    private static void ChoisirProduit(SaisieLigneAchat l, ProduitChoix? p)
+    {
+        l.ProduitId = p?.Id;
+        if (p is not null)
+            l.Libelle = null;
+    }
+
+    private void ChoisirPayeur(string payePar)
+    {
+        _achat.PayePar = payePar;
+        if (payePar != "Garage")
+        {
+            _achat.Paye = true;
+            if (_achat.ModePaiement == "EspecesCaisse")
+                _achat.ModePaiement = "Carte";
+        }
+    }
+
+    private async Task CreerProduitAsync()
+    {
+        var p = _nouveauProduit!;
+        _envoi = true;
+        try
+        {
+            var id = await Api.CreerProduitRapideAsync(p);
+            var choix = new ProduitChoix(id, p.Nom!.Trim(), p.Marque, p.Reference, p.CategorieId, p.Unite, 0);
+            _refs!.Produits.Add(choix);
+            var vide = _achat.Lignes.LastOrDefault(l => l.ProduitId is null && string.IsNullOrWhiteSpace(l.Libelle) && l.PrixUnitaireHt is null);
+            if (vide is null)
+                _achat.Lignes.Add(vide = new());
+            vide.ProduitId = id;
+            _nouveauProduit = null;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task FichiersChoisisAsync(InputFileChangeEventArgs e)
+    {
+        _lecture = true;
+        try
+        {
+            foreach (var fichier in e.GetMultipleFiles(10))
+            {
+                if (fichier.ContentType == "application/pdf")
+                {
+                    using var memoire = new MemoryStream();
+                    await using (var flux = fichier.OpenReadStream(10 * 1024 * 1024))
+                        await flux.CopyToAsync(memoire);
+                    _fichiers.Add(new Fichier(memoire.ToArray(), "application/pdf", fichier.Name, null));
+                }
+                else
+                {
+                    // Réduite dans le navigateur : la facture reste lisible et l'envoi est rapide en 4G.
+                    var reduite = await fichier.RequestImageFileAsync("image/jpeg", 2000, 2000);
+                    using var memoire = new MemoryStream();
+                    await using (var flux = reduite.OpenReadStream(10 * 1024 * 1024))
+                        await flux.CopyToAsync(memoire);
+                    var octets = memoire.ToArray();
+                    _fichiers.Add(new Fichier(octets, "image/jpeg", fichier.Name, $"data:image/jpeg;base64,{Convert.ToBase64String(octets)}"));
+                }
+            }
+        }
+        catch (IOException)
+        {
+            Snackbar.Add("Fichier trop lourd (10 Mo au maximum).", Severity.Error);
+        }
+        finally
+        {
+            _lecture = false;
+        }
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        _envoi = true;
+        _existant = null;
+        try
+        {
+            while (true)
+            {
+                var (id, conflit) = await Api.EnregistrerAchatAsync(_achat, _fichiers.Select(f => (f.Contenu, f.Type, f.Nom)).ToList());
+                if (id is { } cree)
+                {
+                    Snackbar.Add("Achat enregistré, stock à jour.", Severity.Success);
+                    Navigation.NavigateTo($"/achats/{cree}");
+                    return;
+                }
+                if (conflit?.Confirmation is "doublon" or "especes")
+                {
+                    var oui = await Dialogues.ShowMessageBoxAsync("À confirmer", conflit.Erreur, "Enregistrer quand même", cancelText: "Revenir");
+                    if (oui != true)
+                        return;
+                    if (conflit.Confirmation == "doublon") _achat.ConfirmerDoublon = true;
+                    else _achat.ConfirmerEspeces = true;
+                    continue;
+                }
+                Snackbar.Add(conflit?.Erreur ?? "Achat refusé.", Severity.Error);
+                _existant = conflit?.AchatId;
+                return;
+            }
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

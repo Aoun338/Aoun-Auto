@@ -1,3 +1,5 @@
+using AounAuto.Domain.EspaceClient;
+using AounAuto.Domain.Achats;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Caisse;
 using AounAuto.Domain.Catalogue;
@@ -46,14 +48,30 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Employe> Employes => Set<Employe>();
     public DbSet<CreneauPlanning> Planning => Set<CreneauPlanning>();
     public DbSet<Presence> Presences => Set<Presence>();
+    public DbSet<CategorieProduit> CategoriesProduit => Set<CategorieProduit>();
+    public DbSet<Fournisseur> Fournisseurs => Set<Fournisseur>();
+    public DbSet<Produit> Produits => Set<Produit>();
+    public DbSet<MouvementStock> MouvementsStock => Set<MouvementStock>();
+    public DbSet<Achat> Achats => Set<Achat>();
+    public DbSet<LigneAchat> LignesAchat => Set<LigneAchat>();
+    public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
+    public DbSet<DemandeRemboursement> DemandesRemboursement => Set<DemandeRemboursement>();
+    public DbSet<Reglement> Reglements => Set<Reglement>();
+    public DbSet<EcritureJournal> JournalFinancier => Set<EcritureJournal>();
+    public DbSet<ConsommationService> ConsommationsService => Set<ConsommationService>();
     public DbSet<PointControle> PointsControle => Set<PointControle>();
     public DbSet<ControleQualite> ControlesQualite => Set<ControleQualite>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();
     public DbSet<DroitProfil> DroitsProfils => Set<DroitProfil>();
+    public DbSet<AppareilClient> AppareilsClients => Set<AppareilClient>();
+    public DbSet<AbonnementPush> AbonnementsPush => Set<AbonnementPush>();
+    public DbSet<CarteWallet> CartesWallet => Set<CarteWallet>();
+    public DbSet<CleServeur> ClesServeur => Set<CleServeur>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.HasSequence<int>("NumerosMembre");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
         modelBuilder.Entity<CodeConnexion>(code =>
         {

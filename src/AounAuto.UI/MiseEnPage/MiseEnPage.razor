@@ -64,6 +64,8 @@
             if (chemin.StartsWith("/messages/")) return "/messages";
             if (chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "/atelier";
             if (chemin == "/demandes") return "/caisse";
+            if (chemin.StartsWith("/achats/")) return "/achats";
+            if (chemin.StartsWith("/stock/") || chemin == "/fournisseurs") return "/stock";
             if (chemin.StartsWith("/qualite/")) return "/qualite";
             return "/";
         }

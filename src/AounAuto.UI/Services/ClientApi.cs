@@ -288,6 +288,177 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task<List<BilanEmploye>?> BilanMoisAsync(int annee, int mois) => GetAsync<List<BilanEmploye>>($"api/personnel/mois/{annee}/{mois}");
 
+    // Achats et stock
+
+
+    public Task<ReferencesAchat?> ReferencesAchatAsync() => GetAsync<ReferencesAchat>("api/achats/references");
+
+    public Task<List<AchatResume>?> AchatsAsync(DateOnly? du, DateOnly? au, string? statut, string? payePar)
+    {
+        var filtres = new List<string>();
+        if (du is { } d) filtres.Add("du=" + Iso(d));
+        if (au is { } a) filtres.Add("au=" + Iso(a));
+        if (!string.IsNullOrEmpty(statut)) filtres.Add("statut=" + statut);
+        if (!string.IsNullOrEmpty(payePar)) filtres.Add("payePar=" + payePar);
+        return GetAsync<List<AchatResume>>("api/achats" + (filtres.Count > 0 ? "?" + string.Join("&", filtres) : ""));
+    }
+
+    public Task<AchatDetail?> AchatAsync(Guid id) => GetAsync<AchatDetail>($"api/achats/{id}");
+
+    /// <summary>Enregistre l'achat avec ses justificatifs. Renvoie l'id, ou le conflit à faire confirmer (doublon, espèces).</summary>
+    public async Task<(Guid? Id, ConflitAchat? Conflit)> EnregistrerAchatAsync(SaisieAchat achat, IReadOnlyList<(byte[] Contenu, string Type, string Nom)> fichiers)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, "api/achats");
+        var corps = new
+        {
+            achat.FournisseurId, achat.Date, achat.NumeroFacture, achat.CategorieId,
+            Lignes = achat.Lignes.Select(l => new { l.ProduitId, l.Libelle, Quantite = l.Quantite ?? 0, PrixUnitaireHt = l.PrixUnitaireHt ?? 0, l.TauxTva, Remise = l.Remise ?? 0 }),
+            Timbre = achat.Timbre ?? 0, achat.TotalFacture, achat.PayePar, EmployeId = achat.PayePar == "Employe" ? achat.EmployeId : null,
+            achat.ModePaiement, achat.Paye, achat.Note, achat.ConfirmerDoublon, achat.ConfirmerEspeces,
+        };
+        var formulaire = new MultipartFormDataContent { { new StringContent(JsonSerializer.Serialize(corps, Json), System.Text.Encoding.UTF8, "application/json"), "achat" } };
+        foreach (var (contenu, type, nom) in fichiers)
+        {
+            var f = new ByteArrayContent(contenu);
+            f.Headers.ContentType = new MediaTypeHeaderValue(type);
+            formulaire.Add(f, "fichiers", nom);
+        }
+        requete.Content = formulaire;
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.Conflict)
+            return (null, await reponse.Content.ReadFromJsonAsync<ConflitAchat>(Json));
+        await VerifierAsync(reponse);
+        return ((await reponse.Content.ReadFromJsonAsync<IdCree>(Json))!.Id, null);
+    }
+
+    public async Task AjouterJustificatifsAsync(Guid achatId, IReadOnlyList<(byte[] Contenu, string Type, string Nom)> fichiers)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/achats/{achatId}/justificatifs");
+        var formulaire = new MultipartFormDataContent();
+        foreach (var (contenu, type, nom) in fichiers)
+        {
+            var f = new ByteArrayContent(contenu);
+            f.Headers.ContentType = new MediaTypeHeaderValue(type);
+            formulaire.Add(f, "fichiers", nom);
+        }
+        requete.Content = formulaire;
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task<TableauAchats?> TableauAchatsAsync(DateOnly du, DateOnly au) =>
+        GetAsync<TableauAchats>($"api/achats/tableau-de-bord?du={du:yyyy-MM-dd}&au={au:yyyy-MM-dd}");
+
+    /// <summary>Export des achats : « excel » ou « pdf ».</summary>
+    public async Task<FichierTelecharge> ExportAchatsAsync(string format, DateOnly du, DateOnly au)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/achats/export/{format}?du={du:yyyy-MM-dd}&au={au:yyyy-MM-dd}");
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        var nom = reponse.Content.Headers.ContentDisposition?.FileNameStar ?? reponse.Content.Headers.ContentDisposition?.FileName?.Trim('"')
+            ?? $"achats.{(format == "pdf" ? "pdf" : "xlsx")}";
+        return new FichierTelecharge(nom, reponse.Content.Headers.ContentType?.MediaType ?? "application/octet-stream",
+            await reponse.Content.ReadAsByteArrayAsync());
+    }
+
+    /// <summary>Le justificatif en adresse « data: » (une balise img ou un lien ne savent pas envoyer le jeton).</summary>
+    public async Task<string?> JustificatifAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/achats/justificatifs/{id}");
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        await VerifierAsync(reponse);
+        var type = reponse.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        return $"data:{type};base64,{Convert.ToBase64String(await reponse.Content.ReadAsByteArrayAsync())}";
+    }
+
+    public Task ValiderAchatAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/achats/{id}/valider", new { });
+
+    public Task AnnulerAchatAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/achats/{id}/annuler", new { motif });
+
+    public async Task<Guid> CreerProduitRapideAsync(SaisieProduit p) => (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, "api/achats/produits", p))!.Id;
+
+    public async Task<Guid> CreerFournisseurRapideAsync(string nom) =>
+        (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, "api/achats/fournisseurs", new { nom }))!.Id;
+
+    public Task<SuiviAchat?> SuiviAchatAsync(Guid id) => GetAsync<SuiviAchat>($"api/achats/{id}/suivi");
+
+    public Task<ListeRemboursements?> RemboursementsAsync(string? statut) =>
+        GetAsync<ListeRemboursements>("api/remboursements" + (string.IsNullOrEmpty(statut) ? "" : $"?statut={statut}"));
+
+    public Task DemanderRemboursementAsync(Guid achatId, decimal? montant, string? note) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/achats/{achatId}/remboursement", new { montant, note });
+
+    public Task ApprouverRemboursementAsync(Guid id, decimal? montant) => EnvoyerAsync(HttpMethod.Post, $"api/remboursements/{id}/approuver", new { montant });
+
+    public Task RefuserRemboursementAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/remboursements/{id}/refuser", new { motif });
+
+    /// <summary>Versement d'un remboursement ; renvoie la question à confirmer (gros paiement en espèces) au lieu d'une erreur.</summary>
+    public Task<ConflitAchat?> VerserRemboursementAsync(Guid id, SaisieReglement r) => ReglerAsync($"api/remboursements/{id}/versements", r);
+
+    public Task<ConflitAchat?> PayerFournisseurAsync(Guid achatId, SaisieReglement r) => ReglerAsync($"api/achats/{achatId}/paiements", r);
+
+    public Task AnnulerReglementAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/reglements/{id}/annuler", new { motif });
+
+    public Task<List<FactureAPayer>?> FacturesAPayerAsync() => GetAsync<List<FactureAPayer>>("api/achats/a-payer");
+
+    private async Task<ConflitAchat?> ReglerAsync(string url, SaisieReglement r)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, url);
+        requete.Content = JsonContent.Create(r, options: Json);
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.Conflict && await reponse.Content.ReadFromJsonAsync<ConflitAchat>(Json) is { } conflit)
+            return conflit.Confirmation is not null ? conflit : throw new ErreurApi(conflit.Erreur);
+        await VerifierAsync(reponse);
+        return null;
+    }
+
+    public Task<Fiches?> FichesConsommationAsync() => GetAsync<Fiches>("api/stock/consommations");
+
+    public Task AjouterLigneFicheAsync(SaisieLigneFiche l) => EnvoyerAsync(HttpMethod.Post, "api/stock/consommations", l);
+
+    public Task ModifierLigneFicheAsync(Guid id, decimal quantiteParVoiture, string? note) =>
+        PutAsync($"api/stock/consommations/{id}", new { quantiteParVoiture, note });
+
+    public async Task RetirerLigneFicheAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/stock/consommations/{id}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task ChangerConsommationAutomatiqueAsync(bool active) => PutAsync("api/stock/consommations/automatique", new { active });
+
+    public Task<VoitureStock?> VoitureStockAsync(Guid passageId) => GetAsync<VoitureStock>($"api/stock/voitures/{passageId}");
+
+    public Task SortirVersVoitureAsync(Guid passageId, IEnumerable<(Guid ProduitId, decimal Quantite)> lignes, string? motif) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/stock/voitures/{passageId}/sorties",
+            new { lignes = lignes.Select(l => new { produitId = l.ProduitId, quantite = l.Quantite }), motif });
+
+    public Task AppliquerFicheAsync(Guid passageId) => EnvoyerAsync(HttpMethod.Post, $"api/stock/voitures/{passageId}/fiche", new { });
+
+    public Task AnnulerSortieAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/stock/sorties/{id}/annuler", new { motif });
+
+    public Task<EtatStock?> StockAsync() => GetAsync<EtatStock>("api/stock");
+
+    public Task<FicheProduit?> ProduitAsync(Guid id) => GetAsync<FicheProduit>($"api/stock/produits/{id}");
+
+    public Task<List<CategorieProduitDto>?> CategoriesProduitAsync() => GetAsync<List<CategorieProduitDto>>("api/stock/categories");
+
+    public async Task<Guid> CreerProduitAsync(SaisieProduit p) => (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, "api/stock/produits", p))!.Id;
+
+    public Task ModifierProduitAsync(Guid id, SaisieProduit p) => PutAsync($"api/stock/produits/{id}", p);
+
+    public Task CorrigerStockAsync(Guid id, decimal quantiteComptee, string motif) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/stock/produits/{id}/correction", new { quantiteComptee, motif });
+
+    public Task<List<FournisseurFiche>?> FournisseursAsync() => GetAsync<List<FournisseurFiche>>("api/stock/fournisseurs");
+
+    public async Task<Guid> CreerFournisseurAsync(FournisseurFiche f) =>
+        (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, "api/stock/fournisseurs", SaisieFournisseur(f)))!.Id;
+
+    public Task ModifierFournisseurAsync(FournisseurFiche f) => PutAsync($"api/stock/fournisseurs/{f.Id}", SaisieFournisseur(f));
+
+    private static object SaisieFournisseur(FournisseurFiche f) => new { f.Nom, f.MatriculeFiscal, f.Telephone, f.Adresse, f.Note, f.Actif };
     // Accès des profils
     public Task<List<string>?> MesModulesAsync() => GetAsync<List<string>>("api/moi/modules");
 

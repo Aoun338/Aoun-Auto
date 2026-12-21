@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using AounAuto.Api;
+using AounAuto.Api.Achats;
 using AounAuto.Api.Admin;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
@@ -42,6 +43,9 @@ builder.Services.AddScoped<AnniversairesDuJour>();
 // Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
 var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
 builder.Services.AddSingleton<AounAuto.Infrastructure.Atelier.IStockagePhotos>(new AounAuto.Infrastructure.Atelier.StockagePhotosDisque(dossierPhotos));
+// Factures et justificatifs d'achat : un sous-dossier du même volume, copié par la même sauvegarde quotidienne.
+var dossierFactures = builder.Configuration["Factures:Dossier"] is { Length: > 0 } df ? df : Path.Combine(dossierPhotos, "factures");
+builder.Services.AddSingleton<AounAuto.Infrastructure.Atelier.IStockageFactures>(new AounAuto.Infrastructure.Atelier.StockageFacturesDisque(dossierFactures));
 
 // Tâches programmées (relance des rendez-vous), gardées dans PostgreSQL : elles survivent à un redémarrage.
 var hangfireActif = builder.Configuration.GetValue("Hangfire:Actif", true);
@@ -68,6 +72,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 builder.Services.AddScoped<IAuthorizationHandler, CompteActifHandler>();
 builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
+builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
+builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
+builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
@@ -128,6 +135,7 @@ app.MapRendezVous();
 app.MapMatin();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
+app.MapAppareilsClient();
 app.MapReservation();
 app.MapAvantages();
 app.MapOffres();
@@ -136,6 +144,11 @@ app.MapPersonnel();
 app.MapPoste();
 app.MapQualite();
 app.MapDroits();
+app.MapAchats();
+app.MapStock();
+app.MapRemboursements();
+app.MapConsommation();
+app.MapTableauAchats();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

@@ -12,6 +12,9 @@ internal sealed class ClientConfiguration : IEntityTypeConfiguration<Client>
         builder.Property(c => c.Telephone).HasMaxLength(20);
         builder.HasIndex(c => c.Telephone).IsUnique();
         builder.Property(c => c.Nom).HasMaxLength(200);
+        // Une séquence PostgreSQL : les clients déjà en base reçoivent aussi un numéro à la migration.
+        builder.Property(c => c.NumeroMembre).HasDefaultValueSql("nextval('\"NumerosMembre\"')").ValueGeneratedOnAdd();
+        builder.HasIndex(c => c.NumeroMembre).IsUnique();
     }
 }
 
