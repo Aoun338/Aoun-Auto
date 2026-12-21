@@ -15,7 +15,8 @@ public sealed record ComparaisonDto(DateOnly Du, DateOnly Au, decimal TotalRecet
 /// <param name="JoursNonFermes">Jours passés de la période avec de l'activité mais sans fermeture de caisse.</param>
 /// <param name="Corrections">Les 5 plus anciennes demandes de correction en attente.</param>
 public sealed record AValiderDto(int CorrectionsEnAttente, List<DemandeDto> Corrections, int RendezVousEnAttente, int ConversationsATraiter,
-    int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes);
+    int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0, int RemboursementsAValider = 0,
+    decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
 
 public sealed record TableauDeBordDto(Periode Periode, DateOnly Du, DateOnly Au, Bilan Bilan, ComparaisonDto Precedente,
     int NouveauxClients, AValiderDto AValider);
@@ -92,6 +93,12 @@ public static class TableauDeBordEndpoints
             aEncaisser.Count,
             aEncaisser.Sum(),
             // Aujourd'hui n'est pas en retard : la caisse se ferme le soir.
-            joursActifs.Where(j => j < aujourdhui && !fermes.Contains(j)).Order().ToList());
+            joursActifs.Where(j => j < aujourdhui && !fermes.Contains(j)).Order().ToList(),
+            await db.Achats.AsNoTracking().CountAsync(a => a.Statut == Domain.Achats.StatutAchat.AValider, ct),
+            await db.DemandesRemboursement.AsNoTracking().CountAsync(d => d.Statut == Domain.Achats.StatutRemboursement.Soumise, ct),
+            await db.DemandesRemboursement.AsNoTracking().Where(d => d.Statut == Domain.Achats.StatutRemboursement.Soumise)
+                .SumAsync(d => (decimal?)d.MontantDemande, ct) ?? 0,
+            await db.Achats.AsNoTracking().CountAsync(a => a.PayePar == Domain.Achats.PayePar.Garage && !a.Paye
+                && a.Statut != Domain.Achats.StatutAchat.Annule, ct));
     }
 }

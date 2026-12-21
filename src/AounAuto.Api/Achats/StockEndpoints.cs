@@ -139,6 +139,8 @@ public static class StockEndpoints
             {
                 db.MouvementsStock.Add(MouvementStock.Appliquer(produit, TypeMouvement.Correction, ecart, produit.CoutMoyen, null, null, s.Motif,
                     CaisseEndpoints.IdDe(moi), horloge.GetUtcNow()));
+                JournalFinancier.Ecrire(db, "Stock", produit.Id, null, "Correction", new { Ecart = ecart, produit.Quantite, produit.CoutMoyen },
+                    s.Motif, CaisseEndpoints.IdDe(moi), horloge.GetUtcNow());
                 await db.SaveChangesAsync(ct);
             }
             catch (ArgumentException e)

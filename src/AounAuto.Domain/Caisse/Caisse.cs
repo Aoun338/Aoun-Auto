@@ -27,7 +27,18 @@ public class Depense
     /// <summary>Achat payé avec l'argent de la caisse qui a créé cette dépense ; elle se corrige depuis l'achat, pas depuis la caisse.</summary>
     public Guid? AchatId { get; private set; }
 
+    /// <summary>Paiement au fournisseur ou remboursement versé en espèces de la caisse (l'achat est aussi noté dans <see cref="AchatId"/>).</summary>
+    public Guid? ReglementId { get; private set; }
+
     private Depense() { }
+
+    public static Depense CreerPourReglement(DateOnly jour, string libelle, decimal montant, ColonneDepense colonne, Guid achatId, Guid reglementId,
+        Guid par, DateTimeOffset le)
+    {
+        var depense = CreerPourAchat(jour, libelle, montant, colonne, achatId, par, le);
+        depense.ReglementId = reglementId;
+        return depense;
+    }
 
     public static Depense CreerPourAchat(DateOnly jour, string libelle, decimal montant, ColonneDepense colonne, Guid achatId, Guid par,
         DateTimeOffset le)

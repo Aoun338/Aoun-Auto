@@ -369,6 +369,14 @@ public class Achat
 
     public void LierDepense(Guid depenseId) => DepenseId = depenseId;
 
+    /// <summary>Facture « à payer » soldée par ses paiements au fournisseur (ou de nouveau à payer après l'annulation d'un paiement).</summary>
+    public void ChangerEtatPaiement(bool paye)
+    {
+        if (PayePar != PayePar.Garage)
+            throw new InvalidOperationException("Un achat payé de sa poche se règle par un remboursement.");
+        Paye = paye;
+    }
+
     public void Valider(Guid par, DateTimeOffset le)
     {
         if (Statut == StatutAchat.Annule)

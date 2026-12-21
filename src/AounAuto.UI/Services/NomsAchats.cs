@@ -54,6 +54,25 @@ public static class NomsAchats
         _ => "aa-etiquette aa-etiquette--neutre",
     };
 
+    public static string StatutRemboursement(string statut) => statut switch
+    {
+        "Brouillon" => "Brouillon",
+        "Soumise" => "À décider",
+        "Approuvee" => "Approuvée, à verser",
+        "Refusee" => "Refusée",
+        "PartiellementRemboursee" => "En partie remboursée",
+        "Remboursee" => "Remboursée",
+        _ => statut,
+    };
+
+    public static string ClasseRemboursement(string statut) => statut switch
+    {
+        "Soumise" or "Approuvee" or "PartiellementRemboursee" => "aa-etiquette aa-etiquette--attente",
+        "Remboursee" => "aa-etiquette aa-etiquette--ok",
+        "Refusee" => "aa-etiquette aa-etiquette--alerte",
+        _ => "aa-etiquette aa-etiquette--neutre",
+    };
+
     public static string Mouvement(string type) => type switch
     {
         "Achat" => "Achat",

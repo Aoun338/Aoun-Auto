@@ -3,6 +3,7 @@
 @inject ClientApi Api
 @inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogues
 @using static AounAuto.UI.Services.NomsAchats
 
 <PageTitle>Achat · Aoun Auto</PageTitle>
@@ -119,7 +120,7 @@ else
         <div class="aa-achat__totaux">
             <span>Payé par</span><b>@Payeur(a.PayePar, a.Employe)</b>
             <span>Mode</span><b>@Mode(a.ModePaiement)</b>
-            <span>État</span><b>@(a.Paye ? "Payé" : "À payer au fournisseur")</b>
+            <span>État</span><b>@(a.PayePar != "Garage" ? "Payé de sa poche" : a.Paye ? "Payé" : "À payer au fournisseur")</b>
         </div>
         @if (a.DepenseId is not null)
         {
@@ -130,6 +131,151 @@ else
             <p class="mt-2"><b>Note :</b> @note</p>
         }
     </section>
+
+    @if (_suivi is { } su)
+    {
+        @if (su.ResteAPayer is { } reste)
+        {
+            <section class="aa-achat__bloc" aria-label="Paiement du fournisseur">
+                <div class="aa-achat__bloc-titre">Paiement du fournisseur</div>
+                <div class="aa-achat__totaux">
+                    <span>Déjà payé</span><b>@Dt(a.TotalTtc - reste)</b>
+                    <span class="aa-achat__total">Reste à payer</span><b class="aa-achat__total">@Dt(reste)</b>
+                </div>
+                <ListeReglements Reglements="su.Paiements" PeutAnnuler="su.PeutPayer" Annuler="@(r => OuvrirAnnulation(r))" />
+                @if (reste > 0 && su.PeutPayer && _formulaire != Formulaire.Payer)
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" OnClick="@(() => OuvrirReglement(Formulaire.Payer, reste))">Payer le fournisseur</MudButton>
+                }
+            </section>
+        }
+
+        @if (su.Remboursement is { } r)
+        {
+            <section class="aa-achat__bloc" aria-label="Remboursement">
+                <div class="aa-achat__bloc-titre">
+                    Remboursement <span class="@ClasseRemboursement(r.Statut)">@StatutRemboursement(r.Statut)</span>
+                </div>
+                <div class="aa-achat__totaux">
+                    <span>Pour</span><b>@r.Beneficiaire</b>
+                    <span>Demandé</span><b>@Dt(r.MontantDemande)</b>
+                    @if (r.MontantApprouve is { } approuve)
+                    {
+                        <span>Approuvé</span><b>@Dt(approuve)@(r.AutoApprouvee ? " (auto-approuvé)" : "")</b>
+                        <span>Déjà versé</span><b>@Dt(r.TotalVerse)</b>
+                        <span>Reste à rembourser</span><b>@Dt(r.Reste)</b>
+                    }
+                </div>
+                <p class="aa-ligne__detail mt-2">
+                    Demandé par @r.CreePar le @r.CreeLe.ToLocalTime().ToString("dd/MM/yyyy")@(r.DecidePar is { } dp ? $" · décidé par {dp}" : "")
+                </p>
+                @if (r.Note is { } noteDemande)
+                {
+                    <p><b>Note :</b> @noteDemande</p>
+                }
+                @if (r.MotifRefus is { } motif)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Refusé : « @motif »</MudAlert>
+                }
+                <ListeReglements Reglements="r.Versements" PeutAnnuler="su.PeutApprouver" Annuler="@(v => OuvrirAnnulation(v))" />
+                @if (su.PeutApprouver && _formulaire == Formulaire.Aucun)
+                {
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        @if (r.Statut == "Soumise")
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => { _montant = r.MontantDemande; _formulaire = Formulaire.Approuver; })">Approuver</MudButton>
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => { _motif = ""; _formulaire = Formulaire.Refuser; })">Refuser</MudButton>
+                        }
+                        @if (r.Statut is "Approuvee" or "PartiellementRemboursee")
+                        {
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => OuvrirReglement(Formulaire.Verser, r.Reste))">Noter un versement</MudButton>
+                            @if (r.TotalVerse == 0)
+                            {
+                                <MudButton Variant="Variant.Outlined" Color="Color.Error" OnClick="@(() => { _motif = ""; _formulaire = Formulaire.Refuser; })">Refuser</MudButton>
+                            }
+                        }
+                    </div>
+                }
+                @if (su.DemandesRefusees > 0 && r.Statut != "Refusee")
+                {
+                    <p class="aa-ligne__detail mt-2">@su.DemandesRefusees demande(s) précédente(s) refusée(s).</p>
+                }
+            </section>
+        }
+
+        @if (su.PeutDemander && _formulaire != Formulaire.Demander)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Class="mb-3" StartIcon="@Icons.Material.Outlined.Payments"
+                       OnClick="@(() => { _montant = a.TotalTtc; _motif = ""; _formulaire = Formulaire.Demander; })">
+                @(su.Remboursement is null ? "Demander le remboursement" : "Refaire une demande de remboursement")
+            </MudButton>
+        }
+
+        @if (_formulaire != Formulaire.Aucun)
+        {
+            <MudPaper Class="pa-3 mb-3" Elevation="2">
+                @switch (_formulaire)
+                {
+                    case Formulaire.Demander:
+                        <b>Demander le remboursement</b>
+                        <MudNumericField T="decimal?" @bind-Value="_montant" Label="Montant demandé (DT)" Format="0.000" Min="0" HideSpinButtons="true" />
+                        <MudTextField @bind-Value="_motif" Label="Note (facultatif)" Lines="2" />
+                        break;
+                    case Formulaire.Approuver:
+                        <b>Approuver le remboursement</b>
+                        <MudNumericField T="decimal?" @bind-Value="_montant" Label="Montant approuvé (DT)" Format="0.000" Min="0" HideSpinButtons="true"
+                                         HelperText="Tout ou partie du montant demandé." />
+                        break;
+                    case Formulaire.Refuser:
+                        <b>Refuser le remboursement</b>
+                        <MudTextField @bind-Value="_motif" Label="Pourquoi ?" Lines="2" HelperText="L'achat reste noté comme payé de sa poche, non remboursé." />
+                        break;
+                    case Formulaire.Verser:
+                    case Formulaire.Payer:
+                        <b>@(_formulaire == Formulaire.Verser ? "Noter un versement" : "Payer le fournisseur")</b>
+                        <MudNumericField T="decimal?" @bind-Value="_reglement.Montant" Label="Montant (DT)" Format="0.000" Min="0" HideSpinButtons="true" />
+                        <MudDatePicker Label="Date" Date="@_reglement.Jour.ToDateTime(TimeOnly.MinValue)" DateChanged="@(d => _reglement.Jour = d is { } j ? DateOnly.FromDateTime(j) : _reglement.Jour)" DateFormat="dd/MM/yyyy" />
+                        <MudSelect T="string" @bind-Value="_reglement.Mode" Label="Mode">
+                            @foreach (var (v, n) in Modes)
+                            {
+                                <MudSelectItem T="string" Value="v">@n</MudSelectItem>
+                            }
+                        </MudSelect>
+                        <MudTextField @bind-Value="_reglement.Note" Label="Note (facultatif)" />
+                        @if (_reglement.Mode == "EspecesCaisse")
+                        {
+                            <div class="aa-bandeau-info mt-2">Compté dans les dépenses de la caisse de ce jour.</div>
+                        }
+                        break;
+                    case Formulaire.AnnulerReglement:
+                        <b>Annuler ce règlement de @Dt(_aAnnuler?.Montant ?? 0)</b>
+                        <MudTextField @bind-Value="_motif" Label="Pourquoi ?" Lines="2" HelperText="Le règlement reste visible, barré ; sa dépense de caisse est retirée." />
+                        break;
+                }
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Filled" Color="@(_formulaire is Formulaire.Refuser or Formulaire.AnnulerReglement ? Color.Error : Color.Primary)"
+                               Disabled="_envoi" OnClick="ConfirmerAsync">Confirmer</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _formulaire = Formulaire.Aucun)">Revenir</MudButton>
+                </div>
+            </MudPaper>
+        }
+
+        @if (su.Historique.Count > 0)
+        {
+            <details class="aa-achat__bloc">
+                <summary class="aa-achat__bloc-titre" style="cursor:pointer">Historique (@su.Historique.Count)</summary>
+                @foreach (var e in su.Historique)
+                {
+                    <div class="aa-ligne">
+                        <div class="aa-ligne__texte">
+                            <b>@e.Action</b>@(e.Objet != "Achat" ? $" · {NomObjet(e.Objet)}" : "")
+                            <div class="aa-ligne__detail">@e.FaitPar · @e.Le.ToLocalTime().ToString("dd/MM/yyyy HH:mm")@(e.Motif is { } motifEcriture ? $" · « {motifEcriture} »" : "")</div>
+                        </div>
+                    </div>
+                }
+            </details>
+        }
+    }
 
     @if (a.Statut != "Annule" && _droits.Contains("achats-valider"))
     {
@@ -163,6 +309,88 @@ else
     private string? _ouvert;
     private string? _annulation;
     private bool _envoi;
+    private SuiviAchat? _suivi;
+    private Formulaire _formulaire;
+    private decimal? _montant;
+    private string? _motif;
+    private SaisieReglement _reglement = new();
+    private Reglement? _aAnnuler;
+
+    private enum Formulaire { Aucun, Demander, Approuver, Refuser, Verser, Payer, AnnulerReglement }
+
+    private static string NomObjet(string objet) => objet switch
+    {
+        "Remboursement" => "remboursement",
+        "Reglement" => "règlement",
+        _ => objet.ToLowerInvariant(),
+    };
+
+    private void OuvrirReglement(Formulaire f, decimal reste)
+    {
+        _reglement = new SaisieReglement { Montant = reste, Jour = DateOnly.FromDateTime(DateTime.Today) };
+        _formulaire = f;
+    }
+
+    private void OuvrirAnnulation(Reglement r)
+    {
+        _aAnnuler = r;
+        _motif = "";
+        _formulaire = Formulaire.AnnulerReglement;
+    }
+
+    private async Task ConfirmerAsync()
+    {
+        if (_suivi is not { } su)
+            return;
+        _envoi = true;
+        try
+        {
+            switch (_formulaire)
+            {
+                case Formulaire.Demander:
+                    await Api.DemanderRemboursementAsync(Id, _montant, _motif);
+                    Snackbar.Add("Demande envoyée à l'admin.", Severity.Success);
+                    break;
+                case Formulaire.Approuver:
+                    await Api.ApprouverRemboursementAsync(su.Remboursement!.Id, _montant);
+                    Snackbar.Add("Remboursement approuvé.", Severity.Success);
+                    break;
+                case Formulaire.Refuser:
+                    await Api.RefuserRemboursementAsync(su.Remboursement!.Id, _motif ?? "");
+                    Snackbar.Add("Remboursement refusé.", Severity.Success);
+                    break;
+                case Formulaire.Verser:
+                case Formulaire.Payer:
+                    var question = _formulaire == Formulaire.Verser
+                        ? await Api.VerserRemboursementAsync(su.Remboursement!.Id, _reglement)
+                        : await Api.PayerFournisseurAsync(Id, _reglement);
+                    if (question is not null)
+                    {
+                        if (await Dialogues.ShowMessageBoxAsync("À confirmer", question.Erreur, yesText: "Oui, continuer", cancelText: "Revenir") != true)
+                            return;
+                        _reglement.ConfirmerEspeces = true;
+                        await ConfirmerAsync();
+                        return;
+                    }
+                    Snackbar.Add(_formulaire == Formulaire.Verser ? "Versement noté." : "Paiement noté.", Severity.Success);
+                    break;
+                case Formulaire.AnnulerReglement:
+                    await Api.AnnulerReglementAsync(_aAnnuler!.Id, _motif ?? "");
+                    Snackbar.Add("Règlement annulé.", Severity.Success);
+                    break;
+            }
+            _formulaire = Formulaire.Aucun;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -193,6 +421,14 @@ else
         {
             _introuvable = true;
             return;
+        }
+        try
+        {
+            _suivi = await Api.SuiviAchatAsync(Id);
+        }
+        catch (ErreurApi)
+        {
+            _suivi = null;
         }
         foreach (var j in _achat.Justificatifs.Where(j => j.TypeContenu != "application/pdf" && !_apercus.ContainsKey(j.Id)))
             if (await Api.JustificatifAsync(j.Id) is { } donnees)

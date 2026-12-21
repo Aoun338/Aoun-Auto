@@ -18,7 +18,7 @@ public sealed record SaisieLigneAchat(Guid? ProduitId, string? Libelle, decimal 
 
 public sealed record SaisieAchat(Guid? FournisseurId, DateOnly Date, string? NumeroFacture, int CategorieId, List<SaisieLigneAchat>? Lignes,
     decimal Timbre, decimal? TotalFacture, PayePar PayePar, Guid? EmployeId, ModePaiement ModePaiement, bool Paye, string? Note,
-    bool ConfirmerDoublon = false, bool ConfirmerEspeces = false);
+    bool ConfirmerDoublon = false, bool ConfirmerEspeces = false, bool DemanderRemboursement = false);
 
 public sealed record SaisieAnnulation(string? Motif);
 
@@ -106,7 +106,7 @@ public static class AchatsEndpoints
         });
 
         saisir.MapPost("", async (HttpRequest requete, AounAutoDbContext db, IStockageFactures stockage, TimeProvider horloge,
-            ClaimsPrincipal moi, CancellationToken ct) =>
+            AlerteRemboursement alerte, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             if (!requete.HasFormContentType)
                 return Results.BadRequest(new { erreur = "Envoyez l'achat en formulaire (achat + fichiers)." });
@@ -122,7 +122,7 @@ public static class AchatsEndpoints
             }
             if (s is null)
                 return Results.BadRequest(new { erreur = "Achat illisible." });
-            return await CreerAsync(s, formulaire.Files.GetFiles("fichiers"), db, stockage, horloge, moi, ct);
+            return await CreerAsync(s, formulaire.Files.GetFiles("fichiers"), db, stockage, horloge, alerte, moi, ct);
         }).DisableAntiforgery(); // appel authentifié par jeton Bearer, pas par cookie : pas de risque CSRF
 
         saisir.MapPost("/{id:guid}/justificatifs", async (Guid id, HttpRequest requete, AounAutoDbContext db, IStockageFactures stockage,
@@ -180,6 +180,7 @@ public static class AchatsEndpoints
             if (achat.Statut == StatutAchat.Annule)
                 return Results.BadRequest(new { erreur = "Cet achat est annulé." });
             achat.Valider(CaisseEndpoints.IdDe(moi), horloge.GetUtcNow());
+            JournalFinancier.Ecrire(db, "Achat", achat.Id, achat.Id, "Validation", null, null, CaisseEndpoints.IdDe(moi), horloge.GetUtcNow());
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
@@ -192,6 +193,9 @@ public static class AchatsEndpoints
                 return Results.NotFound();
             var maintenant = horloge.GetUtcNow();
             var par = CaisseEndpoints.IdDe(moi);
+            // L'argent déjà versé (fournisseur ou remboursement) doit d'abord être annulé : rien ne disparaît sans trace.
+            if (await db.Reglements.Where(r => r.AchatId == id).SumAsync(r => (decimal?)r.Montant, ct) is > 0)
+                return Results.BadRequest(new { erreur = "Des paiements ou des remboursements ont été versés pour cet achat : annulez-les d'abord." });
             try
             {
                 achat.Annuler(s.Motif, par, maintenant);
@@ -211,6 +215,14 @@ public static class AchatsEndpoints
             // L'argent n'est pas sorti de la caisse pour cet achat : sa dépense du jour disparaît.
             if (achat.DepenseId is { } depenseId)
                 await db.Depenses.Where(d => d.Id == depenseId).ExecuteDeleteAsync(ct);
+
+            // Une demande de remboursement encore ouverte est close avec l'achat.
+            if (await db.DemandesRemboursement.SingleOrDefaultAsync(d => d.AchatId == id && d.Statut != StatutRemboursement.Refusee, ct) is { } demande)
+            {
+                demande.Refuser("Achat annulé : " + achat.MotifAnnulation, par, maintenant);
+                JournalFinancier.Ecrire(db, "Remboursement", demande.Id, id, "Close (achat annulé)", null, achat.MotifAnnulation, par, maintenant);
+            }
+            JournalFinancier.Ecrire(db, "Achat", id, id, "Annulation", new { achat.TotalTtc }, achat.MotifAnnulation, par, maintenant);
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -226,7 +238,7 @@ public static class AchatsEndpoints
     }
 
     private static async Task<IResult> CreerAsync(SaisieAchat s, IReadOnlyList<IFormFile> fichiers, AounAutoDbContext db, IStockageFactures stockage,
-        TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct)
+        TimeProvider horloge, AlerteRemboursement alerte, ClaimsPrincipal moi, CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
         var aujourdhui = HeureTunisie.Jour(maintenant);
@@ -310,6 +322,18 @@ public static class AchatsEndpoints
         if (admin)
             achat.Valider(par, maintenant); // l'admin n'a pas à se valider lui-même
         db.Achats.Add(achat);
+        JournalFinancier.Ecrire(db, "Achat", achat.Id, achat.Id, "Création",
+            new { achat.TotalTtc, PayePar = achat.PayePar.ToString(), Mode = achat.ModePaiement.ToString(), achat.Paye, achat.NumeroFacture }, null, par, maintenant);
+
+        // Payé de sa poche : la demande de remboursement part avec l'achat (case cochée par défaut dans l'appli).
+        DemandeRemboursement? demande = null;
+        if (achat.PayePar != PayePar.Garage && s.DemanderRemboursement)
+        {
+            demande = DemandeRemboursement.Creer(achat, null, null, par, maintenant);
+            demande.Soumettre(par, maintenant);
+            db.DemandesRemboursement.Add(demande);
+            JournalFinancier.Ecrire(db, "Remboursement", demande.Id, achat.Id, "Demande envoyée", new { demande.MontantDemande }, null, par, maintenant);
+        }
 
         var enregistres = await EnregistrerFichiersAsync(lus.Fichiers, achat.Id, stockage, maintenant, par, db, ct);
         try
@@ -332,6 +356,8 @@ public static class AchatsEndpoints
             foreach (var f in enregistres) stockage.Supprimer(f);
             throw;
         }
+        if (demande is not null)
+            await alerte.PrevenirAdminAsync(demande, achat, moi, ct);
         return Results.Created($"/api/achats/{achat.Id}", new { achat.Id });
     }
 
@@ -390,7 +416,7 @@ public static class AchatsEndpoints
         return enregistres;
     }
 
-    private static async Task<bool> PeutVoirAsync(Achat achat, VerificationDroits droits, ClaimsPrincipal moi) =>
+    internal static async Task<bool> PeutVoirAsync(Achat achat, VerificationDroits droits, ClaimsPrincipal moi) =>
         achat.CreePar == CaisseEndpoints.IdDe(moi) || await droits.AAsync(moi, Modules.AchatsTous);
 
     private static async Task<AchatDto> DetailAsync(AounAutoDbContext db, Achat a, bool peutValider, CancellationToken ct)
