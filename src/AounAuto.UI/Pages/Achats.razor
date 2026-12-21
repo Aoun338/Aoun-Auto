@@ -25,6 +25,10 @@
         {
             <MudButton Variant="Variant.Outlined" Href="/remboursements" StartIcon="@Icons.Material.Outlined.Payments">Remboursements</MudButton>
         }
+        @if (_droits.Contains("achats-tous"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/tableau-de-bord" StartIcon="@Icons.Material.Outlined.Insights">En chiffres et exports</MudButton>
+        }
         @if (_droits.Contains("fournisseurs-payer"))
         {
             <MudButton Variant="Variant.Outlined" Href="/achats/a-payer" StartIcon="@Icons.Material.Outlined.RequestQuote">Factures à payer</MudButton>

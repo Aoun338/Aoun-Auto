@@ -147,6 +147,7 @@ app.MapAchats();
 app.MapStock();
 app.MapRemboursements();
 app.MapConsommation();
+app.MapTableauAchats();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
