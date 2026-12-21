@@ -4,11 +4,16 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
 import { Alerte, Bloc, BoutonRetour, NavBas, Page } from "@/components/communs";
+import { BlocNotifications } from "@/components/bloc-notifications";
+import { CarteMembre } from "@/components/carte-membre";
 import { useClient } from "@/components/session";
+import { api, ErreurApi } from "@/lib/api";
+import { estInstallee, estIos } from "@/lib/appareil";
 import { montant } from "@/lib/format";
 import { useApi } from "@/lib/use-api";
-import type { AccueilClient } from "@/lib/types";
+import type { AccueilClient, CarteMembre as CarteMembreDto } from "@/lib/types";
 
 const date = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(iso));
 const postes: Record<string, string> = { Lavage: "Lavage", Detailing: "Detailing", Mecanique: "Mécanique" };
@@ -16,7 +21,27 @@ const postes: Record<string, string> = { Lavage: "Lavage", Detailing: "Detailing
 export default function Fidelite() {
   const session = useClient();
   const accueil = useApi<AccueilClient>("/api/client/accueil", session.client);
+  const membre = useApi<CarteMembreDto>("/api/client/carte", session.client);
   const d = accueil.donnees;
+  const m = membre.donnees;
+  const [iphone, setIphone] = useState<{ ios: boolean; installee: boolean } | null>(null);
+  const [wallet, setWallet] = useState<{ envoi: boolean; erreur: string | null }>({ envoi: false, erreur: null });
+
+  useEffect(() => {
+    // Lu dans le navigateur seulement, après le premier rendu.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setIphone({ ios: estIos(), installee: estInstallee() });
+  }, []);
+
+  async function ajouterGoogleWallet() {
+    setWallet({ envoi: true, erreur: null });
+    try {
+      const { lien } = await api<{ lien: string }>("/api/client/wallet/google", { methode: "POST" });
+      window.location.href = lien;
+    } catch (e) {
+      setWallet({ envoi: false, erreur: e instanceof ErreurApi ? e.message : "Google Wallet est indisponible pour le moment." });
+    }
+  }
 
   return (
     <Page>
@@ -25,11 +50,31 @@ export default function Fidelite() {
         <span className="surtitre">Fidélité</span>
         <span className="w-11" />
       </header>
-      <h1 className="titre mx-5 mt-5 text-[30px] font-bold leading-tight">Votre carte lavage</h1>
+      <h1 className="titre mx-5 mt-5 text-[30px] font-bold leading-tight">Votre carte fidélité</h1>
 
       <div className="px-5">
-        {accueil.erreur && <div className="mt-4"><Alerte>{accueil.erreur}</Alerte></div>}
-        {accueil.chargement && <Bloc className="mt-5 h-60" />}
+        {(accueil.erreur || membre.erreur) && <div className="mt-4"><Alerte>{accueil.erreur ?? membre.erreur}</Alerte></div>}
+        {membre.chargement && <Bloc className="mt-5 aspect-[1.586]" />}
+        {m && (
+          <div className="mt-5">
+            <CarteMembre numero={m.numero} nom={m.nom} membreDepuis={m.membreDepuis} tampons={d?.cartes[0]?.tampons} sur={d?.cartes[0]?.sur} />
+          </div>
+        )}
+        {m?.googleWallet && iphone && !iphone.ios && (
+          <>
+            <button type="button" onClick={ajouterGoogleWallet} disabled={wallet.envoi}
+              className="mt-4 flex h-14 w-full items-center justify-center gap-3 rounded-full bg-black text-[15px] font-medium text-white ring-1 ring-[#3c4043] hover:bg-[#202124] disabled:opacity-50">
+              <IconeGoogleWallet /> Ajouter à Google Wallet
+            </button>
+            {wallet.erreur && <div className="mt-3"><Alerte>{wallet.erreur}</Alerte></div>}
+          </>
+        )}
+        {iphone?.ios && !iphone.installee && (
+          <p className="mt-4 rounded-[20px] border border-ligne bg-carte p-4 text-sm text-gris">
+            Sur iPhone : touchez Partager puis « Sur l&apos;écran d&apos;accueil » pour garder votre carte à portée de main.
+          </p>
+        )}
+        {accueil.chargement && <Bloc className="mt-5 h-40" />}
         {d && d.cartes.length === 0 && (
           <p className="mt-5 rounded-[20px] border border-ligne bg-carte p-5 text-sm text-gris">Pas encore de carte fidélité : elle démarre à votre premier lavage payé au garage.</p>
         )}
@@ -37,16 +82,15 @@ export default function Fidelite() {
           const reste = Math.max(0, c.sur - c.tampons);
           return (
             <motion.section key={c.offreId} initial={{ opacity: 0, y: 14, rotateX: 8 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: .5 }}
-              className="relative mt-5 overflow-hidden rounded-[26px] border border-[#4a1520] bg-[radial-gradient(130%_90%_at_100%_0%,#5a0b18_0%,#24070d_45%,#141518_100%)] p-5">
+              className="relative mt-6 overflow-hidden rounded-[26px] border border-[#4a1520] bg-[radial-gradient(130%_90%_at_100%_0%,#5a0b18_0%,#24070d_45%,#141518_100%)] p-5">
               <svg width="220" height="220" viewBox="0 0 220 220" fill="none" aria-hidden="true" className="absolute -bottom-16 -right-12 opacity-[.14]">
                 <circle cx="110" cy="110" r="100" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="70" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="40" stroke="#f5f3ef" strokeWidth="2" />
               </svg>
               <div className="flex items-center justify-between">
-                {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG léger, sans optimisation */}
-                <img src="/logo/aoun-auto-logo-blanc.svg" alt="Aoun Auto" width={104} height={32} className="h-8 w-auto" />
+                <span className="surtitre !text-[#f2c9d0]">Vos tampons</span>
                 <span className="text-xs text-[#f2c9d0]">{c.nom}</span>
               </div>
-              <p className="titre mt-6 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#d8a9b1]"> / {c.sur} lavages</span></p>
+              <p className="titre mt-4 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#d8a9b1]"> / {c.sur} lavages</span></p>
               <p className="mt-2 text-sm text-[#f2c9d0]">{reste === 0 ? "Votre prochain lavage est offert" : `Encore ${reste} lavage${reste > 1 ? "s" : ""} payé${reste > 1 ? "s" : ""} et le suivant est offert`}</p>
               <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${c.sur + 1}, minmax(0, 1fr))` }} role="img"
                 aria-label={`${c.tampons} tampons sur ${c.sur}, le lavage suivant est offert`}>
@@ -64,6 +108,8 @@ export default function Fidelite() {
         {d && d.cartes.length > 0 && (
           <p className="mx-0.5 mt-3 text-[13px] leading-relaxed text-gris">Un tampon par lavage payé, ajouté par le garage à la récupération.</p>
         )}
+
+        {session.client && <div className="mt-6"><BlocNotifications /></div>}
 
         {d && d.visites.length > 0 && (
           <>
@@ -85,5 +131,17 @@ export default function Fidelite() {
       </div>
       <NavBas />
     </Page>
+  );
+}
+
+/** Logo Google Wallet simplifié (portefeuille aux couleurs de Google). */
+function IconeGoogleWallet() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+      <rect x="2" y="5" width="20" height="5" rx="2" fill="#4285F4" />
+      <rect x="2" y="8" width="20" height="5" rx="2" fill="#34A853" />
+      <rect x="2" y="11" width="20" height="5" rx="2" fill="#FBBC04" />
+      <path d="M2 14h7.5a3 3 0 0 0 5 0H22v4a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z" fill="#EA4335" />
+    </svg>
   );
 }

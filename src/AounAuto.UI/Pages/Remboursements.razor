@@ -1,0 +1,88 @@
+@page "/remboursements"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Remboursements · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Remboursements" Texte="Achats payés de sa poche que le garage doit rendre." />
+
+<div class="aa-achats__filtres">
+    <MudSelect T="string" Label="État" Value="_statut" ValueChanged="@(v => ChangerAsync(v))">
+        <MudSelectItem T="string" Value="@("")">Toutes les demandes</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Soumise")">À décider</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Approuvee")">Approuvées, à verser</MudSelectItem>
+        <MudSelectItem T="string" Value="@("PartiellementRemboursee")">En partie remboursées</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Remboursee")">Remboursées</MudSelectItem>
+        <MudSelectItem T="string" Value="@("Refusee")">Refusées</MudSelectItem>
+    </MudSelect>
+</div>
+
+@if (_liste is not { } l)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="aa-caisse__colonnes mb-3">
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">À verser</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(l.AVerser)</div>
+            <div class="aa-caisse__colonne-detail">Approuvé, pas encore rendu</div>
+        </div>
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">En attente de décision</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-alerte)">@Dt(l.EnAttente)</div>
+            <div class="aa-caisse__colonne-detail">Demandes envoyées à l'admin</div>
+        </div>
+    </div>
+
+    @if (l.Demandes.Count == 0)
+    {
+        <p class="aa-vide">Aucune demande de remboursement@(_statut == "" ? "" : " dans cet état").</p>
+    }
+    @foreach (var d in l.Demandes)
+    {
+        <a href="@($"/achats/{d.AchatId}")" class="aa-ligne @(d.Statut == "Refusee" ? "aa-ligne--inactive" : "")" style="color:inherit;text-decoration:none">
+            <div class="aa-ligne__texte">
+                <b>@d.Beneficiaire</b> · @(d.Fournisseur ?? "Sans fournisseur")
+                <div class="aa-ligne__detail">Achat du @Date(d.DateAchat) · <span class="@ClasseRemboursement(d.Statut)">@StatutRemboursement(d.Statut)</span></div>
+            </div>
+            <div class="text-right">
+                <div class="aa-ligne__montant">@Dt(d.MontantApprouve ?? d.MontantDemande)</div>
+                @if (d.TotalVerse > 0 && d.Reste > 0)
+                {
+                    <div class="aa-ligne__detail">reste @Dt(d.Reste)</div>
+                }
+            </div>
+        </a>
+    }
+}
+
+@code {
+    private ListeRemboursements? _liste;
+    private string _statut = "";
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChangerAsync(string statut)
+    {
+        _statut = statut;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _liste = null;
+        try
+        {
+            _liste = await Api.RemboursementsAsync(_statut) ?? new([], 0, 0);
+        }
+        catch (ErreurApi e)
+        {
+            _liste = new([], 0, 0);
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+}

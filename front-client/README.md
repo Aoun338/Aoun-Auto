@@ -37,3 +37,5 @@ npm run build
 - Aucun prix n'est écrit dans le front : tout vient de la grille du garage, sinon « Prix à confirmer » ou « Sur devis ».
 - Paiement sur place, en espèces uniquement.
 - Photos : sous licence, plaques floutées, marquées « Photo d'illustration » (crédits sur `/credits`).
+- Accueil au garage : le QR code du comptoir ouvre `/arrivee` ; l'affiche à imprimer est sur `/affiche` (l'ouvrir depuis l'adresse publique du site).
+- Notifications : `public/sw.js` affiche les notifications envoyées par l'API (Web Push). Sur iPhone, seulement depuis l'appli ajoutée à l'écran d'accueil.

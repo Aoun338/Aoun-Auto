@@ -35,6 +35,9 @@ public static class Modules
     public const string ProduitsFournisseurs = "produits-fournisseurs";
     public const string AchatsValider = "achats-valider";
     public const string StockCorriger = "stock-corriger";
+    public const string RemboursementsApprouver = "remboursements-approuver";
+    public const string FournisseursPayer = "fournisseurs-payer";
+    public const string StockSortir = "stock-sortir";
 
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
@@ -53,6 +56,10 @@ public static class Modules
         new(ProduitsFournisseurs, "Gérer produits et fournisseurs", "Créer et modifier les fiches produits et fournisseurs", GroupeAchats),
         new(AchatsValider, "Valider ou annuler un achat", "Contrôle des achats saisis par l'équipe ; l'annulation reprend le stock", GroupeAchats),
         new(StockCorriger, "Corriger le stock", "Corriger une quantité après comptage, avec un motif", GroupeAchats),
+        new(RemboursementsApprouver, "Approuver et verser les remboursements",
+            "Décider des demandes de remboursement d'achats payés de sa poche, noter les versements", GroupeAchats),
+        new(FournisseursPayer, "Payer les factures fournisseurs", "Noter le paiement des factures « à payer »", GroupeAchats),
+        new(StockSortir, "Sortir du stock vers une voiture", "Noter les produits utilisés pour une voiture de l'atelier, annuler une sortie", GroupeAchats),
     ];
 
     public static bool Existe(string? cle) => Tous.Any(m => m.Cle == cle);
@@ -61,8 +68,8 @@ public static class Modules
     public static readonly IReadOnlyDictionary<string, string[]> ParDefaut = new Dictionary<string, string[]>
     {
         [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique,
-            Stock, Achats, AchatsTous, ProduitsFournisseurs],
-        [Roles.Employe] = [Atelier, Caisse, Postes, Stock, Achats],
+            Stock, Achats, AchatsTous, ProduitsFournisseurs, StockSortir],
+        [Roles.Employe] = [Atelier, Caisse, Postes, Stock, Achats, StockSortir],
         [Roles.Lavagiste] = [Postes],
         [Roles.Mecanicien] = [Postes],
         [Roles.Apprenti] = [Postes],

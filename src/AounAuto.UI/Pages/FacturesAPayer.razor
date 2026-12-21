@@ -1,0 +1,61 @@
+@page "/achats/a-payer"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Factures à payer · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Factures à payer" Texte="Achats du garage pas encore payés au fournisseur, les plus anciens d'abord." />
+
+@if (_refus is { } refus)
+{
+    <MudAlert Severity="Severity.Info">@refus</MudAlert>
+}
+else if (_factures is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="aa-caisse__colonnes mb-3">
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">Le garage doit</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(_factures.Sum(f => f.Reste))</div>
+            <div class="aa-caisse__colonne-detail">@_factures.Count facture(s)</div>
+        </div>
+    </div>
+    @if (_factures.Count == 0)
+    {
+        <p class="aa-vide">Aucune facture à payer.</p>
+    }
+    @foreach (var f in _factures)
+    {
+        <a href="@($"/achats/{f.AchatId}")" class="aa-ligne" style="color:inherit;text-decoration:none">
+            <div class="aa-ligne__texte">
+                <b>@(f.Fournisseur ?? "Sans fournisseur")</b>@(f.NumeroFacture is { } n ? $" · n° {n}" : "")
+                <div class="aa-ligne__detail">@Date(f.Date) · total @Dt(f.TotalTtc)@(f.DejaPaye > 0 ? $" · déjà payé {Dt(f.DejaPaye)}" : "")</div>
+            </div>
+            <div class="aa-ligne__montant">@Dt(f.Reste)</div>
+        </a>
+    }
+}
+
+@code {
+    private List<FactureAPayer>? _factures;
+    private string? _refus;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _factures = await Api.FacturesAPayerAsync() ?? [];
+        }
+        catch (ErreurApi e)
+        {
+            _refus = e.Message == "Accès refusé pour votre profil."
+                ? "Votre profil ne paie pas les factures fournisseurs. L'admin peut l'ouvrir dans « Accès des profils »."
+                : e.Message;
+        }
+    }
+}

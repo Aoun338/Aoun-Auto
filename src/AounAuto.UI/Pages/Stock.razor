@@ -8,7 +8,7 @@
 
 <PageTitle>Stock · Aoun Auto</PageTitle>
 
-<EnTete Sur="Achats et stock" Titre="Stock" Texte="Ce qu'il y a au garage. Les quantités changent par les achats et les corrections, jamais à la main.">
+<EnTete Sur="Achats et stock" Titre="Stock" Texte="Ce qu'il y a au garage. Les quantités changent par les achats, les sorties vers les voitures et les corrections, jamais à la main.">
     <div class="d-flex flex-wrap gap-2 mt-3">
         @if (_droits.Contains("achats"))
         {
@@ -18,6 +18,11 @@
         {
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Inventory2" OnClick="@(() => _nouveau = new() { CategorieId = _categories.FirstOrDefault()?.Id ?? 1 })">Nouveau produit</MudButton>
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
+        }
+        <MudButton Variant="Variant.Outlined" Href="/stock/consommation" StartIcon="@Icons.Material.Outlined.Science">Consommation par service</MudButton>
+        @if (_droits.Contains("achats-tous"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/achats/tableau-de-bord" StartIcon="@Icons.Material.Outlined.Insights">En chiffres et exports</MudButton>
         }
         @if (_droits.Contains("achats"))
         {
@@ -42,7 +47,7 @@
 {
     @if (_charge && !_droits.Contains("stock"))
     {
-        <MudAlert Severity="Severity.Info">Votre profil n'a pas accès au stock. L'admin peut l'ouvrir dans « Accès par profil ».</MudAlert>
+        <MudAlert Severity="Severity.Info">Votre profil n'a pas accès au stock. L'admin peut l'ouvrir dans « Accès des profils ».</MudAlert>
     }
     else
     {

@@ -1,0 +1,265 @@
+@page "/achats/tableau-de-bord"
+@attribute [Authorize]
+@implements IAsyncDisposable
+@inject ClientApi Api
+@using Microsoft.JSInterop
+@inject IJSRuntime JS
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Achats en chiffres · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Achats en chiffres" Texte="Ce que le garage a acheté, ce qu'il doit, la valeur du stock et les produits passés sur les voitures." />
+
+<div class="aa-tableau-achats__periodes" role="group" aria-label="Période">
+    @foreach (var (cle, nom) in Periodes)
+    {
+        <MudButton Size="Size.Small" Variant="@(_periode == cle ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                   OnClick="@(() => ChoisirAsync(cle))">@nom</MudButton>
+    }
+</div>
+@if (_periode == "choix")
+{
+    <div class="aa-achats__filtres">
+        <MudDatePicker Label="Du" Date="@_du.ToDateTime(TimeOnly.MinValue)" DateChanged="@(d => DatesAsync(d, null))" DateFormat="dd/MM/yyyy" />
+        <MudDatePicker Label="Au" Date="@_au.ToDateTime(TimeOnly.MinValue)" DateChanged="@(d => DatesAsync(null, d))" DateFormat="dd/MM/yyyy" />
+    </div>
+}
+
+<div class="d-flex flex-wrap gap-2 my-3">
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.TableView" Disabled="@(_export is not null)"
+               OnClick="@(() => ExporterAsync("excel"))">@(_export == "excel" ? "Préparation…" : "Excel pour le comptable")</MudButton>
+    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.PictureAsPdf" Disabled="@(_export is not null)"
+               OnClick="@(() => ExporterAsync("pdf"))">@(_export == "pdf" ? "Préparation…" : "Résumé PDF")</MudButton>
+</div>
+
+@if (_erreur is { } erreur)
+{
+    <MudAlert Severity="Severity.Info">@erreur</MudAlert>
+}
+else if (_t is not { } t)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <p class="aa-tableau-achats__dates">Du @Date(t.Du) au @Date(t.Au)</p>
+
+    <div class="aa-tableau-achats__chiffres">
+        <div class="aa-caisse__colonne">
+            <div class="aa-caisse__colonne-nom">Achats TTC</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(t.TotalTtc)</div>
+            <div class="aa-caisse__colonne-detail">@t.NombreAchats achat(s)@(t.Annules > 0 ? $", {t.Annules} annulé(s) non comptés" : "")</div>
+        </div>
+        <a class="aa-caisse__colonne aa-tableau-achats__lien" href="/achats/a-payer">
+            <div class="aa-caisse__colonne-nom">Factures à payer</div>
+            <div class="aa-caisse__colonne-benef" style="color:@(t.FacturesAPayer > 0 ? "var(--aa-alerte)" : "var(--aa-texte)")">@Dt(t.FacturesAPayer)</div>
+            <div class="aa-caisse__colonne-detail">@t.NombreFacturesAPayer facture(s), aujourd'hui</div>
+        </a>
+        <a class="aa-caisse__colonne aa-tableau-achats__lien" href="/remboursements">
+            <div class="aa-caisse__colonne-nom">Reste à rembourser</div>
+            <div class="aa-caisse__colonne-benef" style="color:@(t.Remboursements.ResteARembourser > 0 ? "var(--aa-alerte)" : "var(--aa-texte)")">@Dt(t.Remboursements.ResteARembourser)</div>
+            <div class="aa-caisse__colonne-detail">@t.Remboursements.EnAttenteDecision demande(s) à décider</div>
+        </a>
+        <a class="aa-caisse__colonne aa-tableau-achats__lien" href="/stock">
+            <div class="aa-caisse__colonne-nom">Valeur du stock</div>
+            <div class="aa-caisse__colonne-benef" style="color:var(--aa-texte)">@Dt(t.Stock.ValeurActuelle)</div>
+            <div class="aa-caisse__colonne-detail">@t.Stock.Produits produit(s)@(t.Stock.SousLeSeuil > 0 ? $", {t.Stock.SousLeSeuil} sous le seuil" : "")</div>
+        </a>
+    </div>
+
+    @if (t.AValider > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mt-3">@t.AValider achat(s) à valider, @Dt(t.MontantAValider) (déjà comptés ici).</MudAlert>
+    }
+
+    <section class="aa-achat__bloc mt-3">
+        <div class="aa-achat__bloc-titre">Payé par</div>
+        @Barres(t.ParPayeur)
+        <p class="aa-tableau-achats__note">Payé de sa poche = à rembourser, jamais classé comme une dépense du garage sans l'avis du comptable.</p>
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Par catégorie</div>
+        @Barres(t.ParCategorie)
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Par fournisseur</div>
+        @Barres(t.ParFournisseur)
+    </section>
+
+    @if (t.ParMois.Count > 1)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Par mois</div>
+            @Barres(t.ParMois.Select(m => m with { Nom = Mois(m.Nom) }).ToList(), trier: false)
+        </section>
+    }
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Mode de paiement</div>
+        @Barres(t.ParMode)
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Remboursements de la période</div>
+        <div class="aa-achat__totaux">
+            <span>Demandes envoyées</span><b>@t.Remboursements.Demandes · @Dt(t.Remboursements.MontantDemande)</b>
+            <span>Approuvé</span><b>@Dt(t.Remboursements.MontantApprouve)</b>
+            <span>Refusées</span><b>@t.Remboursements.Refusees</b>
+            <span>Versé</span><b>@Dt(t.Remboursements.Verse)</b>
+        </div>
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Stock sur la période</div>
+        <div class="aa-achat__totaux">
+            <span>Entrées par les achats</span><b>@Dt(t.Stock.Entrees)</b>
+            <span>Sorties vers les voitures</span><b>@Dt(t.Stock.SortiesVoitures)</b>
+            <span>Corrections après comptage</span><b>@Dt(t.Stock.Corrections)</b>
+        </div>
+    </section>
+
+    <section class="aa-achat__bloc">
+        <div class="aa-achat__bloc-titre">Produits passés sur les voitures</div>
+        @if (t.ConsommationParService.Count == 0)
+        {
+            <p class="aa-vide">Aucun produit sorti vers une voiture sur la période.</p>
+        }
+        else
+        {
+            @foreach (var s in t.ConsommationParService)
+            {
+                <div class="aa-ligne">
+                    <div class="aa-ligne__texte">
+                        <b>@s.Service</b>
+                        <div class="aa-ligne__detail">@s.Voitures voiture(s) · @Dt(s.CoutMoyen) par voiture</div>
+                    </div>
+                    <div class="aa-ligne__montant">@Dt(s.Cout)</div>
+                </div>
+            }
+            <div class="aa-achat__bloc-titre mt-3">Par produit</div>
+            @foreach (var p in t.ProduitsConsommes)
+            {
+                <div class="aa-ligne">
+                    <div class="aa-ligne__texte">
+                        <b>@p.Nom</b>
+                        <div class="aa-ligne__detail">@Quantite(p.Quantite) @Unite(p.Unite)</div>
+                    </div>
+                    <div class="aa-ligne__montant">@Dt(p.Cout)</div>
+                </div>
+            }
+        }
+    </section>
+
+    <p class="aa-tableau-achats__note">Montants TTC (la TVA des achats n'est pas récupérée tant que la société n'existe pas). Aucun classement comptable : à faire valider par un comptable.</p>
+}
+
+@code {
+    private static readonly (string Cle, string Nom)[] Periodes =
+        [("mois", "Ce mois"), ("mois-dernier", "Mois dernier"), ("annee", "Cette année"), ("choix", "Autres dates")];
+
+    private string _periode = "mois";
+    private DateOnly _du;
+    private DateOnly _au;
+    private TableauAchats? _t;
+    private string? _erreur;
+    private string? _export;
+    private IJSObjectReference? _module;
+
+    protected override async Task OnInitializedAsync() => await ChoisirAsync("mois");
+
+    private async Task ChoisirAsync(string periode)
+    {
+        _periode = periode;
+        var aujourdhui = DateOnly.FromDateTime(DateTime.Now);
+        var debutMois = new DateOnly(aujourdhui.Year, aujourdhui.Month, 1);
+        (_du, _au) = periode switch
+        {
+            "mois-dernier" => (debutMois.AddMonths(-1), debutMois.AddDays(-1)),
+            "annee" => (new DateOnly(aujourdhui.Year, 1, 1), aujourdhui),
+            "choix" => (_du == default ? debutMois : _du, _au == default ? aujourdhui : _au),
+            _ => (debutMois, aujourdhui),
+        };
+        await ChargerAsync();
+    }
+
+    private async Task DatesAsync(DateTime? du, DateTime? au)
+    {
+        if (du is { } d) _du = DateOnly.FromDateTime(d);
+        if (au is { } a) _au = DateOnly.FromDateTime(a);
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        _t = null;
+        _erreur = null;
+        try
+        {
+            _t = await Api.TableauAchatsAsync(_du, _au);
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message == "Accès refusé pour votre profil."
+                ? "Votre profil ne voit pas tous les achats. L'admin peut l'ouvrir dans « Accès des profils » (Voir tous les achats)."
+                : e.Message;
+        }
+    }
+
+    private async Task ExporterAsync(string format)
+    {
+        _export = format;
+        try
+        {
+            var fichier = await Api.ExportAchatsAsync(format, _du, _au);
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/telechargement.js");
+            await _module.InvokeVoidAsync("telecharger", fichier.Nom, fichier.Type, fichier.Contenu);
+            Snackbar.Add($"Fichier « {fichier.Nom} » enregistré.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _export = null;
+        }
+    }
+
+    private static readonly string[] NomsMois = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+    private static string Mois(string cle) => DateOnly.TryParseExact(cle + "-01", "yyyy-MM-dd", out var d) ? $"{NomsMois[d.Month - 1]} {d.Year}" : cle;
+
+    private static string Quantite(decimal q) => q.ToString("0.###");
+
+    private static string Unite(string u) => u switch { "Litre" => "L", "Kilogramme" => "kg", "Metre" => "m", _ => "pièce(s)" };
+
+    /// <summary>Une barre par ligne, longueur proportionnelle au plus grand montant ; le montant est écrit à côté.</summary>
+    private RenderFragment Barres(List<MontantParNom> lignes, bool trier = true) => __builder =>
+    {
+        if (lignes.Count == 0)
+        {
+            <p class="aa-vide">Rien sur la période.</p>
+            return;
+        }
+        var max = lignes.Max(l => l.Montant);
+        foreach (var l in trier ? lignes.OrderByDescending(x => x.Montant).ToList() : lignes)
+        {
+            var largeur = max > 0 ? Math.Max(2, (double)(l.Montant / max * 100)) : 0;
+            <div class="aa-repartition" title="@($"{l.Nom} : {Dt(l.Montant)}, {l.Nombre} achat(s)")">
+                <div class="aa-repartition__texte"><span>@l.Nom</span><b>@Dt(l.Montant)</b></div>
+                <div class="aa-repartition__fond"><div class="aa-repartition__plein" style="width:@(largeur.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></div></div>
+            </div>
+        }
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try { await _module.DisposeAsync(); } catch (JSDisconnectedException) { }
+        }
+    }
+}

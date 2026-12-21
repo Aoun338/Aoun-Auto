@@ -49,4 +49,7 @@ public class ReglagesGarage
 
     /// <summary>Vrai : une voiture ne peut être annoncée prête qu'après un contrôle qualité réussi.</summary>
     public bool ControleQualiteObligatoire { get; set; }
+
+    /// <summary>Quand une voiture passe à « prête », les produits de la fiche de consommation de son service sortent du stock.</summary>
+    public bool ConsommationAutomatique { get; set; } = true;
 }
