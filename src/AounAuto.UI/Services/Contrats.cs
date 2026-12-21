@@ -152,7 +152,9 @@ public sealed record CompteEquipe(Guid Id, string Nom, string Telephone, string 
 
 public sealed record RdvGerant(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
-    string Statut, bool Passe, bool ClientAPrevenir);
+    string Statut, bool Passe, bool ClientAPrevenir, string? Origine = null, string? Vehicule = null, int? Annee = null,
+    string? Immatriculation = null, string? Categorie = null, string? StatutPrix = null, decimal? PrixTtc = null, string? Options = null,
+    string? TelephoneContact = null, string? Commentaire = null);
 
 // Tarifs par catégorie de véhicule : le statut et le prix viennent toujours de l'API.
 public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, int Ordre, bool Actif);

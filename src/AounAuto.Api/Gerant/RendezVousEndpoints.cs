@@ -1,3 +1,4 @@
+using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
@@ -7,7 +8,9 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record RdvDto(
     Guid Id, string? Client, string Telephone, string Service, DateTimeOffset Debut, DateTimeOffset Fin, string Quand,
-    StatutRdv Statut, bool Passe, bool ClientAPrevenir);
+    StatutRdv Statut, bool Passe, bool ClientAPrevenir, OrigineRdv Origine = OrigineRdv.WhatsApp, string? Vehicule = null,
+    int? Annee = null, string? Immatriculation = null, string? Categorie = null, StatutTarif? StatutPrix = null, decimal? PrixTtc = null,
+    string? Options = null, string? TelephoneContact = null, string? Commentaire = null);
 
 /// <summary>Rendez-vous côté gérant : liste, validation et refus.</summary>
 public static class RendezVousEndpoints
@@ -27,11 +30,14 @@ public static class RendezVousEndpoints
                             || (r.Statut == StatutRdv.ARappeler && r.TraiteLe >= semaine)
                             || (r.Statut == StatutRdv.Valide && r.Debut >= aujourdhui))
                 .ToListAsync(ct);
+            var categories = await db.CategoriesVehicule.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Nom, ct);
             return liste.OrderBy(r => r.Statut switch { StatutRdv.EnAttente => 0, StatutRdv.ARappeler => 1, _ => 2 })
                 .ThenBy(r => r.Debut)
                 .Select(r => new RdvDto(r.Id, r.Client.Nom, r.Client.Telephone, r.Service.Nom, r.Debut, r.Fin,
                     ServiceRendezVous.Format(r.Debut), r.Statut, r.Debut <= maintenant,
-                    ServiceRendezVous.ARenvoyer(r, maintenant)))
+                    ServiceRendezVous.ARenvoyer(r, maintenant), r.Origine, r.VehiculeDescription, r.AnneeVehicule, r.Immatriculation,
+                    r.CategorieVehiculeId is { } c && categories.TryGetValue(c, out var nom) ? nom : null,
+                    r.StatutPrixAnnonce, r.PrixAnnonceTtc, r.Options, r.TelephoneContact, r.Commentaire))
                 .ToList();
         });
 

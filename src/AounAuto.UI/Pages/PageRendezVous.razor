@@ -28,6 +28,28 @@ else
             </div>
             <MudText Typo="Typo.body2">@r.Service</MudText>
             <MudText Typo="Typo.body2">@(r.Client ?? "Client") · <MudLink Href="@($"tel:{r.Telephone}")">@r.Telephone</MudLink></MudText>
+            @if (r.TelephoneContact is not null && r.TelephoneContact != r.Telephone)
+            {
+                <MudText Typo="Typo.body2">À appeler au <MudLink Href="@($"tel:{r.TelephoneContact}")">@r.TelephoneContact</MudLink> (WhatsApp : @r.Telephone)</MudText>
+            }
+            @if (r.Origine == "Application")
+            {
+                <MudText Typo="Typo.body2" Class="mt-1">
+                    @string.Join(" · ", new[] { r.Vehicule, r.Annee?.ToString(), r.Immatriculation, r.Categorie }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                    @if (r.StatutPrix is not null)
+                    {
+                        <span> · prix annoncé </span><Prix Statut="@r.StatutPrix" PrixTtc="@r.PrixTtc" />
+                    }
+                </MudText>
+                @if (r.Options is not null)
+                {
+                    <MudText Typo="Typo.body2">Options : @r.Options</MudText>
+                }
+                @if (r.Commentaire is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1" Style="white-space: pre-line"><i>« @r.Commentaire »</i></MudText>
+                }
+            }
             @if (r.ClientAPrevenir)
             {
                 <MudAlert Severity="Severity.Error" Dense="true" Class="mt-2">Le client n'a pas reçu le message. Renvoyez-le ou appelez le client.</MudAlert>
