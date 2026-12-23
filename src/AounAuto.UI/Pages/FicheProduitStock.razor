@@ -35,7 +35,9 @@ else
     </section>
     @if (p.SousLeSeuil)
     {
-        <MudAlert Severity="Severity.Warning" Class="mb-3">Stock bas : pensez à recommander.</MudAlert>
+        <MudAlert Severity="Severity.Warning" Class="mb-3">
+            Stock bas@(_droits.Contains("commandes") ? " : l'appli le propose dans les commandes à valider." : ".")
+        </MudAlert>
     }
     @if (p.Compatibilite is { } c)
     {
@@ -46,6 +48,10 @@ else
         @if (_droits.Contains("produits-fournisseurs"))
         {
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" OnClick="OuvrirModificationAsync">Modifier la fiche</MudButton>
+        }
+        @if (_droits.Contains("commandes") && p.Actif)
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ShoppingCart" Disabled="_envoi" OnClick="CommanderAsync">Commander</MudButton>
         }
         @if (_droits.Contains("stock-corriger"))
         {
@@ -148,6 +154,7 @@ else
         {
             Nom = p.Nom, CategorieId = p.CategorieId, Marque = p.Marque, Reference = p.Reference, Compatibilite = p.Compatibilite, Unite = p.Unite,
             PrixVente = p.PrixVente, SeuilMinimum = p.SeuilMinimum, FournisseurId = p.FournisseurId, Emplacement = p.Emplacement, Actif = p.Actif,
+            QuantiteCommande = p.QuantiteCommande,
         };
     }
 
@@ -156,6 +163,9 @@ else
         await Api.ModifierProduitAsync(Id, _modification!);
         _modification = null;
     }, "Fiche enregistrée.");
+
+    private async Task CommanderAsync() =>
+        await AgirAsync(() => Api.AjouterLigneCommandeAsync(new SaisieLigneCommande { ProduitId = Id }), "Ajouté à la commande à valider.");
 
     private async Task CorrigerAsync() => await AgirAsync(async () =>
     {

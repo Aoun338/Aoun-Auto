@@ -54,6 +54,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<MouvementStock> MouvementsStock => Set<MouvementStock>();
     public DbSet<Achat> Achats => Set<Achat>();
     public DbSet<LigneAchat> LignesAchat => Set<LigneAchat>();
+    public DbSet<CommandeFournisseur> CommandesFournisseur => Set<CommandeFournisseur>();
+    public DbSet<LigneCommande> LignesCommande => Set<LigneCommande>();
     public DbSet<PieceJointe> PiecesJointes => Set<PieceJointe>();
     public DbSet<DemandeRemboursement> DemandesRemboursement => Set<DemandeRemboursement>();
     public DbSet<Reglement> Reglements => Set<Reglement>();
@@ -72,6 +74,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasSequence<int>("NumerosMembre");
+        modelBuilder.HasSequence<int>("NumerosCommande");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
         modelBuilder.Entity<CodeConnexion>(code =>
         {

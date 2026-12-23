@@ -16,11 +16,12 @@ public sealed record FournisseurDto(Guid Id, string Nom, string? MatriculeFiscal
     int NombreAchats, decimal TotalAchats, decimal AchatsAPayer);
 
 public sealed record SaisieProduit(string? Nom, int CategorieId, string? Marque, string? Reference, string? Compatibilite, UniteProduit Unite,
-    decimal? PrixVente, decimal? SeuilMinimum, Guid? FournisseurId, string? Emplacement, bool Actif = true);
+    decimal? PrixVente, decimal? SeuilMinimum, Guid? FournisseurId, string? Emplacement, bool Actif = true,
+    decimal? QuantiteCommande = null);
 
 public sealed record ProduitDto(Guid Id, string Nom, int CategorieId, string Categorie, string? Marque, string? Reference, string? Compatibilite,
     UniteProduit Unite, decimal Quantite, decimal CoutMoyen, decimal Valeur, decimal? PrixVente, decimal? SeuilMinimum, bool SousLeSeuil,
-    Guid? FournisseurId, string? Fournisseur, string? Emplacement, bool Actif);
+    Guid? FournisseurId, string? Fournisseur, string? Emplacement, bool Actif, decimal? QuantiteCommande = null);
 
 public sealed record MouvementDto(Guid Id, TypeMouvement Type, decimal Quantite, decimal CoutUnitaire, decimal QuantiteApres, Guid? AchatId,
     string? Motif, string FaitPar, DateTimeOffset Le);
@@ -78,7 +79,7 @@ public static class StockEndpoints
             try
             {
                 produit.Modifier(s.Nom, s.CategorieId, s.Marque, s.Reference, s.Compatibilite, s.Unite, s.PrixVente, s.SeuilMinimum, s.FournisseurId,
-                    s.Emplacement, s.Actif);
+                    s.Emplacement, s.Actif, s.QuantiteCommande);
             }
             catch (ArgumentException e)
             {
@@ -193,7 +194,7 @@ public static class StockEndpoints
         {
             produit = Produit.Creer(s.Nom, s.CategorieId, s.Unite, horloge.GetUtcNow());
             produit.Modifier(s.Nom, s.CategorieId, s.Marque, s.Reference, s.Compatibilite, s.Unite, s.PrixVente, s.SeuilMinimum, s.FournisseurId,
-                s.Emplacement, s.Actif);
+                s.Emplacement, s.Actif, s.QuantiteCommande);
         }
         catch (ArgumentException e)
         {
@@ -248,7 +249,7 @@ public static class StockEndpoints
         var fournisseurs = await db.Fournisseurs.AsNoTracking().ToDictionaryAsync(f => f.Id, f => f.Nom, ct);
         return produits.Select(p => new ProduitDto(p.Id, p.Nom, p.CategorieId, categories.GetValueOrDefault(p.CategorieId, "?"), p.Marque, p.Reference,
             p.Compatibilite, p.Unite, p.Quantite, p.CoutMoyen, p.Valeur, p.PrixVente, p.SeuilMinimum, p.SousLeSeuil, p.FournisseurId,
-            p.FournisseurId is { } f ? fournisseurs.GetValueOrDefault(f) : null, p.Emplacement, p.Actif)).ToList();
+            p.FournisseurId is { } f ? fournisseurs.GetValueOrDefault(f) : null, p.Emplacement, p.Actif, p.QuantiteCommande)).ToList();
     }
 
     /// <summary>Sans le droit « voir tous les achats », les prix d'achat et la valeur du stock restent cachés.</summary>

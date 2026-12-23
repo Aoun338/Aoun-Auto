@@ -11,12 +11,14 @@ namespace AounAuto.Tests.Api;
 
 /// <summary>
 /// Chaque test se place le 10 d'un mois entre 1950 et 1990 : les tests de la caisse utilisent les jours à partir de 2001,
-/// donc ce mois n'a que les données du test.
+/// donc ce mois n'a que les données du test. Deux tests n'ont jamais le même mois, ni deux mois qui se suivent
+/// (le mois d'avant doit être vide) : un tirage au hasard tombait parfois deux fois sur le même.
 /// </summary>
 [Collection("Base")]
 public class TableauDeBordApiTests(BaseDeTestFixture baseDeTest)
 {
-    private readonly DateOnly _jour = new DateOnly(1950, 1, 10).AddMonths(Random.Shared.Next(0, 480));
+    private static int _tests;
+    private readonly DateOnly _jour = new DateOnly(1950, 1, 10).AddMonths(2 * Interlocked.Increment(ref _tests));
 
     private ApiFactory Factory() => new(baseDeTest,
         new FakeTimeProvider(new DateTimeOffset(_jour.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) + TimeSpan.FromHours(13)))

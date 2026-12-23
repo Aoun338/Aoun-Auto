@@ -75,6 +75,8 @@ builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
 builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
 builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
 builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
+builder.Services.AddScoped<AlerteCommande>();
+builder.Services.AddScoped<PreparationCommandes>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
@@ -149,6 +151,7 @@ app.MapStock();
 app.MapRemboursements();
 app.MapConsommation();
 app.MapTableauAchats();
+app.MapCommandes();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
@@ -161,6 +164,10 @@ if (hangfireActif)
     // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
         "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
+if (hangfireActif)
+    // Produits passés sous leur seuil : la commande fournisseur est préparée, à valider.
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<PreparationCommandes>(
+        "commandes-fournisseurs", p => p.ExecuterAsync(CancellationToken.None), "*/5 * * * *");
 
 app.Run();
 

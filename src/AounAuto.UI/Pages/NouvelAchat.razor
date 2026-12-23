@@ -18,6 +18,13 @@ else
 {
     var a = _achat;
 
+    @if (_commande is { } commande)
+    {
+        <div class="aa-bandeau-info mb-3">
+            Livraison de la commande n° @commande.Numero. Vérifiez les quantités reçues, retirez ce qui manque, puis recopiez les prix de la facture.
+        </div>
+    }
+
     <section class="aa-achat__bloc" aria-labelledby="bloc-facture">
         <div class="aa-achat__bloc-titre" id="bloc-facture"><span class="aa-achat__numero">1</span> Facture</div>
 
@@ -249,6 +256,10 @@ else
 @code {
     private sealed record Fichier(byte[] Contenu, string Type, string Nom, string? Apercu);
 
+    /// <summary>Commande fournisseur livrée : ses lignes restantes remplissent l'achat.</summary>
+    [SupplyParameterFromQuery(Name = "commande")] public Guid? CommandeId { get; set; }
+
+    private Commande? _commande;
     private ReferencesAchat? _refs;
     private readonly SaisieAchat _achat = new() { Date = DateOnly.FromDateTime(DateTime.Today) };
     private readonly List<Fichier> _fichiers = [];
@@ -266,11 +277,31 @@ else
         {
             _refs = await Api.ReferencesAchatAsync();
             _achat.CategorieId = _refs?.Categories.FirstOrDefault()?.Id ?? 0;
+            if (CommandeId is { } id && _refs is not null && await Api.CommandeAsync(id) is { } commande)
+                RemplirDepuis(commande);
         }
         catch (ErreurApi e)
         {
             Snackbar.Add(e.Message, Severity.Error);
         }
+    }
+
+    private void RemplirDepuis(Commande commande)
+    {
+        if (!commande.PeutRecevoir)
+        {
+            Snackbar.Add($"La commande n° {commande.Numero} n'attend pas de livraison.", Severity.Warning);
+            return;
+        }
+        _commande = commande;
+        _fournisseur = _refs!.Fournisseurs.FirstOrDefault(f => f.Id == commande.FournisseurId);
+        _achat.FournisseurId = _fournisseur?.Id;
+        _achat.Lignes = commande.Lignes.Where(l => l.Reste > 0).Select(l => new SaisieLigneAchat
+        {
+            ProduitId = l.ProduitId, Libelle = l.ProduitId is null ? l.Libelle : null, Quantite = l.Reste, LigneCommandeId = l.Id,
+        }).ToList();
+        if (_achat.Lignes.Select(ProduitDe).FirstOrDefault(p => p is not null) is { } produit && _refs.Categories.Any(c => c.Id == produit.CategorieId))
+            _achat.CategorieId = produit.CategorieId;
     }
 
     private decimal TotalLigne(SaisieLigneAchat l)
@@ -322,6 +353,8 @@ else
 
     private static void ChoisirProduit(SaisieLigneAchat l, ProduitChoix? p)
     {
+        if (l.ProduitId != p?.Id)
+            l.LigneCommandeId = null; // un autre produit que celui de la commande
         l.ProduitId = p?.Id;
         if (p is not null)
             l.Libelle = null;
@@ -401,6 +434,11 @@ else
 
     private async Task EnregistrerAsync()
     {
+        if (_achat.Lignes.FirstOrDefault(l => l.LigneCommandeId is not null && l.PrixUnitaireHt is null) is { } sansPrix)
+        {
+            Snackbar.Add($"Ligne {_achat.Lignes.IndexOf(sansPrix) + 1} : recopiez le prix de la facture (0 si c'est gratuit).", Severity.Error);
+            return;
+        }
         _envoi = true;
         _existant = null;
         try

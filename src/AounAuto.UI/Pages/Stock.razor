@@ -19,6 +19,10 @@
             <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Inventory2" OnClick="@(() => _nouveau = new() { CategorieId = _categories.FirstOrDefault()?.Id ?? 1 })">Nouveau produit</MudButton>
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
         }
+        @if (_droits.Contains("commandes"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/commandes" StartIcon="@Icons.Material.Outlined.ShoppingCart">Commandes</MudButton>
+        }
         <MudButton Variant="Variant.Outlined" Href="/stock/consommation" StartIcon="@Icons.Material.Outlined.Science">Consommation par service</MudButton>
         @if (_droits.Contains("achats-tous"))
         {

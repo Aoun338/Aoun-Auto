@@ -17,6 +17,10 @@
         {
             <MudButton Variant="Variant.Outlined" Href="/stock" StartIcon="@Icons.Material.Outlined.Inventory2">Stock</MudButton>
         }
+        @if (_droits.Contains("commandes"))
+        {
+            <MudButton Variant="Variant.Outlined" Href="/commandes" StartIcon="@Icons.Material.Outlined.ShoppingCart">Commandes</MudButton>
+        }
         @if (_droits.Contains("produits-fournisseurs"))
         {
             <MudButton Variant="Variant.Outlined" Href="/fournisseurs" StartIcon="@Icons.Material.Outlined.LocalShipping">Fournisseurs</MudButton>
