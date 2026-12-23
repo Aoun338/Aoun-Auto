@@ -248,7 +248,7 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
     int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
-    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0, int CommandesAValider = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
@@ -320,6 +320,9 @@ public sealed class SaisieLigneAchat
     public decimal? PrixUnitaireHt { get; set; }
     public decimal TauxTva { get; set; } = 19;
     public decimal? Remise { get; set; }
+
+    /// <summary>Ligne de la commande fournisseur livrée par cet achat.</summary>
+    public Guid? LigneCommandeId { get; set; }
 }
 
 public sealed class SaisieAchat
@@ -343,7 +346,7 @@ public sealed class SaisieAchat
 
 public sealed record ProduitStock(Guid Id, string Nom, int CategorieId, string Categorie, string? Marque, string? Reference, string? Compatibilite,
     string Unite, decimal Quantite, decimal CoutMoyen, decimal Valeur, decimal? PrixVente, decimal? SeuilMinimum, bool SousLeSeuil,
-    Guid? FournisseurId, string? Fournisseur, string? Emplacement, bool Actif);
+    Guid? FournisseurId, string? Fournisseur, string? Emplacement, bool Actif, decimal? QuantiteCommande = null);
 
 public sealed record MouvementStock(Guid Id, string Type, decimal Quantite, decimal CoutUnitaire, decimal QuantiteApres, Guid? AchatId,
     string? Motif, string FaitPar, DateTimeOffset Le);
@@ -361,6 +364,7 @@ public sealed class SaisieProduit
     public string Unite { get; set; } = "Piece";
     public decimal? PrixVente { get; set; }
     public decimal? SeuilMinimum { get; set; }
+    public decimal? QuantiteCommande { get; set; }
     public Guid? FournisseurId { get; set; }
     public string? Emplacement { get; set; }
     public bool Actif { get; set; } = true;
@@ -408,6 +412,29 @@ public sealed class SaisieReglement
     public string Mode { get; set; } = "EspecesCaisse";
     public string? Note { get; set; }
     public bool ConfirmerEspeces { get; set; }
+}
+
+// Commandes fournisseurs
+public sealed record LigneCommande(Guid Id, Guid? ProduitId, string Libelle, string? Marque, string? Reference, string? Unite, decimal Quantite,
+    decimal QuantiteRecue, decimal Reste, decimal? Stock, decimal? Seuil, decimal? PrixEstime, bool Automatique);
+
+public sealed record AchatCommande(Guid Id, DateOnly Date, string? NumeroFacture);
+
+public sealed record Commande(Guid Id, int Numero, Guid? FournisseurId, string? Fournisseur, string? Telephone, string Statut, string? Note,
+    string? CreePar, DateTimeOffset CreeLe, string? ValideePar, DateTimeOffset? ValideeLe, string? EnvoyeePar, DateTimeOffset? EnvoyeeLe,
+    DateOnly? LivraisonPrevue, bool EnRetard, string? Motif, DateTimeOffset? TermineeLe, List<LigneCommande> Lignes, decimal? TotalEstime,
+    int LignesSansPrix, string? Message, string? LienWhatsApp, bool PeutRecevoir, List<AchatCommande> Achats);
+
+public sealed record ListeCommandes(List<Commande> Commandes, bool PeutValider, bool VoitLesCouts, bool PeutSaisirAchat);
+public sealed record ReferencesCommande(List<Choix> Fournisseurs, List<ProduitChoix> Produits);
+public sealed record ProduitsAjoutes(int Ajoutes);
+
+public sealed class SaisieLigneCommande
+{
+    public Guid? ProduitId { get; set; }
+    public string? Libelle { get; set; }
+    public decimal? Quantite { get; set; }
+    public Guid? FournisseurId { get; set; }
 }
 
 // Consommation par service et sorties vers les voitures

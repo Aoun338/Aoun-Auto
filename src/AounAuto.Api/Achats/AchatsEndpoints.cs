@@ -14,7 +14,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Achats;
 
-public sealed record SaisieLigneAchat(Guid? ProduitId, string? Libelle, decimal Quantite, decimal PrixUnitaireHt, decimal TauxTva, decimal Remise = 0);
+public sealed record SaisieLigneAchat(Guid? ProduitId, string? Libelle, decimal Quantite, decimal PrixUnitaireHt, decimal TauxTva, decimal Remise = 0,
+    Guid? LigneCommandeId = null);
 
 public sealed record SaisieAchat(Guid? FournisseurId, DateOnly Date, string? NumeroFacture, int CategorieId, List<SaisieLigneAchat>? Lignes,
     decimal Timbre, decimal? TotalFacture, PayePar PayePar, Guid? EmployeId, ModePaiement ModePaiement, bool Paye, string? Note,
@@ -212,6 +213,9 @@ public static class AchatsEndpoints
                 db.MouvementsStock.Add(MouvementStock.Appliquer(produits[m.ProduitId], TypeMouvement.AnnulationAchat, -m.Quantite, m.CoutUnitaire,
                     id, m.LigneAchatId, "Annulation de l'achat : " + achat.MotifAnnulation, par, maintenant));
 
+            // La commande fournisseur livrée par cet achat est de nouveau attendue.
+            await PreparationCommandes.MettreAJourReceptionsAsync(db, achat.Lignes.Select(l => l.LigneCommandeId), null, id, maintenant, ct);
+
             // L'argent n'est pas sorti de la caisse pour cet achat : sa dépense du jour disparaît.
             if (achat.DepenseId is { } depenseId)
                 await db.Depenses.Where(d => d.Id == depenseId).ExecuteDeleteAsync(ct);
@@ -267,12 +271,23 @@ public static class AchatsEndpoints
         if (produits.Count != idsProduits.Count || produits.Values.Any(p => !p.Actif))
             return Erreur("Un produit de la liste n'existe plus ou est désactivé.");
 
+        // Livraison d'une commande fournisseur : la ligne doit exister, être validée et porter sur le même produit.
+        var idsLignesCommande = lignes.Where(l => l.LigneCommandeId is not null).Select(l => l.LigneCommandeId!.Value).Distinct().ToList();
+        if (idsLignesCommande.Count > 0)
+        {
+            var attendues = await db.CommandesFournisseur.AsNoTracking()
+                .Where(c => c.Statut == StatutCommande.Validee || c.Statut == StatutCommande.Envoyee || c.Statut == StatutCommande.RecueEnPartie)
+                .SelectMany(c => c.Lignes).Where(l => idsLignesCommande.Contains(l.Id)).ToDictionaryAsync(l => l.Id, l => l.ProduitId, ct);
+            if (lignes.Any(l => l.LigneCommandeId is { } lc && (!attendues.TryGetValue(lc, out var attendu) || attendu != l.ProduitId)))
+                return Erreur("La commande de cette livraison a changé : rouvrez-la depuis la page Commandes.");
+        }
+
         Achat achat;
         try
         {
             achat = Achat.Creer(s.FournisseurId, s.Date, s.NumeroFacture, s.CategorieId,
                 lignes.Select(l => new SaisieLigne(l.ProduitId, string.IsNullOrWhiteSpace(l.Libelle) && l.ProduitId is { } pid ? produits[pid].Nom : l.Libelle,
-                    l.Quantite, l.PrixUnitaireHt, l.TauxTva, l.Remise)).ToList(),
+                    l.Quantite, l.PrixUnitaireHt, l.TauxTva, l.Remise, l.LigneCommandeId)).ToList(),
                 s.Timbre, s.TotalFacture, s.PayePar, s.EmployeId, s.ModePaiement, s.Paye, s.Note, par, maintenant);
         }
         catch (ArgumentException e)
@@ -319,6 +334,7 @@ public static class AchatsEndpoints
         foreach (var ligne in achat.Lignes.Where(l => l.ProduitId is not null))
             db.MouvementsStock.Add(MouvementStock.Appliquer(produits[ligne.ProduitId!.Value], TypeMouvement.Achat, ligne.Quantite, ligne.CoutUnitaire,
                 achat.Id, ligne.Id, null, par, maintenant));
+        await PreparationCommandes.MettreAJourReceptionsAsync(db, achat.Lignes.Select(l => l.LigneCommandeId), achat, null, maintenant, ct);
         if (admin)
             achat.Valider(par, maintenant); // l'admin n'a pas à se valider lui-même
         db.Achats.Add(achat);

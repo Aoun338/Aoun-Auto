@@ -173,6 +173,15 @@ else
                             </a>
                         </li>
                     }
+                    @if (t.AValider.CommandesAValider > 0)
+                    {
+                        <li>
+                            <a href="/commandes" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">Commandes</span>
+                                <span>@t.AValider.CommandesAValider commande(s) fournisseur à valider</span>
+                            </a>
+                        </li>
+                    }
                     @if (t.AValider.FacturesAPayer > 0)
                     {
                         <li>
@@ -300,7 +309,7 @@ else
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
         && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
-        && a.FacturesAPayer == 0;
+        && a.FacturesAPayer == 0 && a.CommandesAValider == 0;
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>
     private static string Largeur(decimal? marge) => $"{Math.Clamp(marge ?? 0m, 0m, 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";

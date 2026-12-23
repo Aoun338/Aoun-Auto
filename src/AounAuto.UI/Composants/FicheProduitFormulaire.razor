@@ -22,8 +22,9 @@
     <MudItem xs="6" sm="3"><MudTextField @bind-Value="Saisie.Reference" Label="Référence" /></MudItem>
     <MudItem xs="12"><MudTextField @bind-Value="Saisie.Compatibilite" Label="Véhicules ou usage compatibles" Placeholder="Ex. : Golf 7 1.6 TDI, Clio 4" /></MudItem>
     <MudItem xs="6" sm="4"><MudNumericField T="decimal?" @bind-Value="Saisie.SeuilMinimum" Label="Seuil d'alerte" Min="0m" Format="0.###" HelperText="Stock bas à partir de" /></MudItem>
+    <MudItem xs="6" sm="4"><MudNumericField T="decimal?" @bind-Value="Saisie.QuantiteCommande" Label="Quantité à commander" Min="0m" Format="0.###" HelperText="Vide = de quoi doubler le seuil" /></MudItem>
     <MudItem xs="6" sm="4"><MudNumericField T="decimal?" @bind-Value="Saisie.PrixVente" Label="Prix de vente TTC" Min="0m" Format="0.000" HelperText="Si vendu au client" /></MudItem>
-    <MudItem xs="12" sm="4"><MudTextField @bind-Value="Saisie.Emplacement" Label="Emplacement" Placeholder="Étagère B2" /></MudItem>
+    <MudItem xs="6" sm="4"><MudTextField @bind-Value="Saisie.Emplacement" Label="Emplacement" Placeholder="Étagère B2" /></MudItem>
     @if (Fournisseurs is not null)
     {
         <MudItem xs="12" sm="8">

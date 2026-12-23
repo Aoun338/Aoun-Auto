@@ -1,0 +1,418 @@
+@page "/commandes"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@using Microsoft.JSInterop
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Commandes · Aoun Auto</PageTitle>
+
+<EnTete Sur="Achats et stock" Titre="Commandes fournisseurs"
+        Texte="L'appli prépare la commande quand un produit passe sous son seuil. Rien ne part au fournisseur sans validation.">
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" Disabled="_envoi" OnClick="OuvrirAjoutAsync">Ajouter un produit</MudButton>
+        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Refresh" Disabled="_envoi" OnClick="VerifierAsync">Vérifier le stock</MudButton>
+        <MudButton Variant="Variant.Text" OnClick="BasculerAsync">@(_terminees ? "Voir celles en cours" : "Voir les terminées")</MudButton>
+    </div>
+</EnTete>
+
+@if (_ajout is { } a && _refs is { } refs)
+{
+    <MudPaper Class="pa-3 mb-3" Elevation="2">
+        <b>Ajouter à une commande</b>
+        <MudGrid Spacing="2">
+            <MudItem xs="12">
+                <MudAutocomplete T="ProduitChoix" Label="Produit en stock" @bind-Value="_produit" SearchFunc="ChercherProduits" ToStringFunc="@(p => p is null ? "" : NomProduit(p))"
+                                 Clearable="true" ResetValueOnEmptyText="true" CoerceText="false" HelperText="Vide = une pièce pour une voiture : écrivez son nom" />
+            </MudItem>
+            @if (_produit is null)
+            {
+                <MudItem xs="12"><MudTextField @bind-Value="a.Libelle" Label="Nom de la pièce" Placeholder="Ex. : plaquettes avant Golf 7" MaxLength="160" /></MudItem>
+            }
+            <MudItem xs="6">
+                <MudNumericField T="decimal?" @bind-Value="a.Quantite" Label="@($"Quantité{(_produit is { } c ? $" ({Unite(c.Unite)})" : "")}")" Min="0m" Format="0.###"
+                                 HideSpinButtons="true" HelperText="@(_produit is null ? null : "Vide = calculée par l'appli")" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudSelect T="Guid?" @bind-Value="a.FournisseurId" Label="Fournisseur" Clearable="true" HelperText="@(_produit is null ? null : "Vide = le fournisseur habituel")">
+                    @foreach (var f in refs.Fournisseurs)
+                    {
+                        <MudSelectItem T="Guid?" Value="f.Id">@f.Nom</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+        </MudGrid>
+        <div class="d-flex gap-2 mt-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="AjouterAsync">Ajouter</MudButton>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _ajout = null)">Annuler</MudButton>
+        </div>
+    </MudPaper>
+}
+
+@if (_liste is not { } liste)
+{
+    @if (_erreur is { } erreur)
+    {
+        <MudAlert Severity="Severity.Error">@erreur</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else if (_terminees)
+{
+    <h2 class="aa-section">Terminées</h2>
+    @if (liste.Commandes.Count == 0)
+    {
+        <p class="aa-vide">Aucune commande terminée.</p>
+    }
+    @foreach (var c in liste.Commandes)
+    {
+        @Carte(c, liste)
+    }
+}
+else
+{
+    @if (liste.Commandes.Count == 0)
+    {
+        <p class="aa-vide">Aucune commande en cours. Pour qu'un produit soit proposé ici, donnez-lui un seuil d'alerte sur sa fiche de stock.</p>
+    }
+    @foreach (var (titre, statuts) in Sections)
+    {
+        var commandes = liste.Commandes.Where(c => statuts.Contains(c.Statut)).ToList();
+        if (commandes.Count > 0)
+        {
+            <h2 class="aa-section">@titre</h2>
+            @foreach (var c in commandes)
+            {
+                @Carte(c, liste)
+            }
+        }
+    }
+}
+
+@code {
+    private static readonly (string Titre, string[] Statuts)[] Sections =
+        [("À valider", ["AValider"]), ("À envoyer au fournisseur", ["Validee"]), ("En attente de livraison", ["Envoyee", "RecueEnPartie"])];
+
+    private ListeCommandes? _liste;
+    private ReferencesCommande? _refs;
+    private SaisieLigneCommande? _ajout;
+    private ProduitChoix? _produit;
+    private bool _terminees;
+    private bool _envoi;
+    private string? _erreur;
+
+    // Petit formulaire ouvert sous une commande : « envoyee », « annuler » ou « clore ».
+    private (Guid Commande, string Action)? _ouvert;
+    private string _motif = "";
+    private DateTime? _livraison;
+
+    private RenderFragment Carte(Commande c, ListeCommandes liste) =>
+        @<section class="aa-achat__bloc" @key="c.Id" aria-label="@($"Commande n° {c.Numero}")">
+            <div class="d-flex flex-wrap align-center gap-2 mb-1">
+                <b>@(c.Fournisseur ?? "Fournisseur à choisir")</b>
+                <span class="aa-ligne__detail">n° @c.Numero · @Heure(c.CreeLe)</span>
+                <MudSpacer />
+                <span class="@ClasseCommande(c.Statut)">@StatutCommande(c.Statut)</span>
+                @if (c.EnRetard)
+                {
+                    <span class="aa-etiquette aa-etiquette--alerte">en retard</span>
+                }
+            </div>
+            <p class="aa-ligne__detail mb-2">
+                @(c.CreePar is { } par ? $"Préparée par {par}" : "Préparée par l'appli")@(c.ValideePar is { } v ? $" · validée par {v}" : "")@(c.EnvoyeeLe is { } e ? $" · envoyée le {Heure(e)}" : "")@(c.LivraisonPrevue is { } l ? $" · livraison prévue le {Date(l)}" : "")
+            </p>
+            @if (c.Motif is { } motif)
+            {
+                <p class="aa-ligne__detail mb-2">« @motif »</p>
+            }
+
+            @foreach (var ligne in c.Lignes)
+            {
+                var li = ligne;
+                <div class="aa-commande__ligne" @key="li.Id">
+                    <div class="aa-commande__texte">
+                        <b>@li.Libelle</b>@(li.Marque is { } m ? $" · {m}" : "")@(li.Reference is { } r ? $" · réf. {r}" : "")
+                        <div class="aa-ligne__detail">
+                            @(li.Stock is { } s ? $"Reste {Quantite(s, li.Unite)}{(li.Seuil is { } seuil ? $" (seuil {Quantite(seuil, li.Unite)})" : "")}" : "Hors stock")
+                            @if (liste.VoitLesCouts)
+                            {
+                                <span> · @(li.PrixEstime is { } p ? $"dernier prix {Dt(p)}" : "prix à demander")</span>
+                            }
+                        </div>
+                    </div>
+                    @if (c.Statut == "AValider")
+                    {
+                        <MudNumericField T="decimal?" Value="li.Quantite" ValueChanged="@(q => ChangerQuantiteAsync(c, li, q))" Min="0m" Format="0.###" HideSpinButtons="true"
+                                         Label="@(Unite(li.Unite ?? "") is { Length: > 0 } u ? $"Qté ({u})" : "Quantité")" Class="aa-commande__quantite" Disabled="_envoi" />
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" aria-label="@($"Retirer {li.Libelle}")" Disabled="_envoi"
+                                       OnClick="@(() => AgirAsync(() => Api.RetirerLigneCommandeAsync(c.Id, li.Id), RetraitDe(li)))" />
+                        @if (c.FournisseurId is null && _refs is { } refs)
+                        {
+                            <div class="aa-commande__fournisseur">
+                                @if (refs.Fournisseurs.Count == 0)
+                                {
+                                    <span class="aa-ligne__detail">Aucun fournisseur enregistré : <a href="/fournisseurs">créer un fournisseur</a>.</span>
+                                }
+                                else
+                                {
+                                    <MudSelect T="Guid?" Value="null" ValueChanged="@(f => ChoisirFournisseurAsync(c, li, f))" Label="Choisir le fournisseur" Disabled="_envoi">
+                                        @foreach (var f in refs.Fournisseurs)
+                                        {
+                                            <MudSelectItem T="Guid?" Value="f.Id">@f.Nom</MudSelectItem>
+                                        }
+                                    </MudSelect>
+                                }
+                            </div>
+                        }
+                    }
+                    else
+                    {
+                        <div class="aa-stock__quantite">
+                            @Quantite(li.Quantite, li.Unite)
+                            @if (li.QuantiteRecue > 0)
+                            {
+                                <div class="aa-ligne__detail" style="font-weight:400">@(li.Reste > 0 ? $"reçu {Quantite(li.QuantiteRecue, li.Unite)}" : "reçu")</div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+
+            @if (c.TotalEstime is { } total && total > 0)
+            {
+                <p class="mt-2">
+                    <b>Environ @Dt(total)</b>
+                    <span class="aa-ligne__detail"> au prix du dernier achat@(c.LignesSansPrix > 0 ? $", sans {c.LignesSansPrix} ligne(s) au prix inconnu" : "")</span>
+                </p>
+            }
+            @if (c.Statut == "AValider")
+            {
+                <MudTextField T="string" Value="@(c.Note ?? "")" ValueChanged="@(n => AgirAsync(() => Api.AnnoterCommandeAsync(c.Id, n), null))" Label="Note pour le fournisseur"
+                              MaxLength="300" Class="mt-1" Disabled="_envoi" />
+            }
+            @if (c.Achats.Count > 0)
+            {
+                <p class="aa-ligne__detail mt-2">
+                    Livraisons :
+                    @foreach (var achat in c.Achats)
+                    {
+                        <a href="@($"/achats/{achat.Id}")" class="mr-2">@Date(achat.Date)@(achat.NumeroFacture is { } n ? $" n° {n}" : "")</a>
+                    }
+                </p>
+            }
+
+            @if (c.Statut == "Validee" && c.Message is { } message)
+            {
+                <details class="mt-2">
+                    <summary class="aa-commande__resume">Voir le message au fournisseur</summary>
+                    <pre class="aa-commande__message">@message</pre>
+                </details>
+                @if (c.LienWhatsApp is null)
+                {
+                    <div class="aa-bandeau-info mt-2">
+                        @(c.Telephone is null ? "Ce fournisseur n'a pas de téléphone : ajoutez-le dans Fournisseurs pour écrire sur WhatsApp." : "Ce numéro n'est pas un numéro tunisien à 8 chiffres : WhatsApp ne peut pas s'ouvrir tout seul.")
+                        Vous pouvez copier le message.
+                    </div>
+                }
+            }
+
+            <div class="d-flex flex-wrap gap-2 mt-3">
+                @if (c.Statut == "AValider")
+                {
+                    @if (liste.PeutValider)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Check" Disabled="@(_envoi || c.FournisseurId is null)"
+                                   OnClick="@(() => AgirAsync(() => Api.ValiderCommandeAsync(c.Id), "Commande validée : il reste à l'envoyer au fournisseur."))">Valider</MudButton>
+                    }
+                    else
+                    {
+                        <span class="aa-ligne__detail">En attente de la validation de l'admin.</span>
+                    }
+                }
+                @if (c.Statut == "Validee")
+                {
+                    @if (c.LienWhatsApp is { } lien)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@lien" Target="_blank" StartIcon="@Icons.Material.Outlined.Chat">Ouvrir dans WhatsApp</MudButton>
+                    }
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@(() => CopierAsync(c))">Copier le message</MudButton>
+                    @if (c.Telephone is { } tel)
+                    {
+                        <MudButton Variant="Variant.Outlined" Href="@($"tel:{tel.Replace(" ", "")}")" StartIcon="@Icons.Material.Outlined.Call">Appeler</MudButton>
+                    }
+                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Send" OnClick="@(() => Ouvrir(c, "envoyee"))">C'est envoyé</MudButton>
+                }
+                @if (c.PeutRecevoir && liste.PeutSaisirAchat)
+                {
+                    <MudButton Variant="@(c.Statut == "Validee" ? Variant.Text : Variant.Filled)" Color="@(c.Statut == "Validee" ? Color.Default : Color.Primary)"
+                               Href="@($"/achats/nouveau?commande={c.Id}")" StartIcon="@Icons.Material.Outlined.Inventory">Enregistrer la livraison</MudButton>
+                }
+                @if (c.Statut == "RecueEnPartie")
+                {
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Ouvrir(c, "clore"))">Le reste ne viendra pas</MudButton>
+                }
+                @if (c.Statut is "AValider" or "Validee" or "Envoyee")
+                {
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Ouvrir(c, "annuler"))">Annuler la commande</MudButton>
+                }
+            </div>
+
+            @if (_ouvert is { } o && o.Commande == c.Id)
+            {
+                <MudPaper Class="pa-3 mt-2" Elevation="2">
+                    @if (o.Action == "envoyee")
+                    {
+                        <MudDatePicker Label="Livraison prévue (facultatif)" @bind-Date="_livraison" DateFormat="dd/MM/yyyy" MinDate="DateTime.Today" Clearable="true" />
+                    }
+                    else
+                    {
+                        <MudTextField @bind-Value="_motif" Label="@(o.Action == "clore" ? "Pourquoi le reste ne viendra pas ?" : "Pourquoi annuler ?")" MaxLength="300"
+                                      HelperText="@(o.Action == "clore" ? "Un produit encore sous son seuil sera proposé dans une nouvelle commande." : "L'appli ne reproposera pas ces produits pendant 7 jours.")" />
+                    }
+                    <div class="d-flex gap-2 mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Secondary" Disabled="_envoi" OnClick="@(() => ConfirmerAsync(c, o.Action))">Confirmer</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _ouvert = null)">Revenir</MudButton>
+                    </div>
+                </MudPaper>
+            }
+        </section>;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        await ChargerReferencesAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _liste = await Api.CommandesAsync(_terminees);
+            _erreur = null;
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+            _liste = null;
+        }
+    }
+
+    private async Task ChargerReferencesAsync()
+    {
+        try
+        {
+            _refs ??= await Api.ReferencesCommandeAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task BasculerAsync()
+    {
+        _terminees = !_terminees;
+        _ouvert = null;
+        _liste = null;
+        await ChargerAsync();
+    }
+
+    private async Task VerifierAsync()
+    {
+        var ajoutes = 0;
+        if (await AgirAsync(async () => ajoutes = await Api.VerifierStockAsync(), null))
+            Snackbar.Add(ajoutes switch
+            {
+                0 => "Aucun nouveau produit à commander.",
+                1 => "1 produit ajouté aux commandes à valider.",
+                _ => $"{ajoutes} produits ajoutés aux commandes à valider.",
+            }, Severity.Success);
+    }
+
+    private async Task OuvrirAjoutAsync()
+    {
+        await ChargerReferencesAsync();
+        _produit = null;
+        _ajout = new();
+    }
+
+    private Task<IEnumerable<ProduitChoix>> ChercherProduits(string? texte, CancellationToken ct) =>
+        Task.FromResult(_refs!.Produits.Where(p => string.IsNullOrWhiteSpace(texte) || NomProduit(p).Contains(texte, StringComparison.OrdinalIgnoreCase)).Take(30));
+
+    private static string NomProduit(ProduitChoix p) => p.Nom + (p.Marque is { } m ? " · " + m : "") + (p.Reference is { } r ? " · " + r : "");
+
+    private async Task AjouterAsync()
+    {
+        var a = _ajout!;
+        a.ProduitId = _produit?.Id;
+        if (await AgirAsync(() => Api.AjouterLigneCommandeAsync(a), "Ajouté à la commande à valider."))
+            _ajout = null;
+    }
+
+    private Task ChangerQuantiteAsync(Commande c, LigneCommande l, decimal? quantite) =>
+        quantite is null || quantite == l.Quantite ? Task.CompletedTask : AgirAsync(() => Api.ModifierLigneCommandeAsync(c.Id, l.Id, quantite.Value), "Quantité enregistrée.");
+
+    private Task ChoisirFournisseurAsync(Commande c, LigneCommande l, Guid? fournisseur) =>
+        fournisseur is { } f ? AgirAsync(() => Api.ChoisirFournisseurLigneAsync(c.Id, l.Id, f), "Fournisseur enregistré.") : Task.CompletedTask;
+
+    private static string RetraitDe(LigneCommande l) =>
+        l.ProduitId is null ? $"« {l.Libelle} » retiré." : $"« {l.Libelle} » retiré : l'appli ne le reproposera pas pendant 7 jours.";
+
+    private void Ouvrir(Commande c, string action)
+    {
+        _motif = "";
+        _livraison = null;
+        _ouvert = (c.Id, action);
+    }
+
+    private async Task ConfirmerAsync(Commande c, string action)
+    {
+        var ok = action switch
+        {
+            "envoyee" => await AgirAsync(() => Api.CommandeEnvoyeeAsync(c.Id, _livraison is { } d ? DateOnly.FromDateTime(d) : null), "Commande notée comme envoyée."),
+            "clore" => await AgirAsync(() => Api.CloreCommandeAsync(c.Id, _motif), "Commande terminée."),
+            _ => await AgirAsync(() => Api.AnnulerCommandeAsync(c.Id, _motif), "Commande annulée."),
+        };
+        if (ok)
+            _ouvert = null;
+    }
+
+    private async Task CopierAsync(Commande c)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", c.Message);
+            Snackbar.Add("Message copié.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add("Copie impossible sur ce navigateur : ouvrez le message et sélectionnez le texte.", Severity.Error);
+        }
+    }
+
+    private async Task<bool> AgirAsync(Func<Task> action, string? succes)
+    {
+        _envoi = true;
+        try
+        {
+            await action();
+            if (succes is not null)
+                Snackbar.Add(succes, Severity.Success);
+            return true;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+            return false;
+        }
+        finally
+        {
+            await ChargerAsync(); // après un refus aussi : la commande a pu changer entre-temps
+            _envoi = false;
+        }
+    }
+}

@@ -38,6 +38,8 @@ public static class Modules
     public const string RemboursementsApprouver = "remboursements-approuver";
     public const string FournisseursPayer = "fournisseurs-payer";
     public const string StockSortir = "stock-sortir";
+    public const string Commandes = "commandes";
+    public const string CommandesValider = "commandes-valider";
 
     public static readonly IReadOnlyList<ModuleAppli> Tous =
     [
@@ -60,6 +62,9 @@ public static class Modules
             "Décider des demandes de remboursement d'achats payés de sa poche, noter les versements", GroupeAchats),
         new(FournisseursPayer, "Payer les factures fournisseurs", "Noter le paiement des factures « à payer »", GroupeAchats),
         new(StockSortir, "Sortir du stock vers une voiture", "Noter les produits utilisés pour une voiture de l'atelier, annuler une sortie", GroupeAchats),
+        new(Commandes, "Préparer les commandes fournisseurs",
+            "Voir et corriger les commandes préparées quand le stock est bas, les envoyer une fois validées", GroupeAchats),
+        new(CommandesValider, "Valider les commandes fournisseurs", "Donner l'accord avant l'envoi au fournisseur", GroupeAchats),
     ];
 
     public static bool Existe(string? cle) => Tous.Any(m => m.Cle == cle);
@@ -68,7 +73,7 @@ public static class Modules
     public static readonly IReadOnlyDictionary<string, string[]> ParDefaut = new Dictionary<string, string[]>
     {
         [Roles.Gerant] = [Matin, RendezVous, Messages, Atelier, Caisse, Personnel, Postes, Qualite, AccesMecanique,
-            Stock, Achats, AchatsTous, ProduitsFournisseurs, StockSortir],
+            Stock, Achats, AchatsTous, ProduitsFournisseurs, StockSortir, Commandes],
         [Roles.Employe] = [Atelier, Caisse, Postes, Stock, Achats, StockSortir],
         [Roles.Lavagiste] = [Postes],
         [Roles.Mecanicien] = [Postes],

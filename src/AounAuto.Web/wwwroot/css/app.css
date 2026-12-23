@@ -515,6 +515,13 @@ html, body {
 .aa-achat__depot:focus-within { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
 .aa-stock__quantite { font-weight: 700; white-space: nowrap; text-align: right; }
 .aa-stock__quantite.aa-negatif { color: var(--aa-action); }
+/* Commandes fournisseurs */
+.aa-commande__ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--aa-bordure); }
+.aa-commande__texte { flex: 1 1 100px; min-width: 0; }
+.aa-commande__quantite { flex: 0 0 96px; max-width: 96px; }
+.aa-commande__fournisseur { flex: 1 0 100%; }
+.aa-commande__resume { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.aa-commande__message { white-space: pre-wrap; font: inherit; font-size: .875rem; line-height: 1.5; background: var(--aa-discret); border-radius: var(--aa-rayon-petit); padding: 12px 14px; margin: 0; }
 /* Postes de travail et contrôle qualité (14/12/2026) */
 .aa-puce--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
 .aa-puce--info { background: var(--aa-info-fond); color: #3730A3; }

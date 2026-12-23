@@ -312,7 +312,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         var corps = new
         {
             achat.FournisseurId, achat.Date, achat.NumeroFacture, achat.CategorieId,
-            Lignes = achat.Lignes.Select(l => new { l.ProduitId, l.Libelle, Quantite = l.Quantite ?? 0, PrixUnitaireHt = l.PrixUnitaireHt ?? 0, l.TauxTva, Remise = l.Remise ?? 0 }),
+            Lignes = achat.Lignes.Select(l => new { l.ProduitId, l.Libelle, Quantite = l.Quantite ?? 0, PrixUnitaireHt = l.PrixUnitaireHt ?? 0, l.TauxTva, Remise = l.Remise ?? 0, l.LigneCommandeId }),
             Timbre = achat.Timbre ?? 0, achat.TotalFacture, achat.PayePar, EmployeId = achat.PayePar == "Employe" ? achat.EmployeId : null,
             achat.ModePaiement, achat.Paye, achat.Note, achat.ConfirmerDoublon, achat.ConfirmerEspeces,
         };
@@ -437,6 +437,40 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task AppliquerFicheAsync(Guid passageId) => EnvoyerAsync(HttpMethod.Post, $"api/stock/voitures/{passageId}/fiche", new { });
 
     public Task AnnulerSortieAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/stock/sorties/{id}/annuler", new { motif });
+
+    // Commandes fournisseurs
+    public Task<ListeCommandes?> CommandesAsync(bool terminees) => GetAsync<ListeCommandes>("api/commandes" + (terminees ? "?terminees=true" : ""));
+
+    public Task<Commande?> CommandeAsync(Guid id) => GetAsync<Commande>($"api/commandes/{id}");
+
+    public Task<ReferencesCommande?> ReferencesCommandeAsync() => GetAsync<ReferencesCommande>("api/commandes/references");
+
+    /// <summary>Prépare tout de suite les commandes des produits sous leur seuil ; renvoie le nombre de produits ajoutés.</summary>
+    public async Task<int> VerifierStockAsync() => (await EnvoyerLireAsync<ProduitsAjoutes>(HttpMethod.Post, "api/commandes/verifier", new { }))!.Ajoutes;
+
+    public Task AjouterLigneCommandeAsync(SaisieLigneCommande l) => EnvoyerAsync(HttpMethod.Post, "api/commandes/lignes", l);
+
+    public Task ModifierLigneCommandeAsync(Guid id, Guid ligneId, decimal quantite) => PutAsync($"api/commandes/{id}/lignes/{ligneId}", new { quantite });
+
+    public Task ChoisirFournisseurLigneAsync(Guid id, Guid ligneId, Guid fournisseurId) =>
+        PutAsync($"api/commandes/{id}/lignes/{ligneId}/fournisseur", new { fournisseurId });
+
+    public async Task RetirerLigneCommandeAsync(Guid id, Guid ligneId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/commandes/{id}/lignes/{ligneId}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task AnnoterCommandeAsync(Guid id, string? note) => PutAsync($"api/commandes/{id}/note", new { note });
+
+    public Task ValiderCommandeAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/commandes/{id}/valider", new { });
+
+    public Task CommandeEnvoyeeAsync(Guid id, DateOnly? livraisonPrevue) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/commandes/{id}/envoyee", new { livraisonPrevue });
+
+    public Task CloreCommandeAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/commandes/{id}/clore", new { motif });
+
+    public Task AnnulerCommandeAsync(Guid id, string motif) => EnvoyerAsync(HttpMethod.Post, $"api/commandes/{id}/annuler", new { motif });
 
     public Task<EtatStock?> StockAsync() => GetAsync<EtatStock>("api/stock");
 

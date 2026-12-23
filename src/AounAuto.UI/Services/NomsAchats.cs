@@ -73,6 +73,27 @@ public static class NomsAchats
         _ => "aa-etiquette aa-etiquette--neutre",
     };
 
+    public static string StatutCommande(string statut) => statut switch
+    {
+        "AValider" => "À valider",
+        "Validee" => "Validée, à envoyer",
+        "Envoyee" => "Envoyée",
+        "RecueEnPartie" => "Reçue en partie",
+        "Recue" => "Reçue",
+        "Annulee" => "Annulée",
+        _ => statut,
+    };
+
+    public static string ClasseCommande(string statut) => statut switch
+    {
+        "AValider" or "Validee" or "RecueEnPartie" => "aa-etiquette aa-etiquette--attente",
+        "Recue" => "aa-etiquette aa-etiquette--ok",
+        _ => "aa-etiquette aa-etiquette--neutre",
+    };
+
+    /// <summary>Jour et heure de Tunis (UTC+1 toute l'année).</summary>
+    public static string Heure(DateTimeOffset le) => le.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM HH:mm");
+
     public static string Mouvement(string type) => type switch
     {
         "Achat" => "Achat",

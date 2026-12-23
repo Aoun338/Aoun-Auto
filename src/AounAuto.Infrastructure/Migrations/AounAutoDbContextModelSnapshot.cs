@@ -22,6 +22,8 @@ namespace AounAuto.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("NumerosCommande");
+
             modelBuilder.HasSequence<int>("NumerosMembre");
 
             modelBuilder.Entity("AounAuto.Domain.Achats.Achat", b =>
@@ -213,6 +215,77 @@ namespace AounAuto.Infrastructure.Migrations
                             Nom = "Autres dépenses",
                             Ordre = 7
                         });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.CommandeFournisseur", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("EnvoyeeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EnvoyeePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("FournisseurId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("LivraisonPrevue")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Numero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValueSql("nextval('\"NumerosCommande\"')");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset?>("TermineeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ValideeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ValideePar")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FournisseurId")
+                        .IsUnique()
+                        .HasFilter("\"Statut\" = 'AValider'");
+
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex("FournisseurId"), false);
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
+                    b.HasIndex("Statut");
+
+                    b.ToTable("CommandesFournisseur", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Achats.ConsommationService", b =>
@@ -427,6 +500,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<Guid?>("LigneCommandeId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Ordre")
                         .HasColumnType("integer");
 
@@ -465,9 +541,51 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.HasIndex("AchatId");
 
+                    b.HasIndex("LigneCommandeId");
+
                     b.HasIndex("ProduitId");
 
                     b.ToTable("LignesAchat", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.LigneCommande", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Automatique")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("CommandeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<decimal?>("PrixEstime")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<Guid?>("ProduitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantite")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal>("QuantiteRecue")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CommandeId");
+
+                    b.HasIndex("ProduitId");
+
+                    b.ToTable("LignesCommande", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Achats.MouvementStock", b =>
@@ -588,6 +706,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<int>("CategorieId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTimeOffset?>("CommandeEcarteeLe")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Compatibilite")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -621,6 +742,10 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<decimal>("Quantite")
                         .IsConcurrencyToken()
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<decimal?>("QuantiteCommande")
                         .HasPrecision(10, 3)
                         .HasColumnType("numeric(10,3)");
 
@@ -2423,6 +2548,11 @@ namespace AounAuto.Infrastructure.Migrations
                         },
                         new
                         {
+                            Role = "gerant",
+                            Module = "commandes"
+                        },
+                        new
+                        {
                             Role = "employe",
                             Module = "atelier"
                         },
@@ -3961,6 +4091,14 @@ namespace AounAuto.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Achats.CommandeFournisseur", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Achats.Fournisseur", null)
+                        .WithMany()
+                        .HasForeignKey("FournisseurId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Achats.ConsommationService", b =>
                 {
                     b.HasOne("AounAuto.Domain.Catalogue.CategorieVehicule", null)
@@ -3995,6 +4133,25 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasOne("AounAuto.Domain.Achats.Achat", null)
                         .WithMany("Lignes")
                         .HasForeignKey("AchatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Achats.LigneCommande", null)
+                        .WithMany()
+                        .HasForeignKey("LigneCommandeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("AounAuto.Domain.Achats.Produit", null)
+                        .WithMany()
+                        .HasForeignKey("ProduitId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.LigneCommande", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Achats.CommandeFournisseur", null)
+                        .WithMany("Lignes")
+                        .HasForeignKey("CommandeId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -4400,6 +4557,11 @@ namespace AounAuto.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Achats.Achat", b =>
+                {
+                    b.Navigation("Lignes");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Achats.CommandeFournisseur", b =>
                 {
                     b.Navigation("Lignes");
                 });

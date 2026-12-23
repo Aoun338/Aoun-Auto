@@ -111,6 +111,42 @@ internal sealed class LigneAchatConfiguration : IEntityTypeConfiguration<LigneAc
         builder.Property(l => l.Libelle).HasMaxLength(160);
         builder.Property(l => l.TauxTva).HasPrecision(5, 2);
         builder.Ignore(l => l.CoutUnitaire);
+        builder.HasOne<LigneCommande>().WithMany().HasForeignKey(l => l.LigneCommandeId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Produit>().WithMany().HasForeignKey(l => l.ProduitId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+internal sealed class CommandeFournisseurConfiguration : IEntityTypeConfiguration<CommandeFournisseur>
+{
+    public void Configure(EntityTypeBuilder<CommandeFournisseur> builder)
+    {
+        builder.ToTable("CommandesFournisseur");
+        builder.Property(c => c.Numero).HasDefaultValueSql("nextval('\"NumerosCommande\"')").ValueGeneratedOnAdd();
+        builder.HasIndex(c => c.Numero).IsUnique();
+        builder.Property(c => c.Statut).HasConversion<string>().HasMaxLength(20);
+        builder.Property(c => c.Note).HasMaxLength(CommandeFournisseur.NoteMaximum);
+        builder.Property(c => c.Motif).HasMaxLength(CommandeFournisseur.MotifMaximum);
+        builder.Property(c => c.Version).IsConcurrencyToken();
+        builder.Ignore(c => c.EnCours);
+        builder.Ignore(c => c.PeutRecevoir);
+        builder.Ignore(c => c.TotalEstime);
+        builder.HasOne<Fournisseur>().WithMany().HasForeignKey(c => c.FournisseurId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasMany(c => c.Lignes).WithOne().HasForeignKey(l => l.CommandeId).OnDelete(DeleteBehavior.Cascade);
+        // Une seule commande à valider par fournisseur (et une seule sans fournisseur) : l'appli complète la même.
+        builder.HasIndex(c => c.FournisseurId).IsUnique().AreNullsDistinct(false).HasFilter("\"Statut\" = 'AValider'");
+        builder.HasIndex(c => c.Statut);
+    }
+}
+
+internal sealed class LigneCommandeConfiguration : IEntityTypeConfiguration<LigneCommande>
+{
+    public void Configure(EntityTypeBuilder<LigneCommande> builder)
+    {
+        builder.ToTable("LignesCommande");
+        // L'identifiant est donné par le code : une ligne ajoutée à une commande déjà en base est bien une insertion.
+        builder.Property(l => l.Id).ValueGeneratedNever();
+        builder.Property(l => l.Libelle).HasMaxLength(LigneCommande.LibelleMaximum);
+        builder.Ignore(l => l.Reste);
         builder.HasOne<Produit>().WithMany().HasForeignKey(l => l.ProduitId).OnDelete(DeleteBehavior.Restrict);
     }
 }

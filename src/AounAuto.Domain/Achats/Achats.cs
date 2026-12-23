@@ -80,6 +80,15 @@ public class Produit
     public decimal CoutMoyen { get; private set; }
     public decimal? PrixVente { get; private set; }
     public decimal? SeuilMinimum { get; private set; }
+    /// <summary>Quantité commandée d'habitude (un carton, un bidon) ; null = l'appli propose de remonter au double du seuil.</summary>
+    public decimal? QuantiteCommande { get; private set; }
+
+    /// <summary>
+    /// Retiré d'une commande ou commande annulée : l'appli ne le propose plus pendant <see cref="JoursEcarte"/> jours,
+    /// sauf si le stock est remonté entre-temps.
+    /// </summary>
+    public DateTimeOffset? CommandeEcarteeLe { get; private set; }
+    public const int JoursEcarte = 7;
     public Guid? FournisseurId { get; private set; }
     public string? Emplacement { get; private set; }
     public bool Actif { get; private set; } = true;
@@ -98,7 +107,7 @@ public class Produit
     }
 
     public void Modifier(string? nom, int categorieId, string? marque, string? reference, string? compatibilite, UniteProduit unite,
-        decimal? prixVente, decimal? seuilMinimum, Guid? fournisseurId, string? emplacement, bool actif)
+        decimal? prixVente, decimal? seuilMinimum, Guid? fournisseurId, string? emplacement, bool actif, decimal? quantiteCommande = null)
     {
         if (!Enum.IsDefined(unite))
             throw new ArgumentException("Choisissez l'unité : pièce, litre, kilo ou mètre.");
@@ -106,6 +115,8 @@ public class Produit
             throw new ArgumentException("Le prix de vente ne peut pas être négatif.");
         if (seuilMinimum is < 0)
             throw new ArgumentException("Le seuil minimum ne peut pas être négatif.");
+        if (quantiteCommande is { } qc && Arrondi.Quantite(qc) <= 0)
+            throw new ArgumentException("La quantité à commander doit être positive.");
         Nom = Texte.Obligatoire(nom, NomMaximum, "Indiquez le nom du produit.", "Le nom");
         CategorieId = categorieId;
         Marque = Texte.Facultatif(marque, 60, "La marque");
@@ -114,6 +125,7 @@ public class Produit
         Unite = unite;
         PrixVente = prixVente is { } pv ? Arrondi.Dinars(pv) : null;
         SeuilMinimum = seuilMinimum is { } s ? Arrondi.Quantite(s) : null;
+        QuantiteCommande = quantiteCommande is { } q ? Arrondi.Quantite(q) : null;
         FournisseurId = fournisseurId;
         Emplacement = Texte.Facultatif(emplacement, 80, "L'emplacement");
         Actif = actif;
@@ -129,6 +141,14 @@ public class Produit
     }
 
     internal void Sortir(decimal quantite) => Quantite -= quantite;
+
+    /// <summary>L'équipe ne veut pas commander ce produit maintenant.</summary>
+    public void EcarterCommande(DateTimeOffset le) => CommandeEcarteeLe = le;
+
+    public void ReprendreCommande() => CommandeEcarteeLe = null;
+
+    /// <summary>Premier fournisseur choisi depuis une commande : il devient le fournisseur habituel.</summary>
+    public void ChoisirFournisseurHabituel(Guid fournisseurId) => FournisseurId ??= fournisseurId;
 }
 
 public enum TypeMouvement
@@ -245,6 +265,9 @@ public class LigneAchat
     public Guid AchatId { get; private set; }
     public int Ordre { get; private set; }
     public Guid? ProduitId { get; private set; }
+
+    /// <summary>Ligne de la commande fournisseur que cette livraison solde (en tout ou partie).</summary>
+    public Guid? LigneCommandeId { get; private set; }
     public string Libelle { get; private set; } = "";
     public decimal Quantite { get; private set; }
     public decimal PrixUnitaireHt { get; private set; }
@@ -262,7 +285,7 @@ public class LigneAchat
     private LigneAchat() { }
 
     internal static LigneAchat Creer(Guid achatId, int ordre, Guid? produitId, string? libelle, decimal quantite, decimal prixUnitaireHt,
-        decimal tauxTva, decimal remise)
+        decimal tauxTva, decimal remise, Guid? ligneCommandeId = null)
     {
         quantite = Arrondi.Quantite(quantite);
         if (quantite <= 0)
@@ -280,7 +303,7 @@ public class LigneAchat
         var tva = Arrondi.Dinars(ht * tauxTva / 100m);
         return new LigneAchat
         {
-            Id = Guid.NewGuid(), AchatId = achatId, Ordre = ordre, ProduitId = produitId,
+            Id = Guid.NewGuid(), AchatId = achatId, Ordre = ordre, ProduitId = produitId, LigneCommandeId = ligneCommandeId,
             Libelle = Texte.Obligatoire(libelle, 160, $"Ligne {ordre} : indiquez ce qui a été acheté.", $"Ligne {ordre} : le libellé"),
             Quantite = quantite, PrixUnitaireHt = Arrondi.Dinars(prixUnitaireHt), TauxTva = tauxTva, Remise = Arrondi.Dinars(remise),
             TotalHt = ht, TotalTva = tva, TotalTtc = ht + tva,
@@ -288,7 +311,8 @@ public class LigneAchat
     }
 }
 
-public sealed record SaisieLigne(Guid? ProduitId, string? Libelle, decimal Quantite, decimal PrixUnitaireHt, decimal TauxTva, decimal Remise);
+public sealed record SaisieLigne(Guid? ProduitId, string? Libelle, decimal Quantite, decimal PrixUnitaireHt, decimal TauxTva, decimal Remise,
+    Guid? LigneCommandeId = null);
 
 /// <summary>Un achat : une facture ou un ticket fournisseur, avec ses lignes et ses justificatifs.</summary>
 public class Achat
@@ -374,7 +398,8 @@ public class Achat
         for (var i = 0; i < lignes.Count; i++)
         {
             var l = lignes[i];
-            achat.Lignes.Add(LigneAchat.Creer(achat.Id, i + 1, l.ProduitId, l.Libelle, l.Quantite, l.PrixUnitaireHt, l.TauxTva, l.Remise));
+            achat.Lignes.Add(LigneAchat.Creer(achat.Id, i + 1, l.ProduitId, l.Libelle, l.Quantite, l.PrixUnitaireHt, l.TauxTva, l.Remise,
+                l.LigneCommandeId));
         }
         achat.TotalHt = achat.Lignes.Sum(l => l.TotalHt);
         achat.TotalTva = achat.Lignes.Sum(l => l.TotalTva);
