@@ -121,6 +121,14 @@ public static class MatinEndpoints
                     ? $"{NomClient(conversations[0].Client)} attend votre réponse sur WhatsApp" + (conversations[0].RaisonATraiter is { Length: > 0 } raison ? $" ({raison})." : ".")
                     : $"{conversations.Count} clients attendent votre réponse sur WhatsApp.",
                 "Répondre", conversations.Count == 1 ? $"/messages/{conversations[0].Id}" : "/messages", Depuis: conversations[0].DernierMessageLe));
+        var seuilAvis = await db.ReglagesAvis.AsNoTracking().Select(r => r.NoteAlerte).SingleAsync(ct);
+        var avis = await db.DemandesAvis.AsNoTracking().Where(d => d.Note <= seuilAvis && d.TraiteeLe == null)
+            .Join(db.Clients, d => d.ClientId, c => c.Id, (d, c) => new { d.Note, d.RepondueLe, Client = c }).OrderBy(x => x.RepondueLe).ToListAsync(ct);
+        if (avis.Count > 0)
+            candidates.Add(new DecisionDuJour(SorteDecision.AvisATraiter,
+                avis.Count == 1 ? $"{NomClient(avis[0].Client)} a noté sa visite {avis[0].Note} sur 5 : rappelez ce client."
+                    : $"{avis.Count} clients ont mis une note basse après leur visite : rappelez-les.",
+                "Voir l'avis", "/avis", Depuis: avis[0].RepondueLe));
         foreach (var r in rdvs.Where(r => r.Statut == StatutRdv.ARappeler))
             candidates.Add(new DecisionDuJour(SorteDecision.ClientARappeler,
                 $"Rappelez {Qui(r, vehicules)} pour fixer un autre créneau ({r.Service.Nom}).",

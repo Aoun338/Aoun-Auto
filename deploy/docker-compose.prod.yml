@@ -47,6 +47,8 @@ services:
       GoogleWallet__IdEmetteur: ${GOOGLE_WALLET_ID_EMETTEUR:-}
       GoogleWallet__FichierCompteService: /run/secrets-aoun/google-wallet.json
       GoogleWallet__Origine: https://${DOMAINE_CLIENT}
+      # Adresse du site client dans les messages (lien des demandes d'avis).
+      SiteClient__Origine: https://${DOMAINE_CLIENT}
     volumes:
       # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
       - cles:/home/app/.aspnet/DataProtection-Keys

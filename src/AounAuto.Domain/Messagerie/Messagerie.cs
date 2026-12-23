@@ -15,6 +15,9 @@ public class Client
     public bool AccepteOffres { get; set; }
     public DateTimeOffset? AccepteOffresLe { get; set; }
 
+    /// <summary>A répondu « STOP » : on ne lui demande plus son avis après ses visites.</summary>
+    public bool RefuseDemandesAvis { get; set; }
+
     /// <summary>Numéro de membre imprimé sur la carte fidélité (1, 2, 3… dans l'ordre d'arrivée), donné par la base.</summary>
     public int NumeroMembre { get; set; }
 }

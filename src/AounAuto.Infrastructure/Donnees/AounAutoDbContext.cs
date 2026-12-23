@@ -1,6 +1,7 @@
 using AounAuto.Domain.EspaceClient;
 using AounAuto.Domain.Achats;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Avis;
 using AounAuto.Domain.Caisse;
 using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
@@ -67,6 +68,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<AbonnementPush> AbonnementsPush => Set<AbonnementPush>();
     public DbSet<CarteWallet> CartesWallet => Set<CarteWallet>();
     public DbSet<CleServeur> ClesServeur => Set<CleServeur>();
+    public DbSet<DemandeAvis> DemandesAvis => Set<DemandeAvis>();
+    public DbSet<ReglagesAvis> ReglagesAvis => Set<ReglagesAvis>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

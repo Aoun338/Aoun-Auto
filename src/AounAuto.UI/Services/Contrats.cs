@@ -248,7 +248,7 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
     int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
-    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0, int AvisATraiter = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
@@ -510,3 +510,20 @@ public sealed record TableauAchats(DateOnly Du, DateOnly Au, decimal TotalTtc, d
 
 /// <summary>Un fichier reçu de l'API, à enregistrer sur l'appareil.</summary>
 public sealed record FichierTelecharge(string Nom, string Type, byte[] Contenu);
+
+// Avis clients
+
+public sealed record AvisClient(Guid Id, int Note, string? Commentaire, DateTimeOffset RepondueLe, string? Client, string Telephone,
+    string? Voiture, string Immatriculation, string Travaux, string Poste, DateTimeOffset? VisiteLe, bool ATraiter,
+    DateTimeOffset? TraiteeLe, string? TraiteePar, string? Suivi);
+
+public sealed record TableauAvis(decimal? Moyenne, int Reponses, int Demandes, int NonParties, bool Actif, List<AvisClient> Avis);
+
+public sealed class ReglagesAvis
+{
+    public bool Actif { get; set; }
+    public string? LienGoogle { get; set; }
+    public int JoursEntreDemandes { get; set; }
+    public int NoteAlerte { get; set; }
+    public bool SiteClientRegle { get; set; }
+}

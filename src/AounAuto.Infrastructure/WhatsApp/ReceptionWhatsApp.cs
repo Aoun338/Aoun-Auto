@@ -58,9 +58,14 @@ public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge
         {
             client.Nom = nom;
         }
-        // « STOP » : le client ne reçoit plus les offres (règle Meta pour les messages marketing).
-        if (MotsStop.Contains(texte.Trim()) && client.AccepteOffres)
-            (client.AccepteOffres, client.AccepteOffresLe) = (false, horloge.GetUtcNow());
+        // « STOP » : le client ne reçoit plus les offres (règle Meta pour les messages marketing) ni les demandes d'avis.
+        if (MotsStop.Contains(texte.Trim()))
+        {
+            // « stop offres » vise seulement les offres.
+            client.RefuseDemandesAvis |= !texte.Contains("offres", StringComparison.OrdinalIgnoreCase);
+            if (client.AccepteOffres)
+                (client.AccepteOffres, client.AccepteOffresLe) = (false, horloge.GetUtcNow());
+        }
 
         var conversation = await db.Conversations.SingleOrDefaultAsync(c => c.ClientId == client.Id, ct);
         if (conversation is null)
