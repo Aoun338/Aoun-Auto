@@ -10,6 +10,7 @@ using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
 using AounAuto.Api.Personnel;
+using AounAuto.Api.Reparations;
 using AounAuto.Api.WhatsApp;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure;
@@ -75,6 +76,7 @@ builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
 builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
 builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
 builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
+builder.Services.AddScoped<ServiceDevis>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
@@ -149,6 +151,7 @@ app.MapStock();
 app.MapRemboursements();
 app.MapConsommation();
 app.MapTableauAchats();
+app.MapDevis();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());

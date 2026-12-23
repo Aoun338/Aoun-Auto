@@ -1,0 +1,117 @@
+@page "/poste/{Id:guid}/devis"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. Aucun prix ni nom de client ici. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Demander un devis · Aoun Auto</PageTitle>
+
+@if (_vue is not { } v)
+{
+    <EnTete Sur="Mon poste" Titre="Demander un devis" />
+    @if (_erreur is { } erreur)
+    {
+        <MudAlert Severity="Severity.Warning">@erreur</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <EnTete Sur="Devis" Titre="@v.Immatriculation" Texte="@(v.Modele is null ? v.Travaux : $"{v.Modele} · {v.Travaux}")" />
+    @foreach (var d in v.Devis)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">@NomsDevis.Numero(d.Numero)</div>
+            <span class="@NomsDevis.Puce(d.Statut)">@NomsDevis.PourLePoste(d.Statut)</span>
+            <p style="white-space:pre-line;margin:8px 0 0">@d.Diagnostic</p>
+            <ul style="margin:8px 0 0;padding-left:20px">
+                @foreach (var l in d.Lignes)
+                {
+                    <li>@l.Libelle : @l.Quantite.ToString("0.###")@(l.Type == "MainOeuvre" ? " h" : "")</li>
+                }
+            </ul>
+        </section>
+    }
+    @if (v.PeutDemander)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Qu'avez-vous constaté ?</div>
+            <MudTextField @bind-Value="_diagnostic" Label="Diagnostic, avec des mots simples" Placeholder="Plaquettes avant usées, disques encore bons" Lines="3" MaxLength="1000"
+                          Variant="Variant.Outlined" Immediate="true" />
+        </section>
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Pièces à prévoir</div>
+            @foreach (var l in _pieces)
+            {
+                <div class="d-flex align-center gap-2 mb-2" @key="l">
+                    <MudAutocomplete T="string" Class="flex-grow-1" Label="Pièce" Value="l.Libelle" ValueChanged="@(t => Nommer(l, t))" SearchFunc="ChercherAsync" CoerceValue="true" MaxLength="200" />
+                    <MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" @bind-Value="l.Quantite" Label="Nombre" Min="0m" Format="0.###" HideSpinButtons="true" Style="max-width:84px" />
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" aria-label="Retirer cette pièce" OnClick="@(() => _pieces.Remove(l))" />
+                </div>
+            }
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _pieces.Add(new()))">Ajouter une pièce</MudButton>
+            <MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" Class="mt-3" @bind-Value="_heures" Label="Temps de travail estimé (heures)" Min="0m" Step="0.5m" Format="0.##" Style="max-width:260px" />
+        </section>
+        <MudButton Variant="Variant.Filled" Color="Color.Tertiary" FullWidth="true" Disabled="@(_envoi || string.IsNullOrWhiteSpace(_diagnostic))" OnClick="EnvoyerAsync">Demander le devis</MudButton>
+        <p class="aa-ligne__detail mt-2">Le gérant met les prix. Vous verrez ici quand le client est d'accord.</p>
+    }
+}
+
+@code {
+    private readonly NombreVirguleOuPoint _nombre = new();
+
+    [Parameter] public Guid Id { get; set; }
+
+    private DemandeDevisPoste? _vue;
+    private readonly List<SaisieLigneDevis> _pieces = [];
+    private string? _diagnostic, _erreur;
+    private decimal? _heures;
+    private bool _envoi;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try
+        {
+            _vue = await Api.DevisDuPosteAsync(Id);
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private Task<IEnumerable<string>> ChercherAsync(string? texte, CancellationToken ct) => Task.FromResult(_vue!.Pieces
+        .Where(p => string.IsNullOrWhiteSpace(texte) || p.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+            || p.Reference?.Contains(texte, StringComparison.OrdinalIgnoreCase) == true)
+        .Select(p => p.Nom).Distinct().Take(20));
+
+    /// <summary>Un nom du stock relie la pièce au stock (son prix sera proposé) ; tout autre texte reste libre.</summary>
+    private void Nommer(SaisieLigneDevis ligne, string? texte) =>
+        (ligne.Libelle, ligne.ProduitId) = (texte, _vue!.Pieces.FirstOrDefault(p => p.Nom.Equals(texte?.Trim(), StringComparison.OrdinalIgnoreCase))?.Id);
+
+    private async Task EnvoyerAsync()
+    {
+        if (_envoi)
+            return;
+        _envoi = true;
+        try
+        {
+            await Api.DemanderDevisAsync(Id, _diagnostic, _heures, _pieces.Where(p => !string.IsNullOrWhiteSpace(p.Libelle)));
+            Snackbar.Add("Demande envoyée : le devis va être chiffré.", Severity.Success);
+            Navigation.NavigateTo("/poste");
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

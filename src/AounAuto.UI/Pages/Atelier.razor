@@ -106,6 +106,14 @@ else
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Inventory2" Href="@($"/stock/voitures/{p.Id}")">Produits</MudButton>
                 }
+                @if (_modules.Contains("devis") && (p.Devis is not null || p.Etape is "Recue" or "EnCours"))
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.RequestQuote" Href="@($"/devis/voiture/{p.Id}")">Devis</MudButton>
+                }
+                @if (p.Devis is { } devis)
+                {
+                    <span class="@NomsDevis.Puce(devis)">Devis @NomsDevis.Statut(devis).ToLowerInvariant()@(p.DevisTotal is > 0 and var dt ? $" · {dt:0.000} DT" : "")</span>
+                }
                 @if (p.Controle is not null && p.Etape is "Recue" or "EnCours")
                 {
                     <span class="aa-puce @(p.Controle switch { "Valide" => "aa-puce--succes", "ARetoucher" => "aa-puce--alerte", _ => "aa-puce--info" })">

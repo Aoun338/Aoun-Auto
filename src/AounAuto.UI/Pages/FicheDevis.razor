@@ -1,0 +1,391 @@
+@page "/devis/{Id:guid}"
+@page "/devis/nouveau/{PassageId:guid}"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@inject DroitsConnexion Droits
+@using Microsoft.JSInterop
+@inject IJSRuntime Js
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Devis · Aoun Auto</PageTitle>
+
+@if (_erreur is { } erreur)
+{
+    <EnTete Sur="Réparations" Titre="Devis" />
+    <MudAlert Severity="Severity.Warning">@erreur</MudAlert>
+}
+else if (!_charge)
+{
+    <EnTete Sur="Réparations" Titre="Devis" />
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <EnTete Sur="@(_devis is { } e ? NomsDevis.Numero(e.Resume.Numero) : "Nouveau devis")" Titre="@Immatriculation"
+            Texte="@(string.Join(" · ", new[] { _devis?.Resume.Modele ?? _voiture?.Modele, _devis?.Resume.Client ?? _voiture?.Client, _devis?.Travaux ?? _voiture?.Travaux }.Where(x => !string.IsNullOrWhiteSpace(x))))" />
+
+    @if (_devis is { } d)
+    {
+        <div class="mb-3">
+            <span class="@NomsDevis.Puce(d.Resume.Statut, d.Resume.Expire)">@NomsDevis.Statut(d.Resume.Statut, d.Resume.Expire)</span>
+            <div class="aa-ligne__detail mt-1">@Suivi(d)</div>
+        </div>
+        @if (d.Resume.ARevoir is { } motif && Modifiable)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">À corriger : @motif</MudAlert>
+        }
+    }
+
+    @if (_edition)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Ce qui a été constaté</div>
+            <MudTextField @bind-Value="_diagnostic" Label="Diagnostic (le client le lit)" Lines="3" MaxLength="1000" Variant="Variant.Outlined" />
+        </section>
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Pièces et main-d'œuvre</div>
+            @if (_aide?.TarifsConfirmes == false)
+            {
+                <div class="aa-bandeau-info mb-2">Le taux horaire et la marge ne sont pas encore confirmés par le propriétaire : saisissez les prix à la main.</div>
+            }
+            @foreach (var l in _lignes)
+            {
+                <div class="aa-achat__ligne" @key="l">
+                    <div class="d-flex align-center gap-2">
+                        <b class="flex-grow-1">@NomsDevis.Types.First(t => t.Valeur == l.Type).Nom</b>
+                        <MudIconButton Icon="@Icons.Material.Outlined.Delete" aria-label="Retirer cette ligne" OnClick="@(() => _lignes.Remove(l))" />
+                    </div>
+                    @if (l.Type == "Piece" && _aide?.Produits.Count > 0)
+                    {
+                        <MudAutocomplete T="ProduitDevis" Label="Chercher dans le stock (facultatif)" Value="@(_aide.Produits.FirstOrDefault(p => p.Id == l.ProduitId))"
+                                         ValueChanged="@(p => Choisir(l, p))" SearchFunc="ChercherAsync" ToStringFunc="@(p => p?.Nom)" Clearable="true" ResetValueOnEmptyText="true">
+                            <ItemTemplate Context="p">@p.Nom <small>(@Quantite(p.Quantite, p.Unite) en stock)</small></ItemTemplate>
+                        </MudAutocomplete>
+                    }
+                    <MudTextField @bind-Value="l.Libelle" Label="Texte pour le client" MaxLength="200" />
+                    <div class="d-flex gap-2">
+                        <MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" @bind-Value="l.Quantite" Label="@(l.Type == "MainOeuvre" ? "Heures" : "Quantité")" Min="0m" Format="0.###" HideSpinButtons="true" Immediate="true" />
+                        <MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" @bind-Value="l.PrixUnitaire" Label="@(l.Type == "MainOeuvre" ? "Prix de l'heure (DT)" : "Prix client à l'unité (DT)")" Min="0m" Format="0.000" HideSpinButtons="true" Immediate="true" />
+                    </div>
+                    <div class="aa-ligne__detail d-flex mt-1">
+                        <span class="flex-grow-1">@Aide(l)</span>
+                        <b style="white-space:nowrap">@(l.PrixUnitaire is null ? "Prix à saisir" : Dt(l.Total))</b>
+                    </div>
+                </div>
+            }
+            <div class="d-flex flex-wrap gap-2">
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Ajouter("Piece"))">Pièce</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Ajouter("MainOeuvre"))">Main-d'œuvre</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Ajouter("Autre"))">Autre</MudButton>
+            </div>
+            <div class="aa-achat__totaux aa-achat__total mt-3"><span>Total client</span><b>@Dt(_lignes.Sum(l => l.Total))</b></div>
+        </section>
+        @if (PeutValider)
+        {
+            <MudNumericField T="int" @bind-Value="_validite" Label="Valable (jours)" Min="1" Max="90" Style="max-width:160px" />
+            <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Tertiary" FullWidth="true" Disabled="@(_envoi || !Complet)" StartIcon="@Icons.Material.Filled.Send"
+                       OnClick="ValiderAsync">Valider et envoyer au client</MudButton>
+        }
+        else
+        {
+            <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Tertiary" FullWidth="true" Disabled="@(_envoi || !Complet)"
+                       OnClick="@(() => EnregistrerAsync(true))">Envoyer au propriétaire pour validation</MudButton>
+        }
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <MudButton Variant="Variant.Outlined" Disabled="_envoi" OnClick="@(() => EnregistrerAsync(false))">Garder en brouillon</MudButton>
+            @if (_devis is { Resume.Statut: "AValider" })
+            {
+                <MudButton Variant="Variant.Text" OnClick="@(() => _edition = false)">Ne rien changer</MudButton>
+            }
+            else if (_devis is not null)
+            {
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Demander("annuler"))">Annuler le devis</MudButton>
+            }
+        </div>
+    }
+    else if (_devis is { } v)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Ce qui a été constaté</div>
+            <p style="white-space:pre-line;margin:0">@v.Diagnostic</p>
+        </section>
+        <section class="aa-achat__bloc">
+            @foreach (var l in v.Lignes)
+            {
+                <div class="aa-ligne">
+                    <div class="flex-grow-1" style="min-width:0">
+                        <b>@l.Libelle</b>
+                        <div class="aa-ligne__detail">@(l.Type == "MainOeuvre" ? $"{l.Quantite:0.###} h" : $"{l.Quantite:0.###}") × @(l.PrixUnitaire is { } pu ? Dt(pu) : "?")</div>
+                    </div>
+                    <div class="aa-ligne__montant">@Dt(l.Total)</div>
+                </div>
+            }
+            <div class="aa-achat__totaux aa-achat__total mt-2"><span>Total client</span><b>@Dt(v.Resume.Total)</b></div>
+        </section>
+
+        @switch (v.Resume.Statut)
+        {
+            case "AValider":
+                @if (v.PeutValider)
+                {
+                    <MudNumericField T="int" @bind-Value="_validite" Label="Valable (jours)" Min="1" Max="90" Style="max-width:160px" />
+                    <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Tertiary" FullWidth="true" Disabled="_envoi" StartIcon="@Icons.Material.Filled.Send"
+                               OnClick="ValiderAsync">Valider et envoyer au client</MudButton>
+                }
+                else
+                {
+                    <MudAlert Severity="Severity.Info" Dense="true">Le propriétaire doit valider ce devis avant l'envoi au client.</MudAlert>
+                }
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    <MudButton Variant="Variant.Outlined" OnClick="@(() => _edition = true)">Modifier</MudButton>
+                    @if (v.PeutValider)
+                    {
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => Demander("a-revoir"))">Renvoyer à corriger</MudButton>
+                    }
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Demander("annuler"))">Annuler le devis</MudButton>
+                </div>
+                break;
+            case "Envoye":
+                <section class="aa-achat__bloc">
+                    <div class="aa-achat__bloc-titre">Réponse du client</div>
+                    <MudText Typo="Typo.body2">Il répond avec son lien. S'il vous donne sa réponse au téléphone ou au comptoir, notez-la ici : elle sera enregistrée à votre nom.</MudText>
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <MudButton Variant="Variant.Filled" Color="Color.Success" Disabled="@(_envoi || v.Resume.Expire)" OnClick="@(() => Demander("accepte"))">Il accepte</MudButton>
+                        <MudButton Variant="Variant.Outlined" Disabled="_envoi" OnClick="@(() => Demander("refuse"))">Il refuse</MudButton>
+                    </div>
+                </section>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (v.Lien is { } lien)
+                    {
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.ContentCopy" OnClick="@(() => CopierAsync(lien))">Copier le lien</MudButton>
+                    }
+                    @if (v.PeutValider)
+                    {
+                        <MudButton Variant="Variant.Outlined" Disabled="_envoi" OnClick="RenvoyerAsync">Renvoyer (valable @_validite jours)</MudButton>
+                    }
+                    <MudButton Variant="Variant.Text" OnClick="@(() => Demander("reprendre"))">Corriger le devis</MudButton>
+                    <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Demander("annuler"))">Annuler le devis</MudButton>
+                </div>
+                break;
+            case "Refuse":
+                <MudButton Variant="Variant.Outlined" OnClick="@(() => Demander("reprendre"))">Reprendre avec d'autres prix</MudButton>
+                break;
+            case "Accepte" when v.PeutValider && v.Etape is "Recue" or "EnCours":
+                <MudButton Variant="Variant.Text" Color="Color.Error" OnClick="@(() => Demander("annuler"))">Annuler le devis</MudButton>
+                break;
+        }
+    }
+
+    @if (_action is { } a)
+    {
+        var (question, bouton, avecMotif, obligatoire) = Questions[a];
+        <MudPaper Class="pa-3 mt-3" Elevation="2" role="group" aria-label="@bouton">
+            <MudText Typo="Typo.body2">@question</MudText>
+            @if (avecMotif)
+            {
+                <MudTextField @bind-Value="_motif" Label="@(obligatoire ? "Motif" : "Motif (facultatif)")" MaxLength="300" Immediate="true" />
+            }
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_envoi || (obligatoire && string.IsNullOrWhiteSpace(_motif)))" OnClick="ConfirmerAsync">@bouton</MudButton>
+                <MudButton Variant="Variant.Text" OnClick="@(() => _action = null)">Revenir</MudButton>
+            </div>
+        </MudPaper>
+    }
+}
+
+@code {
+    private readonly NombreVirguleOuPoint _nombre = new();
+
+    [Parameter] public Guid? Id { get; set; }
+    [Parameter] public Guid? PassageId { get; set; }
+
+    private static readonly Dictionary<string, (string Question, string Bouton, bool AvecMotif, bool Obligatoire)> Questions = new()
+    {
+        ["annuler"] = ("Le devis est annulé et le lien du client ne marche plus. Il reste visible dans la liste.", "Annuler le devis", true, true),
+        ["a-revoir"] = ("Dites ce qu'il faut corriger : l'équipe le verra sur le devis.", "Renvoyer à corriger", true, true),
+        ["reprendre"] = ("Le lien déjà envoyé ne marchera plus. Le devis corrigé devra être validé et envoyé de nouveau.", "Reprendre le devis", false, false),
+        ["accepte"] = ("Le client vous a dit oui ? Son accord est noté à votre nom.", "Noter son accord", false, false),
+        ["refuse"] = ("Le client vous a dit non ?", "Noter son refus", true, false),
+    };
+
+    private DevisDetail? _devis;
+    private VoitureDevis? _voiture;
+    private AideDevis? _aide;
+    private string? _diagnostic, _erreur, _action, _motif;
+    private List<SaisieLigneDevis> _lignes = [];
+    private int _validite = 7;
+    private bool _charge, _edition, _envoi, _valideur;
+
+    private string Immatriculation => _devis?.Resume.Immatriculation ?? _voiture?.Immatriculation ?? "";
+    private bool Modifiable => _devis?.Resume.Statut is null or "APreparer" or "AValider";
+    private bool PeutValider => _devis?.PeutValider ?? _valideur;
+    private bool Complet => _lignes.Count > 0 && !string.IsNullOrWhiteSpace(_diagnostic) && _lignes.Sum(l => l.Total) > 0
+        && _lignes.All(l => l.PrixUnitaire is not null && l.Quantite is > 0 && !string.IsNullOrWhiteSpace(l.Libelle));
+
+    protected override Task OnParametersSetAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _valideur = (await Droits.ModulesAsync()).Contains("devis-valider");
+            if (Id is { } id)
+            {
+                _devis = await Api.DevisAsync(id);
+                _diagnostic = _devis!.Diagnostic;
+                _lignes = _devis.Lignes.Select(l => new SaisieLigneDevis
+                {
+                    Type = l.Type, ProduitId = l.ProduitId, Libelle = l.Libelle, Quantite = l.Quantite, PrixUnitaire = l.PrixUnitaire,
+                }).ToList();
+                _edition = _devis.Resume.Statut == "APreparer";
+            }
+            else
+            {
+                _voiture = await Api.VoitureDevisAsync(PassageId!.Value);
+                (_devis, _edition) = (null, true);
+            }
+            if (Modifiable)
+                _aide = await Api.AideDevisAsync();
+            (_action, _erreur, _charge) = (null, null, true);
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private static string Suivi(DevisDetail d)
+    {
+        var texte = $"Préparé par {d.Resume.CreePar} le {Moment(d.Resume.CreeLe)}";
+        if (d.ValideLe is { } v)
+            texte += $" · validé par {d.ValidePar} le {Moment(v)}";
+        if (d.Resume.Statut == "Envoye")
+            texte += $" · valable jusqu'au {Date(d.Resume.ValableJusquau!.Value)} · " + (d.EnvoiWhatsApp is "texte" or "modele"
+                ? "envoyé sur WhatsApp" : "WhatsApp n'est pas parti : copiez le lien ou renvoyez");
+        if (d.Resume.ReponduLe is { } r)
+            texte += $" · réponse le {Moment(r)}" + (d.ReponseNoteePar is null ? ", par le client" : $", notée par {d.ReponseNoteePar}");
+        return d.Motif is null ? texte : $"{texte} · motif : {d.Motif}";
+    }
+
+    private static string Moment(DateTimeOffset le) => le.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM HH:mm");
+
+    private void Ajouter(string type) => _lignes.Add(type == "MainOeuvre"
+        ? new() { Type = type, Libelle = "Main-d'œuvre", PrixUnitaire = _aide?.HeureMainOeuvre }
+        : new() { Type = type });
+
+    private Task<IEnumerable<ProduitDevis>> ChercherAsync(string? texte, CancellationToken ct) => Task.FromResult(
+        (_aide?.Produits ?? []).Where(p => string.IsNullOrWhiteSpace(texte) || p.Nom.Contains(texte, StringComparison.OrdinalIgnoreCase)
+            || p.Reference?.Contains(texte, StringComparison.OrdinalIgnoreCase) == true).Take(20));
+
+    private static void Choisir(SaisieLigneDevis ligne, ProduitDevis? p)
+    {
+        ligne.ProduitId = p?.Id;
+        if (p is null)
+            return;
+        ligne.Libelle = p.Nom;
+        ligne.PrixUnitaire = p.Prix;
+    }
+
+    private string Aide(SaisieLigneDevis l)
+    {
+        if (_aide?.Produits.FirstOrDefault(p => p.Id == l.ProduitId) is not { } p)
+            return "";
+        var origine = p.Prix is not { } prix ? "pas de prix connu"
+            : p.Origine == "FicheProduit" ? $"prix de vente : {Dt(prix)}" : $"coût du stock + marge : {Dt(prix)}";
+        return $"{origine} · " + (p.Quantite < (l.Quantite ?? 0) ? $"à commander (reste {Quantite(p.Quantite, p.Unite)})" : $"{Quantite(p.Quantite, p.Unite)} en stock");
+    }
+
+    private void Demander(string action) => (_action, _motif) = (action, null);
+
+    /// <summary>Crée ou modifie le devis ; renvoie son identifiant.</summary>
+    private async Task<Guid> SauverAsync(bool soumettre)
+    {
+        if (_devis is not { } d)
+            return await Api.CreerDevisAsync(PassageId!.Value, _diagnostic, _lignes, soumettre);
+        await Api.ModifierDevisAsync(d.Resume.Id, _diagnostic, _lignes, soumettre);
+        return d.Resume.Id;
+    }
+
+    private Task EnregistrerAsync(bool soumettre) => AgirAsync(async () =>
+    {
+        await SauverAsync(soumettre);
+        Snackbar.Add(soumettre ? "Devis envoyé au propriétaire pour validation." : "Brouillon enregistré.", Severity.Success);
+        Navigation.NavigateTo("/devis");
+    });
+
+    private Task ValiderAsync() => AgirAsync(async () =>
+    {
+        var id = _edition ? await SauverAsync(false) : _devis!.Resume.Id;
+        try
+        {
+            DireEnvoi((await Api.ValiderDevisAsync(id, _validite))?.EnvoiWhatsApp);
+        }
+        finally
+        {
+            // Même si la validation échoue, le brouillon existe : un nouvel essai ne crée pas un deuxième devis.
+            if (_devis is null)
+                Navigation.NavigateTo($"/devis/{id}", replace: true);
+        }
+        if (_devis is not null)
+            await ChargerAsync();
+    });
+
+    private Task RenvoyerAsync() => AgirAsync(async () =>
+    {
+        DireEnvoi((await Api.RenvoyerDevisAsync(_devis!.Resume.Id, _validite))?.EnvoiWhatsApp);
+        await ChargerAsync();
+    });
+
+    private void DireEnvoi(string? resultat) => Snackbar.Add(resultat is "texte" or "modele"
+        ? "Devis envoyé au client sur WhatsApp." : $"Devis validé, mais WhatsApp n'est pas parti ({resultat}). Copiez le lien pour l'envoyer vous-même.",
+        resultat is "texte" or "modele" ? Severity.Success : Severity.Warning);
+
+    private Task ConfirmerAsync() => AgirAsync(async () =>
+    {
+        var id = _devis!.Resume.Id;
+        await (_action switch
+        {
+            "annuler" => Api.AnnulerDevisAsync(id, _motif),
+            "a-revoir" => Api.RenvoyerDevisACorrigerAsync(id, _motif),
+            "reprendre" => Api.ReprendreDevisAsync(id),
+            _ => Api.RepondreDevisAsync(id, _action == "accepte", _motif),
+        });
+        Snackbar.Add("C'est noté.", Severity.Success);
+        await ChargerAsync();
+    });
+
+    private async Task CopierAsync(string lien)
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("navigator.clipboard.writeText", lien);
+            Snackbar.Add("Lien copié.", Severity.Success);
+        }
+        catch (JSException)
+        {
+            Snackbar.Add(lien, Severity.Info);
+        }
+    }
+
+    private async Task AgirAsync(Func<Task> action)
+    {
+        if (_envoi)
+            return; // double clic
+        _envoi = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

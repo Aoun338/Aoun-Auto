@@ -22,6 +22,8 @@ namespace AounAuto.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence<int>("NumerosDevis");
+
             modelBuilder.HasSequence<int>("NumerosMembre");
 
             modelBuilder.Entity("AounAuto.Domain.Achats.Achat", b =>
@@ -2399,6 +2401,16 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "gerant",
+                            Module = "devis"
+                        },
+                        new
+                        {
+                            Role = "gerant",
+                            Module = "devis-demander"
+                        },
+                        new
+                        {
+                            Role = "gerant",
                             Module = "stock"
                         },
                         new
@@ -2439,6 +2451,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "employe",
+                            Module = "devis"
+                        },
+                        new
+                        {
+                            Role = "employe",
                             Module = "stock"
                         },
                         new
@@ -2460,6 +2477,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Role = "mecanicien",
                             Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "devis-demander"
                         },
                         new
                         {
@@ -2667,6 +2689,9 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<int>("PostesMecanique")
                         .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("TarifsDevisConfirmesLe")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<decimal>("TauxMainOeuvreHoraire")
                         .HasPrecision(10, 3)
@@ -3748,6 +3773,140 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("RendezVous", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Reparations.Devis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ARevoir")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreePar")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Diagnostic")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("EnvoiWhatsApp")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Jeton")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Motif")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Numero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValueSql("nextval('\"NumerosDevis\"')");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReponduLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReponseNoteePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTimeOffset?>("SoumisLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("Total")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<DateOnly?>("ValableJusquau")
+                        .HasColumnType("date");
+
+                    b.Property<DateTimeOffset?>("ValideLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ValidePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jeton")
+                        .IsUnique();
+
+                    b.HasIndex("Numero")
+                        .IsUnique();
+
+                    b.HasIndex("PassageId");
+
+                    b.HasIndex("Statut");
+
+                    b.ToTable("Devis", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Reparations.LigneDevis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DevisId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("PrixUnitaire")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<Guid?>("ProduitId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Quantite")
+                        .HasPrecision(10, 3)
+                        .HasColumnType("numeric(10,3)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DevisId");
+
+                    b.HasIndex("ProduitId");
+
+                    b.ToTable("LignesDevis", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Infrastructure.Comptes.Utilisateur", b =>
                 {
                     b.Property<Guid>("Id")
@@ -4348,6 +4507,29 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Navigation("Service");
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Reparations.Devis", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Reparations.LigneDevis", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Reparations.Devis", null)
+                        .WithMany("Lignes")
+                        .HasForeignKey("DevisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Achats.Produit", null)
+                        .WithMany()
+                        .HasForeignKey("ProduitId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", null)
@@ -4407,6 +4589,11 @@ namespace AounAuto.Infrastructure.Migrations
             modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
                 {
                     b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Reparations.Devis", b =>
+                {
+                    b.Navigation("Lignes");
                 });
 #pragma warning restore 612, 618
         }

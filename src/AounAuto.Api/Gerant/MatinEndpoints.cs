@@ -1,9 +1,13 @@
 using System.Globalization;
+using System.Security.Claims;
+using AounAuto.Api.Achats;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Matin;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
+using AounAuto.Domain.Reparations;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
 using Microsoft.EntityFrameworkCore;
@@ -43,7 +47,8 @@ public static class MatinEndpoints
         return app;
     }
 
-    private static async Task<MatinDto> LireAsync(AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
+    private static async Task<MatinDto> LireAsync(AounAutoDbContext db, TimeProvider horloge, VerificationDroits droits, ClaimsPrincipal moi,
+        CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
         var jour = HeureTunisie.Jour(maintenant);
@@ -125,6 +130,21 @@ public static class MatinEndpoints
             candidates.Add(new DecisionDuJour(SorteDecision.ClientARappeler,
                 $"Rappelez {Qui(r, vehicules)} pour fixer un autre créneau ({r.Service.Nom}).",
                 "Appeler", $"tel:{r.Client.Telephone}", Depuis: r.TraiteLe));
+        // Devis : seulement à celui qui peut agir (chiffrer, ou valider et envoyer).
+        if (await droits.AAsync(moi, Modules.Devis))
+        {
+            var valide = await droits.AAsync(moi, Modules.DevisValider);
+            var devis = await db.Devis.AsNoTracking()
+                .Where(d => d.Statut == StatutDevis.APreparer || (valide && d.Statut == StatutDevis.AValider))
+                .Join(db.Passages, d => d.PassageId, p => p.Id, (d, p) => new { d.Id, d.Statut, d.Total, d.CreeLe, d.SoumisLe, p.Vehicule.Immatriculation })
+                .ToListAsync(ct);
+            foreach (var d in devis)
+                candidates.Add(d.Statut == StatutDevis.AValider
+                    ? new DecisionDuJour(SorteDecision.DevisAValider,
+                        $"Le devis de {d.Immatriculation} ({PageDuMatin.Montant(d.Total)}) attend votre validation.", "Voir le devis", $"/devis/{d.Id}", Depuis: d.SoumisLe)
+                    : new DecisionDuJour(SorteDecision.DevisAPreparer,
+                        $"Le devis de {d.Immatriculation} est à chiffrer.", "Préparer le devis", $"/devis/{d.Id}", Depuis: d.CreeLe));
+        }
         if (aEncaisser.Count > 0)
             candidates.Add(new DecisionDuJour(SorteDecision.AEncaisser,
                 (aEncaisser.Count == 1 ? $"{Voiture(aEncaisser[0])} est prête et pas encore payée"

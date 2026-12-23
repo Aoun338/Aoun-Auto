@@ -48,6 +48,15 @@ export default function Suivi() {
       <div className="px-5 pt-2">
         {accueil.erreur && <Alerte>{accueil.erreur}</Alerte>}
         {accueil.chargement && <Bloc className="h-64" />}
+        {accueil.donnees?.devis?.map((d) => (
+          <Link key={d.jeton} href={`/devis/${d.jeton}`} className="mb-4 flex items-center justify-between gap-3 rounded-[20px] border border-rouge bg-carte p-4">
+            <span>
+              <span className="block font-semibold">Devis à accepter</span>
+              <span className="mt-0.5 block text-[13px] text-gris">{d.immatriculation} · le garage attend votre réponse</span>
+            </span>
+            <span className="titre shrink-0 text-lg font-bold tabular-nums">{montant(d.total)}</span>
+          </Link>
+        ))}
         {accueil.donnees && !voiture && (
           <div className="rounded-[20px] border border-ligne bg-carte p-5">
             <p className="titre text-lg font-semibold">Aucune voiture au garage</p>

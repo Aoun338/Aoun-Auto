@@ -29,6 +29,7 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     {
         await using var db = baseDeTest.CreerContexte();
         await db.RendezVous.ExecuteDeleteAsync();
+        await db.Devis.ExecuteDeleteAsync(); // un devis retient sa voiture
         await db.Passages.ExecuteDeleteAsync();
     }
 

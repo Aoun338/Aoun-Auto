@@ -1,0 +1,151 @@
+@page "/devis"
+@page "/devis/voiture/{PassageId:guid}"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@using static AounAuto.UI.Services.NomsAchats
+
+<PageTitle>Devis · Aoun Auto</PageTitle>
+
+@if (PassageId is null)
+{
+    <EnTete Sur="Réparations" Titre="Devis" Texte="Le mécanicien décrit, vous chiffrez, le propriétaire valide, le client accepte depuis son téléphone." />
+    @if (_tarifs is { ConfirmesLe: null } || _modifierTarifs)
+    {
+        <section class="aa-achat__bloc" aria-labelledby="titre-tarifs">
+            <div class="aa-achat__bloc-titre" id="titre-tarifs">@(_modifierTarifs ? "Vos tarifs pour les devis" : "Confirmez d'abord vos tarifs")</div>
+            <MudText Typo="Typo.body2">
+                @(_modifierTarifs ? "Ils servent aux prochains prix proposés ; les devis déjà écrits ne changent pas."
+                    : "Ces deux chiffres sont des exemples de départ. Tant que vous ne les avez pas confirmés, les devis ne les utilisent pas et chaque prix se saisit à la main.")
+            </MudText>
+            <MudGrid Spacing="2">
+                <MudItem xs="6"><MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" @bind-Value="_taux" Label="Main-d'œuvre (DT/h)" Min="0m" Format="0.###" HideSpinButtons="true" /></MudItem>
+                <MudItem xs="6"><MudNumericField T="decimal?" Converter="_nombre" InputMode="@(InputMode.@decimal)" @bind-Value="_marge" Label="Marge sur les pièces (%)" Min="0m" Format="0.###" HideSpinButtons="true" /></MudItem>
+            </MudGrid>
+            <MudButton Class="mt-3" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_envoi || _taux is not > 0 || _marge is null)" OnClick="ConfirmerTarifsAsync">Confirmer mes tarifs</MudButton>
+        </section>
+    }
+    else if (_tarifs is { } t)
+    {
+        <div class="d-flex align-center gap-2 mb-2">
+            <MudText Typo="Typo.body2" Class="flex-grow-1">Main-d'œuvre @Dt(t.TauxMainOeuvreHoraire) par heure · marge pièces @t.MargePieces.ToString("0.##") %</MudText>
+            <MudButton Variant="Variant.Text" OnClick="@(() => _modifierTarifs = true)">Changer</MudButton>
+        </div>
+    }
+}
+else
+{
+    <EnTete Sur="Devis de la voiture" Titre="@(_voiture?.Immatriculation ?? "…")" Texte="@(_voiture is { } v ? string.Join(" · ", new[] { v.Modele, v.Client, v.Travaux }.Where(x => !string.IsNullOrWhiteSpace(x))) : null)" />
+    @if (_voiture?.Etape is "Recue" or "EnCours")
+    {
+        <MudButton Class="mb-3" Variant="Variant.Filled" Color="Color.Tertiary" StartIcon="@Icons.Material.Filled.Add" Href="@($"/devis/nouveau/{PassageId}")">Nouveau devis</MudButton>
+    }
+}
+
+@if (_erreur is { } erreur)
+{
+    <MudAlert Severity="Severity.Warning">@erreur</MudAlert>
+}
+else if (_devis is not { } liste)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (liste.Count == 0)
+{
+    <p class="aa-vide">@(PassageId is null ? "Aucun devis pour l'instant. Un devis se crée depuis une voiture, dans Atelier." : "Aucun devis pour cette voiture.")</p>
+}
+else
+{
+    @foreach (var (titre, statuts) in Groupes)
+    {
+        var groupe = liste.Where(d => statuts.Contains(d.Statut)).ToList();
+        if (groupe.Count == 0)
+        {
+            continue;
+        }
+        <h2 class="aa-section">@titre (@groupe.Count)</h2>
+        @foreach (var d in groupe)
+        {
+            <a href="@($"/devis/{d.Id}")" class="aa-ligne @(d.Statut == "Annule" ? "aa-ligne--inactive" : "")" @key="d.Id">
+                <div class="flex-grow-1" style="min-width:0">
+                    <b>@d.Immatriculation</b> @d.Modele
+                    <div class="aa-ligne__detail">@NomsDevis.Numero(d.Numero) · @(d.Client ?? "Client") · par @d.CreePar</div>
+                    <span class="@NomsDevis.Puce(d.Statut, d.Expire)">@NomsDevis.Statut(d.Statut, d.Expire)</span>
+                    @if (d.ARevoir is not null && d.Statut == "APreparer")
+                    {
+                        <div class="aa-ligne__detail">À corriger : @d.ARevoir</div>
+                    }
+                </div>
+                <div class="aa-ligne__montant">@(d.Total > 0 ? Dt(d.Total) : "—")</div>
+            </a>
+        }
+    }
+}
+
+@code {
+    private readonly NombreVirguleOuPoint _nombre = new();
+
+    [Parameter] public Guid? PassageId { get; set; }
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+
+    private static readonly (string Titre, string[] Statuts)[] Groupes =
+        [("À valider", ["AValider"]), ("À chiffrer", ["APreparer"]), ("Chez le client", ["Envoye"]), ("Terminés", ["Accepte", "Refuse", "Annule"])];
+
+    private List<DevisResume>? _devis;
+    private VoitureDevis? _voiture;
+    private ReglageDevis? _tarifs;
+    private decimal? _taux, _marge;
+    private bool _modifierTarifs, _envoi;
+    private string? _erreur;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_devis, _voiture, _erreur) = (null, null, null);
+        try
+        {
+            if (PassageId is { } id)
+            {
+                _voiture = await Api.VoitureDevisAsync(id);
+                _devis = _voiture?.Devis ?? [];
+                return;
+            }
+            _devis = await Api.DevisAsync() ?? [];
+            if (Etat is not null && (await Etat).User.IsInRole("admin"))
+            {
+                await ChargerTarifsAsync();
+            }
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private async Task ChargerTarifsAsync()
+    {
+        _tarifs = await Api.TarifsDevisAsync();
+        (_taux, _marge) = (_tarifs?.TauxMainOeuvreHoraire, _tarifs?.MargePieces);
+    }
+
+    private async Task ConfirmerTarifsAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.ConfirmerTarifsDevisAsync(_taux!.Value, _marge!.Value);
+            await ChargerTarifsAsync();
+            _modifierTarifs = false;
+            Snackbar.Add("Tarifs confirmés : les devis les proposent maintenant.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

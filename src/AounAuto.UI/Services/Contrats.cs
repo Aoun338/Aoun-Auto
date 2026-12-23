@@ -61,7 +61,8 @@ public sealed record PassageAtelier(
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null);
+    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null,
+    string? Devis = null, decimal? DevisTotal = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
@@ -248,7 +249,7 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
     int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
-    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0, int DevisAValider = 0, int DevisAPreparer = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
@@ -447,7 +448,7 @@ public sealed record DefautControle(string Section, string Libelle, string? Note
 public sealed record VoiturePoste(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     string FinPrevue, bool EnRetard, string? Controle, int Tour, string? RemarqueControle, List<DefautControle> Defauts,
-    string? ObjetsLaisses, int Degats);
+    string? ObjetsLaisses, int Degats, string? Devis = null);
 
 public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -510,3 +511,40 @@ public sealed record TableauAchats(DateOnly Du, DateOnly Au, decimal TotalTtc, d
 
 /// <summary>Un fichier reçu de l'API, à enregistrer sur l'appareil.</summary>
 public sealed record FichierTelecharge(string Nom, string Type, byte[] Contenu);
+
+// Devis
+
+public sealed record DevisResume(Guid Id, int Numero, Guid PassageId, string Immatriculation, string? Modele, string? Client, string Statut,
+    bool Expire, decimal Total, string CreePar, DateTimeOffset CreeLe, DateOnly? ValableJusquau, DateTimeOffset? ReponduLe, string? ARevoir);
+
+public sealed record LigneDevis(Guid Id, string Type, Guid? ProduitId, string Libelle, decimal Quantite, decimal? PrixUnitaire, decimal Total);
+
+public sealed record DevisDetail(DevisResume Resume, string Telephone, string Travaux, string Etape, string Diagnostic, List<LigneDevis> Lignes,
+    string? ValidePar, DateTimeOffset? ValideLe, string? EnvoiWhatsApp, string? Lien, string? ReponseNoteePar, string? Motif, bool PeutValider);
+
+public sealed record VoitureDevis(Guid PassageId, string Immatriculation, string? Modele, string? Client, string Travaux, string Etape,
+    List<DevisResume> Devis);
+
+public sealed record ProduitDevis(Guid Id, string Nom, string? Reference, string Unite, decimal Quantite, decimal? Prix, string Origine);
+
+public sealed record AideDevis(List<ProduitDevis> Produits, decimal? HeureMainOeuvre, bool TarifsConfirmes);
+
+public sealed record ReglageDevis(decimal TauxMainOeuvreHoraire, decimal MargePieces, DateTimeOffset? ConfirmesLe);
+
+/// <summary>Une ligne en cours de saisie. Produit choisi dans le stock, ou texte libre.</summary>
+public sealed class SaisieLigneDevis
+{
+    public string Type { get; set; } = "Piece";
+    public Guid? ProduitId { get; set; }
+    public string? Libelle { get; set; }
+    public decimal? Quantite { get; set; } = 1;
+    public decimal? PrixUnitaire { get; set; }
+
+    public decimal Total => Math.Round((Quantite ?? 0) * (PrixUnitaire ?? 0), 3, MidpointRounding.AwayFromZero);
+}
+
+public sealed record PieceChoix(Guid Id, string Nom, string? Reference, string Unite, decimal Quantite);
+public sealed record LigneDemandeDevis(string Type, string Libelle, decimal Quantite);
+public sealed record DevisPoste(int Numero, string Statut, string Diagnostic, List<LigneDemandeDevis> Lignes);
+public sealed record DemandeDevisPoste(Guid PassageId, string Immatriculation, string? Modele, string Travaux, List<DevisPoste> Devis,
+    List<PieceChoix> Pieces, bool PeutDemander);

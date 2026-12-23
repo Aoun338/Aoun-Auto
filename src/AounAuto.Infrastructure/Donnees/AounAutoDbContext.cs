@@ -11,6 +11,7 @@ using AounAuto.Domain.Personnel;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.Reglages;
 using AounAuto.Domain.RendezVous;
+using AounAuto.Domain.Reparations;
 using AounAuto.Infrastructure.Comptes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -59,6 +60,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Reglement> Reglements => Set<Reglement>();
     public DbSet<EcritureJournal> JournalFinancier => Set<EcritureJournal>();
     public DbSet<ConsommationService> ConsommationsService => Set<ConsommationService>();
+    public DbSet<Devis> Devis => Set<Devis>();
+    public DbSet<LigneDevis> LignesDevis => Set<LigneDevis>();
     public DbSet<PointControle> PointsControle => Set<PointControle>();
     public DbSet<ControleQualite> ControlesQualite => Set<ControleQualite>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();
@@ -72,6 +75,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     {
         base.OnModelCreating(modelBuilder);
         modelBuilder.HasSequence<int>("NumerosMembre");
+        modelBuilder.HasSequence<int>("NumerosDevis");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AounAutoDbContext).Assembly);
         modelBuilder.Entity<CodeConnexion>(code =>
         {

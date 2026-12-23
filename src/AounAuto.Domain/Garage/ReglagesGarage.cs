@@ -38,6 +38,12 @@ public class ReglagesGarage
     public decimal TauxMainOeuvreHoraire { get; set; }
     public decimal MargePieces { get; set; }
 
+    /// <summary>
+    /// Le propriétaire a confirmé le taux horaire et la marge pour les devis. Null : ce sont encore des valeurs de départ,
+    /// les devis ne les proposent pas.
+    /// </summary>
+    public DateTimeOffset? TarifsDevisConfirmesLe { get; set; }
+
     /// <summary>Délai avant de relancer le gérant sur une demande de RDV non traitée.</summary>
     public int DelaiRelanceMinutes { get; set; }
 

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.RendezVous;
+using AounAuto.Domain.Reparations;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
@@ -14,7 +15,10 @@ public sealed record NomClient(string? Nom);
 public sealed record VoitureEnCoursDto(string Immatriculation, EtapePassage Etape, DateTimeOffset FinPrevueLe, decimal? Montant);
 public sealed record VisiteDto(DateTimeOffset PayeeLe, TypePoste Poste, decimal Montant, string? Avantage);
 public sealed record AccueilClientDto(string Nom, List<CarteDto> Cartes, List<AvantageDto> Avantages, List<VoitureEnCoursDto> EnCours,
-    List<VisiteDto> Visites);
+    List<VisiteDto> Visites, List<DevisEnAttenteDto> Devis);
+
+/// <summary>Devis qui attend la réponse du client ; <paramref name="Jeton"/> ouvre sa page.</summary>
+public sealed record DevisEnAttenteDto(string Jeton, string Immatriculation, decimal Total, DateOnly ValableJusquau);
 public sealed record ProfilDto(string Nom, string Telephone, DateOnly? DateNaissance, bool AccepteOffres);
 public sealed record ModificationProfil(DateOnly? DateNaissance, bool AccepteOffres);
 
@@ -45,7 +49,8 @@ public static class EspaceClientEndpoints
             return Results.Ok(new { jeton = emetteur.Emettre(utilisateur, await utilisateurs.GetRolesAsync(utilisateur)) });
         });
 
-        groupe.MapGet("/accueil", async (ClaimsPrincipal moi, AounAutoDbContext db, ServiceOffres offres, CancellationToken ct) =>
+        groupe.MapGet("/accueil", async (ClaimsPrincipal moi, AounAutoDbContext db, ServiceOffres offres, TimeProvider horloge,
+            CancellationToken ct) =>
         {
             var telephone = Telephone(moi);
             var client = await db.Clients.AsNoTracking().SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
@@ -61,8 +66,15 @@ public static class EspaceClientEndpoints
                 .Select(p => new VisiteDto(p.PayeeLe!.Value, p.Poste, p.MontantTtc ?? 0m,
                     db.Bons.Where(b => b.Id == p.BonId).Select(b => b.Offre.Nom).FirstOrDefault()))
                 .ToListAsync(ct);
+            var aujourdhui = HeureTunisie.Jour(horloge.GetUtcNow());
+            var devis = await (from d in db.Devis.AsNoTracking()
+                               join p in db.Passages on d.PassageId equals p.Id
+                               where p.ClientId == client.Id && (p.Etape == EtapePassage.Recue || p.Etape == EtapePassage.EnCours)
+                                     && d.Statut == StatutDevis.Envoye && d.ValableJusquau >= aujourdhui
+                               orderby d.Numero
+                               select new DevisEnAttenteDto(d.Jeton!, p.Vehicule.Immatriculation, d.Total, d.ValableJusquau!.Value)).ToListAsync(ct);
             return Results.Ok(new AccueilClientDto(client.Nom ?? "", await offres.CartesAsync(client.Id, ct),
-                await offres.AvantagesAsync(client.Id, null, ct), enCours, visites));
+                await offres.AvantagesAsync(client.Id, null, ct), enCours, visites, devis));
         });
 
         groupe.MapGet("/profil", async (ClaimsPrincipal moi, AounAutoDbContext db, CancellationToken ct) =>
