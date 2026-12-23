@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { duree, heure, jourCourt, numeroJour, photo, prix } from "./format.ts";
+import { duree, heure, jourCourt, numeroJour, photo, prix, quantiteDevis } from "./format.ts";
 
 test("le prix vient de la grille : jamais de montant inventé", () => {
   assert.equal(prix("Prix", 25), "25 DT");
@@ -32,4 +32,9 @@ test("photos en WebP 480 ou 960", () => {
   assert.equal(photo("img/vehicules/bmw-serie-3"), "/img/vehicules/bmw-serie-3-480.webp");
   assert.equal(photo("img/vehicules/bmw-serie-3", 960), "/img/vehicules/bmw-serie-3-960.webp");
   assert.equal(photo(null), null);
+});
+
+test("quantiteDevis : pièces et heures de main-d'œuvre", () => {
+  assert.equal(quantiteDevis({ type: "Piece", quantite: 2, prixUnitaire: 45 }), "2 × 45 DT");
+  assert.equal(quantiteDevis({ type: "MainOeuvre", quantite: 1.5, prixUnitaire: 40 }), "1 h 30 à 40 DT l'heure");
 });

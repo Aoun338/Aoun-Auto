@@ -67,6 +67,11 @@
                         {
                             <Tuile Href="/stock" Icone="@Icons.Material.Outlined.Inventory2" Titre="Stock" Texte="Produits en stock et sous le seuil" />
                         }
+                        @if (_modules.Contains("devis"))
+                        {
+                            <Tuile Href="/devis" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Devis" Pastille="_devisAPreparer"
+                                   Texte="@(_devisAPreparer > 0 ? $"{_devisAPreparer} devis à chiffrer" : "Préparer, suivre la réponse du client")" />
+                        }
                         @if (_modules.Contains("acces-mecanique"))
                         {
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
@@ -98,6 +103,7 @@
     private int _rdvAValider;
     private int _aControler;
     private int _accesEnAttente;
+    private int _devisAPreparer;
 
     /// <summary>La page du matin a déjà ses liens vers ces modules : on ne les répète pas dessous.</summary>
     private bool AvecMatin => _modules?.Contains("matin") == true;
@@ -119,6 +125,7 @@
         await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
         await Compter(async () => _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0, "messages");
         await Compter(async () => _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0, "rendez-vous");
+        await Compter(async () => _devisAPreparer = (await Api.DevisAsync())?.Count(d => d.Statut == "APreparer") ?? 0, "devis");
         await Compter(async () =>
         {
             var aujourdhui = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);

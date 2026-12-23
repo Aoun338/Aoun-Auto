@@ -151,8 +151,13 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 | `rdv_a_rappeler` | Bonjour {{1}}, le créneau du {{2}} n'est pas possible. Le garage va vous appeler. | aucun |
 | `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
 | `demande_correction_caisse` | {{1}} demande une correction de la caisse du {{2}} : {{3}}. Ouvrez l'appli pour valider. | aucun |
+| `devis_a_accepter` | Bonjour {{1}}, voici le devis de votre voiture {{2}} : {{3}} DT. Pour voir le détail et répondre : {{4}} (valable jusqu'au {{5}}). | aucun |
+| `devis_a_valider` | Devis à valider : {{1}} a préparé celui de {{2}} : {{3}} DT. Ouvrez l'appli pour le valider. | aucun |
+| `devis_reponse` | Devis de {{1}} ({{2}} DT) : le client a {{3}}. | aucun |
 
 Et pour la connexion à l'appli en production : `code_connexion`, catégorie **Authentification**, avec le bouton **Copier le code** (Meta fournit le texte). Tant que WhatsApp est simulé, le code est écrit dans le journal du serveur.
+
+Le lien du devis part de `SiteClient:Origine` ; sans ce réglage, de `GoogleWallet:Origine` (déjà renseigné en production avec `DOMAINE_CLIENT`), sinon de `http://localhost:3000`.
 
 ### Offres (espace client)
 

@@ -22,7 +22,7 @@ public sealed class ServiceDevis(AounAutoDbContext db, MessagesClient messages, 
     /// </summary>
     public const string ModeleClient = "devis_a_accepter";
 
-    /// <summary>Modèle Meta à faire valider (Utilité) : « {{1}} a préparé le devis de {{2}} : {{3}} DT. Ouvrez l'appli pour le valider. »</summary>
+    /// <summary>Modèle Meta à faire valider (Utilité) : « Devis à valider : {{1}} a préparé celui de {{2}} : {{3}} DT. Ouvrez l'appli pour le valider. »</summary>
     public const string ModeleAValider = "devis_a_valider";
 
     /// <summary>Modèle Meta à faire valider (Utilité) : « Devis de {{1}} ({{2}} DT) : le client a {{3}}. »</summary>

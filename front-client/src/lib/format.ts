@@ -1,4 +1,4 @@
-import type { StatutTarif } from "./types.ts";
+import type { LigneDevis, StatutTarif } from "./types.ts";
 
 const fuseau = "Africa/Tunis";
 
@@ -30,6 +30,12 @@ export function duree(minutes: number) {
 
 export const montant = (valeur: number) =>
   `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(valeur)} DT`;
+
+/** « 2 × 45 DT » pour une pièce, « 1 h 30 à 40 DT l'heure » pour la main-d'œuvre. */
+export const quantiteDevis = (l: Pick<LigneDevis, "type" | "quantite" | "prixUnitaire">) =>
+  l.type === "MainOeuvre"
+    ? `${duree(Math.round(l.quantite * 60))} à ${montant(l.prixUnitaire)} l'heure`
+    : `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 3 }).format(l.quantite)} × ${montant(l.prixUnitaire)}`;
 
 /** Le prix vient toujours de la grille du garage : rien n'est inventé côté appli. */
 export function prix(statut: StatutTarif | null | undefined, valeur: number | null | undefined) {

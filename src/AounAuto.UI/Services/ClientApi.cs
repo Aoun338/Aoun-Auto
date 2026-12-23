@@ -506,6 +506,55 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierPointControleAsync(PointControleEdition p) =>
         PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif });
 
+    // Devis
+    public Task<List<DevisResume>?> DevisAsync() => GetAsync<List<DevisResume>>("api/devis");
+
+    public Task<DevisDetail?> DevisAsync(Guid id) => GetAsync<DevisDetail>($"api/devis/{id}");
+
+    public Task<VoitureDevis?> VoitureDevisAsync(Guid passageId) => GetAsync<VoitureDevis>($"api/devis/voitures/{passageId}");
+
+    public Task<AideDevis?> AideDevisAsync() => GetAsync<AideDevis>("api/devis/aide");
+
+    public async Task<Guid> CreerDevisAsync(Guid passageId, string? diagnostic, IEnumerable<SaisieLigneDevis> lignes, bool soumettre) =>
+        (await EnvoyerLireAsync<IdCree>(HttpMethod.Post, $"api/devis/voitures/{passageId}", CorpsDevis(diagnostic, lignes, soumettre)))!.Id;
+
+    public Task ModifierDevisAsync(Guid id, string? diagnostic, IEnumerable<SaisieLigneDevis> lignes, bool soumettre) =>
+        PutAsync($"api/devis/{id}", CorpsDevis(diagnostic, lignes, soumettre));
+
+    private static object CorpsDevis(string? diagnostic, IEnumerable<SaisieLigneDevis> lignes, bool soumettre) => new
+    {
+        diagnostic, soumettre,
+        lignes = lignes.Select(l => new { l.Type, l.ProduitId, l.Libelle, Quantite = l.Quantite ?? 0, l.PrixUnitaire }),
+    };
+
+    public Task<ResultatEtape?> ValiderDevisAsync(Guid id, int validiteJours) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/devis/{id}/valider", new { validiteJours });
+
+    public Task<ResultatEtape?> RenvoyerDevisAsync(Guid id, int validiteJours) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/devis/{id}/renvoyer", new { validiteJours });
+
+    public Task RenvoyerDevisACorrigerAsync(Guid id, string? motif) => EnvoyerAsync(HttpMethod.Post, $"api/devis/{id}/a-revoir", new { motif });
+
+    public Task RepondreDevisAsync(Guid id, bool accepte, string? motif) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/devis/{id}/reponse", new { accepte, motif });
+
+    public Task ReprendreDevisAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/devis/{id}/reprendre", new { });
+
+    public Task AnnulerDevisAsync(Guid id, string? motif) => EnvoyerAsync(HttpMethod.Post, $"api/devis/{id}/annuler", new { motif });
+
+    public Task<ReglageDevis?> TarifsDevisAsync() => GetAsync<ReglageDevis>("api/devis/tarifs");
+
+    public Task ConfirmerTarifsDevisAsync(decimal tauxMainOeuvreHoraire, decimal margePieces) =>
+        PutAsync("api/devis/tarifs", new { tauxMainOeuvreHoraire, margePieces });
+
+    public Task<DemandeDevisPoste?> DevisDuPosteAsync(Guid passageId) => GetAsync<DemandeDevisPoste>($"api/poste/voitures/{passageId}/devis");
+
+    public Task DemanderDevisAsync(Guid passageId, string? diagnostic, decimal? heures, IEnumerable<SaisieLigneDevis> pieces) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/poste/voitures/{passageId}/devis", new
+        {
+            diagnostic, heures, pieces = pieces.Select(p => new { p.ProduitId, p.Libelle, Quantite = p.Quantite ?? 0 }),
+        });
+
     private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
 
     private static string Iso(DateOnly jour) => jour.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);

@@ -155,6 +155,15 @@ else
                             </a>
                         </li>
                     }
+                    @if (t.AValider.DevisAValider + t.AValider.DevisAPreparer > 0)
+                    {
+                        <li>
+                            <a href="/devis" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">Devis</span>
+                                <span>@(t.AValider.DevisAValider > 0 ? $"{t.AValider.DevisAValider} devis à valider" : "")@(t.AValider is { DevisAValider: > 0, DevisAPreparer: > 0 } ? ", " : "")@(t.AValider.DevisAPreparer > 0 ? $"{t.AValider.DevisAPreparer} devis à chiffrer" : "")</span>
+                            </a>
+                        </li>
+                    }
                     @if (t.AValider.RemboursementsAValider > 0)
                     {
                         <li>
@@ -201,6 +210,8 @@ else
 <nav class="aa-tuiles" aria-label="La journée">
     <Tuile Href="/matin" Icone="@Icons.Material.Outlined.WbSunny" Titre="Page du matin" Texte="Voitures du jour et les 2 décisions du jour" />
     <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
+    <Tuile Href="/devis" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Devis"
+           Pastille="@(_tableau?.AValider.DevisAValider ?? 0)" Texte="Chiffrer, valider, réponse du client" />
     <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses, fermeture du jour" />
     <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Factures fournisseurs, stock, fournisseurs" />
     <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
@@ -300,7 +311,7 @@ else
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
         && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
-        && a.FacturesAPayer == 0;
+        && a.FacturesAPayer == 0 && a.DevisAValider == 0 && a.DevisAPreparer == 0;
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>
     private static string Largeur(decimal? marge) => $"{Math.Clamp(marge ?? 0m, 0m, 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";

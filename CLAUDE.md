@@ -156,6 +156,18 @@ Détails : `docs/reservation-premium.md`.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
+## Décisions du 23/12/2026 (devis)
+
+Oussama a demandé : préparé à partir du diagnostic, validé par lui, accepté par le client en un clic. Le reste ci-dessous est un choix de réalisation, pas encore confirmé.
+
+- **Devis** toujours lié à une voiture de l'atelier : à chiffrer → à valider → chez le client → accepté ou refusé (ou annulé ; « expiré » est calculé). Le mécanicien décrit la panne, les pièces et les heures, sans voir de prix (`/poste/{id}/devis`) ; le gérant ou le comptoir chiffre (`/devis`).
+- **Accès** : `devis-demander` (mécanicien, gérant), `devis` (gérant, comptoir), `devis-valider` (fermé à tous au départ : l'admin seul).
+- **Tarifs** : le taux horaire et la marge des réglages ne servent qu'après confirmation par l'admin sur `/devis` (`Reglages.TarifsDevisConfirmesLe`). Avant, seul le prix de vente de la fiche produit est proposé. Prix client sans détail de TVA (la société n'existe pas encore).
+- **Lien du client** `/devis/{jeton}` (site client, secret, sans connexion) : ouvrir le lien ne change rien, seul le bouton répond. Valable 7 jours au départ (1 à 90). Un devis envoyé ne change plus ; « Corriger » coupe l'ancien lien et demande une nouvelle validation. L'équipe peut noter un accord oral, à son nom.
+- **Montant de la voiture** : rempli par les devis acceptés, sans jamais écraser un montant saisi à la main. Les pièces ne sortent pas du stock toutes seules (page « Produits » de la voiture).
+- Modèles WhatsApp à faire valider : `devis_a_accepter`, `devis_a_valider`, `devis_reponse`.
+- Champs décimaux : `NombreVirguleOuPoint` accepte la virgule et le point (sans lui « 1.5 » est refusé en français).
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

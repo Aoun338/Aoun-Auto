@@ -3,6 +3,7 @@
 @attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
+@inject DroitsConnexion Droits
 @implements IDisposable
 
 <PageTitle>Mon poste · Aoun Auto</PageTitle>
@@ -89,9 +90,17 @@ else
                     }
                 </div>
             }
+            @if (v.Devis is { } devis)
+            {
+                <div class="mt-2"><span class="@NomsDevis.Puce(devis)">@NomsDevis.PourLePoste(devis)</span></div>
+            }
             @if (_poste.PeutAgir)
             {
                 <div class="d-flex flex-wrap gap-2 mt-2">
+                    @if (_devis && v.Poste == "Mecanique")
+                    {
+                        <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.RequestQuote" Href="@($"/poste/{v.Id}/devis")">@(v.Devis is null ? "Demander un devis" : "Devis")</MudButton>
+                    }
                     @if (v.Etape == "Recue")
                     {
                         <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => CommencerAsync(v))">Commencer</MudButton>
@@ -111,6 +120,7 @@ else
     private MonPoste? _poste;
     private string? _motif;
     private bool _enCours;
+    private bool _devis;
     private System.Threading.Timer? _minuterie;
 
     [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
@@ -124,6 +134,7 @@ else
         _profil = etat?.User.IsInRole("lavagiste") == true ? "Lavage et detailing"
             : etat?.User.IsInRole("mecanicien") == true ? "Mécanique"
             : etat?.User.IsInRole("apprenti") == true ? "Apprenti" : "Tous les postes";
+        _devis = (await Droits.ModulesAsync()).Contains("devis-demander");
         await ChargerAsync();
         // Les voitures arrivent et reviennent du contrôle pendant la journée : la liste se met à jour seule.
         _minuterie = new System.Threading.Timer(_ => InvokeAsync(async () => { if (!_enCours) await ChargerAsync(silencieux: true); }), null, 30_000, 30_000);
