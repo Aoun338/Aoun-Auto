@@ -80,12 +80,32 @@ public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
         var defaut = new AounAuto.Domain.Garage.ReglagesGarage();
         Assert.True(defaut.EtapesObligatoires && defaut.ControleQualiteObligatoire);
         var sans = await db.Services.Where(s => s.PrestationCle != null && !db.EtapesTravail.Any(e => e.ServiceId == s.Id)).Select(s => s.Nom).ToListAsync();
-        Assert.Equal(["Autres travaux", "Nettoyage vapeur"], sans.Order()); // ces deux-là suivent la méthode générale de leur poste
+        Assert.Equal(["Autres travaux"], sans); // suit la méthode générale de la mécanique
         var phares = await db.Services.SingleAsync(s => s.PrestationCle == "renovation-phares");
         Assert.True(await db.EtapesTravail.Where(e => e.ServiceId == phares.Id).AllAsync(e => e.Poste == AounAuto.Domain.Garage.TypePoste.Detailing));
         // Aucune étape de lavage extérieur dans un lavage intérieur.
         Assert.False(await db.EtapesTravail.AnyAsync(e => e.Section == "Extérieur" && db.Services.Any(s => s.Id == e.ServiceId && s.PrestationCle == "lavage-interieur")));
         Assert.Equal(3, await db.EtapesTravail.Where(e => e.ServiceId == null).Select(e => e.Poste).Distinct().CountAsync());
+    }
+
+    /// <summary>Un moment se relit à une pause : court, sans doublon, et d'un seul tenant.</summary>
+    [Fact]
+    public async Task Chaque_methode_se_lit_par_moments_courts()
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var methodes = (await db.EtapesTravail.AsNoTracking().Where(e => e.Id >= 10000 && e.Actif).OrderBy(e => e.Ordre).ToListAsync())
+            .GroupBy(e => (e.ServiceId, e.Poste)).Where(m => m.Key.Poste != AounAuto.Domain.Garage.TypePoste.Mecanique).ToList();
+        Assert.True(methodes.Count >= 13);
+        foreach (var m in methodes)
+        {
+            Assert.Equal(m.Count(), m.Select(e => e.Libelle).Distinct().Count());
+            var sections = m.Select(e => e.Section).ToList();
+            Assert.Equal(sections.Distinct().Count(), 1 + sections.Zip(sections.Skip(1)).Count(p => p.First != p.Second));
+            Assert.All(m.GroupBy(e => e.Section), s => Assert.InRange(s.Count(), 1, 10));
+        }
+        // Un siège chauffant ou à airbag ne se trempe pas : le repérer est obligatoire avant tout nettoyage intérieur de detailing.
+        var interieurs = await db.Services.Where(s => s.PrestationCle == "nettoyage-vapeur" || s.PrestationCle == "detailing-interieur" || s.PrestationCle == "detailing-complet").Select(s => s.Id).ToListAsync();
+        Assert.All(interieurs, id => Assert.Contains(methodes.Single(m => m.Key.ServiceId == id), e => e.Securite && e.Libelle.Contains("airbag")));
     }
 
     [Fact]

@@ -18,7 +18,7 @@ internal sealed class EtapeTravailConfiguration : IEntityTypeConfiguration<Etape
         builder.Property(e => e.Libelle).HasMaxLength(EtapeTravail.LibelleMaximum);
         builder.Property(e => e.Consigne).HasMaxLength(EtapeTravail.ConsigneMaximum);
         builder.HasOne<Service>().WithMany().HasForeignKey(e => e.ServiceId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasData(DonneesTravail.Etapes);
+        // Étapes de départ : migration MethodesProfessionnelles (DonneesTravail.InsertionEtapes).
     }
 }
 

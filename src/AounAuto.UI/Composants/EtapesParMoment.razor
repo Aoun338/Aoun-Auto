@@ -6,12 +6,14 @@
 }
 @if (moments.Count > 1)
 {
+    @* Au-delà de quatre moments, les noms ne tiennent plus sur un téléphone : on montre des numéros, le nom reste dans le titre. *@
+    var numeros = moments.Count > 4;
     <ol class="aa-moments" aria-label="Moments du travail">
-        @foreach (var m in moments)
+        @foreach (var (rang, m) in moments.Index())
         {
             <li>
                 <button type="button" class="aa-moments__choix @(m.All(e => e.Statut != "AFaire") ? "aa-moments__choix--fait" : "")"
-                        aria-current="@(m == courant ? "step" : null)" @onclick="() => Choisir(m.Key)">@(m.All(e => e.Statut != "AFaire") ? "✓ " : "")@m.Key</button>
+                        aria-current="@(m == courant ? "step" : null)" aria-label="@(numeros ? $"{rang + 1}. {m.Key}" : null)" @onclick="() => Choisir(m.Key)">@(m.All(e => e.Statut != "AFaire") ? (numeros ? "✓" : "✓ ") : numeros ? rang + 1 : "")@(numeros ? "" : m.Key)</button>
             </li>
         }
     </ol>
@@ -49,7 +51,7 @@ else
 {
     var reste = courant.Where(e => e.Statut == "AFaire").ToList();
     <section class="aa-moment" aria-label="@courant.Key">
-        <h2 class="aa-moment__titre">@courant.Key</h2>
+        <h2 class="aa-moment__titre">@courant.Key @if (moments.Count > 4) { <small>@(moments.IndexOf(courant) + 1) sur @moments.Count</small> }</h2>
         <ul class="aa-moment__liste">
             @foreach (var e in courant)
             {

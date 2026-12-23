@@ -210,7 +210,7 @@ internal static class DonneesDepart
         Point(8, "Extérieur", "Vitres, pare-brise et rétroviseurs sans trace ni voile", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
         Point(9, "Extérieur", "Optiques avant et arrière propres", [TypePoste.Lavage, TypePoste.Detailing], [4, 5]),
         Point(10, "Extérieur", "Jantes et étriers propres, sans poussière de frein", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
-        Point(11, "Extérieur", "Pneus nettoyés et lustrés, sans projection sur la carrosserie", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(11, "Extérieur", "Pneus propres (brillants si c'est prévu), sans projection sur la carrosserie", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
         Point(12, "Extérieur", "Passages de roue et bas de caisse rincés", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
         Point(13, "Extérieur", "Encadrements, seuils de porte et trappe à carburant essuyés", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
         Point(14, "Intérieur", "Sols, tapis et coffre aspirés", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),

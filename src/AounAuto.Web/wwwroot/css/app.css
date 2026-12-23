@@ -606,6 +606,7 @@ a.aa-ligne--lien, .aa-poste__lien { color: inherit; text-decoration: none; }
 .aa-moments__choix--fait { border-top-color: var(--aa-succes); }
 .aa-moments__choix[aria-current="step"] { border-top-color: var(--mud-palette-primary); color: var(--aa-texte); font-weight: 700; }
 .aa-moment { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 16px; margin-bottom: 14px; }
+.aa-moment__titre small { font-size: 0.875rem; font-weight: 500; color: var(--aa-texte-2); margin-left: 8px; }
 .aa-moment__titre { font-size: 1.375rem; font-weight: 700; margin: 0; }
 .aa-moment__liste { list-style: none; margin: 10px 0 14px; padding: 0; }
 .aa-moment__ligne { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 6px 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; font-size: 1.0625rem; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
