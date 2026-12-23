@@ -9,7 +9,7 @@
 <PageTitle>Mon poste · Aoun Auto</PageTitle>
 
 <EnTete Sur="@SurTitre" Titre="Voitures à traiter"
-        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : "Ouvrez la fiche d'une voiture, cochez chaque étape faite, puis envoyez-la au contrôle.")" />
+        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : null)" />
 
 @if (_poste is null)
 {
@@ -17,33 +17,12 @@
 }
 else
 {
-    @if (_poste.PeutDemanderMecanique)
+    @if (_poste.Reussites is { Controlees: > 0 } reussites)
     {
-        <section class="aa-inspection__bloc" aria-labelledby="titre-acces">
-            <h2 class="aa-inspection__titre" id="titre-acces">
-                <MudIcon Icon="@Icons.Material.Outlined.Build" Size="Size.Small" />Mécanique aujourd'hui
-                <span class="aa-inspection__compte">@StatutAcces(_poste.AccesMecanique)</span>
-            </h2>
-            @switch (_poste.AccesMecanique?.Statut)
-            {
-                case "EnAttente":
-                    <MudText Typo="Typo.body2">Demande envoyée au gérant à @Heure(_poste.AccesMecanique.DemandeeLe). Vous verrez les voitures de la mécanique dès qu'il accepte.</MudText>
-                    break;
-                case "Acceptee":
-                    <MudText Typo="Typo.body2">@(_poste.AccesMecanique.DecideePar ?? "Le gérant") vous a ouvert la mécanique jusqu'à ce soir minuit.</MudText>
-                    break;
-                default:
-                    @if (_poste.AccesMecanique?.Statut is "Refusee" or "Retiree")
-                    {
-                        <MudText Typo="Typo.body2" Class="mb-2">@(_poste.AccesMecanique.Statut == "Refusee" ? "Le gérant a refusé" : "Le gérant a repris l'accès") à @Heure(_poste.AccesMecanique.DecideeLe ?? _poste.AccesMecanique.DemandeeLe).</MudText>
-                    }
-                    <MudText Typo="Typo.body2">Le mécanicien est absent ? Demandez au gérant l'accès aux voitures de la mécanique pour la journée.</MudText>
-                    <MudTextField @bind-Value="_motif" Label="Motif (facultatif)" Placeholder="Karim absent ce matin" MaxLength="300" />
-                    <MudButton Class="mt-2" Variant="Variant.Outlined" FullWidth="true" StartIcon="@Icons.Material.Filled.Send" Disabled="_enCours"
-                               OnClick="DemanderAccesAsync">Demander l'accès au gérant</MudButton>
-                    break;
-            }
-        </section>
+        <p class="aa-reussites">
+            <MudIcon Icon="@Icons.Material.Filled.ThumbUp" Size="Size.Small" />
+            <span><b>@reussites.PremierCoup sur @reussites.Controlees</b> de vos voitures réussies du premier coup, ces 7 derniers jours</span>
+        </p>
     }
 
     <div class="d-flex align-center mb-2">
@@ -55,7 +34,7 @@ else
     {
         <MudAlert Severity="Severity.Success" Dense="true">Aucune voiture en attente sur votre poste.</MudAlert>
     }
-    @foreach (var v in _poste.Voitures)
+    @foreach (var v in _poste.Voitures.OrderBy(Rang))
     {
         <article class="aa-poste @(v.Controle == "ARetoucher" ? "aa-poste--retouche" : "")" aria-label="@($"{v.Immatriculation} {v.Modele}")">
             <div class="d-flex align-center gap-2">
@@ -109,18 +88,53 @@ else
                 }
                 else
                 {
-                    <MudButton Variant="Variant.Outlined" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.Checklist"
-                               Href="@($"/poste/{v.Id}")">Ouvrir la fiche</MudButton>
+                    var aFaire = _poste.PeutAgir && (v.Controle is null || v.Controle == "ARetoucher");
+                    <MudButton Variant="@(aFaire ? Variant.Filled : Variant.Outlined)" Color="@(aFaire ? Color.Primary : Color.Default)" FullWidth="true" Size="Size.Large"
+                               Href="@($"/poste/{v.Id}")">@(!aFaire ? "Voir la fiche" : v.Controle == "ARetoucher" ? "Reprendre" : "Continuer")</MudButton>
                 }
             </div>
         </article>
+    }
+
+    @if (_poste.PeutDemanderMecanique)
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-acces">
+            <h2 class="aa-inspection__titre" id="titre-acces">
+                <MudIcon Icon="@Icons.Material.Outlined.Build" Size="Size.Small" />Mécanique aujourd'hui
+                <span class="aa-inspection__compte">@StatutAcces(_poste.AccesMecanique)</span>
+            </h2>
+            @switch (_poste.AccesMecanique?.Statut)
+            {
+                case "EnAttente":
+                    <MudText Typo="Typo.body2">Demande envoyée au gérant à @Heure(_poste.AccesMecanique.DemandeeLe). Vous verrez les voitures de la mécanique dès qu'il accepte.</MudText>
+                    break;
+                case "Acceptee":
+                    <MudText Typo="Typo.body2">@(_poste.AccesMecanique.DecideePar ?? "Le gérant") vous a ouvert la mécanique jusqu'à ce soir minuit.</MudText>
+                    break;
+                default:
+                    @if (_poste.AccesMecanique?.Statut is "Refusee" or "Retiree")
+                    {
+                        <MudText Typo="Typo.body2" Class="mb-2">@(_poste.AccesMecanique.Statut == "Refusee" ? "Le gérant a refusé" : "Le gérant a repris l'accès") à @Heure(_poste.AccesMecanique.DecideeLe ?? _poste.AccesMecanique.DemandeeLe).</MudText>
+                    }
+                    @if (!_demander)
+                    {
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _demander = true)">Le mécanicien est absent ?</MudButton>
+                        break;
+                    }
+                    <MudText Typo="Typo.body2">Demandez au gérant l'accès aux voitures de la mécanique pour la journée.</MudText>
+                    <MudTextField @bind-Value="_motif" Label="Motif (facultatif)" Placeholder="Karim absent ce matin" MaxLength="300" />
+                    <MudButton Class="mt-2" Variant="Variant.Outlined" FullWidth="true" StartIcon="@Icons.Material.Filled.Send" Disabled="_enCours"
+                               OnClick="DemanderAccesAsync">Demander l'accès au gérant</MudButton>
+                    break;
+            }
+        </section>
     }
 }
 
 @code {
     private MonPoste? _poste;
     private string? _motif;
-    private bool _enCours;
+    private bool _enCours, _demander;
     private System.Threading.Timer? _minuterie;
 
     [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
@@ -170,7 +184,7 @@ else
         {
             await action();
             Snackbar.Add(succes, Severity.Success);
-            _motif = null;
+            (_motif, _demander) = (null, false);
             await ChargerAsync();
         }
         catch (ErreurApi e)
@@ -182,6 +196,9 @@ else
             _enCours = false;
         }
     }
+
+    /// <summary>Ce qui attend la personne d'abord : retouches, voiture en cours, à commencer ; en dernier, ce qui est au contrôle.</summary>
+    private static int Rang(VoiturePoste v) => v.Controle switch { "ARetoucher" => 0, null => v.Etape == "Recue" ? 2 : 1, _ => 3 };
 
     private static string EtatVoiture(VoiturePoste v) => v.Controle switch
     {

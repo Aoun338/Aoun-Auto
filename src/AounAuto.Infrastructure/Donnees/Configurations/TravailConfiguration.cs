@@ -114,3 +114,15 @@ internal sealed class ExceptionAtelierConfiguration : IEntityTypeConfiguration<E
         builder.Property(e => e.Par).HasMaxLength(100);
     }
 }
+
+internal sealed class DefautReleveConfiguration : IEntityTypeConfiguration<DefautReleve>
+{
+    public void Configure(EntityTypeBuilder<DefautReleve> builder)
+    {
+        builder.ToTable("DefautsReleves");
+        builder.Property(d => d.Id).ValueGeneratedNever();
+        builder.HasOne<Passage>().WithMany().HasForeignKey(d => d.PassageId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasIndex(d => new { d.Poste, d.Le });
+        builder.Property(d => d.Libelle).HasMaxLength(200);
+    }
+}

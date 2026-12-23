@@ -84,6 +84,8 @@ else
                    ValueChanged="@(v => AgirAsync(() => Api.ChangerReglesAutonomieAsync(a.Regles with { EtapesObligatoires = v }), "Règle enregistrée."))" />
         <MudSwitch T="bool" Value="a.Regles.ControleObligatoire" Color="Color.Success" Disabled="_enCours" Label="Contrôle réussi avant « prête »"
                    ValueChanged="@(v => AgirAsync(() => Api.ChangerReglesAutonomieAsync(a.Regles with { ControleObligatoire = v }), "Règle enregistrée."))" />
+        <MudSwitch T="bool" Value="a.Regles.ValiderParBloc" Color="Color.Success" Disabled="_enCours" Label="Lavage et detailing : confirmer par moment du travail"
+                   ValueChanged="@(v => AgirAsync(() => Api.ChangerReglesAutonomieAsync(a.Regles with { ValiderParBloc = v }), "Règle enregistrée."))" />
         <div class="d-flex flex-wrap gap-2 mt-2">
             <MudButton Variant="Variant.Text" Href="/etapes">Étapes de travail</MudButton>
             <MudButton Variant="Variant.Text" Href="/qualite/points">Points de contrôle</MudButton>

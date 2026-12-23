@@ -485,6 +485,9 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<LigneTravail?> CocherEtapeAsync(Guid passageId, Guid ligneId, string statut, string? note = null) =>
         EnvoyerLireAsync<LigneTravail>(HttpMethod.Put, $"api/poste/voitures/{passageId}/etapes/{ligneId}", new { statut, note });
 
+    public Task<List<LigneTravail>?> ConfirmerBlocAsync(Guid passageId, string section) =>
+        EnvoyerLireAsync<List<LigneTravail>>(HttpMethod.Put, $"api/poste/voitures/{passageId}/blocs", new { section });
+
     public Task<CompteRendu?> EnregistrerCompteRenduAsync(Guid passageId, SaisieCompteRendu s) =>
         EnvoyerLireAsync<CompteRendu>(HttpMethod.Put, $"api/poste/voitures/{passageId}/compte-rendu", s);
 

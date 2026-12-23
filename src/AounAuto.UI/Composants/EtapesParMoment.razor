@@ -1,0 +1,161 @@
+@* Fiche de lavage et de detailing : la personne travaille sans toucher au téléphone, puis, à la pause, relit la liste du moment
+   (avant, extérieur, intérieur…) et la confirme d'un bouton. Toucher une ligne la coche ou la décoche seule. *@
+@{
+    var moments = Etapes.GroupBy(e => e.Section).ToList();
+    var courant = moments.FirstOrDefault(m => m.Key == _choisi) ?? (_choisi is null ? moments.FirstOrDefault(m => m.Any(e => e.Statut == "AFaire")) : null);
+}
+@if (moments.Count > 1)
+{
+    <ol class="aa-moments" aria-label="Moments du travail">
+        @foreach (var m in moments)
+        {
+            <li>
+                <button type="button" class="aa-moments__choix @(m.All(e => e.Statut != "AFaire") ? "aa-moments__choix--fait" : "")"
+                        aria-current="@(m == courant ? "step" : null)" @onclick="() => Choisir(m.Key)">@(m.All(e => e.Statut != "AFaire") ? "✓ " : "")@m.Key</button>
+            </li>
+        }
+    </ol>
+}
+
+@if (courant is null)
+{
+    <section class="aa-moment" aria-label="Envoi au contrôle">
+        <h2 class="aa-moment__titre">@(Retouche ? "Points repris ?" : "Dernier regard")</h2>
+        @if (Retouche)
+        {
+            <p>Reprenez les points ci-dessus, puis renvoyez la voiture.</p>
+        }
+        else if (SouventRepris.Count > 0)
+        {
+            <p>Le contrôle renvoie souvent une voiture pour :</p>
+            <ul class="aa-moment__liste">
+                @foreach (var point in SouventRepris)
+                {
+                    <li class="aa-moment__ligne aa-moment__ligne--securite"><span>@point</span></li>
+                }
+            </ul>
+        }
+        else
+        {
+            <p>Faites le tour de la voiture une dernière fois.</p>
+        }
+        <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" disabled="@(Occupe || TropTot)" @onclick="OnTerminer">Envoyer au contrôle</button>
+        <div class="aa-moment__actions">
+            <button type="button" class="aa-moment__second" @onclick="OnProbleme">Un problème</button>
+        </div>
+    </section>
+}
+else
+{
+    var reste = courant.Where(e => e.Statut == "AFaire").ToList();
+    <section class="aa-moment" aria-label="@courant.Key">
+        <h2 class="aa-moment__titre">@courant.Key</h2>
+        <ul class="aa-moment__liste">
+            @foreach (var e in courant)
+            {
+                <li>
+                    <button type="button" role="checkbox" class="aa-moment__ligne @(e.Securite && e.Statut == "AFaire" ? "aa-moment__ligne--securite" : "")"
+                            aria-checked="@(e.Statut switch { "Faite" => "true", "NonConcerne" => "mixed", _ => "false" })" disabled="@Occupe" @onclick="() => ToucherAsync(e)">
+                        <span class="aa-moment__case" aria-hidden="true">@(e.Statut switch { "Faite" => "✓", "NonConcerne" => "–", _ => "" })</span>
+                        <span>
+                            @e.Libelle
+                            @if (_aide && e.Consigne is not null) { <span class="aa-moment__aide">@e.Consigne</span> }
+                            @if (e.Statut == "NonConcerne") { <span class="aa-moment__aide">Pas concerné : @e.Note</span> }
+                        </span>
+                    </button>
+                    @if (_sansObjet && e.Id == _ligne)
+                    {
+                        <MudTextField T="string" @bind-Value="_note" Immediate="true" Label="Pourquoi cette étape ne concerne pas la voiture ?" MaxLength="300" Variant="Variant.Outlined" />
+                        <button type="button" class="aa-moment__second" style="width:100%" disabled="@(Occupe || string.IsNullOrWhiteSpace(_note))" @onclick="() => EcarterAsync(e)">Enregistrer</button>
+                    }
+                </li>
+            }
+        </ul>
+        @if (_sansObjet)
+        {
+            <p>Touchez l'étape qui ne concerne pas cette voiture.</p>
+            <button type="button" class="aa-moment__second" style="width:100%" @onclick="() => _sansObjet = false">Annuler</button>
+        }
+        else
+        {
+            @if (reste.Count == 0)
+            {
+                <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" @onclick="() => Choisir(null)">Continuer</button>
+            }
+            else if (reste.FirstOrDefault(e => e.Securite) is not null)
+            {
+                <button type="button" class="aa-moment__bouton" disabled>Cochez d'abord l'étape en jaune</button>
+            }
+            else if (ParBloc)
+            {
+                <button type="button" class="aa-moment__bouton" disabled="@(Occupe || TropTot)" @onclick="() => ConfirmerAsync(courant.Key)">✓ Tout est fait</button>
+            }
+            <div class="aa-moment__actions">
+                @if (courant.Any(e => e.Consigne is not null))
+                {
+                    <button type="button" class="aa-moment__second" aria-pressed="@(_aide ? "true" : "false")" @onclick="() => _aide = !_aide">@(_aide ? "Cacher l'aide" : "Aide")</button>
+                }
+                @if (reste.Any(e => !e.Securite))
+                {
+                    <button type="button" class="aa-moment__second" @onclick="() => (_sansObjet, _ligne, _note) = (true, null, null)">Pas concerné</button>
+                }
+                <button type="button" class="aa-moment__second" @onclick="OnProbleme">Un problème</button>
+            </div>
+        }
+    </section>
+}
+
+@ChildContent
+
+@code {
+    [Parameter, EditorRequired] public List<LigneTravail> Etapes { get; set; } = [];
+    /// <summary>Faux : l'admin a choisi un appui par étape.</summary>
+    [Parameter] public bool ParBloc { get; set; } = true;
+    [Parameter] public List<string> SouventRepris { get; set; } = [];
+    [Parameter] public bool Occupe { get; set; }
+    [Parameter] public bool Retouche { get; set; }
+    /// <summary>Enregistre une réponse ; renvoie faux si le serveur l'a refusée.</summary>
+    [Parameter, EditorRequired] public Func<LigneTravail, string, string?, Task<bool>> Repondre { get; set; } = null!;
+    [Parameter, EditorRequired] public Func<string, Task<bool>> Confirmer { get; set; } = null!;
+    [Parameter] public EventCallback OnTerminer { get; set; }
+    [Parameter] public EventCallback OnProbleme { get; set; }
+    /// <summary>Affiché juste sous le moment en cours (formulaire « Je suis bloqué »).</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+    [Inject] private IJSRuntime Js { get; set; } = null!;
+
+    private string? _choisi, _note;
+    private bool _aide, _sansObjet, _patienter;
+    private Guid? _ligne;
+
+    /// <summary>Un doigt mouillé appuie souvent deux fois : le second appui ne doit pas confirmer le moment suivant.</summary>
+    private bool TropTot => _patienter;
+
+    private void Choisir(string? section) => (_choisi, _sansObjet) = (section, false);
+
+    private async Task ToucherAsync(LigneTravail e)
+    {
+        if (_sansObjet && e.Statut == "AFaire" && !e.Securite)
+        {
+            (_ligne, _note) = (e.Id, null);
+            return;
+        }
+        await Repondre(e, e.Statut == "AFaire" ? "Faite" : "AFaire", null);
+    }
+
+    private async Task EcarterAsync(LigneTravail e)
+    {
+        if (await Repondre(e, "NonConcerne", _note))
+            _sansObjet = false;
+    }
+
+    private async Task ConfirmerAsync(string section)
+    {
+        if (!await Confirmer(section))
+            return;
+        (_choisi, _patienter) = (null, true);
+        await Js.InvokeVoidAsync("scrollTo", 0, 0);
+        StateHasChanged();
+        await Task.Delay(800);
+        _patienter = false;
+    }
+}

@@ -99,7 +99,7 @@ public static class QualiteEndpoints
         qualite.MapPost("/passages/{id:guid}/retouche", async (Guid id, DecisionControle d, ClaimsPrincipal moi, AounAutoDbContext db,
             TimeProvider horloge, CancellationToken ct) =>
         {
-            var (_, controle, erreur) = await OuvrirAsync(id, moi, db, horloge, ct);
+            var (passage, controle, erreur) = await OuvrirAsync(id, moi, db, horloge, ct);
             if (erreur is not null)
                 return erreur;
             try
@@ -110,6 +110,7 @@ public static class QualiteEndpoints
             {
                 return Results.BadRequest(new { erreur = e.Message });
             }
+            db.DefautsReleves.AddRange(controle.Defauts.Select(x => new DefautReleve { PassageId = id, Poste = passage!.Poste, Libelle = x.Libelle, Le = horloge.GetUtcNow() }));
             await db.SaveChangesAsync(ct);
             return Results.Ok(await FicheAsync(id, db, ct));
         });

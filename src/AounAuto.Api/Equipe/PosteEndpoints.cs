@@ -26,7 +26,10 @@ public sealed record AccesMecaniqueDto(Guid Id, string Nom, string? Motif, DateO
     string? DecideePar, DateTimeOffset? DecideeLe);
 
 public sealed record MonPosteDto(TypePoste[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecaniqueDto? AccesMecanique,
-    List<VoiturePosteDto> Voitures);
+    List<VoiturePosteDto> Voitures, ReussitesDto Reussites);
+
+/// <summary>Les voitures de la personne connectée contrôlées depuis 7 jours. Elle seule les voit : ni classement, ni chronomètre.</summary>
+public sealed record ReussitesDto(int Controlees, int PremierCoup);
 
 public sealed record DemandeAcces(string? Motif);
 
@@ -84,7 +87,12 @@ public static class PosteEndpoints
                 acces = await db.DemandesAccesMecanique.AsNoTracking().Where(d => d.CompteId == id && d.Jour == jour)
                     .OrderByDescending(d => d.DemandeeLe).Select(d => Dto(d)).FirstOrDefaultAsync(ct);
             }
-            return new MonPosteDto(droits.Postes, droits.PeutAgir, lavagiste, acces, voitures);
+            var compte = CompteDe(moi);
+            var semaine = maintenant.AddDays(-7);
+            var tours = await db.ControlesQualite.AsNoTracking()
+                .Where(c => c.Statut == StatutControle.Valide && c.ControleLe >= semaine && db.LignesTravail.Any(l => l.PassageId == c.PassageId && l.ParId == compte))
+                .Select(c => c.Tour).ToListAsync(ct);
+            return new MonPosteDto(droits.Postes, droits.PeutAgir, lavagiste, acces, voitures, new ReussitesDto(tours.Count, tours.Count(t => t == 1)));
         });
 
         poste.MapPost("/voitures/{id:guid}/commencer", async (Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,

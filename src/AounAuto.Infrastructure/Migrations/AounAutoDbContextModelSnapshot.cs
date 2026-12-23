@@ -2702,6 +2702,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<string>("Telephone")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ValiderParBloc")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Reglages", (string)null);
@@ -2726,7 +2729,8 @@ namespace AounAuto.Infrastructure.Migrations
                             PostesLavage = 1,
                             PostesMecanique = 1,
                             TauxMainOeuvreHoraire = 35.000m,
-                            TauxTva = 19m
+                            TauxTva = 19m,
+                            ValiderParBloc = true
                         });
                 });
 
@@ -3885,6 +3889,34 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("ComptesRendusMecanique", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Travail.DefautReleve", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Poste")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId");
+
+                    b.HasIndex("Poste", "Le");
+
+                    b.ToTable("DefautsReleves", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Travail.EtapeTravail", b =>
                 {
                     b.Property<int>("Id")
@@ -3975,7 +4007,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -3986,7 +4018,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -3998,7 +4030,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4010,7 +4042,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4022,7 +4054,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4034,7 +4066,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4046,7 +4078,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4057,7 +4089,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4068,7 +4100,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Lavage",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 1
                         },
@@ -4115,7 +4147,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4126,7 +4158,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4138,7 +4170,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4150,7 +4182,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4162,7 +4194,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4174,7 +4206,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4186,7 +4218,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4197,7 +4229,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4208,7 +4240,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Lavage",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 2
                         },
@@ -4336,7 +4368,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4347,7 +4379,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4359,7 +4391,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4371,7 +4403,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4383,7 +4415,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4395,7 +4427,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4407,7 +4439,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4418,7 +4450,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4429,7 +4461,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Lavage",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 3
                         },
@@ -4932,7 +4964,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Detailing",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -4943,7 +4975,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Detailing",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -4955,7 +4987,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Detailing",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -4967,7 +4999,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Detailing",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -4979,7 +5011,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Detailing",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -4991,7 +5023,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Detailing",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -5003,7 +5035,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Detailing",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -5014,7 +5046,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Detailing",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -5025,7 +5057,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Detailing",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 6
                         },
@@ -5211,7 +5243,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Detailing",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5222,7 +5254,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Detailing",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5234,7 +5266,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Detailing",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5246,7 +5278,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Detailing",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5258,7 +5290,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Detailing",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5270,7 +5302,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Detailing",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5282,7 +5314,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Detailing",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5293,7 +5325,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Detailing",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -5304,7 +5336,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Detailing",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false,
                             ServiceId = 7
                         },
@@ -6247,7 +6279,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
                             Ordre = 40,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6257,7 +6289,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 50,
                             Poste = "Lavage",
-                            Section = "Roues",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6268,7 +6300,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture rincée au jet, du toit vers le bas",
                             Ordre = 60,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6279,7 +6311,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Mousse posée, laissée agir puis rincée",
                             Ordre = 70,
                             Poste = "Lavage",
-                            Section = "Prélavage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6290,7 +6322,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
                             Ordre = 80,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6301,7 +6333,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Rinçage complet, sans reste de mousse",
                             Ordre = 90,
                             Poste = "Lavage",
-                            Section = "Lavage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6312,7 +6344,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Voiture séchée tout de suite à la microfibre propre",
                             Ordre = 100,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6322,7 +6354,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
                             Ordre = 110,
                             Poste = "Lavage",
-                            Section = "Séchage",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -6332,7 +6364,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
                             Ordre = 120,
                             Poste = "Lavage",
-                            Section = "Finitions",
+                            Section = "Extérieur",
                             Securite = false
                         },
                         new
@@ -7474,6 +7506,15 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasOne("AounAuto.Domain.Atelier.Passage", null)
                         .WithOne()
                         .HasForeignKey("AounAuto.Domain.Travail.CompteRenduMecanique", "PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.DefautReleve", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

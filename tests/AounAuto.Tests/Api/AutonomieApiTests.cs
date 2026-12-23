@@ -84,7 +84,7 @@ public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
         var phares = await db.Services.SingleAsync(s => s.PrestationCle == "renovation-phares");
         Assert.True(await db.EtapesTravail.Where(e => e.ServiceId == phares.Id).AllAsync(e => e.Poste == AounAuto.Domain.Garage.TypePoste.Detailing));
         // Aucune étape de lavage extérieur dans un lavage intérieur.
-        Assert.False(await db.EtapesTravail.AnyAsync(e => e.Section == "Roues" && db.Services.Any(s => s.Id == e.ServiceId && s.PrestationCle == "lavage-interieur")));
+        Assert.False(await db.EtapesTravail.AnyAsync(e => e.Section == "Extérieur" && db.Services.Any(s => s.Id == e.ServiceId && s.PrestationCle == "lavage-interieur")));
         Assert.Equal(3, await db.EtapesTravail.Where(e => e.ServiceId == null).Select(e => e.Poste).Distinct().CountAsync());
     }
 
@@ -133,6 +133,76 @@ public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
             var suivi = await admin.GetFromJsonAsync<JsonElement>("/api/admin/autonomie");
             Assert.Contains(suivi.GetProperty("septJours").EnumerateArray(), p => p.GetProperty("titre").GetString()!.Contains("cochées trop vite"));
         });
+    }
+
+    [Fact]
+    public async Task Lavagiste_confirme_un_moment_d_un_coup_sauf_les_etapes_de_securite()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var (lavagiste, _, _) = await CompteAsync(factory, admin, "lavagiste", "Ali");
+        var (mecanicien, _, _) = await CompteAsync(factory, admin, "mecanicien", "Karim");
+        var passage = await PassageAsync(admin, "Lavage", ServiceLavage);
+        (await lavagiste.PostAsync($"/api/poste/voitures/{passage}/commencer", null)).EnsureSuccessStatusCode();
+        var url = $"/api/poste/voitures/{passage}/blocs";
+
+        Assert.Contains("sécurité", await ErreurAsync(await lavagiste.PutAsJsonAsync(url, new { section = "Préparation" })));
+        var etapes = await LireAsync(await lavagiste.PutAsJsonAsync(url, new { section = "Extérieur" }));
+        Assert.All(etapes.EnumerateArray(), e => Assert.Equal(e.GetProperty("section").GetString() == "Extérieur" ? "Faite" : "AFaire", e.GetProperty("statut").GetString()));
+        Assert.Contains(etapes.EnumerateArray(), e => e.GetProperty("par").GetString() == "Ali");
+
+        // La mécanique reste cochée une par une, et le lavage aussi si l'admin le choisit.
+        var mecanique = await PassageAsync(admin, "Mecanique", ServiceVidange);
+        (await mecanicien.PostAsync($"/api/poste/voitures/{mecanique}/commencer", null)).EnsureSuccessStatusCode();
+        Assert.Contains("une par une", await ErreurAsync(await mecanicien.PutAsJsonAsync($"/api/poste/voitures/{mecanique}/blocs", new { section = "Vidange" })));
+        (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = false, controleObligatoire = false, validerParBloc = false })).EnsureSuccessStatusCode();
+        try
+        {
+            Assert.Contains("une par une", await ErreurAsync(await lavagiste.PutAsJsonAsync(url, new { section = "Extérieur" })));
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = false, controleObligatoire = false, validerParBloc = true })).EnsureSuccessStatusCode();
+        }
+    }
+
+    [Fact]
+    public async Task Le_poste_voit_ce_qui_revient_souvent_et_ses_reussites()
+    {
+        using var factory = Factory();
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var (lavagiste, _, _) = await CompteAsync(factory, admin, "lavagiste", "Ali");
+        var (qualite, _, _) = await CompteAsync(factory, admin, "qualite", "Nour");
+        await using (var db = baseDeTest.CreerContexte())
+            await db.DefautsReleves.ExecuteDeleteAsync();
+
+        async Task<Guid> LaverAsync(bool defaut)
+        {
+            var passage = await PassageAsync(admin, "Lavage", ServiceLavage);
+            (await lavagiste.PostAsync($"/api/poste/voitures/{passage}/commencer", null)).EnsureSuccessStatusCode();
+            await ToutCocherAsync(lavagiste, passage);
+            (await lavagiste.PostAsync($"/api/poste/voitures/{passage}/terminer", null)).EnsureSuccessStatusCode();
+            if (defaut)
+            {
+                (await qualite.PutAsJsonAsync($"/api/qualite/passages/{passage}/reponses", new { reponses = new[] { new { pointId = 8, resultat = "NonConforme", note = "arrière" } } })).EnsureSuccessStatusCode();
+                (await qualite.PostAsJsonAsync($"/api/qualite/passages/{passage}/retouche", new { })).EnsureSuccessStatusCode();
+                (await lavagiste.PostAsync($"/api/poste/voitures/{passage}/terminer", null)).EnsureSuccessStatusCode();
+            }
+            await ToutConformeAsync(qualite, passage);
+            (await qualite.PostAsJsonAsync($"/api/qualite/passages/{passage}/valider", new { })).EnsureSuccessStatusCode();
+            return passage;
+        }
+        await LaverAsync(true);
+        var suivante = await PassageAsync(admin, "Lavage", ServiceLavage);
+        Assert.Empty((await FicheAsync(lavagiste, suivante)).GetProperty("souventRepris").EnumerateArray()); // une fois n'est pas souvent
+        await LaverAsync(true);
+        await LaverAsync(false);
+
+        Assert.Contains("Vitres", Assert.Single((await FicheAsync(lavagiste, suivante)).GetProperty("souventRepris").EnumerateArray()).GetString());
+        var reussites = (await lavagiste.GetFromJsonAsync<JsonElement>("/api/poste")).GetProperty("reussites");
+        Assert.Equal((3, 1), (reussites.GetProperty("controlees").GetInt32(), reussites.GetProperty("premierCoup").GetInt32()));
+        var autre = (await admin.GetFromJsonAsync<JsonElement>("/api/poste")).GetProperty("reussites");
+        Assert.Equal(0, autre.GetProperty("controlees").GetInt32());
     }
 
     [Fact]

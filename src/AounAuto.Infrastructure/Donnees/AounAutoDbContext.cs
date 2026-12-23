@@ -70,6 +70,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<RoutineFaite> RoutinesFaites => Set<RoutineFaite>();
     public DbSet<AbsenceAdmin> AbsencesAdmin => Set<AbsenceAdmin>();
     public DbSet<ExceptionAtelier> ExceptionsAtelier => Set<ExceptionAtelier>();
+    public DbSet<DefautReleve> DefautsReleves => Set<DefautReleve>();
     public DbSet<DemandeAccesMecanique> DemandesAccesMecanique => Set<DemandeAccesMecanique>();
     public DbSet<DroitProfil> DroitsProfils => Set<DroitProfil>();
     public DbSet<AppareilClient> AppareilsClients => Set<AppareilClient>();

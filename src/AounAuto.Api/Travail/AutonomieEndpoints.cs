@@ -25,7 +25,7 @@ public sealed record AbsenceDto(Guid Id, DateOnly Du, DateOnly Au, string Rempla
 
 public sealed record SaisieAbsence(DateOnly Du, DateOnly Au, Guid RemplacantId, bool AccepterRendezVous);
 
-public sealed record ReglesAutonomieDto(bool EtapesObligatoires, bool ControleObligatoire);
+public sealed record ReglesAutonomieDto(bool EtapesObligatoires, bool ControleObligatoire, bool ValiderParBloc = true);
 
 /// <summary>Un point à surveiller ; <paramref name="Urgent"/> = quelqu'un attend maintenant.</summary>
 public sealed record PointSuiviDto(string Titre, string Texte, string Lien, bool Urgent);
@@ -117,7 +117,7 @@ public static class AutonomieEndpoints
         admin.MapPut("/autonomie/regles", async (ReglesAutonomieDto r, AounAutoDbContext db, CancellationToken ct) =>
         {
             await db.Reglages.ExecuteUpdateAsync(x => x.SetProperty(g => g.EtapesObligatoires, r.EtapesObligatoires)
-                .SetProperty(g => g.ControleQualiteObligatoire, r.ControleObligatoire), ct);
+                .SetProperty(g => g.ControleQualiteObligatoire, r.ControleObligatoire).SetProperty(g => g.ValiderParBloc, r.ValiderParBloc), ct);
             return Results.NoContent();
         });
 
@@ -247,7 +247,7 @@ public static class AutonomieEndpoints
             preparation.Add(new(noms.Count > 0, $"{titre} : cocher les étapes", noms.Count > 0 ? string.Join(", ", noms) : $"Aucun compte {Roles.Libelle(role).ToLowerInvariant()}.", "/comptes"));
         }
 
-        return new AutonomieDto(new(reglages.EtapesObligatoires, reglages.ControleQualiteObligatoire),
+        return new AutonomieDto(new(reglages.EtapesObligatoires, reglages.ControleQualiteObligatoire, reglages.ValiderParBloc),
             absence is null ? null : new(absence.Id, absence.Du, absence.Au, comptes.FirstOrDefault(c => c.Id == absence.RemplacantId)?.Nom ?? "Compte désactivé",
                 absence.AccepterRendezVous, absence.Du <= jour),
             comptes.Where(PeutRemplacer).Select(c => c with { Role = Roles.Libelle(c.Role) }).ToList(), preparation, suivi, septJours,

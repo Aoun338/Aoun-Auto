@@ -160,7 +160,7 @@ Détails : `docs/reservation-premium.md`.
 
 Détails et sources : `docs/autonomie-atelier.md`.
 
-- **Étapes par prestation** (`EtapesTravail`, page `/etapes` de l'admin), recopiées sur la voiture au départ (`LignesTravail`) et cochées **une par une** sur `/poste/{id}`, avec nom et heure. Pas de « tout cocher ». N/A avec raison, jamais pour une étape de sécurité.
+- **Étapes par prestation** (`EtapesTravail`, page `/etapes` de l'admin), recopiées sur la voiture au départ (`LignesTravail`) et cochées sur `/poste/{id}`, avec nom et heure. Exception, après le retour d'Oussama (« pas pratique pour le lavagiste ») : au lavage et au detailing, un moment entier (avant, extérieur, intérieur) se confirme d'un bouton à la pause, sauf les étapes de sécurité (réglage `ValiderParBloc`). L'appli aide l'employé, elle ne le ralentit pas : ni chronomètre ni classement. N/A avec raison, jamais pour une étape de sécurité.
 - **Contrôle qualité point par point** : bouton « Tout conforme » retiré ; un point peut être exclu de certaines prestations (`SaufServices`).
 - Réglages `EtapesObligatoires` et `ControleQualiteObligatoire` **actifs au départ**. « Prête » sans contrôle : seulement un responsable, avec un motif (`ExceptionsAtelier`).
 - **Mécanique** : compte rendu obligatoire (kilométrage, travaux faits), gardé dans l'historique de la **plaque**, même après un changement de propriétaire. Recherche `/vehicules`.

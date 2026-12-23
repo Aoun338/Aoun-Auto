@@ -26,6 +26,8 @@ else
 {
     var f = _fiche;
     var modifiable = f.PeutAgir && f.Commencee && (f.Controle is null || f.Controle == "ARetoucher");
+    // Lavage et detailing : mains mouillées, on confirme à la pause. La mécanique garde la liste complète avec le compte rendu.
+    var simple = modifiable && f.Poste != "Mecanique" && f.Etapes.Count > 0;
 
     @if (f.Controle == "ARetoucher")
     {
@@ -75,7 +77,18 @@ else
 
     var total = f.Etapes.Count;
     var faites = f.Etapes.Count(e => e.Statut != "AFaire");
-    @if (total > 0)
+    @if (simple)
+    {
+        <EtapesParMoment Etapes="f.Etapes" ParBloc="f.ParBloc" SouventRepris="f.SouventRepris" Occupe="@(_enCours || _ligneEnCours is not null)"
+                         Retouche="@(f.Controle == "ARetoucher")" Repondre="EnvoyerEtapeAsync" Confirmer="ConfirmerBlocAsync" OnTerminer="TerminerAsync"
+                         OnProbleme="@(() => _signaler = true)">
+            @if (_signaler)
+            {
+                @Blocage()
+            }
+        </EtapesParMoment>
+    }
+    else if (total > 0)
     {
         <div class="aa-qc__progres" aria-live="polite">
             <div class="aa-qc__progres-texte"><span>@faites / @total étapes</span><span style="color:var(--aa-succes)">@(faites == total ? "Tout est fait" : "")</span></div>
@@ -90,7 +103,7 @@ else
                    Disabled="_enCours" OnClick="CommencerAsync">Commencer cette voiture</MudButton>
     }
 
-    @foreach (var bloc in f.Etapes.GroupBy(e => e.Section))
+    @foreach (var bloc in simple ? [] : f.Etapes.GroupBy(e => e.Section))
     {
         <section class="aa-inspection__bloc" aria-label="@bloc.Key">
             <h2 class="aa-inspection__titre">@bloc.Key <span class="aa-inspection__compte">@bloc.Count(e => e.Statut != "AFaire")/@bloc.Count()</span></h2>
@@ -173,9 +186,48 @@ else
         </section>
     }
 
-    @if (f.PeutAgir && f.Controle != "Valide")
+    @if (!simple && f.PeutAgir && f.Controle != "Valide")
     {
-        <section class="aa-inspection__bloc" aria-labelledby="titre-blocage">
+        @Blocage()
+    }
+
+    @if (!simple || f.Historique.Count > 0)
+    {
+        <h2 class="aa-section">Déjà fait sur cette voiture</h2>
+    }
+    @if (!simple && f.Historique.Count == 0)
+    {
+        <p class="aa-vide">Première visite au garage.</p>
+    }
+    @foreach (var h in f.Historique)
+    {
+        <article class="aa-poste">
+            <b>@h.RecueLe.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy")</b> · @PageMonPoste.NomPoste(h.Poste)@(h.Kilometrage is { } km ? $" · {RecapTravail.Km(km)}" : "")
+            <MudText Typo="Typo.body2" Class="mb-2">@h.Travaux</MudText>
+            <RecapTravail Travail="h" />
+        </article>
+    }
+
+    @if (modifiable && !simple)
+    {
+        <div class="aa-inspection__actions aa-qc__actions">
+            @if (total - faites > 0)
+            {
+                <div class="aa-inspection__note mb-2">Reste @(total - faites) étape(s) à cocher@(f.Poste == "Mecanique" && f.CompteRendu is null ? " et le compte rendu" : "").</div>
+            }
+            else if (f.Poste == "Mecanique" && f.CompteRendu is null)
+            {
+                <div class="aa-inspection__note mb-2">Reste le compte rendu à enregistrer.</div>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.FactCheck"
+                       Disabled="_enCours" OnClick="TerminerAsync">@(f.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : "Terminé : au contrôle")</MudButton>
+        </div>
+    }
+}
+
+@code {
+    private RenderFragment Blocage() =>
+        @<section class="aa-inspection__bloc" aria-labelledby="titre-blocage">
             <h2 class="aa-inspection__titre" id="titre-blocage"><MudIcon Icon="@Icons.Material.Outlined.PanTool" Size="Size.Small" />Un problème ?</h2>
             @if (!_signaler)
             {
@@ -196,41 +248,8 @@ else
                     <MudButton Variant="Variant.Text" OnClick="@(() => _signaler = false)">Annuler</MudButton>
                 </div>
             }
-        </section>
-    }
+        </section>;
 
-    <h2 class="aa-section">Déjà fait sur cette voiture</h2>
-    @if (f.Historique.Count == 0)
-    {
-        <p class="aa-vide">Première visite au garage.</p>
-    }
-    @foreach (var h in f.Historique)
-    {
-        <article class="aa-poste">
-            <b>@h.RecueLe.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy")</b> · @PageMonPoste.NomPoste(h.Poste)@(h.Kilometrage is { } km ? $" · {RecapTravail.Km(km)}" : "")
-            <MudText Typo="Typo.body2" Class="mb-2">@h.Travaux</MudText>
-            <RecapTravail Travail="h" />
-        </article>
-    }
-
-    @if (modifiable)
-    {
-        <div class="aa-inspection__actions aa-qc__actions">
-            @if (total - faites > 0)
-            {
-                <div class="aa-inspection__note mb-2">Reste @(total - faites) étape(s) à cocher@(f.Poste == "Mecanique" && f.CompteRendu is null ? " et le compte rendu" : "").</div>
-            }
-            else if (f.Poste == "Mecanique" && f.CompteRendu is null)
-            {
-                <div class="aa-inspection__note mb-2">Reste le compte rendu à enregistrer.</div>
-            }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.FactCheck"
-                       Disabled="_enCours" OnClick="TerminerAsync">@(f.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : "Terminé : au contrôle")</MudButton>
-        </div>
-    }
-}
-
-@code {
     [Parameter] public Guid PassageId { get; set; }
 
     private static readonly (string Cle, string Nom)[] Types =
@@ -283,24 +302,48 @@ else
     private Task CocherAsync(LigneTravail e) => EnvoyerEtapeAsync(e, e.Statut == "AFaire" ? "Faite" : "AFaire", null);
 
     /// <summary>Chaque coche est enregistrée tout de suite : rien ne se perd si le téléphone s'éteint.</summary>
-    private async Task EnvoyerEtapeAsync(LigneTravail e, string statut, string? note)
+    private async Task<bool> EnvoyerEtapeAsync(LigneTravail e, string statut, string? note)
     {
         if (_ligneEnCours is not null)
-            return;
+            return false;
         _ligneEnCours = e.Id;
         try
         {
             if (await Api.CocherEtapeAsync(PassageId, e.Id, statut, note) is { } ligne)
                 _fiche!.Etapes[_fiche.Etapes.FindIndex(x => x.Id == e.Id)] = ligne;
             _nonConcerne = null;
+            return true;
         }
         catch (ErreurApi erreur)
         {
             Snackbar.Add(erreur.Message, Severity.Error);
+            return false;
         }
         finally
         {
             _ligneEnCours = null;
+            StateHasChanged();
+        }
+    }
+
+    private async Task<bool> ConfirmerBlocAsync(string section)
+    {
+        _enCours = true;
+        try
+        {
+            if (await Api.ConfirmerBlocAsync(PassageId, section) is { } etapes)
+                _fiche = _fiche! with { Etapes = etapes };
+            return true;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+            return false;
+        }
+        finally
+        {
+            _enCours = false;
+            StateHasChanged();
         }
     }
 

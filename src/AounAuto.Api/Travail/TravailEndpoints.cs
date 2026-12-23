@@ -16,9 +16,12 @@ namespace AounAuto.Api.Travail;
 public sealed record FicheTravailDto(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Travaux, TypePoste Poste,
     EtapePassage Etape, bool PeutAgir, bool Commencee, StatutControle? Controle, string? RemarqueControle, List<DefautDto> Defauts,
     List<LigneTravailDto> Etapes, CompteRenduDto? CompteRendu, int? KilometrageReception, List<SignalementDto> Signalements,
-    RappelReceptionDto? Reception, List<TravailPasseDto> Historique);
+    RappelReceptionDto? Reception, List<TravailPasseDto> Historique,
+    bool ParBloc, List<string> SouventRepris);
 
 public sealed record SaisieEtape(StatutLigne Statut, string? Note);
+
+public sealed record SaisieBloc(string? Section);
 
 public sealed record SaisieCompteRendu(int? Kilometrage, string? Constat, string? TravauxFaits, string? Pieces, string? AFairePlusTard,
     int? ProchainKilometrage, DateOnly? ProchaineDate, bool Confirmer = false);
@@ -55,7 +58,7 @@ public static class TravailEndpoints
         {
             var droits = await PostesAutorises.LireAsync(moi, db, horloge, ct);
             var passage = await db.Passages.AsNoTracking().Include(p => p.Vehicule).SingleOrDefaultAsync(p => p.Id == id, ct);
-            return passage is null || !droits.Postes.Contains(passage.Poste) ? Results.NotFound() : Results.Ok(await FicheAsync(passage, droits.PeutAgir, db, ct));
+            return passage is null || !droits.Postes.Contains(passage.Poste) ? Results.NotFound() : Results.Ok(await FicheAsync(passage, droits.PeutAgir, db, horloge.GetUtcNow(), ct));
         });
 
         poste.MapPut("/etapes/{ligneId:guid}", async (Guid id, Guid ligneId, SaisieEtape s, ClaimsPrincipal moi, AounAutoDbContext db,
@@ -82,6 +85,28 @@ public static class TravailEndpoints
                 passage.Etape = EtapePassage.EnCours;
             await db.SaveChangesAsync(ct);
             return Results.Ok(FichesTravail.Dto(ligne));
+        });
+
+        // Un moment du travail confirmé d'un coup, à la pause. Les étapes de sécurité ont déjà été cochées une par une.
+        poste.MapPut("/blocs", async (Guid id, SaisieBloc s, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            var (passage, erreur) = await OuvrirAsync(id, moi, db, horloge, ct);
+            if (erreur is not null)
+                return erreur;
+            if (!await ParBlocAsync(db, passage!, ct))
+                return Erreur("Ces étapes se cochent une par une.");
+            var controle = await db.ControlesQualite.AsNoTracking().Where(c => c.PassageId == id).Select(c => (StatutControle?)c.Statut).SingleOrDefaultAsync(ct);
+            if (controle is StatutControle.AControler or StatutControle.Valide)
+                return Erreur("La voiture est au contrôle : ses étapes ne changent plus.");
+            var lignes = await db.LignesTravail.Where(l => l.PassageId == id && l.Section == s.Section && l.Statut == StatutLigne.AFaire).ToListAsync(ct);
+            if (lignes.FirstOrDefault(l => l.Securite) is { } securite)
+                return Erreur($"Cochez d'abord l'étape de sécurité « {securite.Libelle} ».");
+            foreach (var ligne in lignes)
+                ligne.Cocher(StatutLigne.Faite, null, IdDe(moi), moi.FindFirstValue("name"), horloge.GetUtcNow());
+            if (passage!.Etape == EtapePassage.Recue)
+                passage.Etape = EtapePassage.EnCours;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok((await db.LignesTravail.AsNoTracking().Where(l => l.PassageId == id).OrderBy(l => l.Ordre).ToListAsync(ct)).Select(FichesTravail.Dto));
         });
 
         poste.MapPut("/compte-rendu", async (Guid id, SaisieCompteRendu s, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,
@@ -238,7 +263,7 @@ public static class TravailEndpoints
         return app;
     }
 
-    private static async Task<FicheTravailDto> FicheAsync(Passage p, bool peutAgir, AounAutoDbContext db, CancellationToken ct)
+    private static async Task<FicheTravailDto> FicheAsync(Passage p, bool peutAgir, AounAutoDbContext db, DateTimeOffset maintenant, CancellationToken ct)
     {
         var historique = await FichesTravail.HistoriqueAsync(db, p.Vehicule.Immatriculation, ct);
         var actuel = historique.Single(h => h.PassageId == p.Id);
@@ -250,13 +275,20 @@ public static class TravailEndpoints
         var retouche = controle?.Statut == StatutControle.ARetoucher;
         var reception = await db.Inspections.AsNoTracking().Where(i => i.PassageId == p.Id)
             .Select(i => new RappelReceptionDto(i.Kilometrage, i.Carburant, i.ObjetsLaisses, i.Degats.Count, i.Photos.Count)).SingleOrDefaultAsync(ct);
+        // Ce que le contrôle renvoie souvent à ce poste : le rappel utile juste avant l'envoi.
+        var depuis = maintenant.AddDays(-60);
+        var souvent = await db.DefautsReleves.AsNoTracking().Where(d => d.Poste == p.Poste && d.Le >= depuis).GroupBy(d => d.Libelle)
+            .Where(g => g.Count() >= 2).OrderByDescending(g => g.Count()).ThenBy(g => g.Key).Take(3).Select(g => g.Key).ToListAsync(ct);
         return new FicheTravailDto(p.Id, p.Vehicule.Immatriculation, p.Vehicule.Modele, p.Vehicule.Couleur, p.Travaux, p.Poste, p.Etape,
             peutAgir && p.Etape is EtapePassage.Recue or EtapePassage.EnCours,
             actuel.Etapes.Count > 0 || (etapes.Count == 0 && p.Etape != EtapePassage.Recue), controle?.Statut, retouche ? controle!.Remarque : null,
             retouche ? controle!.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
             etapes, actuel.CompteRendu, reception?.Kilometrage, actuel.Signalements, reception,
-            historique.Where(h => h.PassageId != p.Id && h.RecueLe <= p.RecueLe).ToList());
+            historique.Where(h => h.PassageId != p.Id && h.RecueLe <= p.RecueLe).ToList(), await ParBlocAsync(db, p, ct), souvent);
     }
+
+    private static async Task<bool> ParBlocAsync(AounAutoDbContext db, Passage p, CancellationToken ct) =>
+        p.Poste != TypePoste.Mecanique && await db.Reglages.Select(r => r.ValiderParBloc).SingleAsync(ct);
 
     /// <summary>Voiture du poste de la personne, encore à l'atelier, qu'elle a le droit de faire avancer.</summary>
     private static async Task<(Passage?, IResult?)> OuvrirAsync(Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)

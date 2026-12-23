@@ -454,7 +454,9 @@ public sealed record VoiturePoste(
 public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
 
-public sealed record MonPoste(string[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecanique? AccesMecanique, List<VoiturePoste> Voitures);
+public sealed record MonPoste(string[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecanique? AccesMecanique, List<VoiturePoste> Voitures, Reussites Reussites);
+
+public sealed record Reussites(int Controlees, int PremierCoup);
 
 public sealed record VoitureQualite(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Poste, string Travaux,
     string Etape, string? Statut, int Tour, DateTimeOffset? DemandeLe, string? DemandePar, string? ControlePar, DateTimeOffset? ControleLe);
@@ -545,7 +547,8 @@ public sealed record TravailPasse(Guid PassageId, DateTimeOffset RecueLe, string
 
 public sealed record FicheTravail(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     bool PeutAgir, bool Commencee, string? Controle, string? RemarqueControle, List<DefautControle> Defauts, List<LigneTravail> Etapes,
-    CompteRendu? CompteRendu, int? KilometrageReception, List<SignalementAtelier> Signalements, RappelReception? Reception, List<TravailPasse> Historique);
+    CompteRendu? CompteRendu, int? KilometrageReception, List<SignalementAtelier> Signalements, RappelReception? Reception, List<TravailPasse> Historique,
+    bool ParBloc, List<string> SouventRepris);
 
 public sealed record VehiculeTrouve(Guid Id, string Immatriculation, string? Modele, string? Client, int Passages, DateTimeOffset? DernierPassage);
 
@@ -571,7 +574,7 @@ public sealed record RoutinesJour(DateOnly Jour, bool Ferme, List<TacheJour> Tac
 
 public sealed record AbsencePrevue(Guid Id, DateOnly Du, DateOnly Au, string Remplacant, bool AccepterRendezVous, bool EnCours);
 
-public sealed record ReglesAutonomie(bool EtapesObligatoires, bool ControleObligatoire);
+public sealed record ReglesAutonomie(bool EtapesObligatoires, bool ControleObligatoire, bool ValiderParBloc);
 
 public sealed record PointSuivi(string Titre, string Texte, string Lien, bool Urgent);
 

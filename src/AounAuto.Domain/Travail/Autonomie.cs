@@ -1,3 +1,5 @@
+using AounAuto.Domain.Garage;
+
 namespace AounAuto.Domain.Travail;
 
 public enum TypeSignalement
@@ -147,4 +149,17 @@ public class ExceptionAtelier
     {
         Id = Guid.NewGuid(), PassageId = passageId, Motif = Textes.Obligatoire(motif, MotifMaximum, "Écrivez le motif"), Par = Textes.Nom(par), Le = le,
     };
+}
+
+/// <summary>
+/// Un défaut trouvé au contrôle, gardé après la retouche : il sert à rappeler au poste ce qui revient souvent,
+/// avant d'envoyer la voiture. Aucun nom de personne : on corrige la méthode, on ne note pas les gens.
+/// </summary>
+public class DefautReleve
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid PassageId { get; set; }
+    public TypePoste Poste { get; set; }
+    public string Libelle { get; set; } = "";
+    public DateTimeOffset Le { get; set; }
 }

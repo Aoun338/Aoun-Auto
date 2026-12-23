@@ -20,15 +20,15 @@ internal static class DonneesTravail
 
     private static readonly E[] Exterieur =
     [
-        new("Roues", "Jantes et pneus lavés avec leur brosse et leur seau", "On commence par le plus sale. Ce matériel ne touche jamais la peinture."),
-        new("Roues", "Passages de roue et bas de caisse rincés"),
-        new("Prélavage", "Voiture rincée au jet, du toit vers le bas", "Gardez la lance à distance de la peinture, des joints et des pneus."),
-        new("Prélavage", "Mousse posée, laissée agir puis rincée", "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher."),
-        new("Lavage", "Carrosserie lavée au gant avec deux seaux, du toit vers le bas", "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change."),
-        new("Lavage", "Rinçage complet, sans reste de mousse", "Regardez les joints, les rétroviseurs, les logos et la plaque."),
-        new("Séchage", "Voiture séchée tout de suite à la microfibre propre", "Du toit vers le bas. Une goutte qui sèche laisse une trace."),
-        new("Séchage", "Entrées de portes, coffre et trappe à carburant essuyés"),
-        new("Finitions", "Vitres, rétroviseurs et phares extérieurs sans trace"),
+        new("Extérieur", "Jantes et pneus lavés avec leur brosse et leur seau", "On commence par le plus sale. Ce matériel ne touche jamais la peinture."),
+        new("Extérieur", "Passages de roue et bas de caisse rincés"),
+        new("Extérieur", "Voiture rincée au jet, du toit vers le bas", "Gardez la lance à distance de la peinture, des joints et des pneus."),
+        new("Extérieur", "Mousse posée, laissée agir puis rincée", "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher."),
+        new("Extérieur", "Carrosserie lavée au gant avec deux seaux, du toit vers le bas", "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change."),
+        new("Extérieur", "Rinçage complet, sans reste de mousse", "Regardez les joints, les rétroviseurs, les logos et la plaque."),
+        new("Extérieur", "Voiture séchée tout de suite à la microfibre propre", "Du toit vers le bas. Une goutte qui sèche laisse une trace."),
+        new("Extérieur", "Entrées de portes, coffre et trappe à carburant essuyés"),
+        new("Extérieur", "Vitres, rétroviseurs et phares extérieurs sans trace"),
     ];
 
     private static readonly E[] Interieur =
