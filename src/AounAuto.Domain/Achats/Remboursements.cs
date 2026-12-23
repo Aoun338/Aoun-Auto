@@ -235,7 +235,7 @@ public class EcritureJournal
 
     public Guid Id { get; set; }
 
-    /// <summary>Achat, Remboursement, Reglement, Stock.</summary>
+    /// <summary>Achat, Remboursement, Reglement, Stock, Devis.</summary>
     public string Objet { get; set; } = "";
     public Guid ObjetId { get; set; }
 

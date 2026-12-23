@@ -4,6 +4,7 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.RendezVous;
+using AounAuto.Domain.Reparations;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
@@ -19,7 +20,7 @@ public sealed record DefautDto(string Section, string Libelle, string? Note);
 public sealed record VoiturePosteDto(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, TypePoste Poste, EtapePassage Etape,
     string FinPrevue, bool EnRetard, StatutControle? Controle, int Tour, string? RemarqueControle, List<DefautDto> Defauts,
-    string? ObjetsLaisses, int Degats);
+    string? ObjetsLaisses, int Degats, StatutDevis? Devis = null);
 
 public sealed record AccesMecaniqueDto(Guid Id, string Nom, string? Motif, DateOnly Jour, StatutAcces Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -57,6 +58,10 @@ public static class PosteEndpoints
             var inspections = await db.Inspections.AsNoTracking().Where(i => ids.Contains(i.PassageId))
                 .Select(i => new { i.PassageId, i.ObjetsLaisses, Degats = i.Degats.Count }).ToDictionaryAsync(i => i.PassageId, ct);
 
+            // Le mécanicien sait s'il peut commencer la réparation : accord du client ou devis encore en route (jamais le montant).
+            var devis = (await db.Devis.AsNoTracking().Where(d => ids.Contains(d.PassageId) && d.Statut != StatutDevis.Annule)
+                .Select(d => new { d.PassageId, d.Numero, d.Statut }).ToListAsync(ct)).ToLookup(d => d.PassageId);
+
             var voitures = passages.Select(p =>
             {
                 var c = controles.GetValueOrDefault(p.Id);
@@ -65,7 +70,7 @@ public static class PosteEndpoints
                     ServiceRendezVous.Format(p.FinPrevueLe), p.FinPrevueLe <= maintenant, c?.Statut, c?.Tour ?? 0,
                     c?.Statut == StatutControle.ARetoucher ? c.Remarque : null,
                     c?.Statut == StatutControle.ARetoucher ? c.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
-                    i?.ObjetsLaisses, i?.Degats ?? 0);
+                    i?.ObjetsLaisses, i?.Degats ?? 0, devis[p.Id].MaxBy(d => d.Numero)?.Statut);
             }).ToList();
 
             var lavagiste = moi.IsInRole(Roles.Lavagiste);

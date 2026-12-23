@@ -16,8 +16,12 @@ public enum SorteDecision
     RdvAValider = 4,
     /// <summary>Un client dont la demande a été refusée attend l'appel du gérant.</summary>
     ClientARappeler = 5,
+    /// <summary>Un devis attend la validation du propriétaire : la voiture attend sur le poste.</summary>
+    DevisAValider = 20,
+    /// <summary>Le mécanicien a fait son diagnostic : le devis est à chiffrer.</summary>
+    DevisAPreparer = 21,
     /// <summary>Des voitures sont prêtes et pas encore payées.</summary>
-    AEncaisser = 6,
+    AEncaisser = 30,
 }
 
 /// <summary>

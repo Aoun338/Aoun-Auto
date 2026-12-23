@@ -9,6 +9,7 @@ using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Offres;
 using AounAuto.Domain.Qualite;
+using AounAuto.Domain.Reparations;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
 using AounAuto.Infrastructure.RendezVous;
@@ -22,7 +23,8 @@ public sealed record PassageDto(
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null);
+    string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null,
+    StatutDevis? Devis = null, decimal? DevisTotal = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
@@ -59,6 +61,8 @@ public static class AtelierEndpoints
             var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
             var controles = await db.ControlesQualite.AsNoTracking().Where(c => ids.Contains(c.PassageId))
                 .Select(c => new { c.PassageId, c.Statut, c.ControlePar }).ToDictionaryAsync(c => c.PassageId, ct);
+            var devis = (await db.Devis.AsNoTracking().Where(d => ids.Contains(d.PassageId) && d.Statut != StatutDevis.Annule)
+                .Select(d => new { d.PassageId, d.Numero, d.Statut, d.Total }).ToListAsync(ct)).ToLookup(d => d.PassageId);
             var bonIds = passages.Where(p => p.BonId != null).Select(p => p.BonId!.Value).ToList();
             var nomsAvantages = await db.Bons.AsNoTracking().Where(b => bonIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Offre.Nom }).ToDictionaryAsync(b => b.Id, b => b.Nom, ct);
@@ -71,7 +75,8 @@ public static class AtelierEndpoints
                     : 0;
                 var controle = controles.GetValueOrDefault(p.Id);
                 resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre)
-                    with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null });
+                    with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null,
+                        Devis = devis[p.Id].MaxBy(d => d.Numero)?.Statut, DevisTotal = devis[p.Id].MaxBy(d => d.Numero)?.Total });
             }
             return resultat;
         });
