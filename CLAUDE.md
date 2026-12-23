@@ -156,6 +156,14 @@ Détails : `docs/reservation-premium.md`.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
+## Décisions du 23/12/2026 (avis clients)
+
+- **Demande d'avis** le lendemain de la visite payée, à 10 h (`ServiceAvis`, tâche `demandes-avis`) : notification du navigateur si le client l'a activée, sinon WhatsApp (`demande_avis`). Au plus une demande par client tous les 30 jours (réglable, 7 au minimum). « STOP » l'arrête (`Clients.RefuseDemandesAvis`). **Coupée au départ** : l'admin la lance page `/avis`.
+- **Réponse** sans connexion par un lien personnel (`/avis/{jeton}` du site client, ouvert 30 jours) : note de 1 à 5 et commentaire.
+- **Règle de Google** : le lien Google est donné à **tous** ceux qui répondent, jamais seulement aux notes hautes, et jamais contre un cadeau. L'idée de départ (bonnes notes vers Google, mauvaises en privé seulement) est interdite par Google.
+- **Note basse** (≤ 3, réglable) : alerte WhatsApp `alerte_avis_client` à l'admin, « À rappeler » sur `/avis`, page du matin et tableau de bord, jusqu'à ce que l'équipe note ce qui a été fait.
+- Module `avis` (gérant au départ) ; réglages (`ReglagesAvis`, une ligne) à l'admin seul.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

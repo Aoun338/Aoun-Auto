@@ -72,6 +72,11 @@
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
                                    Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
                         }
+                        @if (_modules.Contains("avis"))
+                        {
+                            <Tuile Href="/avis" Icone="@Icons.Material.Outlined.StarRate" Titre="Avis clients" Pastille="_avisATraiter"
+                                   Texte="@(_avisATraiter > 0 ? $"{_avisATraiter} client(s) à rappeler" : "Notes des clients après leur visite")" />
+                        }
                         @if (_modules.Contains("personnel") && !AvecMatin)
                         {
                             <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
@@ -98,6 +103,7 @@
     private int _rdvAValider;
     private int _aControler;
     private int _accesEnAttente;
+    private int _avisATraiter;
 
     /// <summary>La page du matin a déjà ses liens vers ces modules : on ne les répète pas dessous.</summary>
     private bool AvecMatin => _modules?.Contains("matin") == true;
@@ -118,6 +124,7 @@
         // Chaque compteur est facultatif : l'accueil reste utilisable s'il ne se charge pas.
         await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
         await Compter(async () => _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0, "messages");
+        await Compter(async () => _avisATraiter = (await Api.AvisAsync())?.Avis.Count(a => a.ATraiter) ?? 0, "avis");
         await Compter(async () => _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0, "rendez-vous");
         await Compter(async () =>
         {

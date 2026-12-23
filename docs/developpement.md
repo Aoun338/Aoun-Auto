@@ -167,6 +167,19 @@ Un client qui écrit « STOP » (ou « arrêt », « stop offres ») ne reçoit 
 
 La tâche Hangfire **`anniversaires`** tourne chaque jour à 7 h UTC (8 h à Tunis) : elle crée les bons d'anniversaire du mois et envoie `anniversaire` le jour même. Une promo (campagne) part depuis la page **Offres** (bouton « Envoyer sur WhatsApp », avec le nombre de destinataires et le coût estimé), une seule fois par client.
 
+### Avis clients
+
+Deux modèles, langue **français**, catégorie **Utilitaire** (Meta accepte une demande d'avis en Utilitaire si elle parle d'une visite précise et ne contient aucune promotion) :
+
+| Nom | Texte | Paramètres |
+| --- | --- | --- |
+| `demande_avis` | Bonjour {{1}}, comment s'est passée votre visite du {{2}} chez {{3}} ? Donnez votre note ici : {{4}} Répondez STOP pour ne plus recevoir ces messages. | 1. prénom, 2. jour de la visite (jj/mm), 3. nom du garage, 4. lien personnel |
+| `alerte_avis_client` | Avis de {{1}} : {{2}} sur 5, visite du {{3}}. Commentaire : {{4}}. Ouvrez l'appli pour le rappeler. | 1. client et voiture, 2. note, 3. jour de la visite, 4. commentaire |
+
+La tâche Hangfire **`demandes-avis`** tourne chaque jour à 9 h UTC (10 h à Tunis) pour les voitures payées la veille (ou l'avant-veille si un matin a été manqué). Elle ne fait rien tant que l'admin ne l'a pas lancée dans la page **Avis clients** (`/avis`). Le lien utilise `SiteClient:Origine` (`http://localhost:3000` en développement, `https://DOMAINE_CLIENT` en production).
+
+Le lien Google est proposé à **tous** les clients qui répondent, quelle que soit leur note : [la règle de Google](https://support.google.com/contributionpolicy/answer/7400114) interdit de solliciter seulement les avis positifs, et d'offrir quoi que ce soit contre un avis. Ne pas « corriger » ce point en masquant le lien pour les notes basses.
+
 Les boutons ne sont acceptés que depuis le numéro `Comptes:TelephoneGerant`. En simulation, l'alerte et ses boutons s'affichent dans la console de l'API.
 
 ### Postes

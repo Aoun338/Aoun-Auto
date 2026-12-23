@@ -572,3 +572,17 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-repartition__texte b { white-space: nowrap; }
 .aa-repartition__fond { height: 8px; border-radius: 4px; background: var(--aa-discret); }
 .aa-repartition__plein { height: 100%; border-radius: 4px; background: var(--aa-secondaire); }
+
+/* Avis clients */
+.aa-avis { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 14px 16px; margin-bottom: 10px; }
+.aa-avis--alerte { border-left: 4px solid var(--aa-alerte); }
+.aa-avis__haut { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.aa-avis__etoiles { font-size: 1.125rem; letter-spacing: .06em; color: var(--aa-alerte); }
+.aa-avis__etoiles span { color: var(--aa-bordure); }
+.aa-avis__date, .aa-avis__detail { color: var(--aa-texte-2); font-size: .8125rem; }
+.aa-avis__qui { font-weight: 700; margin-top: 4px; }
+.aa-avis__commentaire { margin: 8px 0 0; overflow-wrap: anywhere; white-space: pre-line; }
+.aa-avis__suivi { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--aa-bordure); font-size: .875rem; overflow-wrap: anywhere; }
+.aa-avis__boutons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.aa-avis__boutons .mud-button-root { min-height: 44px; }
+.aa-avis__regle { color: var(--aa-texte-2); font-size: .8125rem; line-height: 1.5; margin: 14px 0; }

@@ -1,0 +1,214 @@
+@page "/avis"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Avis clients · Aoun Auto</PageTitle>
+
+<EnTete Sur="Clients" Titre="Avis clients" Texte="Le lendemain de sa visite, chaque client reçoit un lien pour donner sa note." />
+
+@if (_tableau is null)
+{
+    @if (_erreur is not null)
+    {
+        <MudAlert Severity="Severity.Error">@_erreur</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    var t = _tableau;
+    @if (!t.Actif)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3">
+            L'envoi des demandes d'avis est coupé. @(_reglages is null ? "L'admin peut le lancer depuis cette page." : "Lancez-le dans les réglages, en bas de cette page.")
+        </MudAlert>
+    }
+    @if (t.NonParties > 0)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">
+            @t.NonParties demande(s) ne sont pas parties sur WhatsApp. Vérifiez que le modèle « demande_avis » est validé par Meta.
+        </MudAlert>
+    }
+
+    <div class="aa-admin__chiffres mb-4">
+        <div class="aa-admin__chiffre aa-admin__chiffre--fonce">
+            <div class="aa-admin__chiffre-nom">Note moyenne</div>
+            <div class="aa-admin__chiffre-valeur">@(t.Moyenne is { } m ? $"{m.ToString("0.0", Francais)} / 5" : "–")</div>
+            <div class="aa-admin__chiffre-detail">90 derniers jours</div>
+        </div>
+        <div class="aa-admin__chiffre">
+            <div class="aa-admin__chiffre-nom">Réponses</div>
+            <div class="aa-admin__chiffre-valeur">@t.Reponses</div>
+            <div class="aa-admin__chiffre-detail">sur @t.Demandes demande(s) envoyée(s)</div>
+        </div>
+    </div>
+
+    var aTraiter = t.Avis.Where(a => a.ATraiter).ToList();
+    var autres = t.Avis.Where(a => !a.ATraiter).ToList();
+
+    @if (aTraiter.Count > 0)
+    {
+        <h2 class="aa-section">À rappeler</h2>
+        @foreach (var a in aTraiter)
+        {
+            <article class="aa-avis aa-avis--alerte" @key="a.Id">
+                @Entete(a)
+                <div class="aa-avis__boutons">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Href="@($"tel:{a.Telephone}")"
+                               StartIcon="@Icons.Material.Filled.Phone">Appeler</MudButton>
+                    @if (_ouvert != a.Id)
+                    {
+                        <MudButton Variant="Variant.Outlined" OnClick="@(() => Ouvrir(a.Id))">C'est réglé</MudButton>
+                    }
+                </div>
+                @if (_ouvert == a.Id)
+                {
+                    <MudTextField @bind-Value="_suivi" Label="Ce qui a été fait" Placeholder="Appelé, jantes reprises samedi" MaxLength="500" Lines="2"
+                                  HelperText="Pour l'équipe, le client ne le voit pas" Immediate="true" Class="mt-2" />
+                    <div class="aa-avis__boutons">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_suivi))"
+                                   OnClick="@(() => SuivreAsync(a))">Enregistrer</MudButton>
+                        <MudButton OnClick="@(() => _ouvert = null)">Annuler</MudButton>
+                    </div>
+                }
+            </article>
+        }
+    }
+
+    <h2 class="aa-section">Derniers avis</h2>
+    @if (autres.Count == 0)
+    {
+        <p class="aa-vide">@(aTraiter.Count == 0 ? "Aucun avis pour l'instant." : "Aucun autre avis.")</p>
+    }
+    @foreach (var a in autres)
+    {
+        <article class="aa-avis" @key="a.Id">
+            @Entete(a)
+            @if (a.Suivi is not null)
+            {
+                <p class="aa-avis__suivi"><b>Réglé@(a.TraiteePar is null ? "" : $" par {a.TraiteePar}")@(a.TraiteeLe is { } le ? $", {Jour(le)}" : "") :</b> @a.Suivi</p>
+            }
+        </article>
+    }
+}
+
+@if (_reglages is { } r)
+{
+    <h2 class="aa-section">Réglages</h2>
+    <MudPaper Class="pa-4" Elevation="1">
+        @if (!r.SiteClientRegle)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">L'adresse du site client n'est pas réglée sur le serveur (SiteClient:Origine) : aucune demande ne peut partir.</MudAlert>
+        }
+        <MudSwitch T="bool" @bind-Value="r.Actif" Color="Color.Primary" Label="Demander un avis le lendemain de chaque visite (10 h)" />
+        <MudTextField @bind-Value="r.LienGoogle" Label="Lien d'avis de votre fiche Google" Placeholder="https://g.page/r/…/review" Class="mt-2"
+                      HelperText="Dans votre fiche Google : « Demander des avis », puis copiez le lien. Vide : le bouton Google n'apparaît pas." />
+        <MudGrid Spacing="2" Class="mt-2">
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="r.JoursEntreDemandes" Label="Délai (jours)" Min="7" Max="365"
+                                 HelperText="Au moins, entre deux demandes au même client" />
+            </MudItem>
+            <MudItem xs="6">
+                <MudNumericField @bind-Value="r.NoteAlerte" Label="Note d'alerte" Min="1" Max="4" HelperText="3 : vous êtes prévenu pour 1, 2 et 3 étoiles" />
+            </MudItem>
+        </MudGrid>
+        <p class="aa-avis__regle">
+            Google interdit de ne demander un avis qu'aux clients contents. Le lien Google est donc proposé à tous ceux qui répondent.
+            Pour une note basse, vous recevez en plus une alerte pour rappeler le client. N'offrez jamais de cadeau contre un avis Google.
+        </p>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Disabled="_enCours" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+    </MudPaper>
+}
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    private TableauAvis? _tableau;
+    private ReglagesAvis? _reglages;
+    private string? _erreur;
+    private Guid? _ouvert;
+    private string _suivi = "";
+    private bool _enCours;
+
+    private RenderFragment Entete(AvisClient a) => @<div>
+        <div class="aa-avis__haut">
+            <span class="aa-avis__etoiles" role="img" aria-label="@($"{a.Note} sur 5")">@(new string('★', a.Note))<span>@(new string('★', 5 - a.Note))</span></span>
+            <span class="aa-avis__date">@Jour(a.RepondueLe)</span>
+        </div>
+        <div class="aa-avis__qui">@(a.Client ?? a.Telephone)</div>
+        <div class="aa-avis__detail">@string.Join(" · ", new[] { a.Voiture, a.Immatriculation, a.Travaux }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
+        @if (a.Commentaire is not null)
+        {
+            <p class="aa-avis__commentaire">« @a.Commentaire »</p>
+        }
+    </div>;
+
+    // La Tunisie est à UTC+1 toute l'année.
+    private static string Jour(DateTimeOffset le) => le.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy");
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        if (Etat is not null && (await Etat).User.IsInRole("admin"))
+        {
+            try
+            {
+                _reglages = await Api.ReglagesAvisAsync();
+            }
+            catch (ErreurApi e)
+            {
+                Snackbar.Add(e.Message, Severity.Error);
+            }
+        }
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _tableau = await Api.AvisAsync();
+        }
+        catch (ErreurApi e)
+        {
+            _erreur = e.Message;
+        }
+    }
+
+    private void Ouvrir(Guid id) => (_ouvert, _suivi) = (id, "");
+
+    private Task SuivreAsync(AvisClient a) => FaireAsync(async () =>
+    {
+        await Api.SuivreAvisAsync(a.Id, _suivi);
+        _ouvert = null;
+    }, "Avis réglé.");
+
+    private Task EnregistrerAsync() => FaireAsync(() => Api.ModifierReglagesAvisAsync(_reglages!), "Réglages enregistrés.");
+
+    private async Task FaireAsync(Func<Task> action, string message)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(message, Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

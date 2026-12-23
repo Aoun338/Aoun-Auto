@@ -12,12 +12,14 @@ public enum SorteDecision
     VoitureEnRetard = 2,
     /// <summary>Des clients attendent une réponse du gérant sur WhatsApp.</summary>
     MessagesATraiter = 3,
+    /// <summary>Un client a mis une note basse après sa visite et attend un appel.</summary>
+    AvisATraiter = 4,
     /// <summary>Une demande de rendez-vous (autre jour) attend une réponse.</summary>
-    RdvAValider = 4,
+    RdvAValider = 5,
     /// <summary>Un client dont la demande a été refusée attend l'appel du gérant.</summary>
-    ClientARappeler = 5,
+    ClientARappeler = 6,
     /// <summary>Des voitures sont prêtes et pas encore payées.</summary>
-    AEncaisser = 6,
+    AEncaisser = 7,
 }
 
 /// <summary>

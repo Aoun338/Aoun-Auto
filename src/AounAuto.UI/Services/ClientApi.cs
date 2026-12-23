@@ -72,6 +72,16 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierCategorieAsync(CategorieVehicule c) =>
         PutAsync($"api/gerant/categories-vehicule/{c.Id}", new { c.Nom, c.Silhouette, c.Ordre, c.Actif });
 
+    // Avis clients
+
+    public Task<TableauAvis?> AvisAsync() => GetAsync<TableauAvis>("api/gerant/avis");
+
+    public Task SuivreAvisAsync(Guid id, string suivi) => PutAsync($"api/gerant/avis/{id}/suivi", new { suivi });
+
+    public Task<ReglagesAvis?> ReglagesAvisAsync() => GetAsync<ReglagesAvis>("api/admin/avis/reglages");
+
+    public Task ModifierReglagesAvisAsync(ReglagesAvis r) => PutAsync("api/admin/avis/reglages", r);
+
     public Task<ReglagesGarage?> ReglagesAsync() => GetAsync<ReglagesGarage>("api/gerant/reglages");
 
     public Task ModifierReglagesAsync(ReglagesGarage r) => PutAsync("api/gerant/reglages", r);

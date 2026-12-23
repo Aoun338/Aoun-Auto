@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using AounAuto.Api;
 using AounAuto.Api.Achats;
 using AounAuto.Api.Admin;
+using AounAuto.Api.Avis;
 using AounAuto.Api.Caisse;
 using AounAuto.Api.Catalogue;
 using AounAuto.Api.Comptes;
@@ -39,6 +40,7 @@ builder.Services.AddSingleton<LimiteurDemandesCode>();
 builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
 builder.Services.AddScoped<EnvoiPromo>();
 builder.Services.AddScoped<AnniversairesDuJour>();
+builder.Services.AddScoped<DemandesAvisDuJour>();
 
 // Photos des inspections : un dossier du serveur (volume Docker « photos » en production, voir docker-compose.prod.yml).
 var dossierPhotos = builder.Configuration["Photos:Dossier"] is { Length: > 0 } d ? d : Path.Combine(builder.Environment.ContentRootPath, "donnees", "photos");
@@ -149,6 +151,7 @@ app.MapStock();
 app.MapRemboursements();
 app.MapConsommation();
 app.MapTableauAchats();
+app.MapAvis();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
@@ -161,6 +164,10 @@ if (hangfireActif)
     // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
         "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
+if (hangfireActif)
+    // 9 h UTC = 10 h à Tunis : le lendemain de la visite, à une heure où l'on peut répondre.
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<DemandesAvisDuJour>(
+        "demandes-avis", d => d.ExecuterAsync(CancellationToken.None), Cron.Daily(9));
 
 app.Run();
 

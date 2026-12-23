@@ -39,6 +39,7 @@ public static class DependencyInjection
         services.AddScoped<Offres.ServiceOffres>();
         services.AddScoped<Offres.ServiceAnniversaires>();
         services.AddScoped<Offres.ServicePromos>();
+        services.AddScoped<Avis.ServiceAvis>();
 
         // Notifications du navigateur (Web Push) et carte fidélité Google Wallet.
         services.AddScoped<Notifications.ClesVapid>();

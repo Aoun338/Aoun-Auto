@@ -888,6 +888,103 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("Vehicules");
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Avis.DemandeAvis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("AlerteLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ClientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Commentaire")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset>("DemandeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Jeton")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int?>("Note")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RepondueLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Resultat")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Suivi")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTimeOffset?>("TraiteeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TraiteePar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Jeton")
+                        .IsUnique();
+
+                    b.HasIndex("PassageId")
+                        .IsUnique();
+
+                    b.HasIndex("ClientId", "DemandeLe");
+
+                    b.ToTable("DemandesAvis", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_DemandesAvis_Note", "\"Note\" IS NULL OR (\"Note\" >= 1 AND \"Note\" <= 5)");
+                        });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Avis.ReglagesAvis", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("JoursEntreDemandes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("LienGoogle")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("NoteAlerte")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ReglagesAvis", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Actif = false,
+                            JoursEntreDemandes = 30,
+                            NoteAlerte = 3
+                        });
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Caisse.ClotureCaisse", b =>
                 {
                     b.Property<DateOnly>("Jour")
@@ -2399,6 +2496,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "gerant",
+                            Module = "avis"
+                        },
+                        new
+                        {
+                            Role = "gerant",
                             Module = "stock"
                         },
                         new
@@ -2732,6 +2834,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValueSql("nextval('\"NumerosMembre\"')");
+
+                    b.Property<bool>("RefuseDemandesAvis")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Telephone")
                         .IsRequired()
@@ -4163,6 +4268,21 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("ModeleReference");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Avis.DemandeAvis", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Messagerie.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Catalogue.ModeleVehicule", b =>

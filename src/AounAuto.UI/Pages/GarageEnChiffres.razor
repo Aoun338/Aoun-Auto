@@ -155,6 +155,15 @@ else
                             </a>
                         </li>
                     }
+                    @if (t.AValider.AvisATraiter > 0)
+                    {
+                        <li>
+                            <a href="/avis" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette aa-admin__etiquette--alerte">Avis</span>
+                                <span>@t.AValider.AvisATraiter client(s) mécontent(s) à rappeler</span>
+                            </a>
+                        </li>
+                    }
                     @if (t.AValider.RemboursementsAValider > 0)
                     {
                         <li>
@@ -208,6 +217,8 @@ else
     <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
            Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
     <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
+    <Tuile Href="/avis" Icone="@Icons.Material.Outlined.StarRate" Titre="Avis clients"
+           Pastille="@(_tableau?.AValider.AvisATraiter ?? 0)" Texte="Notes du lendemain, clients à rappeler, lien Google" />
     <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Texte="Lavagistes qui demandent la mécanique" />
 </nav>
 
@@ -300,7 +311,7 @@ else
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
         && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
-        && a.FacturesAPayer == 0;
+        && a.FacturesAPayer == 0 && a.AvisATraiter == 0;
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>
     private static string Largeur(decimal? marge) => $"{Math.Clamp(marge ?? 0m, 0m, 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";
