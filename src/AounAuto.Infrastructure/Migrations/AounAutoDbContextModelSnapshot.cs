@@ -2399,6 +2399,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "gerant",
+                            Module = "routines"
+                        },
+                        new
+                        {
+                            Role = "gerant",
                             Module = "stock"
                         },
                         new
@@ -2439,6 +2444,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "employe",
+                            Module = "routines"
+                        },
+                        new
+                        {
+                            Role = "employe",
                             Module = "stock"
                         },
                         new
@@ -2458,8 +2468,18 @@ namespace AounAuto.Infrastructure.Migrations
                         },
                         new
                         {
+                            Role = "lavagiste",
+                            Module = "routines"
+                        },
+                        new
+                        {
                             Role = "mecanicien",
                             Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "routines"
                         },
                         new
                         {
@@ -2634,6 +2654,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<int>("DelaiRelanceMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("EtapesObligatoires")
+                        .HasColumnType("boolean");
+
                     b.Property<TimeOnly>("Fermeture")
                         .HasColumnType("time without time zone");
 
@@ -2679,6 +2702,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<string>("Telephone")
                         .HasColumnType("text");
 
+                    b.Property<bool>("ValiderParBloc")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Reglages", (string)null);
@@ -2689,9 +2715,10 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 1,
                             Adresse = "À compléter",
                             ConsommationAutomatique = true,
-                            ControleQualiteObligatoire = false,
+                            ControleQualiteObligatoire = true,
                             CoutMessageMarketingUsd = 0.0225m,
                             DelaiRelanceMinutes = 60,
+                            EtapesObligatoires = true,
                             Fermeture = new TimeOnly(18, 0, 0),
                             JoursFermeture = new[] { 0 },
                             LimiteCodesNouveauxParHeure = 30,
@@ -2702,7 +2729,8 @@ namespace AounAuto.Infrastructure.Migrations
                             PostesLavage = 1,
                             PostesMecanique = 1,
                             TauxMainOeuvreHoraire = 35.000m,
-                            TauxTva = 19m
+                            TauxTva = 19m,
+                            ValiderParBloc = true
                         });
                 });
 
@@ -3205,6 +3233,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AutoControle")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("ControleLe")
                         .HasColumnType("timestamp with time zone");
 
@@ -3311,6 +3342,10 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("integer[]");
 
+                    b.PrimitiveCollection<int[]>("SaufServices")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
                     b.Property<string>("Section")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -3328,6 +3363,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Kilométrage et carburant identiques à l'état des lieux",
                             Ordre = 10,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3337,6 +3373,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun nouveau dégât par rapport à l'état des lieux (rayure, bosse, éclat)",
                             Ordre = 20,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3346,6 +3383,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Objets personnels du client présents et remis à leur place",
                             Ordre = 30,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3355,6 +3393,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Siège, rétroviseurs et radio réglés comme à l'arrivée",
                             Ordre = 40,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3364,6 +3403,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protections retirées (housses, tapis papier, protège-volant)",
                             Ordre = 50,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3373,6 +3413,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie propre, sans trace de shampooing ni coulure",
                             Ordre = 60,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3382,6 +3423,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie séchée : aucune goutte ni trace d'eau",
                             Ordre = 70,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3391,6 +3433,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, pare-brise et rétroviseurs sans trace ni voile",
                             Ordre = 80,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3400,6 +3443,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Optiques avant et arrière propres",
                             Ordre = 90,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5 },
                             Section = "Extérieur"
                         },
                         new
@@ -3409,15 +3453,17 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et étriers propres, sans poussière de frein",
                             Ordre = 100,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
                         {
                             Id = 11,
                             Actif = true,
-                            Libelle = "Pneus nettoyés et lustrés, sans projection sur la carrosserie",
+                            Libelle = "Pneus propres (brillants si c'est prévu), sans projection sur la carrosserie",
                             Ordre = 110,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3427,6 +3473,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 120,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3436,6 +3483,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Encadrements, seuils de porte et trappe à carburant essuyés",
                             Ordre = 130,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3445,6 +3493,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sols, tapis et coffre aspirés",
                             Ordre = 140,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3454,6 +3503,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sièges propres, sans tache ni miette (rails compris)",
                             Ordre = 150,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3463,6 +3513,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Tableau de bord, console et contre-portes dépoussiérés",
                             Ordre = 160,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3472,6 +3523,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres intérieures sans buée ni trace",
                             Ordre = 170,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3481,6 +3533,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Volant, poignées et ceintures propres",
                             Ordre = 180,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3490,6 +3543,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune odeur forte de produit, aucune humidité",
                             Ordre = 190,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3499,6 +3553,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure",
                             Ordre = 200,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3508,6 +3563,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun résidu de polish ou de cire (joints, logos, plastiques)",
                             Ordre = 210,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3517,6 +3573,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Plastiques extérieurs rénovés de façon uniforme",
                             Ordre = 220,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3526,6 +3583,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protection (cire ou céramique) appliquée sur toute la surface",
                             Ordre = 230,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3535,6 +3593,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Cuirs et tissus nettoyés, sans auréole",
                             Ordre = 240,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 6, 7, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3544,6 +3603,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Niveaux contrôlés : huile, refroidissement, frein, lave-glace",
                             Ordre = 250,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3553,6 +3613,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Bouchons, jauge et capot bien fermés",
                             Ordre = 260,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3562,6 +3623,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune fuite sous le véhicule",
                             Ordre = 270,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3571,6 +3633,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Roues serrées au couple (si elles ont été démontées)",
                             Ordre = 280,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3580,6 +3643,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun voyant allumé au tableau de bord, moteur tournant",
                             Ordre = 290,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3589,6 +3653,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Essai routier fait : freinage, direction, aucun bruit anormal",
                             Ordre = 300,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3598,6 +3663,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Pièces remplacées mises de côté pour le client",
                             Ordre = 310,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3607,6 +3673,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Prochaine vidange notée (étiquette ou carnet)",
                             Ordre = 320,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3616,6 +3683,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)",
                             Ordre = 330,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3625,6 +3693,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Outils, chiffons et bouchons retirés du véhicule",
                             Ordre = 340,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         });
                 });
@@ -3746,6 +3815,459 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("Statut", "Debut");
 
                     b.ToTable("RendezVous", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.AbsenceAdmin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AccepterRendezVous")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Annulee")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("Au")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Du")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("RemplacantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Au");
+
+                    b.HasIndex("RemplacantId");
+
+                    b.ToTable("AbsencesAdmin", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.CompteRenduMecanique", b =>
+                {
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AFairePlusTard")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Constat")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Kilometrage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Pieces")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("ProchainKilometrage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("ProchaineDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("TravauxFaits")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("PassageId");
+
+                    b.ToTable("ComptesRendusMecanique", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.DefautReleve", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Poste")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId");
+
+                    b.HasIndex("Poste", "Le");
+
+                    b.ToTable("DefautsReleves", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.EtapeTravail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 10000L, null, null, null, null, null);
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Consigne")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Poste")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Securite")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("EtapesTravail", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.ExceptionAtelier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Le");
+
+                    b.HasIndex("PassageId");
+
+                    b.ToTable("ExceptionsAtelier", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.LigneTravail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Consigne")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("EtapeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ParId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Securite")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId", "EtapeId")
+                        .IsUnique();
+
+                    b.ToTable("LignesTravail", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.RoutineFaite", b =>
+                {
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TacheId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Jour", "TacheId");
+
+                    b.HasIndex("TacheId");
+
+                    b.ToTable("RoutinesFaites", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.Signalement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReponduLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReponduPar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reponse")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Texte")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId");
+
+                    b.HasIndex("ReponduLe");
+
+                    b.ToTable("Signalements", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.TacheRoutine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Moment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TachesRoutine", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Actif = true,
+                            Libelle = "Garage ouvert, alarme coupée, éclairage allumé",
+                            Moment = "Ouverture",
+                            Ordre = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Actif = true,
+                            Libelle = "Équipe présente ; un absent est noté et son poste réorganisé",
+                            Moment = "Ouverture",
+                            Ordre = 20
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Actif = true,
+                            Libelle = "Rendez-vous et voitures du jour lus avec l'équipe",
+                            Moment = "Ouverture",
+                            Ordre = 30
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Actif = true,
+                            Libelle = "Eau, compresseur, nettoyeur haute pression et aspirateur essayés",
+                            Moment = "Ouverture",
+                            Ordre = 40
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Actif = true,
+                            Libelle = "Pont ou cric contrôlé, sol sec et dégagé",
+                            Moment = "Ouverture",
+                            Ordre = 50
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Actif = true,
+                            Libelle = "Produits et microfibres propres prêts, manques notés",
+                            Moment = "Ouverture",
+                            Ordre = 60
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Actif = true,
+                            Libelle = "Fond de caisse compté",
+                            Moment = "Ouverture",
+                            Ordre = 70
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Actif = true,
+                            Libelle = "Aucune voiture oubliée : prête, payée, ou client prévenu qu'elle reste",
+                            Moment = "Fermeture",
+                            Ordre = 80
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Actif = true,
+                            Libelle = "Clés des voitures qui restent rangées sous clé",
+                            Moment = "Fermeture",
+                            Ordre = 90
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Actif = true,
+                            Libelle = "Messages et demandes de rendez-vous traités",
+                            Moment = "Fermeture",
+                            Ordre = 100
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Actif = true,
+                            Libelle = "Caisse comptée et fermée dans l'appli",
+                            Moment = "Fermeture",
+                            Ordre = 110
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Actif = true,
+                            Libelle = "Microfibres au lavage, postes rangés, sol nettoyé",
+                            Moment = "Fermeture",
+                            Ordre = 120
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Actif = true,
+                            Libelle = "Huiles usées et déchets dans leurs bacs",
+                            Moment = "Fermeture",
+                            Ordre = 130
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Actif = true,
+                            Libelle = "Eau, compresseur et machines coupés",
+                            Moment = "Fermeture",
+                            Ordre = 140
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Actif = true,
+                            Libelle = "Portes fermées, alarme mise",
+                            Moment = "Fermeture",
+                            Ordre = 150
+                        });
                 });
 
             modelBuilder.Entity("AounAuto.Infrastructure.Comptes.Utilisateur", b =>
@@ -4346,6 +4868,77 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.AbsenceAdmin", b =>
+                {
+                    b.HasOne("AounAuto.Infrastructure.Comptes.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("RemplacantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.CompteRenduMecanique", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithOne()
+                        .HasForeignKey("AounAuto.Domain.Travail.CompteRenduMecanique", "PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.DefautReleve", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.EtapeTravail", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Catalogue.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.ExceptionAtelier", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.LigneTravail", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.RoutineFaite", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Travail.TacheRoutine", null)
+                        .WithMany()
+                        .HasForeignKey("TacheId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.Signalement", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

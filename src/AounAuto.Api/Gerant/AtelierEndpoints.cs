@@ -9,6 +9,9 @@ using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Offres;
 using AounAuto.Domain.Qualite;
+using AounAuto.Api.Travail;
+using AounAuto.Domain.Travail;
+using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
 using AounAuto.Infrastructure.RendezVous;
@@ -22,7 +25,8 @@ public sealed record PassageDto(
     EtapePassage Etape, decimal? MontantTtc, DateTimeOffset RecueLe, TypePoste Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null);
+    string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null,
+    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementDto>? Blocages = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
@@ -30,7 +34,7 @@ public sealed record NouveauPassage(string? Telephone, string? Nom, string? Imma
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
 
-public sealed record ChangementEtape(EtapePassage Etape, decimal? MontantTtc);
+public sealed record ChangementEtape(EtapePassage Etape, decimal? MontantTtc, string? MotifException = null);
 
 /// <summary>Correction par l'admin d'une voiture déjà payée.</summary>
 public sealed record CorrectionPassage(decimal MontantTtc, TypePoste Poste);
@@ -59,6 +63,9 @@ public static class AtelierEndpoints
             var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
             var controles = await db.ControlesQualite.AsNoTracking().Where(c => ids.Contains(c.PassageId))
                 .Select(c => new { c.PassageId, c.Statut, c.ControlePar }).ToDictionaryAsync(c => c.PassageId, ct);
+            var etapes = await db.LignesTravail.AsNoTracking().Where(l => ids.Contains(l.PassageId)).GroupBy(l => l.PassageId)
+                .Select(g => new { g.Key, Total = g.Count(), Faites = g.Count(l => l.Statut != StatutLigne.AFaire) }).ToDictionaryAsync(g => g.Key, ct);
+            var blocages = (await db.Signalements.AsNoTracking().Where(s => ids.Contains(s.PassageId)).OrderBy(s => s.Le).ToListAsync(ct)).ToLookup(s => s.PassageId);
             var bonIds = passages.Where(p => p.BonId != null).Select(p => p.BonId!.Value).ToList();
             var nomsAvantages = await db.Bons.AsNoTracking().Where(b => bonIds.Contains(b.Id))
                 .Select(b => new { b.Id, b.Offre.Nom }).ToDictionaryAsync(b => b.Id, b => b.Nom, ct);
@@ -71,7 +78,9 @@ public static class AtelierEndpoints
                     : 0;
                 var controle = controles.GetValueOrDefault(p.Id);
                 resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre)
-                    with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null });
+                    with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null,
+                        EtapesFaites = etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, EtapesTotal = etapes.GetValueOrDefault(p.Id)?.Total ?? 0,
+                        Blocages = blocages[p.Id].Select(FichesTravail.Dto).ToList() });
             }
             return resultat;
         });
@@ -179,7 +188,7 @@ public static class AtelierEndpoints
 
         groupe.MapPut("/{id:guid}/etape", async (Guid id, ChangementEtape changement, AounAutoDbContext db, MessagesClient messages,
             ServiceOffres offres, Achats.ServiceConsommation consommation, ILoggerFactory journaux, TimeProvider horloge, ClaimsPrincipal moi,
-            FileMisesAJourWallet wallet, CancellationToken ct) =>
+            FileMisesAJourWallet wallet, ServiceDroits droits, CancellationToken ct) =>
         {
             if (!Enum.IsDefined(changement.Etape))
                 return Results.BadRequest(new { erreur = "Étape inconnue." });
@@ -209,6 +218,7 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Un montant de 0 DT n'est possible qu'avec un passage offert." });
 
             var maintenant = horloge.GetUtcNow();
+            ExceptionAtelier? exception = null;
             if (passage.Etape == EtapePassage.Payee)
             {
                 if (changement.Etape == EtapePassage.Payee)
@@ -250,7 +260,21 @@ public static class AtelierEndpoints
             if (changement.Etape == EtapePassage.Prete && passage.Etape < EtapePassage.Prete
                 && await db.Reglages.AnyAsync(r => r.ControleQualiteObligatoire, ct)
                 && !await db.ControlesQualite.AnyAsync(c => c.PassageId == id && c.Statut == StatutControle.Valide, ct))
-                return Results.Conflict(new { erreur = "Contrôle qualité à faire : la voiture ne peut être annoncée prête qu'après un contrôle réussi." });
+            {
+                // Personne ne doit rester bloqué : un responsable peut passer outre, avec un motif que l'admin retrouve dans le suivi.
+                if (string.IsNullOrWhiteSpace(changement.MotifException))
+                    return Results.Conflict(new { erreur = "Contrôle qualité à faire : la voiture ne peut être annoncée prête qu'après un contrôle réussi." });
+                if (!await droits.EstResponsableAsync(moi, ct))
+                    return Results.Conflict(new { erreur = "Seul un responsable (admin, gérant ou remplaçant) peut annoncer une voiture sans contrôle." });
+                try
+                {
+                    exception = ExceptionAtelier.Creer(id, changement.MotifException, moi.FindFirstValue("name"), maintenant);
+                }
+                catch (ArgumentException e)
+                {
+                    return Results.BadRequest(new { erreur = e.Message });
+                }
+            }
 
             if (changement.Etape == EtapePassage.Prete)
             {
@@ -264,6 +288,11 @@ public static class AtelierEndpoints
                         .SetProperty(x => x.PreteLe, maintenant), ct);
                 if (annonce == 0)
                     return Results.Ok(new { envoiWhatsApp = (string?)null }); // déjà annoncée
+                if (exception is not null)
+                {
+                    db.ExceptionsAtelier.Add(exception);
+                    await db.SaveChangesAsync(ct);
+                }
                 await SortirConsommationAsync(id, db, consommation, journaux, maintenant, moi, ct);
                 passage.MontantTtc = montant;
                 return Results.Ok(new { envoiWhatsApp = await AnnoncerVoiturePreteAsync(passage, offre?.Nom, db, messages, ct) });

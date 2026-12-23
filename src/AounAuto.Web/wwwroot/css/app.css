@@ -572,3 +572,56 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-repartition__texte b { white-space: nowrap; }
 .aa-repartition__fond { height: 8px; border-radius: 4px; background: var(--aa-discret); }
 .aa-repartition__plein { height: 100%; border-radius: 4px; background: var(--aa-secondaire); }
+
+/* Fiche de travail : une étape = un grand bouton à cocher, utilisable avec des gants. */
+.aa-etape { display: flex; flex-wrap: wrap; align-items: flex-start; border-top: 1px solid var(--aa-bordure); }
+.aa-etape:first-of-type { border-top: 0; }
+.aa-etape__bouton { justify-content: flex-start; flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 12px 4px; min-height: 56px; color: inherit; font: inherit; cursor: pointer; }
+.aa-etape__bouton:disabled { cursor: default; }
+.aa-etape__case { flex: none; width: 28px; height: 28px; border: 2px solid var(--aa-texte-2); border-radius: 8px; display: grid; place-items: center; }
+.aa-etape__bouton[aria-checked="true"] .aa-etape__case { background: var(--aa-succes); border-color: var(--aa-succes); color: #fff; }
+.aa-etape__bouton[aria-checked="mixed"] .aa-etape__case { background: var(--aa-secondaire); border-color: var(--aa-secondaire); color: #fff; }
+.aa-etape__corps { flex: 1; min-width: 0; }
+.aa-etape__libelle .aa-puce, .aa-ligne__titre .aa-puce { margin-left: 6px; }
+.aa-etape__libelle { display: block; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.aa-etape--faite .aa-etape__libelle { font-weight: 500; color: var(--aa-texte-2); }
+.aa-etape__consigne { display: block; font-size: .875rem; color: var(--aa-texte-2); margin-top: 2px; }
+.aa-etape__passer { flex: none; align-self: center; min-width: 48px; min-height: 44px; background: none; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); color: var(--aa-texte-2); font: inherit; font-size: .8125rem; cursor: pointer; }
+.aa-etape__note { flex-basis: 100%; padding: 0 0 12px 40px; }
+.aa-fiche__types { display: flex; flex-wrap: wrap; gap: 6px; }
+.aa-fiche__types .aa-segments__choix { padding-inline: 12px; }
+.aa-fiche__reponse { background: var(--aa-discret); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin-top: 8px; }
+.aa-texte-libre { white-space: pre-line; overflow-wrap: anywhere; }
+.aa-details summary { cursor: pointer; font-size: .875rem; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.aa-details summary::before { content: "▸"; margin-right: 6px; }
+.aa-details[open] summary::before { content: "▾"; }
+.aa-details ul { list-style: none; padding: 0; margin: 0; font-size: .875rem; }
+.aa-details li { padding: 4px 0; }
+a.aa-ligne--lien, .aa-poste__lien { color: inherit; text-decoration: none; }
+
+/* Lavage et detailing : un moment du travail à la fois, à confirmer à la pause d'un seul gros bouton. */
+.aa-moments { display: flex; gap: 6px; list-style: none; margin: 0 0 12px; padding: 0; }
+.aa-moments li { flex: 1; min-width: 0; }
+.aa-moments__choix { width: 100%; min-height: 48px; background: none; border: 0; border-top: 5px solid var(--aa-bordure); padding: 6px 0 0; font: inherit; font-size: .8125rem; font-weight: 600; text-align: left; color: var(--aa-texte-2); cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+.aa-moments__choix--fait { border-top-color: var(--aa-succes); }
+.aa-moments__choix[aria-current="step"] { border-top-color: var(--mud-palette-primary); color: var(--aa-texte); font-weight: 700; }
+.aa-moment { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 16px; margin-bottom: 14px; }
+.aa-moment__titre small { font-size: 0.875rem; font-weight: 500; color: var(--aa-texte-2); margin-left: 8px; }
+.aa-moment__titre { font-size: 1.375rem; font-weight: 700; margin: 0; }
+.aa-moment__liste { list-style: none; margin: 10px 0 14px; padding: 0; }
+.aa-moment__ligne { width: 100%; min-height: 48px; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 6px 0; background: none; border: 0; text-align: left; color: inherit; font: inherit; font-size: 1.0625rem; line-height: 1.3; cursor: pointer; touch-action: manipulation; }
+.aa-moment__ligne > span:last-child { flex: 1; min-width: 0; }
+.aa-moment__ligne:disabled { cursor: default; }
+.aa-moment__ligne--securite { background: var(--aa-alerte-fond); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin: 4px 0; font-weight: 600; }
+.aa-moment__case { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--aa-texte-2); display: grid; place-items: center; font-size: .875rem; font-weight: 700; }
+.aa-moment__ligne[aria-checked="true"] .aa-moment__case { background: var(--aa-succes); border-color: var(--aa-succes); color: #fff; }
+.aa-moment__ligne[aria-checked="mixed"] .aa-moment__case { background: var(--aa-secondaire); border-color: var(--aa-secondaire); color: #fff; }
+.aa-moment__aide { display: block; font-size: .875rem; font-weight: 400; color: var(--aa-texte-2); margin-top: 2px; }
+.aa-moment__bouton { width: 100%; min-height: 76px; border: 0; border-radius: var(--aa-rayon); background: var(--aa-succes); color: #fff; font: inherit; font-size: 1.25rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+.aa-moment__bouton--envoi { background: var(--mud-palette-primary); }
+.aa-moment__bouton:disabled { opacity: .55; cursor: default; }
+.aa-moment__actions { display: flex; gap: 10px; margin-top: 10px; }
+.aa-moment__second { flex: 1; min-height: 48px; background: none; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); color: inherit; font: inherit; font-size: .9375rem; font-weight: 600; cursor: pointer; }
+.aa-moment__second:disabled { opacity: .55; }
+.aa-reussites { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--aa-succes); }
+.aa-reussites span { color: var(--aa-texte); }

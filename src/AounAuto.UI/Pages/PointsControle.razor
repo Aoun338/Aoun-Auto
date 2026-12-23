@@ -45,12 +45,20 @@ else
                                     <MudCheckBox T="bool" Value="@p.Postes.Contains(cle)" ValueChanged="@(c => Basculer(p, cle, c))" Label="@nom" Size="Size.Small" />
                                 }
                             </div>
-                            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(p))">Enregistrer</MudButton>
+                            <MudSelect T="int" Label="Sauf pour ces prestations" MultiSelection="true" SelectedValues="p.SaufServices" Margin="Margin.Dense"
+                                       SelectedValuesChanged="@(v => p.SaufServices = [.. v ?? []])"
+                                       MultiSelectionTextFunc="@(_ => p.SaufServices.Length == 0 ? "" : string.Join(", ", p.SaufServices.Select(NomService)))">
+                                @foreach (var s in _services)
+                                {
+                                    <MudSelectItem T="int" Value="s.ServiceId!.Value">@s.Nom</MudSelectItem>
+                                }
+                            </MudSelect>
+                            <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(p))">Enregistrer</MudButton>
                         }
                         else
                         {
                             <span class="aa-ligne__titre" style="font-weight:500">@p.Libelle</span>
-                            <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(PageMonPoste.NomPoste)))</span>
+                            <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(PageMonPoste.NomPoste)))@(p.SaufServices.Length == 0 ? "" : $" · sauf {string.Join(", ", p.SaufServices.Select(NomService))}")</span>
                         }
                     </div>
                     @if (_edition != p.Id)
@@ -69,6 +77,7 @@ else
     private static readonly (string Cle, string Nom)[] Postes = [("Lavage", "Lavage"), ("Detailing", "Detailing"), ("Mecanique", "Mécanique")];
 
     private List<PointControleEdition>? _points;
+    private List<Methode> _services = [];
     private PointControleEdition _nouveau = new();
     private int? _edition;
     private bool _enCours;
@@ -79,6 +88,8 @@ else
     {
         try
         {
+            if (_services.Count == 0)
+                _services = (await Api.MethodesAsync() ?? []).Where(m => m.ServiceId is not null).ToList();
             _points = await Api.PointsControleAsync();
         }
         catch (ErreurApi e)
@@ -90,6 +101,8 @@ else
     private Task<IEnumerable<string>> ChercherSectionAsync(string? texte, CancellationToken ct) =>
         Task.FromResult((_points ?? []).Select(p => p.Section).Distinct()
             .Where(s => string.IsNullOrWhiteSpace(texte) || s.Contains(texte, StringComparison.OrdinalIgnoreCase)));
+
+    private string NomService(int id) => _services.FirstOrDefault(s => s.ServiceId == id)?.Nom ?? $"prestation {id}";
 
     private static void Basculer(PointControleEdition p, string poste, bool coche) =>
         p.Postes = coche ? [.. p.Postes.Append(poste).Distinct()] : [.. p.Postes.Where(x => x != poste)];

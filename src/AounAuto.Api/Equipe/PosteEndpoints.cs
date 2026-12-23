@@ -7,8 +7,9 @@ using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
-using AounAuto.Infrastructure.WhatsApp;
-using Microsoft.AspNetCore.Identity;
+using AounAuto.Api.Travail;
+using AounAuto.Domain.Travail;
+using AounAuto.Infrastructure.Travail;
 using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Equipe;
@@ -19,13 +20,16 @@ public sealed record DefautDto(string Section, string Libelle, string? Note);
 public sealed record VoiturePosteDto(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, TypePoste Poste, EtapePassage Etape,
     string FinPrevue, bool EnRetard, StatutControle? Controle, int Tour, string? RemarqueControle, List<DefautDto> Defauts,
-    string? ObjetsLaisses, int Degats);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
 
 public sealed record AccesMecaniqueDto(Guid Id, string Nom, string? Motif, DateOnly Jour, StatutAcces Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
 
 public sealed record MonPosteDto(TypePoste[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecaniqueDto? AccesMecanique,
-    List<VoiturePosteDto> Voitures);
+    List<VoiturePosteDto> Voitures, ReussitesDto Reussites);
+
+/// <summary>Les voitures de la personne connectée contrôlées depuis 7 jours. Elle seule les voit : ni classement, ni chronomètre.</summary>
+public sealed record ReussitesDto(int Controlees, int PremierCoup);
 
 public sealed record DemandeAcces(string? Motif);
 
@@ -57,6 +61,11 @@ public static class PosteEndpoints
             var inspections = await db.Inspections.AsNoTracking().Where(i => ids.Contains(i.PassageId))
                 .Select(i => new { i.PassageId, i.ObjetsLaisses, Degats = i.Degats.Count }).ToDictionaryAsync(i => i.PassageId, ct);
 
+            var etapes = await db.LignesTravail.AsNoTracking().Where(l => ids.Contains(l.PassageId)).GroupBy(l => l.PassageId)
+                .Select(g => new { g.Key, Total = g.Count(), Faites = g.Count(l => l.Statut != StatutLigne.AFaire) }).ToDictionaryAsync(g => g.Key, ct);
+            var blocages = (await db.Signalements.AsNoTracking().Where(s => ids.Contains(s.PassageId) && s.ReponduLe == null).Select(s => s.PassageId)
+                .ToListAsync(ct)).ToLookup(x => x);
+
             var voitures = passages.Select(p =>
             {
                 var c = controles.GetValueOrDefault(p.Id);
@@ -65,7 +74,8 @@ public static class PosteEndpoints
                     ServiceRendezVous.Format(p.FinPrevueLe), p.FinPrevueLe <= maintenant, c?.Statut, c?.Tour ?? 0,
                     c?.Statut == StatutControle.ARetoucher ? c.Remarque : null,
                     c?.Statut == StatutControle.ARetoucher ? c.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
-                    i?.ObjetsLaisses, i?.Degats ?? 0);
+                    i?.ObjetsLaisses, i?.Degats ?? 0,
+                    etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count());
             }).ToList();
 
             var lavagiste = moi.IsInRole(Roles.Lavagiste);
@@ -77,7 +87,12 @@ public static class PosteEndpoints
                 acces = await db.DemandesAccesMecanique.AsNoTracking().Where(d => d.CompteId == id && d.Jour == jour)
                     .OrderByDescending(d => d.DemandeeLe).Select(d => Dto(d)).FirstOrDefaultAsync(ct);
             }
-            return new MonPosteDto(droits.Postes, droits.PeutAgir, lavagiste, acces, voitures);
+            var compte = CompteDe(moi);
+            var semaine = maintenant.AddDays(-7);
+            var tours = await db.ControlesQualite.AsNoTracking()
+                .Where(c => c.Statut == StatutControle.Valide && c.ControleLe >= semaine && db.LignesTravail.Any(l => l.PassageId == c.PassageId && l.ParId == compte))
+                .Select(c => c.Tour).ToListAsync(ct);
+            return new MonPosteDto(droits.Postes, droits.PeutAgir, lavagiste, acces, voitures, new ReussitesDto(tours.Count, tours.Count(t => t == 1)));
         });
 
         poste.MapPost("/voitures/{id:guid}/commencer", async (Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,
@@ -89,14 +104,19 @@ public static class PosteEndpoints
             var passage = await db.Passages.SingleOrDefaultAsync(p => p.Id == id, ct);
             if (passage is null || !droits.Postes.Contains(passage.Poste))
                 return Results.NotFound();
-            if (passage.Etape == EtapePassage.Recue)
+            if (passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours))
+                return Results.BadRequest(new { erreur = "Cette voiture n'est plus à l'atelier." });
+            passage.Etape = EtapePassage.EnCours;
+            await FichesTravail.AssurerAsync(db, passage, ct);
+            try
             {
-                passage.Etape = EtapePassage.EnCours;
                 await db.SaveChangesAsync(ct);
             }
-            return passage.Etape == EtapePassage.EnCours
-                ? Results.NoContent()
-                : Results.BadRequest(new { erreur = "Cette voiture n'est plus à l'atelier." });
+            catch (DbUpdateException)
+            {
+                // double clic : l'autre requête vient de copier la méthode sur la voiture
+            }
+            return Results.NoContent();
         });
 
         poste.MapPost("/voitures/{id:guid}/terminer", async (Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,
@@ -110,6 +130,9 @@ public static class PosteEndpoints
                 return Results.NotFound();
             if (passage.Etape is not (EtapePassage.Recue or EtapePassage.EnCours))
                 return Results.BadRequest(new { erreur = "Cette voiture n'est plus à l'atelier." });
+
+            if (await FichesTravail.ManqueAsync(db, passage, ct) is { } manque)
+                return Results.BadRequest(new { erreur = manque });
 
             var maintenant = horloge.GetUtcNow();
             var nom = moi.FindFirstValue("name");
@@ -138,8 +161,7 @@ public static class PosteEndpoints
         });
 
         poste.MapPost("/acces-mecanique", async (DemandeAcces d, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,
-            IEnvoiWhatsApp envoi, UserManager<Utilisateur> utilisateurs, IConfiguration configuration, ILoggerFactory journaux,
-            CancellationToken ct) =>
+            AlerteResponsables alerte, CancellationToken ct) =>
         {
             if (!moi.IsInRole(Roles.Lavagiste))
                 return Results.Forbid();
@@ -160,7 +182,7 @@ public static class PosteEndpoints
             }
             db.DemandesAccesMecanique.Add(demande);
             await db.SaveChangesAsync(ct);
-            await AlerterGerantsAsync(demande, db, envoi, utilisateurs, configuration, journaux.CreateLogger("AccesMecanique"), ct);
+            await alerte.EnvoyerAsync(ModeleDemandeAcces, [demande.NomCompte, demande.Motif ?? "mécanicien absent"], ct);
             return Results.Created($"/api/poste/acces-mecanique/{demande.Id}", Dto(demande));
         });
 
@@ -215,26 +237,4 @@ public static class PosteEndpoints
 
     private static AccesMecaniqueDto Dto(DemandeAccesMecanique d) =>
         new(d.Id, d.NomCompte, d.Motif, d.Jour, d.Statut, d.DemandeeLe, d.DecideePar, d.DecideeLe);
-
-    /// <summary>Prévient les gérants actifs et l'admin sur WhatsApp ; la demande reste visible dans l'appli si l'envoi échoue.</summary>
-    private static async Task AlerterGerantsAsync(DemandeAccesMecanique d, AounAutoDbContext db, IEnvoiWhatsApp envoi,
-        UserManager<Utilisateur> utilisateurs, IConfiguration configuration, ILogger journal, CancellationToken ct)
-    {
-        var maintenant = DateTimeOffset.UtcNow;
-        var numeros = (await utilisateurs.GetUsersInRoleAsync(Roles.Gerant))
-            .Where(u => u.LockoutEnd is null || u.LockoutEnd <= maintenant).Select(u => u.UserName).OfType<string>().ToList();
-        if (NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var admin))
-            numeros.Add(admin);
-        foreach (var numero in numeros.Distinct())
-        {
-            try
-            {
-                await envoi.EnvoyerModeleAsync(numero, ModeleDemandeAcces, "fr", [d.NomCompte, d.Motif ?? "mécanicien absent"], ct);
-            }
-            catch (ErreurWhatsApp e)
-            {
-                journal.LogError(e, "Alerte d'accès mécanique {Id} non envoyée ; la demande reste visible dans l'appli", d.Id);
-            }
-        }
-    }
 }

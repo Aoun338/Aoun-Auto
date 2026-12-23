@@ -61,14 +61,16 @@ public sealed record PassageAtelier(
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null);
+    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null,
+    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementAtelier>? Blocages = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
 public sealed record PhotoInspection(Guid Id, DateTimeOffset AjouteeLe);
 public sealed record InspectionVehicule(Guid PassageId, int? Kilometrage, string? Carburant, List<DegatInspection> Degats, List<PhotoInspection> Photos,
     string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
-public sealed record PassageHistorique(Guid Id, DateTimeOffset RecueLe, string Travaux, string Etape, decimal? MontantTtc, InspectionVehicule? Inspection);
+public sealed record PassageHistorique(Guid Id, DateTimeOffset RecueLe, string Travaux, string Etape, decimal? MontantTtc, InspectionVehicule? Inspection,
+    TravailPasse Travail, bool AutreProprietaire);
 public sealed record HistoriqueVehicule(Guid Id, string Immatriculation, string? Modele, string? Client, string Telephone, string? Photo, string? Silhouette,
     List<PassageHistorique> Passages);
 
@@ -447,12 +449,14 @@ public sealed record DefautControle(string Section, string Libelle, string? Note
 public sealed record VoiturePoste(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     string FinPrevue, bool EnRetard, string? Controle, int Tour, string? RemarqueControle, List<DefautControle> Defauts,
-    string? ObjetsLaisses, int Degats);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
 
 public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
 
-public sealed record MonPoste(string[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecanique? AccesMecanique, List<VoiturePoste> Voitures);
+public sealed record MonPoste(string[] Postes, bool PeutAgir, bool PeutDemanderMecanique, AccesMecanique? AccesMecanique, List<VoiturePoste> Voitures, Reussites Reussites);
+
+public sealed record Reussites(int Controlees, int PremierCoup);
 
 public sealed record VoitureQualite(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Poste, string Travaux,
     string Etape, string? Statut, int Tour, DateTimeOffset? DemandeLe, string? DemandePar, string? ControlePar, DateTimeOffset? ControleLe);
@@ -468,7 +472,8 @@ public sealed class PointFiche
 
 public sealed record RappelReception(int? Kilometrage, string? Carburant, string? ObjetsLaisses, int Degats, int Photos);
 
-public sealed record FicheControle(VoitureQualite Voiture, string? Remarque, bool Modifiable, List<PointFiche> Points, RappelReception? Reception);
+public sealed record FicheControle(VoitureQualite Voiture, string? Remarque, bool Modifiable, List<PointFiche> Points, RappelReception? Reception,
+    List<LigneTravail> Etapes, bool CocheesTropVite, CompteRendu? CompteRendu);
 
 public sealed class PointControleEdition
 {
@@ -478,6 +483,7 @@ public sealed class PointControleEdition
     public string[] Postes { get; set; } = [];
     public int Ordre { get; set; }
     public bool Actif { get; set; } = true;
+    public int[] SaufServices { get; set; } = [];
 }
 
 public sealed record ReglageQualite(bool Obligatoire);
@@ -510,3 +516,72 @@ public sealed record TableauAchats(DateOnly Du, DateOnly Au, decimal TotalTtc, d
 
 /// <summary>Un fichier reçu de l'API, à enregistrer sur l'appareil.</summary>
 public sealed record FichierTelecharge(string Nom, string Type, byte[] Contenu);
+
+// Fiche de travail d'une voiture, historique, méthodes
+public sealed record LigneTravail(Guid Id, string Section, string Libelle, string? Consigne, bool Securite, string Statut, string? Par,
+    DateTimeOffset? Le, string? Note);
+
+public sealed record CompteRendu(int Kilometrage, string? Constat, string TravauxFaits, string? Pieces, string? AFairePlusTard,
+    int? ProchainKilometrage, DateOnly? ProchaineDate, string? Par, DateTimeOffset Le);
+
+public sealed class SaisieCompteRendu
+{
+    public int? Kilometrage { get; set; }
+    public string? Constat { get; set; }
+    public string? TravauxFaits { get; set; }
+    public string? Pieces { get; set; }
+    public string? AFairePlusTard { get; set; }
+    public int? ProchainKilometrage { get; set; }
+    public DateOnly? ProchaineDate { get; set; }
+    public bool Confirmer { get; set; }
+}
+
+public sealed record SignalementAtelier(Guid Id, string Type, string Titre, string Texte, string? Par, DateTimeOffset Le, string? Reponse,
+    string? ReponduPar, DateTimeOffset? ReponduLe);
+
+public sealed record ControlePasse(string Statut, int Tour, string? Par, DateTimeOffset? Le, string? Remarque, List<string> Defauts, bool AutoControle);
+
+public sealed record TravailPasse(Guid PassageId, DateTimeOffset RecueLe, string Poste, string Travaux, string Etape, int? Kilometrage,
+    CompteRendu? CompteRendu, List<LigneTravail> Etapes, ControlePasse? Controle, List<string> Produits, List<SignalementAtelier> Signalements,
+    string? Exception);
+
+public sealed record FicheTravail(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
+    bool PeutAgir, bool Commencee, string? Controle, string? RemarqueControle, List<DefautControle> Defauts, List<LigneTravail> Etapes,
+    CompteRendu? CompteRendu, int? KilometrageReception, List<SignalementAtelier> Signalements, RappelReception? Reception, List<TravailPasse> Historique,
+    bool ParBloc, List<string> SouventRepris);
+
+public sealed record VehiculeTrouve(Guid Id, string Immatriculation, string? Modele, string? Client, int Passages, DateTimeOffset? DernierPassage);
+
+public sealed class EtapeMethode
+{
+    public int Id { get; set; }
+    public int? ServiceId { get; set; }
+    public string Poste { get; set; } = "Lavage";
+    public string Section { get; set; } = "";
+    public string Libelle { get; set; } = "";
+    public string? Consigne { get; set; }
+    public bool Securite { get; set; }
+    public int Ordre { get; set; }
+    public bool Actif { get; set; } = true;
+}
+
+public sealed record Methode(int? ServiceId, string Poste, string Nom, List<EtapeMethode> Etapes);
+
+// Garage sans l'admin : routines, remplaçant, suivi
+public sealed record TacheJour(int Id, string Moment, string Libelle, int Ordre, bool Actif, string? Par, DateTimeOffset? Le);
+
+public sealed record RoutinesJour(DateOnly Jour, bool Ferme, List<TacheJour> Taches);
+
+public sealed record AbsencePrevue(Guid Id, DateOnly Du, DateOnly Au, string Remplacant, bool AccepterRendezVous, bool EnCours);
+
+public sealed record ReglesAutonomie(bool EtapesObligatoires, bool ControleObligatoire, bool ValiderParBloc);
+
+public sealed record PointSuivi(string Titre, string Texte, string Lien, bool Urgent);
+
+public sealed record PointPreparation(bool Ok, string Titre, string Texte, string Lien);
+
+public sealed record CompteRemplacant(Guid Id, string Nom, string Role);
+
+public sealed record Autonomie(ReglesAutonomie Regles, AbsencePrevue? Absence, List<CompteRemplacant> Comptes, List<PointPreparation> Preparation,
+    List<PointSuivi> Maintenant, List<PointSuivi> SeptJours, int OuvertureFaites, int OuvertureTotal, int FermetureFaites, int FermetureTotal,
+    int VoituresFinies);

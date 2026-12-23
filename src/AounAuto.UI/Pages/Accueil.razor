@@ -72,6 +72,14 @@
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
                                    Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
                         }
+                        @if (_modules.Contains("routines"))
+                        {
+                            <Tuile Href="/routines" Icone="@Icons.Material.Outlined.Checklist" Titre="Ouverture et fermeture" Texte="Les tâches à cocher chaque jour" />
+                        }
+                        @if (_modules.Contains("atelier"))
+                        {
+                            <Tuile Href="/vehicules" Icone="@Icons.Material.Outlined.History" Titre="Historique des voitures" Texte="Retrouver une voiture par sa plaque" />
+                        }
                         @if (_modules.Contains("personnel") && !AvecMatin)
                         {
                             <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />

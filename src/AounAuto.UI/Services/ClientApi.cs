@@ -156,10 +156,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task ChangerDureeAsync(Guid id, int dureeMinutes) => PutAsync($"api/gerant/passages/{id}/fin-prevue", new { dureeMinutes });
 
-    public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc)
+    public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc, string? motifException = null)
     {
         using var requete = await RequeteAsync(HttpMethod.Put, $"api/gerant/passages/{id}/etape");
-        requete.Content = JsonContent.Create(new { etape, montantTtc }, options: Json);
+        requete.Content = JsonContent.Create(new { etape, montantTtc, motifException }, options: Json);
         var reponse = await http.SendAsync(requete);
         await VerifierAsync(reponse);
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
@@ -479,6 +479,53 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task DeciderAccesMecaniqueAsync(Guid id, string decision) => PutAsync($"api/gerant/acces-mecanique/{id}", new { decision });
 
+    // Fiche de travail : étapes, compte rendu, blocages
+    public Task<FicheTravail?> FicheTravailAsync(Guid passageId) => GetAsync<FicheTravail>($"api/poste/voitures/{passageId}/fiche");
+
+    public Task<LigneTravail?> CocherEtapeAsync(Guid passageId, Guid ligneId, string statut, string? note = null) =>
+        EnvoyerLireAsync<LigneTravail>(HttpMethod.Put, $"api/poste/voitures/{passageId}/etapes/{ligneId}", new { statut, note });
+
+    public Task<List<LigneTravail>?> ConfirmerBlocAsync(Guid passageId, string section) =>
+        EnvoyerLireAsync<List<LigneTravail>>(HttpMethod.Put, $"api/poste/voitures/{passageId}/blocs", new { section });
+
+    public Task<CompteRendu?> EnregistrerCompteRenduAsync(Guid passageId, SaisieCompteRendu s) =>
+        EnvoyerLireAsync<CompteRendu>(HttpMethod.Put, $"api/poste/voitures/{passageId}/compte-rendu", s);
+
+    public Task SignalerAsync(Guid passageId, string type, string? texte) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/poste/voitures/{passageId}/signalements", new { type, texte });
+
+    public Task RepondreSignalementAsync(Guid id, string? reponse) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/gerant/signalements/{id}/reponse", new { reponse });
+
+    public Task<List<VehiculeTrouve>?> ChercherVehiculesAsync(string? recherche) =>
+        GetAsync<List<VehiculeTrouve>>($"api/gerant/vehicules?recherche={Uri.EscapeDataString(recherche ?? "")}");
+
+    public Task<List<Methode>?> MethodesAsync() => GetAsync<List<Methode>>("api/admin/etapes");
+
+    public Task AjouterEtapeMethodeAsync(EtapeMethode e) =>
+        EnvoyerAsync(HttpMethod.Post, "api/admin/etapes", new { e.ServiceId, e.Poste, e.Section, e.Libelle, e.Consigne, e.Securite });
+
+    public Task ModifierEtapeMethodeAsync(EtapeMethode e) =>
+        PutAsync($"api/admin/etapes/{e.Id}", new { e.Section, e.Libelle, e.Consigne, e.Securite, e.Ordre, e.Actif });
+
+    // Garage sans l'admin
+    public Task<RoutinesJour?> RoutinesAsync() => GetAsync<RoutinesJour>("api/routines");
+
+    public Task CocherRoutineAsync(int id, bool faite) => PutAsync($"api/routines/{id}", new { faite });
+
+    public Task AjouterRoutineAsync(string moment, string libelle) => EnvoyerAsync(HttpMethod.Post, "api/admin/routines", new { moment, libelle });
+
+    public Task ModifierRoutineAsync(TacheJour t) => PutAsync($"api/admin/routines/{t.Id}", new { t.Moment, t.Libelle, t.Ordre, t.Actif });
+
+    public Task<Autonomie?> AutonomieAsync() => GetAsync<Autonomie>("api/admin/autonomie");
+
+    public Task ChangerReglesAutonomieAsync(ReglesAutonomie r) => PutAsync("api/admin/autonomie/regles", r);
+
+    public Task PrevoirAbsenceAsync(DateOnly du, DateOnly au, Guid remplacantId, bool accepterRendezVous) =>
+        EnvoyerAsync(HttpMethod.Post, "api/admin/autonomie/absence", new { du, au, remplacantId, accepterRendezVous });
+
+    public Task TerminerAbsenceAsync(Guid id) => EnvoyerAsync(HttpMethod.Delete, $"api/admin/autonomie/absence/{id}", new { });
+
     // Contrôle qualité
     public Task<List<VoitureQualite>?> VoituresQualiteAsync() => GetAsync<List<VoitureQualite>>("api/qualite/voitures");
 
@@ -501,10 +548,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<List<PointControleEdition>?> PointsControleAsync() => GetAsync<List<PointControleEdition>>("api/qualite/points");
 
     public Task AjouterPointControleAsync(PointControleEdition p) =>
-        EnvoyerAsync(HttpMethod.Post, "api/qualite/points", new { p.Section, p.Libelle, p.Postes });
+        EnvoyerAsync(HttpMethod.Post, "api/qualite/points", new { p.Section, p.Libelle, p.Postes, p.SaufServices });
 
     public Task ModifierPointControleAsync(PointControleEdition p) =>
-        PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif });
+        PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif, p.SaufServices });
 
     private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
 
