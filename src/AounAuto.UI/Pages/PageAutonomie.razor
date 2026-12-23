@@ -1,0 +1,151 @@
+@page "/autonomie"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Le garage sans moi · Aoun Auto</PageTitle>
+
+<EnTete Sur="@(_a?.Absence is { EnCours: true } enCours ? $"{enCours.Remplacant} vous remplace" : "Suivi à distance")" Titre="Le garage sans moi"
+        Texte="Ce qui bloque maintenant, qui vous remplace et les règles que l'atelier suit seul." />
+
+@if (_a is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var a = _a;
+    <div class="aa-admin__chiffres">
+        <div class="aa-admin__chiffre"><div class="aa-admin__chiffre-nom">Ouverture</div><div class="aa-admin__chiffre-valeur">@a.OuvertureFaites/@a.OuvertureTotal</div><div class="aa-admin__chiffre-detail">tâches cochées</div></div>
+        <div class="aa-admin__chiffre"><div class="aa-admin__chiffre-nom">Fermeture</div><div class="aa-admin__chiffre-valeur">@a.FermetureFaites/@a.FermetureTotal</div><div class="aa-admin__chiffre-detail">tâches cochées</div></div>
+        <div class="aa-admin__chiffre"><div class="aa-admin__chiffre-nom">Voitures finies</div><div class="aa-admin__chiffre-valeur">@a.VoituresFinies</div><div class="aa-admin__chiffre-detail">aujourd'hui</div></div>
+    </div>
+
+    <h2 class="aa-section">Maintenant</h2>
+    @if (a.Maintenant.Count == 0)
+    {
+        <MudAlert Severity="Severity.Success" Dense="true">Rien ne bloque. L'atelier avance.</MudAlert>
+    }
+    else
+    {
+        <div class="aa-liste">@foreach (var p in a.Maintenant) { @Ligne(p) }</div>
+    }
+
+    <h2 class="aa-section">Mon absence</h2>
+    <section class="aa-inspection__bloc" aria-label="Mon absence">
+        @if (a.Absence is { } abs)
+        {
+            <MudText><b>@abs.Remplacant</b> vous remplace du @abs.Du.ToString("dd/MM/yyyy") au @abs.Au.ToString("dd/MM/yyyy").</MudText>
+            <MudText Typo="Typo.body2" Class="mt-1">Il ou elle a les accès du gérant et reçoit les alertes. Tarifs, comptes et corrections de caisse vous attendent.</MudText>
+            <MudText Typo="Typo.body2" Class="mt-1">@(abs.AccepterRendezVous ? "Une demande de rendez-vous sans réponse après la relance est acceptée seule." : "Les demandes de rendez-vous attendent une réponse.")</MudText>
+            <MudButton Class="mt-3" Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => AgirAsync(() => Api.TerminerAbsenceAsync(abs.Id), "Absence terminée : vous reprenez la main."))">
+                @(abs.EnCours ? "Je suis revenu" : "Annuler cette absence")
+            </MudButton>
+        }
+        else if (a.Comptes.Count == 0)
+        {
+            <MudText Typo="Typo.body2">Aucun compte de l'équipe ne peut vous remplacer. Créez d'abord un compte gérant ou comptoir.</MudText>
+            <MudButton Class="mt-2" Variant="Variant.Outlined" Href="/comptes">Créer un compte</MudButton>
+        }
+        else
+        {
+            <MudText Typo="Typo.body2">Votre remplaçant reçoit les accès du gérant et les alertes, du premier au dernier jour. Tout s'arrête seul ensuite.</MudText>
+            <div class="d-flex gap-3">
+                <MudTextField T="DateOnly?" @bind-Value="_du" InputType="InputType.Date" Format="yyyy-MM-dd" Label="Premier jour" ShrinkLabel="true" />
+                <MudTextField T="DateOnly?" @bind-Value="_au" InputType="InputType.Date" Format="yyyy-MM-dd" Label="Dernier jour" ShrinkLabel="true" />
+            </div>
+            <MudSelect T="Guid?" @bind-Value="_remplacant" Label="Remplaçant" ToStringFunc="@(id => a.Comptes.FirstOrDefault(c => c.Id == id) is { } c ? $"{c.Nom} ({c.Role})" : "")">
+                @foreach (var c in a.Comptes)
+                {
+                    <MudSelectItem T="Guid?" Value="c.Id">@c.Nom (@c.Role)</MudSelectItem>
+                }
+            </MudSelect>
+            <MudCheckBox T="bool" @bind-Value="_accepter" Label="Accepter seul une demande de rendez-vous restée sans réponse après la relance" />
+            <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large"
+                       Disabled="@(_enCours || _du is null || _au is null || _remplacant is null)"
+                       OnClick="@(() => AgirAsync(() => Api.PrevoirAbsenceAsync(_du!.Value, _au!.Value, _remplacant!.Value, _accepter), "Absence enregistrée."))">Enregistrer l'absence</MudButton>
+        }
+    </section>
+
+    <h2 class="aa-section">Prêt pour une absence ? @a.Preparation.Count(p => p.Ok) / @a.Preparation.Count</h2>
+    <div class="aa-liste">
+        @foreach (var p in a.Preparation)
+        {
+            <a class="aa-ligne aa-ligne--lien" href="@p.Lien">
+                <MudIcon Icon="@(p.Ok ? Icons.Material.Filled.CheckCircle : Icons.Material.Filled.ErrorOutline)" Style="@($"color:var({(p.Ok ? "--aa-succes" : "--aa-alerte")})")" aria-label="@(p.Ok ? "Prêt" : "À régler")" />
+                <span class="aa-ligne__corps"><span class="aa-ligne__titre">@p.Titre</span><span class="aa-ligne__texte">@p.Texte</span></span>
+            </a>
+        }
+    </div>
+
+    <h2 class="aa-section">Règles de l'atelier</h2>
+    <section class="aa-inspection__bloc" aria-label="Règles de l'atelier">
+        <MudSwitch T="bool" Value="a.Regles.EtapesObligatoires" Color="Color.Success" Disabled="_enCours" Label="Toutes les étapes cochées avant le contrôle"
+                   ValueChanged="@(v => AgirAsync(() => Api.ChangerReglesAutonomieAsync(a.Regles with { EtapesObligatoires = v }), "Règle enregistrée."))" />
+        <MudSwitch T="bool" Value="a.Regles.ControleObligatoire" Color="Color.Success" Disabled="_enCours" Label="Contrôle réussi avant « prête »"
+                   ValueChanged="@(v => AgirAsync(() => Api.ChangerReglesAutonomieAsync(a.Regles with { ControleObligatoire = v }), "Règle enregistrée."))" />
+        <div class="d-flex flex-wrap gap-2 mt-2">
+            <MudButton Variant="Variant.Text" Href="/etapes">Étapes de travail</MudButton>
+            <MudButton Variant="Variant.Text" Href="/qualite/points">Points de contrôle</MudButton>
+            <MudButton Variant="Variant.Text" Href="/routines">Ouverture et fermeture</MudButton>
+        </div>
+    </section>
+
+    <h2 class="aa-section">À revoir, 7 derniers jours</h2>
+    @if (a.SeptJours.Count == 0)
+    {
+        <p class="aa-vide">Les règles ont été suivies sur toutes les voitures.</p>
+    }
+    else
+    {
+        <div class="aa-liste">@foreach (var p in a.SeptJours) { @Ligne(p) }</div>
+    }
+}
+
+@code {
+    private Autonomie? _a;
+    private bool _enCours, _accepter;
+    private DateOnly? _du = Aujourdhui, _au = Aujourdhui;
+    private Guid? _remplacant;
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    private static RenderFragment Ligne(PointSuivi p) =>
+        @<a class="aa-ligne aa-ligne--lien" href="@p.Lien">
+            <span class="aa-ligne__corps"><span class="aa-ligne__titre">@p.Titre</span><span class="aa-ligne__texte">@p.Texte</span></span>
+            @if (p.Urgent) { <span class="aa-puce aa-puce--alerte">Urgent</span> }
+        </a>;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _a = await Api.AutonomieAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task AgirAsync(Func<Task> action, string succes)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            await ChargerAsync();
+            _enCours = false;
+        }
+    }
+}

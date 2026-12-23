@@ -25,6 +25,8 @@ public sealed class BaseDeTestFixture : IAsyncLifetime
         await _conteneur.StartAsync();
         await using var db = CreerContexte();
         await db.Database.MigrateAsync();
+        // Les tests d'un seul sujet vont droit à « prête ». Les règles de l'atelier (actives chez le garage) ont leurs propres tests.
+        await db.Reglages.ExecuteUpdateAsync(r => r.SetProperty(x => x.EtapesObligatoires, false).SetProperty(x => x.ControleQualiteObligatoire, false));
     }
 
     public Task DisposeAsync() => _conteneur.DisposeAsync().AsTask();

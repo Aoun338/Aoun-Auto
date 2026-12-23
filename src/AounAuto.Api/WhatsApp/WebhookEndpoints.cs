@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AounAuto.Domain.Comptes;
+using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
+using AounAuto.Infrastructure.Travail;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.Extensions.Options;
 
@@ -27,7 +29,7 @@ public static class WebhookEndpoints
         });
 
         groupe.MapPost("", async (HttpRequest requete, IOptions<OptionsWhatsApp> options, ReceptionWhatsApp reception,
-            FileMessagesEntrants file, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi, IConfiguration configuration,
+            FileMessagesEntrants file, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi, IConfiguration configuration, AounAutoDbContext db, TimeProvider horloge,
             ILogger<ReceptionWhatsApp> journal, CancellationToken ct) =>
         {
             using var lecteur = new StreamReader(requete.Body, Encoding.UTF8);
@@ -44,9 +46,10 @@ public static class WebhookEndpoints
                 }
                 if (message.Charge?.StartsWith("rdv:", StringComparison.Ordinal) == true)
                 {
-                    // Seul le téléphone du gérant peut décider d'un rendez-vous.
-                    if (NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var gerant) && gerant == telephone)
-                        await DeciderAsync(message.Charge, gerant, rendezVous, envoi, journal, ct);
+                    // Seuls le téléphone de l'admin et celui de son remplaçant du jour peuvent décider d'un rendez-vous.
+                    if (NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var gerant) && gerant == telephone
+                        || (await Remplacements.EnCoursAsync(db, horloge.GetUtcNow(), ct))?.Telephone == telephone)
+                        await DeciderAsync(message.Charge, telephone, rendezVous, envoi, journal, ct);
                     else
                         journal.LogWarning("Bouton de rendez-vous ignoré : {Telephone} n'est pas le gérant", telephone);
                     continue;

@@ -111,6 +111,10 @@ public static class MatinEndpoints
                 $"{Qui(r, vehicules)} attend votre réponse : {r.Service.Nom}, {ServiceRendezVous.Format(r.Debut)}.",
                 "Valider", "/rendez-vous", r.Id, r.CreeLe));
         }
+        foreach (var b in await db.Signalements.AsNoTracking().Where(s => s.ReponduLe == null)
+                     .Join(db.Passages, s => s.PassageId, p => p.Id, (s, p) => new { s.Texte, s.Par, s.Le, p.Vehicule.Immatriculation }).ToListAsync(ct))
+            candidates.Add(new DecisionDuJour(SorteDecision.PosteBloque, $"{b.Par ?? "Le poste"} est bloqué sur {b.Immatriculation} : {b.Texte}",
+                "Répondre", "/atelier", Depuis: b.Le));
         foreach (var p in passages.Where(p => EnRetard(p, maintenant)))
             candidates.Add(new DecisionDuJour(SorteDecision.VoitureEnRetard,
                 $"{Voiture(p)} devait être prête à {Heure(p.FinPrevueLe)} : changez sa durée ou passez-la à « prête ».",

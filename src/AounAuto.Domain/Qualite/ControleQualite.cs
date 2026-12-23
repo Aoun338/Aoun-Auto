@@ -18,19 +18,22 @@ public class PointControle
     /// <summary>Postes concernés ; vide = toutes les voitures (points de remise au client).</summary>
     public TypePoste[] Postes { get; private set; } = [];
 
+    /// <summary>Services qui n'ont pas ce point (pas de contrôle de l'intérieur pour un lavage extérieur).</summary>
+    public int[] SaufServices { get; private set; } = [];
+
     public int Ordre { get; private set; }
     public bool Actif { get; private set; } = true;
 
     private PointControle() { }
 
-    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre)
+    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, IEnumerable<int>? saufServices = null)
     {
         var point = new PointControle();
-        point.Modifier(section, libelle, postes, ordre, true);
+        point.Modifier(section, libelle, postes, ordre, true, saufServices);
         return point;
     }
 
-    public void Modifier(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, bool actif)
+    public void Modifier(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, bool actif, IEnumerable<int>? saufServices = null)
     {
         if (string.IsNullOrWhiteSpace(section) || section.Trim().Length > SectionMaximum)
             throw new ArgumentException($"Indiquez la section ({SectionMaximum} caractères au maximum).");
@@ -42,15 +45,16 @@ public class PointControle
         Section = section.Trim();
         Libelle = libelle.Trim();
         Postes = liste;
+        SaufServices = (saufServices ?? []).Distinct().Order().ToArray();
         Ordre = ordre;
         Actif = actif;
     }
 
     public bool Concerne(TypePoste poste) => Postes.Length == 0 || Postes.Contains(poste);
 
-    /// <summary>Les points actifs à vérifier pour une voiture de ce poste, dans l'ordre d'affichage.</summary>
-    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste) =>
-        points.Where(p => p.Actif && p.Concerne(poste)).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
+    /// <summary>Les points actifs à vérifier pour une voiture de ce poste et de ce service, dans l'ordre d'affichage.</summary>
+    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste, int? serviceId = null) =>
+        points.Where(p => p.Actif && p.Concerne(poste) && !(serviceId is { } s && p.SaufServices.Contains(s))).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
 }
 
 public enum StatutControle
@@ -103,6 +107,9 @@ public class ControleQualite
     public string? DemandePar { get; private set; }
     public DateTimeOffset? ControleLe { get; private set; }
     public string? ControlePar { get; private set; }
+
+    /// <summary>Vrai si la personne qui a validé a aussi fait une partie du travail : permis, mais montré à l'admin.</summary>
+    public bool AutoControle { get; private set; }
 
     /// <summary>Mot du contrôleur pour le poste (ce qui est à reprendre) ou pour le comptoir.</summary>
     public string? Remarque { get; private set; }
@@ -163,7 +170,7 @@ public class ControleQualite
     public List<ReponseControle> Defauts => Reponses.Where(r => r.Resultat == ResultatPoint.NonConforme).ToList();
 
     /// <summary>Tout est vérifié et conforme : la voiture peut être annoncée prête.</summary>
-    public void Valider(IReadOnlyCollection<PointControle> applicables, string? par, string? remarque, DateTimeOffset le)
+    public void Valider(IReadOnlyCollection<PointControle> applicables, string? par, string? remarque, DateTimeOffset le, bool autoControle = false)
     {
         if (Statut == StatutControle.Valide)
             return;
@@ -174,6 +181,7 @@ public class ControleQualite
         if (Defauts.Count > 0)
             throw new ArgumentException("Un point n'est pas conforme : renvoyez la voiture en retouche.");
         Terminer(StatutControle.Valide, par, remarque, le);
+        AutoControle = autoControle;
     }
 
     /// <summary>Défaut trouvé : la voiture retourne au poste avec la liste de ce qui est à reprendre.</summary>

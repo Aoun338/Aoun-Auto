@@ -23,6 +23,25 @@ else
     <EnTete Sur="Historique du véhicule" Titre="@_historique.Immatriculation" Texte="@($"{_historique.Modele ?? "Modèle non renseigné"} · {_historique.Client ?? "Client"} · {_historique.Telephone}")" />
     <PhotoVehicule Photo="@_historique.Photo" Silhouette="@_historique.Silhouette" Alt="@($"{_historique.Modele ?? "Véhicule"} (illustration)")" Class="mb-4" />
 
+    @if (_historique.Passages.Select(p => p.Travail).Where(t => t.Kilometrage is not null).MaxBy(t => t.RecueLe) is { } dernier)
+    {
+        var suite = _historique.Passages.Select(p => p.Travail.CompteRendu).FirstOrDefault(c => c is not null);
+        <section class="aa-inspection__bloc" aria-labelledby="titre-entretien">
+            <h2 class="aa-inspection__titre" id="titre-entretien"><MudIcon Icon="@Icons.Material.Outlined.Build" Size="Size.Small" />Entretien</h2>
+            <dl class="aa-inspection__resume" style="margin-top:0">
+                <dt>Dernier relevé</dt><dd>@RecapTravail.Km(dernier.Kilometrage!.Value) le @dernier.RecueLe.ToLocalTime().ToString("dd/MM/yyyy")</dd>
+                @if (suite?.ProchainKilometrage is not null || suite?.ProchaineDate is not null)
+                {
+                    <dt>Prochain entretien</dt><dd>@RecapTravail.Prochain(suite)</dd>
+                }
+                @if (suite?.AFairePlusTard is not null)
+                {
+                    <dt>À faire plus tard</dt><dd>@suite.AFairePlusTard</dd>
+                }
+            </dl>
+        </section>
+    }
+
     <MudText Typo="Typo.subtitle2" Class="mb-2">@_historique.Passages.Count passage@(_historique.Passages.Count > 1 ? "s" : "") au garage</MudText>
 
     @foreach (var p in _historique.Passages)
@@ -32,7 +51,8 @@ else
                 <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@p.RecueLe.ToLocalTime().ToString("dd/MM/yyyy")</b> · @p.RecueLe.ToLocalTime().ToString("HH:mm")</MudText>
                 <MudChip T="string" Size="Size.Small">@NomEtape(p.Etape)</MudChip>
             </div>
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux@(p.MontantTtc is { } m ? $" · {m:0.000} DT" : "")</MudText>
+            <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux@(p.MontantTtc is { } m ? $" · {m:0.000} DT" : "")@(p.AutreProprietaire ? " · ancien propriétaire" : "")</MudText>
+            <div class="mt-2"><RecapTravail Travail="p.Travail" /></div>
 
             @if (p.Inspection is not { } i)
             {

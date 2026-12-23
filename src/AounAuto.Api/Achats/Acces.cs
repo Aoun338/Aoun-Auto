@@ -10,5 +10,5 @@ namespace AounAuto.Api.Achats;
 public sealed class VerificationDroits(ServiceDroits droits)
 {
     public async Task<bool> AAsync(ClaimsPrincipal moi, string module) =>
-        (await droits.ModulesAsync(moi.FindAll("role").Select(c => c.Value), CancellationToken.None)).Contains(module);
+        (await droits.ModulesAsync(moi, CancellationToken.None)).Contains(module);
 }

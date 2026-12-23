@@ -11,8 +11,7 @@ public sealed class AccesModuleHandler(ServiceDroits droits) : AuthorizationHand
 {
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, AccesModuleRequirement requirement)
     {
-        var roles = context.User.FindAll("role").Select(c => c.Value);
-        if ((await droits.ModulesAsync(roles, CancellationToken.None)).Contains(requirement.Module))
+        if ((await droits.ModulesAsync(context.User, CancellationToken.None)).Contains(requirement.Module))
             context.Succeed(requirement);
     }
 

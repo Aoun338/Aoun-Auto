@@ -572,3 +572,28 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-repartition__texte b { white-space: nowrap; }
 .aa-repartition__fond { height: 8px; border-radius: 4px; background: var(--aa-discret); }
 .aa-repartition__plein { height: 100%; border-radius: 4px; background: var(--aa-secondaire); }
+
+/* Fiche de travail : une étape = un grand bouton à cocher, utilisable avec des gants. */
+.aa-etape { display: flex; flex-wrap: wrap; align-items: flex-start; border-top: 1px solid var(--aa-bordure); }
+.aa-etape:first-of-type { border-top: 0; }
+.aa-etape__bouton { justify-content: flex-start; flex: 1; min-width: 0; display: flex; gap: 12px; align-items: flex-start; text-align: left; background: none; border: 0; padding: 12px 4px; min-height: 56px; color: inherit; font: inherit; cursor: pointer; }
+.aa-etape__bouton:disabled { cursor: default; }
+.aa-etape__case { flex: none; width: 28px; height: 28px; border: 2px solid var(--aa-texte-2); border-radius: 8px; display: grid; place-items: center; }
+.aa-etape__bouton[aria-checked="true"] .aa-etape__case { background: var(--aa-succes); border-color: var(--aa-succes); color: #fff; }
+.aa-etape__bouton[aria-checked="mixed"] .aa-etape__case { background: var(--aa-secondaire); border-color: var(--aa-secondaire); color: #fff; }
+.aa-etape__corps { flex: 1; min-width: 0; }
+.aa-etape__libelle .aa-puce, .aa-ligne__titre .aa-puce { margin-left: 6px; }
+.aa-etape__libelle { display: block; font-size: 1rem; font-weight: 600; line-height: 1.35; }
+.aa-etape--faite .aa-etape__libelle { font-weight: 500; color: var(--aa-texte-2); }
+.aa-etape__consigne { display: block; font-size: .875rem; color: var(--aa-texte-2); margin-top: 2px; }
+.aa-etape__passer { flex: none; align-self: center; min-width: 48px; min-height: 44px; background: none; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); color: var(--aa-texte-2); font: inherit; font-size: .8125rem; cursor: pointer; }
+.aa-etape__note { flex-basis: 100%; padding: 0 0 12px 40px; }
+.aa-fiche__types { display: flex; flex-wrap: wrap; gap: 6px; }
+.aa-fiche__reponse { background: var(--aa-discret); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin-top: 8px; }
+.aa-texte-libre { white-space: pre-line; overflow-wrap: anywhere; }
+.aa-details summary { cursor: pointer; font-size: .875rem; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
+.aa-details summary::before { content: "▸"; margin-right: 6px; }
+.aa-details[open] summary::before { content: "▾"; }
+.aa-details ul { list-style: none; padding: 0; margin: 0; font-size: .875rem; }
+.aa-details li { padding: 4px 0; }
+a.aa-ligne--lien, .aa-poste__lien { color: inherit; text-decoration: none; }

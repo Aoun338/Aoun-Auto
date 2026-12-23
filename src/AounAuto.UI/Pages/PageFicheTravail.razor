@@ -1,0 +1,365 @@
+@page "/poste/{PassageId:guid}"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<PageTitle>Fiche de travail · Aoun Auto</PageTitle>
+
+<EnTete Sur="@(_fiche is null ? "Mon poste" : $"Fiche de travail · {PageMonPoste.NomPoste(_fiche.Poste)}")"
+        Titre="@(_fiche is null ? "Fiche de travail" : $"{_fiche.Immatriculation} {_fiche.Modele}")" Texte="@_fiche?.Travaux" />
+
+@if (_fiche is null)
+{
+    @if (_erreur is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+    else
+    {
+        <MudAlert Severity="Severity.Error">@_erreur</MudAlert>
+    }
+}
+else
+{
+    var f = _fiche;
+    var modifiable = f.PeutAgir && f.Commencee && (f.Controle is null || f.Controle == "ARetoucher");
+
+    @if (f.Controle == "ARetoucher")
+    {
+        <div class="aa-poste__retouche mb-3" role="note">
+            <b>À reprendre après le contrôle</b>
+            <ul>
+                @foreach (var d in f.Defauts)
+                {
+                    <li>@d.Libelle@(d.Note is null ? "" : $" : {d.Note}")</li>
+                }
+            </ul>
+            @if (f.RemarqueControle is not null)
+            {
+                <div>« @f.RemarqueControle »</div>
+            }
+        </div>
+    }
+    else if (f.Controle is not null)
+    {
+        <MudAlert Severity="@(f.Controle == "Valide" ? Severity.Success : Severity.Info)" Class="mb-3">
+            @(f.Controle == "Valide" ? "Contrôle réussi : le travail est fini." : "La voiture est au contrôle qualité.")
+        </MudAlert>
+    }
+
+    @if (f.Reception is { } r && (r.Degats > 0 || r.ObjetsLaisses is not null))
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+            @(r.Degats > 0 ? $"{r.Degats} dégât(s) déjà noté(s) à la réception. " : "")@(r.ObjetsLaisses is null ? "" : $"Objets du client : {r.ObjetsLaisses}")
+        </MudAlert>
+    }
+
+    @foreach (var s in f.Signalements)
+    {
+        <div class="aa-inspection__bloc" role="note">
+            <b>@s.Titre</b> <span class="aa-inspection__note">@s.Par à @Heure(s.Le)</span>
+            <div class="aa-texte-libre">@s.Texte</div>
+            @if (s.Reponse is null)
+            {
+                <span class="aa-puce aa-puce--alerte mt-2">Réponse attendue</span>
+            }
+            else
+            {
+                <div class="aa-fiche__reponse"><b>@(s.ReponduPar ?? "Le responsable") répond :</b> @s.Reponse</div>
+            }
+        </div>
+    }
+
+    var total = f.Etapes.Count;
+    var faites = f.Etapes.Count(e => e.Statut != "AFaire");
+    @if (total > 0)
+    {
+        <div class="aa-qc__progres" aria-live="polite">
+            <div class="aa-qc__progres-texte"><span>@faites / @total étapes</span><span style="color:var(--aa-succes)">@(faites == total ? "Tout est fait" : "")</span></div>
+            <div class="aa-qc__barre" role="progressbar" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@faites" aria-label="Étapes faites">
+                <span style="width:@(faites * 100 / total)%"></span>
+            </div>
+        </div>
+    }
+    @if (!f.Commencee && f.PeutAgir)
+    {
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.PlayArrow" Class="mb-3"
+                   Disabled="_enCours" OnClick="CommencerAsync">Commencer cette voiture</MudButton>
+    }
+
+    @foreach (var bloc in f.Etapes.GroupBy(e => e.Section))
+    {
+        <section class="aa-inspection__bloc" aria-label="@bloc.Key">
+            <h2 class="aa-inspection__titre">@bloc.Key <span class="aa-inspection__compte">@bloc.Count(e => e.Statut != "AFaire")/@bloc.Count()</span></h2>
+            @foreach (var e in bloc)
+            {
+                <div class="aa-etape @(e.Statut == "AFaire" ? "" : "aa-etape--faite")">
+                    <button type="button" class="aa-etape__bouton" role="checkbox" aria-checked="@(e.Statut switch { "Faite" => "true", "NonConcerne" => "mixed", _ => "false" })"
+                            disabled="@(!modifiable || _ligneEnCours == e.Id)" @onclick="() => CocherAsync(e)">
+                        <span class="aa-etape__case" aria-hidden="true">
+                            @if (e.Statut == "Faite") { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" /> }
+                            else if (e.Statut == "NonConcerne") { <MudIcon Icon="@Icons.Material.Filled.Remove" Size="Size.Small" /> }
+                        </span>
+                        <span class="aa-etape__corps">
+                            <span class="aa-etape__libelle">@e.Libelle @if (e.Securite) { <span class="aa-puce aa-puce--alerte">Sécurité</span> }</span>
+                            @if (e.Consigne is not null && e.Statut == "AFaire") { <span class="aa-etape__consigne">@e.Consigne</span> }
+                            @if (e.Statut != "AFaire")
+                            {
+                                <span class="aa-etape__consigne">@(e.Statut == "NonConcerne" ? $"Non concerné : {e.Note} · " : "")@e.Par à @Heure(e.Le)</span>
+                            }
+                        </span>
+                    </button>
+                    @if (modifiable && e.Statut == "AFaire" && !e.Securite)
+                    {
+                        @if (_nonConcerne == e.Id)
+                        {
+                            <div class="aa-etape__note">
+                                <MudTextField T="string" @bind-Value="_note" Immediate="true" Label="Pourquoi cette étape ne concerne pas la voiture ?" MaxLength="300"
+                                              Variant="Variant.Outlined" Margin="Margin.Dense" />
+                                <div class="d-flex gap-2 mt-2">
+                                    <MudButton Variant="Variant.Outlined" Disabled="@string.IsNullOrWhiteSpace(_note)" OnClick="@(() => EnvoyerEtapeAsync(e, "NonConcerne", _note))">Enregistrer</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => _nonConcerne = null)">Annuler</MudButton>
+                                </div>
+                            </div>
+                        }
+                        else
+                        {
+                            <button type="button" class="aa-etape__passer" aria-label="@($"Non concerné : {e.Libelle}")" @onclick="() => (_nonConcerne, _note) = (e.Id, null)">N/A</button>
+                        }
+                    }
+                </div>
+            }
+        </section>
+    }
+
+    @if (f.Poste == "Mecanique")
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-cr">
+            <h2 class="aa-inspection__titre" id="titre-cr"><MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />Compte rendu
+                @if (f.CompteRendu is null) { <span class="aa-inspection__compte">à remplir</span> }
+            </h2>
+            @if (modifiable && (f.CompteRendu is null || _modifierCr))
+            {
+                <MudText Typo="Typo.body2" Class="mb-2" Style="color:var(--aa-texte-2)">Il reste dans l'historique de la voiture : écrivez pour le collègue qui la reverra.</MudText>
+                <MudNumericField T="int?" @bind-Value="_cr.Kilometrage" Label="Kilométrage au compteur" Min="1" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="km" />
+                <MudTextField @bind-Value="_cr.Constat" Label="Constat (facultatif)" Placeholder="Bruit à l'avant droit au freinage" Lines="2" MaxLength="1000" />
+                <MudTextField @bind-Value="_cr.TravauxFaits" Label="Travaux faits" Placeholder="Plaquettes avant changées, liquide complété" Lines="2" MaxLength="1000" />
+                <MudTextField @bind-Value="_cr.Pieces" Label="Pièces et fluides (facultatif)" Placeholder="Filtre à huile, avec sa référence" Lines="2" MaxLength="1000" />
+                <MudTextField @bind-Value="_cr.AFairePlusTard" Label="À faire plus tard (facultatif)" Placeholder="Pneus arrière usés, refusé par le client" Lines="2" MaxLength="1000" />
+                <MudNumericField T="int?" @bind-Value="_cr.ProchainKilometrage" Label="Prochain entretien à (facultatif)" Min="1" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="km" />
+                <MudTextField T="DateOnly?" @bind-Value="_cr.ProchaineDate" InputType="InputType.Date" Format="yyyy-MM-dd" Label="Ou avant le (facultatif)" ShrinkLabel="true" />
+                @if (_confirmerKm is not null)
+                {
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@_confirmerKm</MudAlert>
+                    <MudCheckBox T="bool" @bind-Value="_cr.Confirmer" Label="Le kilométrage est juste" />
+                }
+                <MudButton Class="mt-2" Variant="Variant.Outlined" FullWidth="true" Size="Size.Large" Disabled="_enCours" OnClick="EnregistrerCompteRenduAsync">Enregistrer le compte rendu</MudButton>
+            }
+            else if (f.CompteRendu is not null)
+            {
+                <RecapTravail CompteRendu="f.CompteRendu" />
+                @if (modifiable)
+                {
+                    <MudButton Class="mt-2" Variant="Variant.Text" OnClick="@(() => _modifierCr = true)">Modifier</MudButton>
+                }
+            }
+            else
+            {
+                <p class="aa-vide">À remplir pendant le travail.</p>
+            }
+        </section>
+    }
+
+    @if (f.PeutAgir && f.Controle != "Valide")
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-blocage">
+            <h2 class="aa-inspection__titre" id="titre-blocage"><MudIcon Icon="@Icons.Material.Outlined.PanTool" Size="Size.Small" />Un problème ?</h2>
+            @if (!_signaler)
+            {
+                <MudText Typo="Typo.body2" Class="mb-2">Pièce manquante, dégât, travaux en plus : le responsable est prévenu et vous répond ici.</MudText>
+                <MudButton Variant="Variant.Outlined" Color="Color.Warning" FullWidth="true" Size="Size.Large" OnClick="@(() => _signaler = true)">Je suis bloqué</MudButton>
+            }
+            else
+            {
+                <div class="aa-segments aa-fiche__types" role="radiogroup" aria-label="Type de problème">
+                    @foreach (var (cle, nom) in Types)
+                    {
+                        <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_type == cle ? "true" : "false")" @onclick="() => _type = cle">@nom</button>
+                    }
+                </div>
+                <MudTextField T="string" @bind-Value="_texte" Immediate="true" Label="Expliquez en une phrase" Lines="2" MaxLength="500" />
+                <div class="d-flex gap-2 mt-2">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_texte))" OnClick="SignalerAsync">Prévenir le responsable</MudButton>
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _signaler = false)">Annuler</MudButton>
+                </div>
+            }
+        </section>
+    }
+
+    <h2 class="aa-section">Déjà fait sur cette voiture</h2>
+    @if (f.Historique.Count == 0)
+    {
+        <p class="aa-vide">Première visite au garage.</p>
+    }
+    @foreach (var h in f.Historique)
+    {
+        <article class="aa-poste">
+            <b>@h.RecueLe.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy")</b> · @PageMonPoste.NomPoste(h.Poste)@(h.Kilometrage is { } km ? $" · {RecapTravail.Km(km)}" : "")
+            <MudText Typo="Typo.body2" Class="mb-2">@h.Travaux</MudText>
+            <RecapTravail Travail="h" />
+        </article>
+    }
+
+    @if (modifiable)
+    {
+        <div class="aa-inspection__actions aa-qc__actions">
+            @if (total - faites > 0)
+            {
+                <div class="aa-inspection__note mb-2">Reste @(total - faites) étape(s) à cocher@(f.Poste == "Mecanique" && f.CompteRendu is null ? " et le compte rendu" : "").</div>
+            }
+            else if (f.Poste == "Mecanique" && f.CompteRendu is null)
+            {
+                <div class="aa-inspection__note mb-2">Reste le compte rendu à enregistrer.</div>
+            }
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.FactCheck"
+                       Disabled="_enCours" OnClick="TerminerAsync">@(f.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : "Terminé : au contrôle")</MudButton>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public Guid PassageId { get; set; }
+
+    private static readonly (string Cle, string Nom)[] Types =
+    [
+        ("PieceManquante", "Pièce manquante"), ("DegatConstate", "Dégât constaté"), ("TravauxEnPlus", "Travaux en plus"), ("PanneMateriel", "Matériel en panne"), ("Autre", "Autre"),
+    ];
+
+    private FicheTravail? _fiche;
+    private string? _erreur, _note, _texte, _confirmerKm;
+    private string _type = "PieceManquante";
+    private bool _enCours, _signaler, _modifierCr;
+    private Guid? _ligneEnCours, _nonConcerne;
+    private SaisieCompteRendu _cr = new();
+    private System.Threading.Timer? _minuterie;
+
+    // La réponse du responsable arrive pendant le travail : la fiche la montre sans rien recharger à la main.
+    protected override void OnInitialized() => _minuterie = new System.Threading.Timer(_ => InvokeAsync(async () =>
+    {
+        if (_enCours || _ligneEnCours is not null || _fiche?.Signalements.Any(s => s.Reponse is null) != true)
+            return;
+        await ChargerAsync(silencieux: true);
+        StateHasChanged();
+    }), null, 30_000, 30_000);
+
+    public void Dispose() => _minuterie?.Dispose();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await ChargerAsync();
+        if (_fiche?.CompteRendu is { } c)
+            _cr = new() { Kilometrage = c.Kilometrage, Constat = c.Constat, TravauxFaits = c.TravauxFaits, Pieces = c.Pieces, AFairePlusTard = c.AFairePlusTard,
+                ProchainKilometrage = c.ProchainKilometrage, ProchaineDate = c.ProchaineDate };
+        else
+            _cr = new() { Kilometrage = _fiche?.KilometrageReception };
+    }
+
+    private async Task ChargerAsync(bool silencieux = false)
+    {
+        try
+        {
+            _fiche = await Api.FicheTravailAsync(PassageId);
+        }
+        catch (ErreurApi e)
+        {
+            if (!silencieux)
+                _erreur = e.Message;
+        }
+    }
+
+    private Task CocherAsync(LigneTravail e) => EnvoyerEtapeAsync(e, e.Statut == "AFaire" ? "Faite" : "AFaire", null);
+
+    /// <summary>Chaque coche est enregistrée tout de suite : rien ne se perd si le téléphone s'éteint.</summary>
+    private async Task EnvoyerEtapeAsync(LigneTravail e, string statut, string? note)
+    {
+        if (_ligneEnCours is not null)
+            return;
+        _ligneEnCours = e.Id;
+        try
+        {
+            if (await Api.CocherEtapeAsync(PassageId, e.Id, statut, note) is { } ligne)
+                _fiche!.Etapes[_fiche.Etapes.FindIndex(x => x.Id == e.Id)] = ligne;
+            _nonConcerne = null;
+        }
+        catch (ErreurApi erreur)
+        {
+            Snackbar.Add(erreur.Message, Severity.Error);
+        }
+        finally
+        {
+            _ligneEnCours = null;
+        }
+    }
+
+    private Task CommencerAsync() => AgirAsync(() => Api.CommencerAsync(PassageId), "C'est parti : cochez chaque étape faite.");
+
+    private async Task EnregistrerCompteRenduAsync()
+    {
+        _enCours = true;
+        try
+        {
+            var compteRendu = await Api.EnregistrerCompteRenduAsync(PassageId, _cr);
+            _fiche = _fiche! with { CompteRendu = compteRendu };
+            (_confirmerKm, _modifierCr) = (null, false);
+            Snackbar.Add("Compte rendu enregistré dans l'historique.", Severity.Success);
+        }
+        catch (ErreurApi e) when (e.Message.StartsWith("Le dernier passage"))
+        {
+            _confirmerKm = e.Message;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private Task SignalerAsync() => AgirAsync(async () =>
+    {
+        await Api.SignalerAsync(PassageId, _type, _texte);
+        (_signaler, _texte) = (false, null);
+    }, "Le responsable est prévenu. Sa réponse s'affichera ici.");
+
+    private Task TerminerAsync() => AgirAsync(async () =>
+    {
+        await Api.EnvoyerAuControleAsync(PassageId);
+        Navigation.NavigateTo("/poste");
+    }, "La voiture part au contrôle qualité.");
+
+    private async Task AgirAsync(Func<Task> action, string succes)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    private static string Heure(DateTimeOffset? moment) => moment?.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm") ?? "";
+}

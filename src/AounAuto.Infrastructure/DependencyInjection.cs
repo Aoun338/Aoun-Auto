@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ServiceConnexion>();
         services.AddMemoryCache();
         services.AddScoped<ServiceDroits>();
+        services.AddScoped<Travail.AlerteResponsables>();
         services.AddSingleton<EmetteurJeton>();
 
         // WhatsApp : envoi réel seulement si la simulation est coupée et les jetons présents.

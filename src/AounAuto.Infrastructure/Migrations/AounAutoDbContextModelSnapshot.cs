@@ -2399,6 +2399,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "gerant",
+                            Module = "routines"
+                        },
+                        new
+                        {
+                            Role = "gerant",
                             Module = "stock"
                         },
                         new
@@ -2439,6 +2444,11 @@ namespace AounAuto.Infrastructure.Migrations
                         new
                         {
                             Role = "employe",
+                            Module = "routines"
+                        },
+                        new
+                        {
+                            Role = "employe",
                             Module = "stock"
                         },
                         new
@@ -2458,8 +2468,18 @@ namespace AounAuto.Infrastructure.Migrations
                         },
                         new
                         {
+                            Role = "lavagiste",
+                            Module = "routines"
+                        },
+                        new
+                        {
                             Role = "mecanicien",
                             Module = "postes"
+                        },
+                        new
+                        {
+                            Role = "mecanicien",
+                            Module = "routines"
                         },
                         new
                         {
@@ -2634,6 +2654,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<int>("DelaiRelanceMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<bool>("EtapesObligatoires")
+                        .HasColumnType("boolean");
+
                     b.Property<TimeOnly>("Fermeture")
                         .HasColumnType("time without time zone");
 
@@ -2689,9 +2712,10 @@ namespace AounAuto.Infrastructure.Migrations
                             Id = 1,
                             Adresse = "À compléter",
                             ConsommationAutomatique = true,
-                            ControleQualiteObligatoire = false,
+                            ControleQualiteObligatoire = true,
                             CoutMessageMarketingUsd = 0.0225m,
                             DelaiRelanceMinutes = 60,
+                            EtapesObligatoires = true,
                             Fermeture = new TimeOnly(18, 0, 0),
                             JoursFermeture = new[] { 0 },
                             LimiteCodesNouveauxParHeure = 30,
@@ -3205,6 +3229,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AutoControle")
+                        .HasColumnType("boolean");
+
                     b.Property<DateTimeOffset?>("ControleLe")
                         .HasColumnType("timestamp with time zone");
 
@@ -3311,6 +3338,10 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("integer[]");
 
+                    b.PrimitiveCollection<int[]>("SaufServices")
+                        .IsRequired()
+                        .HasColumnType("integer[]");
+
                     b.Property<string>("Section")
                         .IsRequired()
                         .HasMaxLength(60)
@@ -3328,6 +3359,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Kilométrage et carburant identiques à l'état des lieux",
                             Ordre = 10,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3337,6 +3369,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun nouveau dégât par rapport à l'état des lieux (rayure, bosse, éclat)",
                             Ordre = 20,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3346,6 +3379,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Objets personnels du client présents et remis à leur place",
                             Ordre = 30,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3355,6 +3389,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Siège, rétroviseurs et radio réglés comme à l'arrivée",
                             Ordre = 40,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3364,6 +3399,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protections retirées (housses, tapis papier, protège-volant)",
                             Ordre = 50,
                             Postes = new int[0],
+                            SaufServices = new int[0],
                             Section = "Remise au client"
                         },
                         new
@@ -3373,6 +3409,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie propre, sans trace de shampooing ni coulure",
                             Ordre = 60,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3382,6 +3419,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie séchée : aucune goutte ni trace d'eau",
                             Ordre = 70,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3391,6 +3429,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, pare-brise et rétroviseurs sans trace ni voile",
                             Ordre = 80,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3400,6 +3439,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Optiques avant et arrière propres",
                             Ordre = 90,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5 },
                             Section = "Extérieur"
                         },
                         new
@@ -3409,6 +3449,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et étriers propres, sans poussière de frein",
                             Ordre = 100,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3418,6 +3459,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Pneus nettoyés et lustrés, sans projection sur la carrosserie",
                             Ordre = 110,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3427,6 +3469,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 120,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3436,6 +3479,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Encadrements, seuils de porte et trappe à carburant essuyés",
                             Ordre = 130,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
                         new
@@ -3445,6 +3489,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sols, tapis et coffre aspirés",
                             Ordre = 140,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3454,6 +3499,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sièges propres, sans tache ni miette (rails compris)",
                             Ordre = 150,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3463,6 +3509,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Tableau de bord, console et contre-portes dépoussiérés",
                             Ordre = 160,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3472,6 +3519,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres intérieures sans buée ni trace",
                             Ordre = 170,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3481,6 +3529,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Volant, poignées et ceintures propres",
                             Ordre = 180,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3490,6 +3539,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune odeur forte de produit, aucune humidité",
                             Ordre = 190,
                             Postes = new[] { 1, 3 },
+                            SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
                         new
@@ -3499,6 +3549,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure",
                             Ordre = 200,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3508,6 +3559,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun résidu de polish ou de cire (joints, logos, plastiques)",
                             Ordre = 210,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3517,6 +3569,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Plastiques extérieurs rénovés de façon uniforme",
                             Ordre = 220,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3526,6 +3579,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protection (cire ou céramique) appliquée sur toute la surface",
                             Ordre = 230,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3535,6 +3589,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Cuirs et tissus nettoyés, sans auréole",
                             Ordre = 240,
                             Postes = new[] { 3 },
+                            SaufServices = new[] { 6, 7, 12 },
                             Section = "Detailing"
                         },
                         new
@@ -3544,6 +3599,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Niveaux contrôlés : huile, refroidissement, frein, lave-glace",
                             Ordre = 250,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3553,6 +3609,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Bouchons, jauge et capot bien fermés",
                             Ordre = 260,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3562,6 +3619,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune fuite sous le véhicule",
                             Ordre = 270,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3571,6 +3629,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Roues serrées au couple (si elles ont été démontées)",
                             Ordre = 280,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3580,6 +3639,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun voyant allumé au tableau de bord, moteur tournant",
                             Ordre = 290,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3589,6 +3649,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Essai routier fait : freinage, direction, aucun bruit anormal",
                             Ordre = 300,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3598,6 +3659,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Pièces remplacées mises de côté pour le client",
                             Ordre = 310,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3607,6 +3669,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Prochaine vidange notée (étiquette ou carnet)",
                             Ordre = 320,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3616,6 +3679,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)",
                             Ordre = 330,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         },
                         new
@@ -3625,6 +3689,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Outils, chiffons et bouchons retirés du véhicule",
                             Ordre = 340,
                             Postes = new[] { 2 },
+                            SaufServices = new int[0],
                             Section = "Mécanique"
                         });
                 });
@@ -3746,6 +3811,3053 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("Statut", "Debut");
 
                     b.ToTable("RendezVous", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.AbsenceAdmin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AccepterRendezVous")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("Annulee")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("Au")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("Du")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("RemplacantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Au");
+
+                    b.HasIndex("RemplacantId");
+
+                    b.ToTable("AbsencesAdmin", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.CompteRenduMecanique", b =>
+                {
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AFairePlusTard")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Constat")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("Kilometrage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Pieces")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("ProchainKilometrage")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("ProchaineDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("TravauxFaits")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("PassageId");
+
+                    b.ToTable("ComptesRendusMecanique", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.EtapeTravail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 10000L, null, null, null, null, null);
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Consigne")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Poste")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Securite")
+                        .HasColumnType("boolean");
+
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("EtapesTravail", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 101,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 102,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 103,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 104,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 105,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 106,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 107,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 108,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 109,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 110,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 111,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 112,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 1
+                        },
+                        new
+                        {
+                            Id = 201,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 202,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 203,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 204,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 205,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 206,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 207,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 208,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 209,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 210,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 211,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 212,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 213,
+                            Actif = true,
+                            Consigne = "Rien ne se jette sans demander. Un objet de valeur se signale.",
+                            Libelle = "Objets du client rangés dans un sac à part",
+                            Ordre = 130,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 214,
+                            Actif = true,
+                            Libelle = "Tapis sortis, battus et aspirés des deux côtés",
+                            Ordre = 140,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 215,
+                            Actif = true,
+                            Libelle = "Sièges, sols, dessous des sièges et coffre aspirés",
+                            Ordre = 150,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 216,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon, jamais directement sur les écrans ou les boutons.",
+                            Libelle = "Tableau de bord, console, portes et aérations dépoussiérés",
+                            Ordre = 160,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 217,
+                            Actif = true,
+                            Consigne = "Pas de produit gras sur le volant ni sur les pédales : ça glisse.",
+                            Libelle = "Volant, levier, poignées et ceintures nettoyés",
+                            Ordre = 170,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 218,
+                            Actif = true,
+                            Consigne = "En dernier, pour ne pas les resalir.",
+                            Libelle = "Vitres intérieures sans trace",
+                            Ordre = 180,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 219,
+                            Actif = true,
+                            Libelle = "Tapis secs remis, objets du client remis à leur place",
+                            Ordre = 190,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 2
+                        },
+                        new
+                        {
+                            Id = 301,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 302,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 303,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 304,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 305,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 306,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 307,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 308,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 309,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 310,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 311,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 312,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 313,
+                            Actif = true,
+                            Consigne = "Rien ne se jette sans demander. Un objet de valeur se signale.",
+                            Libelle = "Objets du client rangés dans un sac à part",
+                            Ordre = 130,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 314,
+                            Actif = true,
+                            Libelle = "Tapis sortis, battus et aspirés des deux côtés",
+                            Ordre = 140,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 315,
+                            Actif = true,
+                            Libelle = "Sièges, sols, dessous des sièges et coffre aspirés",
+                            Ordre = 150,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 316,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon, jamais directement sur les écrans ou les boutons.",
+                            Libelle = "Tableau de bord, console, portes et aérations dépoussiérés",
+                            Ordre = 160,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 317,
+                            Actif = true,
+                            Consigne = "Pas de produit gras sur le volant ni sur les pédales : ça glisse.",
+                            Libelle = "Volant, levier, poignées et ceintures nettoyés",
+                            Ordre = 170,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 318,
+                            Actif = true,
+                            Consigne = "En dernier, pour ne pas les resalir.",
+                            Libelle = "Vitres intérieures sans trace",
+                            Ordre = 180,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 319,
+                            Actif = true,
+                            Libelle = "Tapis secs remis, objets du client remis à leur place",
+                            Ordre = 190,
+                            Poste = "Lavage",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 320,
+                            Actif = true,
+                            Consigne = "À l'ombre. Temps de pose écrit sur le produit.",
+                            Libelle = "Cire posée en couche fine puis essuyée",
+                            Ordre = 200,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 321,
+                            Actif = true,
+                            Consigne = "Jamais sur la bande de roulement ni sur les disques de frein.",
+                            Libelle = "Pneus brillants, sans projection sur la carrosserie ni sur le disque",
+                            Ordre = 210,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 322,
+                            Actif = true,
+                            Libelle = "Plastiques extérieurs traités",
+                            Ordre = 220,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 3
+                        },
+                        new
+                        {
+                            Id = 401,
+                            Actif = true,
+                            Consigne = "Un défaut n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de l'intérieur fait : taches, déchirures et brûlures comparées à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 402,
+                            Actif = true,
+                            Consigne = "Chaque matière a son produit.",
+                            Libelle = "Matières repérées : tissu, cuir, alcantara",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 403,
+                            Actif = true,
+                            Consigne = "On vérifie que la couleur ne part pas.",
+                            Libelle = "Produit essayé sur une petite zone cachée",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 404,
+                            Actif = true,
+                            Consigne = "Rien ne se jette sans demander. Un objet de valeur se signale.",
+                            Libelle = "Objets du client rangés dans un sac à part",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 405,
+                            Actif = true,
+                            Libelle = "Tapis sortis, battus et aspirés des deux côtés",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 406,
+                            Actif = true,
+                            Libelle = "Sièges, sols, dessous des sièges et coffre aspirés",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 407,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon, jamais directement sur les écrans ou les boutons.",
+                            Libelle = "Tableau de bord, console, portes et aérations dépoussiérés",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 408,
+                            Actif = true,
+                            Consigne = "Pas de produit gras sur le volant ni sur les pédales : ça glisse.",
+                            Libelle = "Volant, levier, poignées et ceintures nettoyés",
+                            Ordre = 80,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 409,
+                            Actif = true,
+                            Consigne = "Tamponnez, ne frottez pas fort. Tissu humide, jamais trempé.",
+                            Libelle = "Taches traitées une par une",
+                            Ordre = 90,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 410,
+                            Actif = true,
+                            Libelle = "Plastiques, rails de sièges et recoins brossés",
+                            Ordre = 100,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 411,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon. Test sur une zone cachée d'abord.",
+                            Libelle = "Cuir nettoyé puis nourri (s'il y en a)",
+                            Ordre = 110,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 412,
+                            Actif = true,
+                            Consigne = "En dernier, pour ne pas les resalir.",
+                            Libelle = "Vitres intérieures sans trace",
+                            Ordre = 120,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 413,
+                            Actif = true,
+                            Libelle = "Tapis secs remis, objets du client remis à leur place",
+                            Ordre = 130,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 4
+                        },
+                        new
+                        {
+                            Id = 501,
+                            Actif = true,
+                            Consigne = "Un défaut n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de l'intérieur fait : taches, déchirures et brûlures comparées à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 502,
+                            Actif = true,
+                            Consigne = "Chaque matière a son produit.",
+                            Libelle = "Matières repérées : tissu, cuir, alcantara",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 503,
+                            Actif = true,
+                            Consigne = "On vérifie que la couleur ne part pas.",
+                            Libelle = "Produit essayé sur une petite zone cachée",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 504,
+                            Actif = true,
+                            Consigne = "Rien ne se jette sans demander. Un objet de valeur se signale.",
+                            Libelle = "Objets du client rangés dans un sac à part",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 505,
+                            Actif = true,
+                            Libelle = "Tapis sortis, battus et aspirés des deux côtés",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 506,
+                            Actif = true,
+                            Libelle = "Sièges, sols, dessous des sièges et coffre aspirés",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 507,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon, jamais directement sur les écrans ou les boutons.",
+                            Libelle = "Tableau de bord, console, portes et aérations dépoussiérés",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 508,
+                            Actif = true,
+                            Consigne = "Pas de produit gras sur le volant ni sur les pédales : ça glisse.",
+                            Libelle = "Volant, levier, poignées et ceintures nettoyés",
+                            Ordre = 80,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 509,
+                            Actif = true,
+                            Consigne = "Tamponnez, ne frottez pas fort. Tissu humide, jamais trempé.",
+                            Libelle = "Taches traitées une par une",
+                            Ordre = 90,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 510,
+                            Actif = true,
+                            Libelle = "Plastiques, rails de sièges et recoins brossés",
+                            Ordre = 100,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 511,
+                            Actif = true,
+                            Consigne = "Produit sur le chiffon. Test sur une zone cachée d'abord.",
+                            Libelle = "Cuir nettoyé puis nourri (s'il y en a)",
+                            Ordre = 110,
+                            Poste = "Detailing",
+                            Section = "Nettoyage en profondeur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 512,
+                            Actif = true,
+                            Consigne = "Pas de mouillage direct sur les airbags et les prises des sièges.",
+                            Libelle = "Sièges et moquettes shampouinés puis extraits",
+                            Ordre = 120,
+                            Poste = "Detailing",
+                            Section = "Shampoing",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 513,
+                            Actif = true,
+                            Consigne = "Trop d'eau décolle le tissu.",
+                            Libelle = "Ciel de toit nettoyé à peine humide",
+                            Ordre = 130,
+                            Poste = "Detailing",
+                            Section = "Shampoing",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 514,
+                            Actif = true,
+                            Consigne = "Portes ouvertes ou ventilation. L'humidité enfermée sent mauvais.",
+                            Libelle = "Habitacle sec au toucher avant de rendre la voiture",
+                            Ordre = 140,
+                            Poste = "Detailing",
+                            Section = "Shampoing",
+                            Securite = true,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 515,
+                            Actif = true,
+                            Consigne = "En dernier, pour ne pas les resalir.",
+                            Libelle = "Vitres intérieures sans trace",
+                            Ordre = 150,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 516,
+                            Actif = true,
+                            Libelle = "Tapis secs remis, objets du client remis à leur place",
+                            Ordre = 160,
+                            Poste = "Detailing",
+                            Section = "Intérieur",
+                            Securite = false,
+                            ServiceId = 5
+                        },
+                        new
+                        {
+                            Id = 601,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 602,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 603,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 604,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 605,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 606,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 607,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 608,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Detailing",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 609,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Detailing",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 610,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Detailing",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 611,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Detailing",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 612,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 613,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. Ne pas laisser sécher.",
+                            Libelle = "Produit anti-ferreux posé, laissé agir puis rincé",
+                            Ordre = 130,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 614,
+                            Actif = true,
+                            Libelle = "Goudron et colle retirés",
+                            Ordre = 140,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 615,
+                            Actif = true,
+                            Consigne = "Une gomme tombée par terre se jette.",
+                            Libelle = "Gomme (clay) passée avec lubrifiant, puis rinçage et séchage",
+                            Ordre = 150,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 616,
+                            Actif = true,
+                            Libelle = "Peinture inspectée à la lampe, défauts notés",
+                            Ordre = 160,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 617,
+                            Actif = true,
+                            Consigne = "Valeur trop basse ou très différente d'un panneau à l'autre : ne polissez pas, signalez-le.",
+                            Libelle = "Épaisseur de peinture mesurée sur chaque panneau",
+                            Ordre = 170,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = true,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 618,
+                            Actif = true,
+                            Libelle = "Joints, plastiques, logos et arêtes protégés au ruban",
+                            Ordre = 180,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 619,
+                            Actif = true,
+                            Consigne = "Commencez par le couple pad et produit le moins agressif.",
+                            Libelle = "Essai fait sur une petite zone, résultat vérifié à la lampe",
+                            Ordre = 190,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = true,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 620,
+                            Actif = true,
+                            Consigne = "Passages croisés, machine toujours en mouvement. Attention aux arêtes.",
+                            Libelle = "Polissage de finition panneau par panneau, résidus essuyés",
+                            Ordre = 200,
+                            Poste = "Detailing",
+                            Section = "Polissage",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 621,
+                            Actif = true,
+                            Consigne = "Sans dégraissage, la protection tient mal et les défauts restent cachés.",
+                            Libelle = "Peinture dégraissée (alcool isopropylique ou produit de préparation)",
+                            Ordre = 210,
+                            Poste = "Detailing",
+                            Section = "Protection",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 622,
+                            Actif = true,
+                            Consigne = "Respectez le temps de pose et d'essuyage du produit.",
+                            Libelle = "Protection posée sur toute la surface, sans oubli",
+                            Ordre = 220,
+                            Poste = "Detailing",
+                            Section = "Protection",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 623,
+                            Actif = true,
+                            Libelle = "Rubans retirés, poussière de polish enlevée des joints et des logos",
+                            Ordre = 230,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 624,
+                            Actif = true,
+                            Libelle = "Contrôle final à la lampe : ni hologramme ni trace",
+                            Ordre = 240,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 6
+                        },
+                        new
+                        {
+                            Id = 701,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 702,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 703,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 704,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 705,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Roues",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 706,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 707,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Prélavage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 708,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Detailing",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 709,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Detailing",
+                            Section = "Lavage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 710,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Detailing",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 711,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Detailing",
+                            Section = "Séchage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 712,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 713,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. Ne pas laisser sécher.",
+                            Libelle = "Produit anti-ferreux posé, laissé agir puis rincé",
+                            Ordre = 130,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 714,
+                            Actif = true,
+                            Libelle = "Goudron et colle retirés",
+                            Ordre = 140,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 715,
+                            Actif = true,
+                            Consigne = "Une gomme tombée par terre se jette.",
+                            Libelle = "Gomme (clay) passée avec lubrifiant, puis rinçage et séchage",
+                            Ordre = 150,
+                            Poste = "Detailing",
+                            Section = "Décontamination",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 716,
+                            Actif = true,
+                            Libelle = "Peinture inspectée à la lampe, défauts notés",
+                            Ordre = 160,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 717,
+                            Actif = true,
+                            Consigne = "Valeur trop basse ou très différente d'un panneau à l'autre : ne polissez pas, signalez-le.",
+                            Libelle = "Épaisseur de peinture mesurée sur chaque panneau",
+                            Ordre = 170,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = true,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 718,
+                            Actif = true,
+                            Libelle = "Joints, plastiques, logos et arêtes protégés au ruban",
+                            Ordre = 180,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 719,
+                            Actif = true,
+                            Consigne = "Commencez par le couple pad et produit le moins agressif.",
+                            Libelle = "Essai fait sur une petite zone, résultat vérifié à la lampe",
+                            Ordre = 190,
+                            Poste = "Detailing",
+                            Section = "Avant de polir",
+                            Securite = true,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 720,
+                            Actif = true,
+                            Consigne = "Passages croisés, machine toujours en mouvement. Attention aux arêtes.",
+                            Libelle = "Correction panneau par panneau (pad et produit de coupe)",
+                            Ordre = 200,
+                            Poste = "Detailing",
+                            Section = "Polissage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 721,
+                            Actif = true,
+                            Libelle = "Chaque panneau dégraissé et vérifié à la lampe avant la suite",
+                            Ordre = 210,
+                            Poste = "Detailing",
+                            Section = "Polissage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 722,
+                            Actif = true,
+                            Libelle = "Finition panneau par panneau (pad doux et produit de finition)",
+                            Ordre = 220,
+                            Poste = "Detailing",
+                            Section = "Polissage",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 723,
+                            Actif = true,
+                            Consigne = "Sans dégraissage, la protection tient mal et les défauts restent cachés.",
+                            Libelle = "Peinture dégraissée (alcool isopropylique ou produit de préparation)",
+                            Ordre = 230,
+                            Poste = "Detailing",
+                            Section = "Protection",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 724,
+                            Actif = true,
+                            Consigne = "Respectez le temps de pose et d'essuyage du produit.",
+                            Libelle = "Protection posée sur toute la surface, sans oubli",
+                            Ordre = 240,
+                            Poste = "Detailing",
+                            Section = "Protection",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 725,
+                            Actif = true,
+                            Libelle = "Rubans retirés, poussière de polish enlevée des joints et des logos",
+                            Ordre = 250,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 726,
+                            Actif = true,
+                            Libelle = "Contrôle final à la lampe : ni hologramme ni trace",
+                            Ordre = 260,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 7
+                        },
+                        new
+                        {
+                            Id = 801,
+                            Actif = true,
+                            Consigne = "Regardez ce qui a été fait et conseillé la dernière fois.",
+                            Libelle = "Travaux demandés relus, historique de la voiture consulté",
+                            Ordre = 10,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 802,
+                            Actif = true,
+                            Consigne = "Un voyant ou un dégât n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts et voyants comparés à l'état des lieux",
+                            Ordre = 20,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = true,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 803,
+                            Actif = true,
+                            Libelle = "Kilométrage relevé au compteur",
+                            Ordre = 30,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 804,
+                            Actif = true,
+                            Libelle = "Protections posées : siège, volant, tapis, ailes",
+                            Ordre = 40,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 805,
+                            Actif = true,
+                            Libelle = "Panne décrite par le client reproduite ou constatée",
+                            Ordre = 50,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 806,
+                            Actif = true,
+                            Libelle = "Codes défaut lus et notés avant tout effacement",
+                            Ordre = 60,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 807,
+                            Actif = true,
+                            Libelle = "Niveaux et fuites contrôlés",
+                            Ordre = 70,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 808,
+                            Actif = true,
+                            Libelle = "Batterie et charge contrôlées",
+                            Ordre = 80,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 809,
+                            Actif = true,
+                            Libelle = "Pneus, freins et éclairage regardés",
+                            Ordre = 90,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 810,
+                            Actif = true,
+                            Consigne = "Un code défaut donne une piste, pas la pièce à changer.",
+                            Libelle = "Cause confirmée par une mesure ou un essai",
+                            Ordre = 100,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 811,
+                            Actif = true,
+                            Consigne = "Aucune pièce n'est posée avant l'accord du client.",
+                            Libelle = "Travaux conseillés notés dans le compte rendu",
+                            Ordre = 110,
+                            Poste = "Mecanique",
+                            Section = "Diagnostic",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 812,
+                            Actif = true,
+                            Libelle = "Outils et chiffons comptés et rangés, rien d'oublié dans la voiture",
+                            Ordre = 120,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = true,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 813,
+                            Actif = true,
+                            Libelle = "Protections retirées, volant et poignées propres",
+                            Ordre = 130,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 814,
+                            Actif = true,
+                            Libelle = "Compte rendu rempli : kilométrage, travaux, pièces, prochain entretien",
+                            Ordre = 140,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 8
+                        },
+                        new
+                        {
+                            Id = 901,
+                            Actif = true,
+                            Consigne = "Regardez ce qui a été fait et conseillé la dernière fois.",
+                            Libelle = "Travaux demandés relus, historique de la voiture consulté",
+                            Ordre = 10,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 902,
+                            Actif = true,
+                            Consigne = "Un voyant ou un dégât n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts et voyants comparés à l'état des lieux",
+                            Ordre = 20,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 903,
+                            Actif = true,
+                            Libelle = "Kilométrage relevé au compteur",
+                            Ordre = 30,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 904,
+                            Actif = true,
+                            Libelle = "Protections posées : siège, volant, tapis, ailes",
+                            Ordre = 40,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 905,
+                            Actif = true,
+                            Consigne = "Regardez le carnet ou la base technique, jamais au hasard.",
+                            Libelle = "Huile vérifiée : viscosité et norme demandées pour ce moteur",
+                            Ordre = 50,
+                            Poste = "Mecanique",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 906,
+                            Actif = true,
+                            Libelle = "Filtre neuf comparé à l'ancien ou à la référence",
+                            Ordre = 60,
+                            Poste = "Mecanique",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 907,
+                            Actif = true,
+                            Libelle = "Niveau et état de l'ancienne huile notés, fuites cherchées",
+                            Ordre = 70,
+                            Poste = "Mecanique",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 908,
+                            Actif = true,
+                            Consigne = "Jamais sous une voiture tenue seulement par un cric.",
+                            Libelle = "Voiture levée aux points prévus par le constructeur, stable et calée",
+                            Ordre = 80,
+                            Poste = "Mecanique",
+                            Section = "Sécurité",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 909,
+                            Actif = true,
+                            Libelle = "Huile vidangée et récupérée dans le bac",
+                            Ordre = 90,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 910,
+                            Actif = true,
+                            Consigne = "Deux joints l'un sur l'autre = fuite assurée.",
+                            Libelle = "Ancien joint du filtre bien parti, portée nettoyée",
+                            Ordre = 100,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 911,
+                            Actif = true,
+                            Libelle = "Filtre neuf posé, joint huilé, serré comme demandé",
+                            Ordre = 110,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 912,
+                            Actif = true,
+                            Consigne = "À la clé dynamométrique.",
+                            Libelle = "Joint du bouchon neuf, bouchon serré au couple constructeur",
+                            Ordre = 120,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 913,
+                            Actif = true,
+                            Consigne = "Mettez un peu moins que la quantité prévue, puis complétez à la jauge.",
+                            Libelle = "Huile neuve versée, bouchon de remplissage refermé",
+                            Ordre = 130,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 914,
+                            Actif = true,
+                            Libelle = "Filtres à air et habitacle changés s'ils sont prévus",
+                            Ordre = 140,
+                            Poste = "Mecanique",
+                            Section = "Vidange",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 915,
+                            Actif = true,
+                            Libelle = "Moteur démarré : voyant d'huile éteint, aucune fuite dessous",
+                            Ordre = 150,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 916,
+                            Actif = true,
+                            Libelle = "Moteur arrêté, attente, puis niveau d'huile entre mini et maxi",
+                            Ordre = 160,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 917,
+                            Actif = true,
+                            Libelle = "Autres niveaux contrôlés : refroidissement, frein, lave-glace",
+                            Ordre = 170,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 918,
+                            Actif = true,
+                            Libelle = "Compteur d'entretien remis à zéro, étiquette de prochaine vidange posée",
+                            Ordre = 180,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 919,
+                            Actif = true,
+                            Libelle = "Huile usée et filtre mis dans leurs bacs de récupération",
+                            Ordre = 190,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 920,
+                            Actif = true,
+                            Libelle = "Outils et chiffons comptés et rangés, rien d'oublié dans la voiture",
+                            Ordre = 200,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = true,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 921,
+                            Actif = true,
+                            Libelle = "Protections retirées, volant et poignées propres",
+                            Ordre = 210,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 922,
+                            Actif = true,
+                            Libelle = "Compte rendu rempli : kilométrage, travaux, pièces, prochain entretien",
+                            Ordre = 220,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 9
+                        },
+                        new
+                        {
+                            Id = 1001,
+                            Actif = true,
+                            Consigne = "Regardez ce qui a été fait et conseillé la dernière fois.",
+                            Libelle = "Travaux demandés relus, historique de la voiture consulté",
+                            Ordre = 10,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1002,
+                            Actif = true,
+                            Consigne = "Un voyant ou un dégât n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts et voyants comparés à l'état des lieux",
+                            Ordre = 20,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1003,
+                            Actif = true,
+                            Libelle = "Kilométrage relevé au compteur",
+                            Ordre = 30,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1004,
+                            Actif = true,
+                            Libelle = "Protections posées : siège, volant, tapis, ailes",
+                            Ordre = 40,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1005,
+                            Actif = true,
+                            Libelle = "Plaquettes neuves comparées aux anciennes : forme, témoin d'usure, sens",
+                            Ordre = 50,
+                            Poste = "Mecanique",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1006,
+                            Actif = true,
+                            Consigne = "Le niveau monte quand on repousse les pistons : évitez le débordement.",
+                            Libelle = "Niveau du liquide de frein regardé avant de repousser les pistons",
+                            Ordre = 60,
+                            Poste = "Mecanique",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1007,
+                            Actif = true,
+                            Consigne = "Jamais sous une voiture tenue seulement par un cric.",
+                            Libelle = "Voiture levée aux points prévus par le constructeur, stable et calée",
+                            Ordre = 70,
+                            Poste = "Mecanique",
+                            Section = "Sécurité",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1008,
+                            Actif = true,
+                            Consigne = "L'autre côté sert de modèle.",
+                            Libelle = "Un seul côté démonté à la fois",
+                            Ordre = 80,
+                            Poste = "Mecanique",
+                            Section = "Démontage",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1009,
+                            Actif = true,
+                            Libelle = "Étrier suspendu, jamais pendu à son flexible",
+                            Ordre = 90,
+                            Poste = "Mecanique",
+                            Section = "Démontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1010,
+                            Actif = true,
+                            Consigne = "Sous la cote minimale gravée sur le disque, ou fissuré : signalez-le, on ne remonte pas.",
+                            Libelle = "Disques contrôlés : épaisseur, fissures, rayures",
+                            Ordre = 100,
+                            Poste = "Mecanique",
+                            Section = "Démontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1011,
+                            Actif = true,
+                            Libelle = "Pistons, soufflets et flexibles contrôlés, aucune fuite",
+                            Ordre = 110,
+                            Poste = "Mecanique",
+                            Section = "Démontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1012,
+                            Actif = true,
+                            Libelle = "Support et guides nettoyés, guides graissés avec la bonne graisse",
+                            Ordre = 120,
+                            Poste = "Mecanique",
+                            Section = "Remontage",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1013,
+                            Actif = true,
+                            Libelle = "Plaquettes posées des deux côtés de l'essieu, garniture côté disque, sans graisse dessus",
+                            Ordre = 130,
+                            Poste = "Mecanique",
+                            Section = "Remontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1014,
+                            Actif = true,
+                            Consigne = "À la clé dynamométrique.",
+                            Libelle = "Vis d'étrier serrées au couple constructeur",
+                            Ordre = 140,
+                            Poste = "Mecanique",
+                            Section = "Remontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1015,
+                            Actif = true,
+                            Libelle = "Roues serrées en étoile au couple constructeur, voiture au sol",
+                            Ordre = 150,
+                            Poste = "Mecanique",
+                            Section = "Remontage",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1016,
+                            Actif = true,
+                            Consigne = "Au premier appui, la pédale peut aller au plancher.",
+                            Libelle = "Pédale pompée jusqu'à ce qu'elle soit dure, avant de déplacer la voiture",
+                            Ordre = 160,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1017,
+                            Actif = true,
+                            Libelle = "Niveau du liquide de frein correct, feux stop allumés",
+                            Ordre = 170,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1018,
+                            Actif = true,
+                            Libelle = "Essai à faible vitesse, puis sur route : freinage droit, sans bruit",
+                            Ordre = 180,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1019,
+                            Actif = true,
+                            Consigne = "Freinages doux pendant environ 200 km, sauf consigne du fabricant.",
+                            Libelle = "Rodage expliqué au comptoir pour le client",
+                            Ordre = 190,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1020,
+                            Actif = true,
+                            Libelle = "Outils et chiffons comptés et rangés, rien d'oublié dans la voiture",
+                            Ordre = 200,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = true,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1021,
+                            Actif = true,
+                            Libelle = "Protections retirées, volant et poignées propres",
+                            Ordre = 210,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1022,
+                            Actif = true,
+                            Libelle = "Compte rendu rempli : kilométrage, travaux, pièces, prochain entretien",
+                            Ordre = 220,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false,
+                            ServiceId = 10
+                        },
+                        new
+                        {
+                            Id = 1201,
+                            Actif = true,
+                            Consigne = "Un phare fissuré ou avec de l'eau à l'intérieur ne se rénove pas : signalez-le.",
+                            Libelle = "État des deux phares vérifié : fissure, buée à l'intérieur",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1202,
+                            Actif = true,
+                            Libelle = "Phares lavés et séchés",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1203,
+                            Actif = true,
+                            Libelle = "Peinture et joints autour protégés au ruban",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1204,
+                            Actif = true,
+                            Consigne = "Gardez la surface mouillée et rincez entre deux grains.",
+                            Libelle = "Ponçage à l'eau, du grain le plus gros au plus fin",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Rénovation",
+                            Securite = false,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1205,
+                            Actif = true,
+                            Libelle = "Polissage jusqu'à transparence, même aspect des deux côtés",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Rénovation",
+                            Securite = false,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1206,
+                            Actif = true,
+                            Consigne = "Sans protection, le phare jaunit vite de nouveau.",
+                            Libelle = "Phares dégraissés, puis protection anti-UV posée",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Rénovation",
+                            Securite = true,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 1207,
+                            Actif = true,
+                            Libelle = "Rubans retirés, feux allumés et vérifiés",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false,
+                            ServiceId = 12
+                        },
+                        new
+                        {
+                            Id = 9101,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9102,
+                            Actif = true,
+                            Consigne = "Sur une tôle chaude, le produit sèche et laisse des traces.",
+                            Libelle = "Voiture à l'ombre, carrosserie et jantes froides",
+                            Ordre = 20,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9103,
+                            Actif = true,
+                            Libelle = "Vitres, portes et coffre bien fermés",
+                            Ordre = 30,
+                            Poste = "Lavage",
+                            Section = "Préparation",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9104,
+                            Actif = true,
+                            Consigne = "On commence par le plus sale. Ce matériel ne touche jamais la peinture.",
+                            Libelle = "Jantes et pneus lavés avec leur brosse et leur seau",
+                            Ordre = 40,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9105,
+                            Actif = true,
+                            Libelle = "Passages de roue et bas de caisse rincés",
+                            Ordre = 50,
+                            Poste = "Lavage",
+                            Section = "Roues",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9106,
+                            Actif = true,
+                            Consigne = "Gardez la lance à distance de la peinture, des joints et des pneus.",
+                            Libelle = "Voiture rincée au jet, du toit vers le bas",
+                            Ordre = 60,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9107,
+                            Actif = true,
+                            Consigne = "Suivez le temps écrit sur le bidon. La mousse ne doit pas sécher.",
+                            Libelle = "Mousse posée, laissée agir puis rincée",
+                            Ordre = 70,
+                            Poste = "Lavage",
+                            Section = "Prélavage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9108,
+                            Actif = true,
+                            Consigne = "Un seau de shampoing, un seau d'eau claire : rincez le gant avant chaque reprise. Un gant tombé par terre se change.",
+                            Libelle = "Carrosserie lavée au gant avec deux seaux, du toit vers le bas",
+                            Ordre = 80,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9109,
+                            Actif = true,
+                            Consigne = "Regardez les joints, les rétroviseurs, les logos et la plaque.",
+                            Libelle = "Rinçage complet, sans reste de mousse",
+                            Ordre = 90,
+                            Poste = "Lavage",
+                            Section = "Lavage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9110,
+                            Actif = true,
+                            Consigne = "Du toit vers le bas. Une goutte qui sèche laisse une trace.",
+                            Libelle = "Voiture séchée tout de suite à la microfibre propre",
+                            Ordre = 100,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9111,
+                            Actif = true,
+                            Libelle = "Entrées de portes, coffre et trappe à carburant essuyés",
+                            Ordre = 110,
+                            Poste = "Lavage",
+                            Section = "Séchage",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9112,
+                            Actif = true,
+                            Libelle = "Vitres, rétroviseurs et phares extérieurs sans trace",
+                            Ordre = 120,
+                            Poste = "Lavage",
+                            Section = "Finitions",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9301,
+                            Actif = true,
+                            Consigne = "Un dégât n'est pas noté ? Arrêtez et signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts comparés à l'état des lieux",
+                            Ordre = 10,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9302,
+                            Actif = true,
+                            Consigne = "Chaque matière a son produit.",
+                            Libelle = "Matières repérées : tissu, cuir, alcantara",
+                            Ordre = 20,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9303,
+                            Actif = true,
+                            Consigne = "On vérifie que la couleur ne part pas.",
+                            Libelle = "Produit essayé sur une petite zone cachée",
+                            Ordre = 30,
+                            Poste = "Detailing",
+                            Section = "Préparation",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9304,
+                            Actif = true,
+                            Libelle = "Zone nettoyée avant tout traitement",
+                            Ordre = 40,
+                            Poste = "Detailing",
+                            Section = "Travail",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9305,
+                            Actif = true,
+                            Consigne = "Dosage, temps de pose et protections : ceux du fabricant.",
+                            Libelle = "Prestation faite selon la fiche du produit",
+                            Ordre = 50,
+                            Poste = "Detailing",
+                            Section = "Travail",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9306,
+                            Actif = true,
+                            Libelle = "Résidus et rubans retirés",
+                            Ordre = 60,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9307,
+                            Actif = true,
+                            Libelle = "Résultat vérifié à la lampe, comparé à la demande du client",
+                            Ordre = 70,
+                            Poste = "Detailing",
+                            Section = "Finitions",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9201,
+                            Actif = true,
+                            Consigne = "Regardez ce qui a été fait et conseillé la dernière fois.",
+                            Libelle = "Travaux demandés relus, historique de la voiture consulté",
+                            Ordre = 10,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9202,
+                            Actif = true,
+                            Consigne = "Un voyant ou un dégât n'est pas noté ? Signalez-le avant de commencer.",
+                            Libelle = "Tour de la voiture fait, dégâts et voyants comparés à l'état des lieux",
+                            Ordre = 20,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9203,
+                            Actif = true,
+                            Libelle = "Kilométrage relevé au compteur",
+                            Ordre = 30,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9204,
+                            Actif = true,
+                            Libelle = "Protections posées : siège, volant, tapis, ailes",
+                            Ordre = 40,
+                            Poste = "Mecanique",
+                            Section = "Avant de commencer",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9205,
+                            Actif = true,
+                            Libelle = "Pièces neuves comparées aux anciennes",
+                            Ordre = 50,
+                            Poste = "Mecanique",
+                            Section = "Travail",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9206,
+                            Actif = true,
+                            Consigne = "Jamais sous une voiture tenue seulement par un cric.",
+                            Libelle = "Voiture levée aux points prévus et calée (si elle a été levée)",
+                            Ordre = 60,
+                            Poste = "Mecanique",
+                            Section = "Sécurité",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9207,
+                            Actif = true,
+                            Libelle = "Travaux faits selon la méthode du constructeur",
+                            Ordre = 70,
+                            Poste = "Mecanique",
+                            Section = "Travail",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9208,
+                            Actif = true,
+                            Libelle = "Serrages importants faits à la clé dynamométrique",
+                            Ordre = 80,
+                            Poste = "Mecanique",
+                            Section = "Travail",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9209,
+                            Actif = true,
+                            Libelle = "Roues serrées au couple (si elles ont été démontées)",
+                            Ordre = 90,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9210,
+                            Actif = true,
+                            Libelle = "Aucune fuite, aucun voyant, moteur tournant",
+                            Ordre = 100,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9211,
+                            Actif = true,
+                            Libelle = "Essai fait, panne du client disparue",
+                            Ordre = 110,
+                            Poste = "Mecanique",
+                            Section = "Vérification",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9212,
+                            Actif = true,
+                            Libelle = "Outils et chiffons comptés et rangés, rien d'oublié dans la voiture",
+                            Ordre = 120,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = true
+                        },
+                        new
+                        {
+                            Id = 9213,
+                            Actif = true,
+                            Libelle = "Protections retirées, volant et poignées propres",
+                            Ordre = 130,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false
+                        },
+                        new
+                        {
+                            Id = 9214,
+                            Actif = true,
+                            Libelle = "Compte rendu rempli : kilométrage, travaux, pièces, prochain entretien",
+                            Ordre = 140,
+                            Poste = "Mecanique",
+                            Section = "Fin",
+                            Securite = false
+                        });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.ExceptionAtelier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Motif")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Le");
+
+                    b.HasIndex("PassageId");
+
+                    b.ToTable("ExceptionsAtelier", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.LigneTravail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Consigne")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)");
+
+                    b.Property<int>("EtapeId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset?>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("ParId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Section")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<bool>("Securite")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId", "EtapeId")
+                        .IsUnique();
+
+                    b.ToTable("LignesTravail", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.RoutineFaite", b =>
+                {
+                    b.Property<DateOnly>("Jour")
+                        .HasColumnType("date");
+
+                    b.Property<int>("TacheId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Jour", "TacheId");
+
+                    b.HasIndex("TacheId");
+
+                    b.ToTable("RoutinesFaites", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.Signalement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("PassageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("ReponduLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ReponduPar")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reponse")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Texte")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PassageId");
+
+                    b.HasIndex("ReponduLe");
+
+                    b.ToTable("Signalements", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.TacheRoutine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                    NpgsqlPropertyBuilderExtensions.HasIdentityOptions(b.Property<int>("Id"), 1000L, null, null, null, null, null);
+
+                    b.Property<bool>("Actif")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Libelle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Moment")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("Ordre")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TachesRoutine", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Actif = true,
+                            Libelle = "Garage ouvert, alarme coupée, éclairage allumé",
+                            Moment = "Ouverture",
+                            Ordre = 10
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Actif = true,
+                            Libelle = "Équipe présente ; un absent est noté et son poste réorganisé",
+                            Moment = "Ouverture",
+                            Ordre = 20
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Actif = true,
+                            Libelle = "Rendez-vous et voitures du jour lus avec l'équipe",
+                            Moment = "Ouverture",
+                            Ordre = 30
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Actif = true,
+                            Libelle = "Eau, compresseur, nettoyeur haute pression et aspirateur essayés",
+                            Moment = "Ouverture",
+                            Ordre = 40
+                        },
+                        new
+                        {
+                            Id = 5,
+                            Actif = true,
+                            Libelle = "Pont ou cric contrôlé, sol sec et dégagé",
+                            Moment = "Ouverture",
+                            Ordre = 50
+                        },
+                        new
+                        {
+                            Id = 6,
+                            Actif = true,
+                            Libelle = "Produits et microfibres propres prêts, manques notés",
+                            Moment = "Ouverture",
+                            Ordre = 60
+                        },
+                        new
+                        {
+                            Id = 7,
+                            Actif = true,
+                            Libelle = "Fond de caisse compté",
+                            Moment = "Ouverture",
+                            Ordre = 70
+                        },
+                        new
+                        {
+                            Id = 8,
+                            Actif = true,
+                            Libelle = "Aucune voiture oubliée : prête, payée, ou client prévenu qu'elle reste",
+                            Moment = "Fermeture",
+                            Ordre = 80
+                        },
+                        new
+                        {
+                            Id = 9,
+                            Actif = true,
+                            Libelle = "Clés des voitures qui restent rangées sous clé",
+                            Moment = "Fermeture",
+                            Ordre = 90
+                        },
+                        new
+                        {
+                            Id = 10,
+                            Actif = true,
+                            Libelle = "Messages et demandes de rendez-vous traités",
+                            Moment = "Fermeture",
+                            Ordre = 100
+                        },
+                        new
+                        {
+                            Id = 11,
+                            Actif = true,
+                            Libelle = "Caisse comptée et fermée dans l'appli",
+                            Moment = "Fermeture",
+                            Ordre = 110
+                        },
+                        new
+                        {
+                            Id = 12,
+                            Actif = true,
+                            Libelle = "Microfibres au lavage, postes rangés, sol nettoyé",
+                            Moment = "Fermeture",
+                            Ordre = 120
+                        },
+                        new
+                        {
+                            Id = 13,
+                            Actif = true,
+                            Libelle = "Huiles usées et déchets dans leurs bacs",
+                            Moment = "Fermeture",
+                            Ordre = 130
+                        },
+                        new
+                        {
+                            Id = 14,
+                            Actif = true,
+                            Libelle = "Eau, compresseur et machines coupés",
+                            Moment = "Fermeture",
+                            Ordre = 140
+                        },
+                        new
+                        {
+                            Id = 15,
+                            Actif = true,
+                            Libelle = "Portes fermées, alarme mise",
+                            Moment = "Fermeture",
+                            Ordre = 150
+                        });
                 });
 
             modelBuilder.Entity("AounAuto.Infrastructure.Comptes.Utilisateur", b =>
@@ -4346,6 +7458,68 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Navigation("Client");
 
                     b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.AbsenceAdmin", b =>
+                {
+                    b.HasOne("AounAuto.Infrastructure.Comptes.Utilisateur", null)
+                        .WithMany()
+                        .HasForeignKey("RemplacantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.CompteRenduMecanique", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithOne()
+                        .HasForeignKey("AounAuto.Domain.Travail.CompteRenduMecanique", "PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.EtapeTravail", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Catalogue.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.ExceptionAtelier", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.LigneTravail", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.RoutineFaite", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Travail.TacheRoutine", null)
+                        .WithMany()
+                        .HasForeignKey("TacheId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Travail.Signalement", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Passage", null)
+                        .WithMany()
+                        .HasForeignKey("PassageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

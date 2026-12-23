@@ -92,6 +92,21 @@ else
                     }
                 }
             }
+            @if (p.EtapesTotal > 0 && p.Etape is "Recue" or "EnCours")
+            {
+                <MudText Typo="Typo.body2">Étapes du poste : <b>@p.EtapesFaites / @p.EtapesTotal</b></MudText>
+            }
+            @foreach (var b in (p.Blocages ?? []).Where(b => b.ReponduLe is null))
+            {
+                <div class="aa-poste__retouche" role="note">
+                    <b>@(b.Par ?? "Le poste") est bloqué : @b.Titre.ToLowerInvariant()</b>
+                    <div>@b.Texte</div>
+                    <MudTextField T="string" Value="@_reponses.GetValueOrDefault(b.Id)" ValueChanged="@(t => _reponses[b.Id] = t)" Immediate="true"
+                                  Label="Votre réponse au poste" MaxLength="500" Variant="Variant.Outlined" Margin="Margin.Dense" Class="mt-2" />
+                    <MudButton Class="mt-2" Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_reponses.GetValueOrDefault(b.Id)))"
+                               OnClick="@(() => RepondreAsync(b))">Répondre</MudButton>
+                </div>
+            }
             <div class="d-flex flex-wrap align-center gap-2 mt-2">
                 @if (p.Inspectee)
                 {
@@ -152,7 +167,21 @@ else
                     }
                 </div>
             }
-            else if (_admin)
+            @if (_sansControle == p.Id)
+            {
+                <div class="aa-poste__retouche" role="note">
+                    <b>Le contrôle qualité n'est pas réussi.</b>
+                    <div>Un responsable peut quand même annoncer la voiture. Le motif reste dans l'historique et dans le suivi de l'admin.</div>
+                    <MudTextField T="string" @bind-Value="_motifException" Immediate="true" Label="Motif" MaxLength="300" Variant="Variant.Outlined"
+                                  Margin="Margin.Dense" Class="mt-2" />
+                    <div class="d-flex flex-wrap gap-2 mt-2">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Warning" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_motifException))"
+                                   OnClick="@(() => ChangerAsync(p, Prete, _motifException))">Annoncer sans contrôle</MudButton>
+                        <MudButton Variant="Variant.Text" OnClick="@(() => _sansControle = null)">Attendre le contrôle</MudButton>
+                    </div>
+                </div>
+            }
+            @if (p.Etape == "Payee" && _admin)
             {
                 @* Seul l'admin annule un paiement : la voiture redevient « prête » et sort de la caisse du jour. *@
                 <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
@@ -293,7 +322,33 @@ else
         }
     }
 
-    private async Task ChangerAsync(PassageAtelier p, string etape)
+    private readonly Dictionary<Guid, string?> _reponses = new();
+    private Guid? _sansControle;
+    private string? _motifException;
+
+    private async Task RepondreAsync(SignalementAtelier b)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.RepondreSignalementAsync(b.Id, _reponses.GetValueOrDefault(b.Id));
+            _reponses.Remove(b.Id);
+            Snackbar.Add("Réponse envoyée au poste.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+            await ChargerAsync();
+        }
+    }
+
+    private async Task ChangerAsync(PassageAtelier p, string etape, string? motifException = null)
     {
         if (_enCours)
             return; // double clic
@@ -301,7 +356,8 @@ else
         try
         {
             // Annuler un paiement n'envoie pas de montant : il reste celui annoncé au client.
-            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null);
+            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null, motifException);
+            (_sansControle, _motifException) = (null, null);
             var message = resultat?.EnvoiWhatsApp switch
             {
                 "texte" => "Client prévenu sur WhatsApp.",
@@ -325,6 +381,8 @@ else
         catch (ErreurApi e)
         {
             Snackbar.Add(e.Message, Severity.Error);
+            if (etape == Prete && motifException is null && e.Message.StartsWith("Contrôle qualité à faire"))
+                (_sansControle, _motifException) = (p.Id, null);
         }
         finally
         {

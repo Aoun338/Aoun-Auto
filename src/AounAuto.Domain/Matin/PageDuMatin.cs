@@ -6,6 +6,8 @@ namespace AounAuto.Domain.Matin;
 /// <summary>Ce qu'une décision du jour demande au gérant. L'ordre donne la priorité (la plus urgente d'abord).</summary>
 public enum SorteDecision
 {
+    /// <summary>Un poste est bloqué et attend une réponse pour continuer.</summary>
+    PosteBloque = 0,
     /// <summary>Une demande de rendez-vous pour aujourd'hui attend une réponse.</summary>
     RdvAujourdhui = 1,
     /// <summary>Une voiture devait être finie et n'est pas prête.</summary>

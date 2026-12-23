@@ -205,25 +205,25 @@ internal static class DonneesDepart
         Point(3, "Remise au client", "Objets personnels du client présents et remis à leur place", []),
         Point(4, "Remise au client", "Siège, rétroviseurs et radio réglés comme à l'arrivée", []),
         Point(5, "Remise au client", "Protections retirées (housses, tapis papier, protège-volant)", []),
-        Point(6, "Extérieur", "Carrosserie propre, sans trace de shampooing ni coulure", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(7, "Extérieur", "Carrosserie séchée : aucune goutte ni trace d'eau", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(8, "Extérieur", "Vitres, pare-brise et rétroviseurs sans trace ni voile", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(9, "Extérieur", "Optiques avant et arrière propres", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(10, "Extérieur", "Jantes et étriers propres, sans poussière de frein", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(11, "Extérieur", "Pneus nettoyés et lustrés, sans projection sur la carrosserie", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(12, "Extérieur", "Passages de roue et bas de caisse rincés", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(13, "Extérieur", "Encadrements, seuils de porte et trappe à carburant essuyés", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(14, "Intérieur", "Sols, tapis et coffre aspirés", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(15, "Intérieur", "Sièges propres, sans tache ni miette (rails compris)", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(16, "Intérieur", "Tableau de bord, console et contre-portes dépoussiérés", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(17, "Intérieur", "Vitres intérieures sans buée ni trace", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(18, "Intérieur", "Volant, poignées et ceintures propres", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(19, "Intérieur", "Aucune odeur forte de produit, aucune humidité", [TypePoste.Lavage, TypePoste.Detailing]),
-        Point(20, "Detailing", "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure", [TypePoste.Detailing]),
-        Point(21, "Detailing", "Aucun résidu de polish ou de cire (joints, logos, plastiques)", [TypePoste.Detailing]),
-        Point(22, "Detailing", "Plastiques extérieurs rénovés de façon uniforme", [TypePoste.Detailing]),
-        Point(23, "Detailing", "Protection (cire ou céramique) appliquée sur toute la surface", [TypePoste.Detailing]),
-        Point(24, "Detailing", "Cuirs et tissus nettoyés, sans auréole", [TypePoste.Detailing]),
+        Point(6, "Extérieur", "Carrosserie propre, sans trace de shampooing ni coulure", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(7, "Extérieur", "Carrosserie séchée : aucune goutte ni trace d'eau", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(8, "Extérieur", "Vitres, pare-brise et rétroviseurs sans trace ni voile", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(9, "Extérieur", "Optiques avant et arrière propres", [TypePoste.Lavage, TypePoste.Detailing], [4, 5]),
+        Point(10, "Extérieur", "Jantes et étriers propres, sans poussière de frein", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(11, "Extérieur", "Pneus nettoyés et lustrés, sans projection sur la carrosserie", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(12, "Extérieur", "Passages de roue et bas de caisse rincés", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(13, "Extérieur", "Encadrements, seuils de porte et trappe à carburant essuyés", [TypePoste.Lavage, TypePoste.Detailing], [4, 5, 12]),
+        Point(14, "Intérieur", "Sols, tapis et coffre aspirés", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(15, "Intérieur", "Sièges propres, sans tache ni miette (rails compris)", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(16, "Intérieur", "Tableau de bord, console et contre-portes dépoussiérés", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(17, "Intérieur", "Vitres intérieures sans buée ni trace", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(18, "Intérieur", "Volant, poignées et ceintures propres", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(19, "Intérieur", "Aucune odeur forte de produit, aucune humidité", [TypePoste.Lavage, TypePoste.Detailing], [1, 6, 7, 12]),
+        Point(20, "Detailing", "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure", [TypePoste.Detailing], [4, 5, 12]),
+        Point(21, "Detailing", "Aucun résidu de polish ou de cire (joints, logos, plastiques)", [TypePoste.Detailing], [4, 5, 12]),
+        Point(22, "Detailing", "Plastiques extérieurs rénovés de façon uniforme", [TypePoste.Detailing], [4, 5, 12]),
+        Point(23, "Detailing", "Protection (cire ou céramique) appliquée sur toute la surface", [TypePoste.Detailing], [4, 5, 12]),
+        Point(24, "Detailing", "Cuirs et tissus nettoyés, sans auréole", [TypePoste.Detailing], [6, 7, 12]),
         Point(25, "Mécanique", "Niveaux contrôlés : huile, refroidissement, frein, lave-glace", [TypePoste.Mecanique]),
         Point(26, "Mécanique", "Bouchons, jauge et capot bien fermés", [TypePoste.Mecanique]),
         Point(27, "Mécanique", "Aucune fuite sous le véhicule", [TypePoste.Mecanique]),
@@ -236,8 +236,8 @@ internal static class DonneesDepart
         Point(34, "Mécanique", "Outils, chiffons et bouchons retirés du véhicule", [TypePoste.Mecanique]),
     ];
 
-    private static object Point(int id, string section, string libelle, TypePoste[] postes) =>
-        new { Id = id, Section = section, Libelle = libelle, Postes = postes, Ordre = id * 10, Actif = true };
+    private static object Point(int id, string section, string libelle, TypePoste[] postes, int[]? sauf = null) =>
+        new { Id = id, Section = section, Libelle = libelle, Postes = postes, SaufServices = sauf ?? [], Ordre = id * 10, Actif = true };
 
     private static readonly DateTimeOffset Depart = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
 

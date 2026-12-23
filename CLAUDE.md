@@ -133,7 +133,7 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 
 - **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client.
 - **Accès mécanique** : un lavagiste demande au gérant l'accès à la mécanique pour la journée (mécanicien absent) ; le gérant accepte, refuse ou reprend l'accès (page `/acces-mecanique`, alerte WhatsApp `demande_acces_mecanique` à faire valider chez Meta). L'accès s'arrête seul à minuit (heure de Tunis).
-- **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (désactivé au départ) : s'il est actif, « prête » est refusé sans contrôle réussi.
+- **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (actif au départ depuis le 23/12/2026) : s'il est actif, « prête » est refusé sans contrôle réussi.
 
 - **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : matin (page du matin), rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Le gérant arrive sur sa page du matin si le module « matin » lui est ouvert, avec dessous ses autres modules. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
 
@@ -155,6 +155,17 @@ Détails : `docs/reservation-premium.md`.
 - La demande garde en plus l'année du véhicule, l'immatriculation, un numéro à appeler (si différent du WhatsApp du compte) et un commentaire ; visibles sur la page Rendez-vous du gérant.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
+
+## Décisions du 23/12/2026 (le garage sans le gérant)
+
+Détails et sources : `docs/autonomie-atelier.md`.
+
+- **Étapes par prestation** (`EtapesTravail`, page `/etapes` de l'admin), recopiées sur la voiture au départ (`LignesTravail`) et cochées **une par une** sur `/poste/{id}`, avec nom et heure. Pas de « tout cocher ». N/A avec raison, jamais pour une étape de sécurité.
+- **Contrôle qualité point par point** : bouton « Tout conforme » retiré ; un point peut être exclu de certaines prestations (`SaufServices`).
+- Réglages `EtapesObligatoires` et `ControleQualiteObligatoire` **actifs au départ**. « Prête » sans contrôle : seulement un responsable, avec un motif (`ExceptionsAtelier`).
+- **Mécanique** : compte rendu obligatoire (kilométrage, travaux faits), gardé dans l'historique de la **plaque**, même après un changement de propriétaire. Recherche `/vehicules`.
+- **« Je suis bloqué »** (`Signalements`, modèle WhatsApp `blocage_atelier` à faire valider chez Meta), **ouverture et fermeture** (`/routines`, module `routines`), **remplaçant pendant une absence** (`AbsencesAdmin`, 60 jours au plus ; accès du gérant, jamais l'argent ni les règles) et suivi à distance (`/autonomie`).
+- Une prestation se retrouve par sa `PrestationCle`, pas par son numéro : les prestations ajoutées par migration n'ont pas d'`Id` fixe.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

@@ -3,12 +3,13 @@
 @attribute [Authorize]
 @inject ClientApi Api
 @inject ISnackbar Snackbar
+@inject NavigationManager Navigation
 @implements IDisposable
 
 <PageTitle>Mon poste · Aoun Auto</PageTitle>
 
 <EnTete Sur="@SurTitre" Titre="Voitures à traiter"
-        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : "Commencez une voiture, puis envoyez-la au contrôle qualité quand elle est finie.")" />
+        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : "Ouvrez la fiche d'une voiture, cochez chaque étape faite, puis envoyez-la au contrôle.")" />
 
 @if (_poste is null)
 {
@@ -59,7 +60,7 @@ else
         <article class="aa-poste @(v.Controle == "ARetoucher" ? "aa-poste--retouche" : "")" aria-label="@($"{v.Immatriculation} {v.Modele}")">
             <div class="d-flex align-center gap-2">
                 <div class="flex-grow-1" style="min-width:0">
-                    <div class="aa-poste__plaque">@v.Immatriculation</div>
+                    <a class="aa-poste__plaque aa-poste__lien" href="@($"/poste/{v.Id}")">@v.Immatriculation</a>
                     <MudText Typo="Typo.body2">@(v.Modele ?? "Modèle non noté")@(v.Couleur is { } c ? $" · {CouleursVehicule.Nom(c)}" : "")</MudText>
                 </div>
                 <span class="aa-puce aa-puce--@Ton(v)">@EtatVoiture(v)</span>
@@ -89,20 +90,29 @@ else
                     }
                 </div>
             }
-            @if (_poste.PeutAgir)
+            @if (v.Blocages > 0)
             {
-                <div class="d-flex flex-wrap gap-2 mt-2">
-                    @if (v.Etape == "Recue")
-                    {
-                        <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => CommencerAsync(v))">Commencer</MudButton>
-                    }
-                    @if (v.Controle is null or "ARetoucher")
-                    {
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" Disabled="_enCours"
-                                   OnClick="@(() => EnvoyerAsync(v))">@(v.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : "Terminé : au contrôle")</MudButton>
-                    }
+                <MudText Typo="Typo.body2" Class="mt-1" Style="color:var(--aa-alerte)"><b>Blocage signalé, réponse attendue.</b></MudText>
+            }
+            @if (v.EtapesTotal > 0)
+            {
+                <div class="aa-qc__progres-texte mt-2"><span>@v.EtapesFaites / @v.EtapesTotal étapes</span></div>
+                <div class="aa-qc__barre" role="progressbar" aria-valuemin="0" aria-valuemax="@v.EtapesTotal" aria-valuenow="@v.EtapesFaites" aria-label="Étapes faites">
+                    <span style="width:@(v.EtapesFaites * 100 / v.EtapesTotal)%"></span>
                 </div>
             }
+            <div class="mt-3">
+                @if (_poste.PeutAgir && v.Etape == "Recue")
+                {
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.PlayArrow"
+                               Disabled="_enCours" OnClick="@(() => CommencerAsync(v))">Commencer</MudButton>
+                }
+                else
+                {
+                    <MudButton Variant="Variant.Outlined" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.Checklist"
+                               Href="@($"/poste/{v.Id}")">Ouvrir la fiche</MudButton>
+                }
+            </div>
         </article>
     }
 }
@@ -145,9 +155,11 @@ else
         }
     }
 
-    private Task CommencerAsync(VoiturePoste v) => AgirAsync(() => Api.CommencerAsync(v.Id), $"{v.Immatriculation} : en cours.");
-
-    private Task EnvoyerAsync(VoiturePoste v) => AgirAsync(() => Api.EnvoyerAuControleAsync(v.Id), $"{v.Immatriculation} part au contrôle qualité.");
+    private Task CommencerAsync(VoiturePoste v) => AgirAsync(async () =>
+    {
+        await Api.CommencerAsync(v.Id);
+        Navigation.NavigateTo($"/poste/{v.Id}");
+    }, $"{v.Immatriculation} : en cours.");
 
     private Task DemanderAccesAsync() => AgirAsync(() => Api.DemanderAccesMecaniqueAsync(_motif), "Demande envoyée au gérant.");
 
