@@ -12,6 +12,10 @@ public sealed record RdvDto(
     int? Annee = null, string? Immatriculation = null, string? Categorie = null, StatutTarif? StatutPrix = null, decimal? PrixTtc = null,
     string? Options = null, string? TelephoneContact = null, string? Commentaire = null);
 
+public sealed record DeplacementRdv(DateTimeOffset Debut);
+
+public sealed record DepartRdvDto(DateTimeOffset Debut, bool Libre);
+
 /// <summary>Rendez-vous côté gérant : liste, validation et refus.</summary>
 public static class RendezVousEndpoints
 {
@@ -47,6 +51,27 @@ public static class RendezVousEndpoints
             await service.RenvoyerNotificationAsync(id, ct) is { } envoi
                 ? Results.Ok(new { envoiWhatsApp = envoi })
                 : Results.Conflict(new { erreur = "Il n'y a pas de message à renvoyer." }));
+
+        // Le client ne vient plus : le créneau se libère, le planning propose à qui le donner.
+        groupe.MapPost("/{id:guid}/annuler", async (Guid id, ServiceRendezVous service, CancellationToken ct) =>
+            await service.AnnulerAsync(id, ct) ? Results.NoContent() : Results.Conflict(new { erreur = "Ce rendez-vous est déjà annulé ou n'existe plus." }));
+
+        groupe.MapGet("/{id:guid}/creneaux", async (Guid id, DateOnly jour, ServiceRendezVous service, CancellationToken ct) =>
+            await service.JourneePourDeplacerAsync(id, jour, ct) is { } departs
+                ? Results.Ok(departs.Select(d => new DepartRdvDto(HeureTunisie.De(d.Debut), d.Libre)))
+                : Results.NotFound());
+
+        groupe.MapPost("/{id:guid}/deplacer", async (Guid id, DeplacementRdv d, ServiceRendezVous service, CancellationToken ct) =>
+        {
+            var resultat = await service.DeplacerAsync(id, d.Debut, ct);
+            return resultat.Etat switch
+            {
+                EtatDecision.Faite => Results.Ok(new { envoiWhatsApp = resultat.EnvoiClient }),
+                EtatDecision.Introuvable => Results.NotFound(),
+                EtatDecision.CreneauIndisponible => Results.Conflict(new { erreur = "Cette heure n'est plus libre : choisissez-en une autre." }),
+                _ => Results.Conflict(new { erreur = "Ce rendez-vous est déjà à cette heure, ou il a été annulé." }),
+            };
+        });
         return app;
     }
 

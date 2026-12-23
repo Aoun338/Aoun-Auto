@@ -11,6 +11,8 @@ public enum StatutRdv
     Valide = 2,
     /// <summary>Refusé : le gérant appelle lui-même le client pour fixer un autre créneau.</summary>
     ARappeler = 3,
+    /// <summary>Annulé (le client ne vient plus) : son créneau est libre.</summary>
+    Annule = 4,
 }
 
 /// <summary>Canal par lequel la demande est arrivée.</summary>

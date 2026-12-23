@@ -4,6 +4,7 @@
 @implements IDisposable
 @inject ClientApi Api
 @inject ISnackbar Snackbar
+@inject IDialogService Dialogues
 
 <PageTitle>Rendez-vous · Aoun Auto</PageTitle>
 
@@ -32,7 +33,7 @@ else
             {
                 <MudText Typo="Typo.body2">À appeler au <MudLink Href="@($"tel:{r.TelephoneContact}")">@r.TelephoneContact</MudLink> (WhatsApp : @r.Telephone)</MudText>
             }
-            @if (r.Origine == "Application")
+            @if (r.Origine == "Application" || r.Vehicule is not null || r.Immatriculation is not null || r.Commentaire is not null)
             {
                 <MudText Typo="Typo.body2" Class="mt-1">
                     @string.Join(" · ", new[] { r.Vehicule, r.Annee?.ToString(), r.Immatriculation, r.Categorie }.Where(x => !string.IsNullOrWhiteSpace(x)))
@@ -69,6 +70,17 @@ else
                                OnClick="@(() => AgirAsync(r, Refuser))">Refuser</MudButton>
                 </div>
             }
+            @if (_deplace == r.Id)
+            {
+                <DeplacerRendezVous RdvId="r.Id" Jour="@DateOnly.FromDateTime(r.Debut.DateTime)" Fait="FiniAsync" Ferme="@(() => _deplace = null)" />
+            }
+            else if (r.Statut != "Annule")
+            {
+                <div class="d-flex gap-2 mt-1">
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@_enCours" OnClick="@(() => _deplace = r.Id)">Changer l'heure</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="@_enCours" OnClick="@(() => AnnulerAsync(r))">Le client annule</MudButton>
+                </div>
+            }
         </MudPaper>
     }
 }
@@ -79,6 +91,7 @@ else
     private List<RdvGerant>? _rdv;
     private bool _ferme;
     private bool _enCours;
+    private Guid? _deplace;
     private Timer? _minuterie;
 
     protected override async Task OnInitializedAsync()
@@ -141,10 +154,43 @@ else
         await ChargerAsync();
     }
 
+    private async Task FiniAsync()
+    {
+        _deplace = null;
+        await ChargerAsync();
+    }
+
+    private async Task AnnulerAsync(RdvGerant r)
+    {
+        if (await Dialogues.ShowMessageBoxAsync("Annuler ce rendez-vous ?", $"{r.Client ?? "Client"}, {r.Quand}. Le créneau se libère. L'appli n'envoie aucun message au client.",
+                yesText: "Oui, annuler", cancelText: "Garder") != true || _enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await Api.AnnulerRendezVousAsync(r.Id);
+            Snackbar.Add("Rendez-vous annulé, le créneau est libre.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion perdue : vérifiez l'état du rendez-vous avant de recommencer.", Severity.Warning);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+        await ChargerAsync();
+    }
+
     private static string Nom(string statut) => statut switch
     {
         "EnAttente" => "À valider",
         "ARappeler" => "À rappeler",
+        "Annule" => "Annulé",
         _ => "Validé",
     };
 
@@ -152,6 +198,7 @@ else
     {
         "EnAttente" => Color.Warning,
         "ARappeler" => Color.Error,
+        "Annule" => Color.Default,
         _ => Color.Success,
     };
 

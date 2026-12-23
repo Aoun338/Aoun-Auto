@@ -8,8 +8,10 @@ using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.Offres;
 using AounAuto.Domain.Personnel;
+using AounAuto.Domain.Planning;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.Reglages;
+using AounAuto.Domain.Relances;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Travail;
 using AounAuto.Infrastructure.Comptes;
@@ -77,6 +79,9 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<AbonnementPush> AbonnementsPush => Set<AbonnementPush>();
     public DbSet<CarteWallet> CartesWallet => Set<CarteWallet>();
     public DbSet<CleServeur> ClesServeur => Set<CleServeur>();
+    public DbSet<RythmeEntretien> RythmesEntretien => Set<RythmeEntretien>();
+    public DbSet<RelanceEntretien> RelancesEntretien => Set<RelanceEntretien>();
+    public DbSet<Affectation> Affectations => Set<Affectation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

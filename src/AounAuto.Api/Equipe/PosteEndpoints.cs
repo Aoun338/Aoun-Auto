@@ -20,7 +20,8 @@ public sealed record DefautDto(string Section, string Libelle, string? Note);
 public sealed record VoiturePosteDto(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, TypePoste Poste, EtapePassage Etape,
     string FinPrevue, bool EnRetard, StatutControle? Controle, int Tour, string? RemarqueControle, List<DefautDto> Defauts,
-    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages,
+    string? PourQui = null, bool PourMoi = false);
 
 public sealed record AccesMecaniqueDto(Guid Id, string Nom, string? Motif, DateOnly Jour, StatutAcces Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -66,6 +67,11 @@ public static class PosteEndpoints
             var blocages = (await db.Signalements.AsNoTracking().Where(s => ids.Contains(s.PassageId) && s.ReponduLe == null).Select(s => s.PassageId)
                 .ToListAsync(ct)).ToLookup(x => x);
 
+            // Répartition du planning ; la personne connectée se reconnaît à son téléphone (fiche du personnel et compte).
+            var monNumero = await db.Users.AsNoTracking().Where(u => u.Id == CompteDe(moi)).Select(u => u.UserName).SingleOrDefaultAsync(ct);
+            var pour = await db.Affectations.AsNoTracking().Where(a => a.PassageId != null && ids.Contains(a.PassageId.Value))
+                .Join(db.Employes, a => a.EmployeId, e => e.Id, (a, e) => new { a.PassageId, e.Nom, e.Telephone }).ToDictionaryAsync(a => a.PassageId!.Value, ct);
+
             var voitures = passages.Select(p =>
             {
                 var c = controles.GetValueOrDefault(p.Id);
@@ -75,7 +81,8 @@ public static class PosteEndpoints
                     c?.Statut == StatutControle.ARetoucher ? c.Remarque : null,
                     c?.Statut == StatutControle.ARetoucher ? c.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
                     i?.ObjetsLaisses, i?.Degats ?? 0,
-                    etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count());
+                    etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count(),
+                    pour.GetValueOrDefault(p.Id)?.Nom, monNumero is not null && pour.GetValueOrDefault(p.Id)?.Telephone == monNumero);
             }).ToList();
 
             var lavagiste = moi.IsInRole(Roles.Lavagiste);

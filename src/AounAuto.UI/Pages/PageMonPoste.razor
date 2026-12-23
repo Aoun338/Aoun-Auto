@@ -34,7 +34,7 @@ else
     {
         <MudAlert Severity="Severity.Success" Dense="true">Aucune voiture en attente sur votre poste.</MudAlert>
     }
-    @foreach (var v in _poste.Voitures.OrderBy(Rang))
+    @foreach (var v in _poste.Voitures.OrderBy(Rang).ThenBy(v => v.PourMoi ? 0 : v.PourQui is null ? 1 : 2))
     {
         <article class="aa-poste @(v.Controle == "ARetoucher" ? "aa-poste--retouche" : "")" aria-label="@($"{v.Immatriculation} {v.Modele}")">
             <div class="d-flex align-center gap-2">
@@ -46,6 +46,14 @@ else
             </div>
             <MudText Typo="Typo.body1" Class="mt-1"><b>@v.Travaux</b></MudText>
             <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">Poste @NomPoste(v.Poste) · fin prévue @v.FinPrevue@(v.EnRetard ? " · en retard" : "")</MudText>
+            @if (v.PourMoi)
+            {
+                <span class="aa-puce aa-puce--info mt-1">Pour vous</span>
+            }
+            else if (v.PourQui is not null)
+            {
+                <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">Prévue pour @v.PourQui</MudText>
+            }
             @if (v.ObjetsLaisses is not null || v.Degats > 0)
             {
                 <MudText Typo="Typo.body2" Class="mt-1">

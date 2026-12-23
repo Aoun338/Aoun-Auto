@@ -12,14 +12,18 @@ public enum SorteDecision
     RdvAujourdhui = 1,
     /// <summary>Une voiture devait être finie et n'est pas prête.</summary>
     VoitureEnRetard = 2,
+    /// <summary>Un travail d'aujourd'hui n'a personne pour le faire (absence, équipe déjà occupée).</summary>
+    SansPersonne = 3,
     /// <summary>Des clients attendent une réponse du gérant sur WhatsApp.</summary>
-    MessagesATraiter = 3,
+    MessagesATraiter = 4,
     /// <summary>Une demande de rendez-vous (autre jour) attend une réponse.</summary>
-    RdvAValider = 4,
+    RdvAValider = 5,
     /// <summary>Un client dont la demande a été refusée attend l'appel du gérant.</summary>
-    ClientARappeler = 5,
+    ClientARappeler = 6,
     /// <summary>Des voitures sont prêtes et pas encore payées.</summary>
-    AEncaisser = 6,
+    AEncaisser = 7,
+    /// <summary>Des clients ont un entretien qui arrive à échéance.</summary>
+    EntretiensARappeler = 8,
 }
 
 /// <summary>

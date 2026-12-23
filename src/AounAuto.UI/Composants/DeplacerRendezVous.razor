@@ -1,0 +1,115 @@
+@* Changer l'heure d'un rendez-vous : un jour, ses heures libres, puis confirmer. Le client reçoit la nouvelle heure. *@
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<div class="aa-deplacer" role="group" aria-label="Changer l'heure du rendez-vous">
+    <div class="aa-caisse__barre mt-0">
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" Variant="Variant.Outlined" Disabled="@(_enCours || _jour <= Aujourdhui)"
+                       OnClick="@(() => ChangerJourAsync(-1))" />
+        <b class="flex-grow-1 text-center">@_jour.ToString("dddd d MMMM", Francais)</b>
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Variant="Variant.Outlined" Disabled="_enCours"
+                       OnClick="@(() => ChangerJourAsync(1))" />
+    </div>
+    @if (_departs is null)
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" Class="mt-3" />
+    }
+    else if (!_departs.Any(d => d.Libre))
+    {
+        <p class="aa-vide">Aucune heure libre ce jour-là.</p>
+    }
+    else
+    {
+        <div class="aa-deplacer__heures">
+            @foreach (var d in _departs.Where(d => d.Libre))
+            {
+                <button type="button" class="aa-deplacer__heure" aria-pressed="@(_choix == d.Debut ? "true" : "false")" disabled="@_enCours"
+                        @onclick="@(() => _choix = d.Debut)">@d.Debut.ToString("HH:mm")</button>
+            }
+        </div>
+    }
+    <div class="d-flex gap-2 mt-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || _choix is null)" OnClick="DeplacerAsync">
+            @(_choix is { } c ? $"Déplacer à {c:HH:mm}" : "Choisissez une heure")
+        </MudButton>
+        <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="Ferme">Fermer</MudButton>
+    </div>
+</div>
+
+@code {
+    private static readonly System.Globalization.CultureInfo Francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    [Parameter, EditorRequired] public Guid RdvId { get; set; }
+    [Parameter, EditorRequired] public DateOnly Jour { get; set; }
+    [Parameter] public EventCallback Fait { get; set; }
+    [Parameter] public EventCallback Ferme { get; set; }
+
+    private DateOnly _jour;
+    private List<DepartRdv>? _departs;
+    private DateTimeOffset? _choix;
+    private bool _enCours;
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    protected override Task OnInitializedAsync()
+    {
+        _jour = Jour > Aujourdhui ? Jour : Aujourdhui;
+        return ChargerAsync();
+    }
+
+    private Task ChangerJourAsync(int jours)
+    {
+        _jour = _jour.AddDays(jours);
+        return ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        (_departs, _choix) = (null, null);
+        var demande = _jour;
+        List<DepartRdv>? departs = [];
+        try
+        {
+            departs = await Api.CreneauxRendezVousAsync(RdvId, demande);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion impossible pour l'instant.", Severity.Warning);
+        }
+        if (demande == _jour) // sinon une réponse plus récente arrive
+            _departs = departs ?? [];
+    }
+
+    private async Task DeplacerAsync()
+    {
+        if (_choix is not { } debut || _enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var resultat = await Api.DeplacerRendezVousAsync(RdvId, debut);
+            if (resultat?.EnvoiWhatsApp?.StartsWith("échec") == true)
+                Snackbar.Add($"Rendez-vous déplacé, mais le client n'est pas prévenu ({resultat.EnvoiWhatsApp}). Appelez-le.", Severity.Warning);
+            else
+                Snackbar.Add("Rendez-vous déplacé, le client est prévenu.", Severity.Success);
+            await Fait.InvokeAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+            await ChargerAsync();
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion perdue : vérifiez l'heure du rendez-vous avant de recommencer.", Severity.Warning);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

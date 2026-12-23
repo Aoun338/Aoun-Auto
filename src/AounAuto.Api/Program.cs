@@ -10,6 +10,8 @@ using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
 using AounAuto.Api.Personnel;
+using AounAuto.Api.Planning;
+using AounAuto.Api.Relances;
 using AounAuto.Api.Travail;
 using AounAuto.Api.WhatsApp;
 using AounAuto.Domain.Comptes;
@@ -134,6 +136,8 @@ app.MapCaisse();
 app.MapCorrections();
 app.MapRendezVous();
 app.MapMatin();
+app.MapPlanning();
+app.MapRelances();
 app.MapWebhookWhatsApp();
 app.MapEspaceClient();
 app.MapAppareilsClient();
@@ -164,6 +168,13 @@ if (hangfireActif)
     // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
         "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
+if (hangfireActif)
+{
+    var taches = app.Services.GetRequiredService<IRecurringJobManager>();
+    taches.AddOrUpdate<RepartitionDuPlanning>("planning-atelier", p => p.ExecuterAsync(CancellationToken.None), Cron.Minutely());
+    // 8 h UTC = 9 h à Tunis : le garage est ouvert et peut répondre au client.
+    taches.AddOrUpdate<RelancesDuJour>("relances-entretien", r => r.ExecuterAsync(CancellationToken.None), Cron.Daily(8));
+}
 
 app.Run();
 

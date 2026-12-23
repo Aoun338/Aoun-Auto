@@ -37,6 +37,8 @@ public static class DependencyInjection
         services.AddScoped<MessagesClient>();
         services.AddScoped<ServiceRendezVous>();
         services.AddScoped<Caisse.ServiceCorrections>();
+        services.AddScoped<Relances.ServiceRelances>();
+        services.AddScoped<Planning.ServicePlanningAtelier>();
         services.AddScoped<Offres.ServiceOffres>();
         services.AddScoped<Offres.ServiceAnniversaires>();
         services.AddScoped<Offres.ServicePromos>();

@@ -2,10 +2,13 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using AounAuto.Domain.Comptes;
+using AounAuto.Domain.Messagerie;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.Relances;
 using AounAuto.Infrastructure.RendezVous;
 using AounAuto.Infrastructure.Travail;
 using AounAuto.Infrastructure.WhatsApp;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace AounAuto.Api.WhatsApp;
@@ -29,7 +32,7 @@ public static class WebhookEndpoints
         });
 
         groupe.MapPost("", async (HttpRequest requete, IOptions<OptionsWhatsApp> options, ReceptionWhatsApp reception,
-            FileMessagesEntrants file, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi, IConfiguration configuration, AounAutoDbContext db, TimeProvider horloge,
+            FileMessagesEntrants file, ServiceRendezVous rendezVous, ServiceRelances relances, MessagesClient messages, IEnvoiWhatsApp envoi, IConfiguration configuration, AounAutoDbContext db, TimeProvider horloge,
             ILogger<ReceptionWhatsApp> journal, CancellationToken ct) =>
         {
             using var lecteur = new StreamReader(requete.Body, Encoding.UTF8);
@@ -54,6 +57,11 @@ public static class WebhookEndpoints
                         journal.LogWarning("Bouton de rendez-vous ignoré : {Telephone} n'est pas le gérant", telephone);
                     continue;
                 }
+                if (message.Charge?.StartsWith(ServiceRelances.Prefixe, StringComparison.Ordinal) == true)
+                {
+                    await RepondreRelanceAsync(message, telephone, reception, relances, messages, file, db, horloge, ct);
+                    continue;
+                }
                 var conversationId = await reception.EnregistrerAsync(telephone, message.Nom, message.IdMeta, message.Texte, message.Le, ct);
                 if (conversationId is { } id)
                     file.Ajouter(id);
@@ -63,6 +71,30 @@ public static class WebhookEndpoints
         });
 
         return app;
+    }
+
+    /// <summary>
+    /// Bouton d'un rappel d'entretien (« Réserver », « Autre jour », « STOP ») : le code répond lui-même, sans passer par le modèle d'IA.
+    /// Un bouton qui n'est pas à ce client est traité comme un message ordinaire.
+    /// </summary>
+    private static async Task RepondreRelanceAsync(MessageRecu message, string telephone, ReceptionWhatsApp reception, ServiceRelances relances,
+        MessagesClient messages, FileMessagesEntrants file, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
+    {
+        // « STOP » coupe les messages marketing, quel que soit le texte écrit sur le bouton.
+        var texte = message.Charge!.StartsWith(ServiceRelances.Prefixe + "stop:", StringComparison.Ordinal) ? "STOP" : message.Texte;
+        if (await reception.EnregistrerAsync(telephone, message.Nom, message.IdMeta, texte, message.Le, ct) is not { } conversationId)
+            return; // Meta a renvoyé le même message
+        if (await relances.RepondreAuBoutonAsync(message.Charge, telephone, ct) is not { } reponse)
+        {
+            file.Ajouter(conversationId);
+            return;
+        }
+        var maintenant = horloge.GetUtcNow();
+        await db.Conversations.Where(c => c.Id == conversationId)
+            .ExecuteUpdateAsync(c => c.SetProperty(x => x.DernierEntrantTraiteLe, maintenant).SetProperty(x => x.DernierMessageClientLe, maintenant), ct);
+        var client = await db.Clients.AsNoTracking().SingleAsync(c => c.Telephone == telephone, ct);
+        // Le client vient d'écrire : la réponse part en texte libre, le modèle ne sert jamais ici.
+        await messages.PrevenirAsync(client, reponse, ServiceRelances.Modele, [], AuteurMessage.Agent, ct);
     }
 
     private static async Task DeciderAsync(string charge, string gerant, ServiceRendezVous rendezVous, IEnvoiWhatsApp envoi,
