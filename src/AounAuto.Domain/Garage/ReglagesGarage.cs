@@ -67,4 +67,10 @@ public class ReglagesGarage
 
     /// <summary>Le rappel est proposé ce nombre de jours avant l'échéance.</summary>
     public int RelanceJoursAvant { get; set; } = 14;
+
+    /// <summary>Vrai : le client est prévenu seul, le matin, avant la fin de son contrôle technique ou de son assurance.</summary>
+    public bool PapiersAutomatiques { get; set; } = true;
+
+    /// <summary>Ce rappel part ce nombre de jours avant la date.</summary>
+    public int PapiersJoursAvant { get; set; } = 15;
 }

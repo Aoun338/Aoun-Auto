@@ -10,6 +10,14 @@ Agents 5 et 7 de `PROMPT.md`. Dépend des comptes rendus de mécanique (`docs/au
 - **Accord du client** : un rappel est traité comme un message marketing (lecture prudente des règles de Meta, qui ne citent pas ce cas). Il ne part donc qu'aux clients qui ont accepté les offres ; les autres sont à appeler.
 - Le message propose un créneau libre, non réservé. « Réserver » crée une **demande** que le gérant valide ; « Autre jour » donne d'autres heures ; « STOP » désinscrit.
 
+## Contrôle technique et assurance
+
+- Les deux dates de fin se notent à la réception (« Nouvelle voiture », bloc Véhicule), facultatives. Elles sont gardées sur la voiture et reprises à la visite suivante. Une date passée est refusée.
+- Le client reçoit **un** message par échéance, à 9 h, **15 jours avant** (délai choisi par nous, 1 à 60 jours, réglable sur `/relances`). Deux dates proches partent dans le même message. Envoi actif au départ, l'admin peut le couper.
+- Accord : le comptoir demande au client s'il veut être prévenu, et ne note la date que dans ce cas. L'accord pour les offres n'est donc pas exigé. « STOP » arrête ces rappels (`Clients.RefuseRappels`) jusqu'à ce que le client redonne une nouvelle date.
+- Voiture revenue avec un autre client : l'ancien propriétaire n'est plus prévenu.
+- Notification d'abord, WhatsApp sinon (modèle `papiers_voiture`). Un envoi raté reste sur `/relances` et sur la page du matin.
+
 ## Planning (`/planning`)
 
 - Chaque rendez-vous validé et chaque voiture à l'atelier va à une personne prévue ce jour-là, présente, qui connaît le poste. Priorité à celle prévue à ce poste, puis à la moins chargée. Jamais deux rendez-vous en même temps.

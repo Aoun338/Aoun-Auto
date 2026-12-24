@@ -181,8 +181,19 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     /// <param name="etat">« Appelee » ou « Ignoree ».</param>
     public Task ClasserRelanceAsync(Guid passageId, string etat) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/relances/{passageId}/classer", new { etat });
 
-    public Task ReglerRelancesAsync(bool automatiques, int joursAvant, IEnumerable<RythmePrestation> rythmes) =>
-        PutAsync("api/admin/relances", new { automatiques, joursAvant, rythmes = rythmes.Select(r => new { r.ServiceId, r.Mois }) });
+    public Task ReglerRelancesAsync(bool automatiques, int joursAvant, IEnumerable<RythmePrestation> rythmes, bool papiersAutomatiques, int papiersJoursAvant) =>
+        PutAsync("api/admin/relances", new { automatiques, joursAvant, rythmes = rythmes.Select(r => new { r.ServiceId, r.Mois }), papiersAutomatiques, papiersJoursAvant });
+
+    // Contrôle technique et assurance
+    public Task<ResultatEtape?> EnvoyerRappelPapiersAsync(Guid vehiculeId) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/gerant/relances/papiers/{vehiculeId}/envoyer", new { });
+
+    public Task ClasserRappelPapiersAsync(Guid vehiculeId, string etat) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/gerant/relances/papiers/{vehiculeId}/classer", new { etat });
+
+    /// <summary>Dates déjà données pour cette voiture (encore à venir).</summary>
+    public Task<PapiersConnus?> PapiersConnusAsync(string telephone, string immatriculation) =>
+        GetAsync<PapiersConnus>($"api/gerant/passages/papiers?telephone={Uri.EscapeDataString(telephone)}&immatriculation={Uri.EscapeDataString(immatriculation)}");
 
     public Task ChangerDureeAsync(Guid id, int dureeMinutes) => PutAsync($"api/gerant/passages/{id}/fin-prevue", new { dureeMinutes });
 

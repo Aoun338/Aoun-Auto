@@ -46,6 +46,7 @@ public static class MatinEndpoints
     }
 
     private static async Task<MatinDto> LireAsync(AounAutoDbContext db, ServicePlanningAtelier planning, ServiceRelances relances,
+        ServicePapiers papiers,
         TimeProvider horloge, CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
@@ -146,6 +147,11 @@ public static class MatinEndpoints
         if (!reglages.RelancesAutomatiques && (await relances.ARappelerAsync(ct)).Count(e => e.Echeance is not null) is var dus and > 0)
             candidates.Add(new DecisionDuJour(SorteDecision.EntretiensARappeler,
                 dus == 1 ? "Un client a un entretien qui arrive à échéance." : $"{dus} clients ont un entretien qui arrive à échéance.", "Voir les rappels", "/relances"));
+
+        if ((await papiers.DusAsync(ct)).Count(d => d.Echec is not null || !reglages.PapiersAutomatiques) is var aPrevenir and > 0)
+            candidates.Add(new DecisionDuJour(SorteDecision.EntretiensARappeler,
+                (aPrevenir == 1 ? "Un client est à prévenir" : $"{aPrevenir} clients sont à prévenir") + " : contrôle technique ou assurance bientôt à refaire.",
+                "Voir les rappels", "/relances"));
 
         var decisions = PageDuMatin.Choisir(candidates)
             .Select(d => new DecisionMatinDto(d.Sorte, d.Texte, d.Action, d.Lien, d.RdvId))

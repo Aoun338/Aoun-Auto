@@ -46,8 +46,10 @@ public class RelanceEntretien
     /// <summary>Créneau proposé au client. Il n'est pas réservé tant que le client n'a pas répondu.</summary>
     public DateTimeOffset? CreneauPropose { get; set; }
 
-    public bool Echouee(DateTimeOffset maintenant) => Etat == EtatRelance.Envoyee
-        && (Resultat?.StartsWith("échec", StringComparison.Ordinal) == true || (Resultat == EnCours && Le < maintenant - Interrompu));
+    public bool Echouee(DateTimeOffset maintenant) => EnvoiEchoue(Etat, Resultat, Le, maintenant);
+
+    internal static bool EnvoiEchoue(EtatRelance etat, string? resultat, DateTimeOffset le, DateTimeOffset maintenant) => etat == EtatRelance.Envoyee
+        && (resultat?.StartsWith("échec", StringComparison.Ordinal) == true || (resultat == EnCours && le < maintenant - Interrompu));
 }
 
 public enum SourceEcheance

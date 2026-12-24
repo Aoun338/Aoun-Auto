@@ -14,11 +14,12 @@ namespace AounAuto.Api.Relances;
 public sealed record RythmeDto(int ServiceId, string Service, Categorie Categorie, int? Mois);
 
 public sealed record RelancesDto(List<EntretienDu> ARappeler, List<RelanceFaite> Faites, bool Automatiques, int JoursAvant, decimal CoutMessageUsd,
-    List<RythmeDto> Rythmes);
+    List<RythmeDto> Rythmes, List<PapiersDus> Papiers, List<PapierFait> PapiersFaits, bool PapiersAutomatiques, int PapiersJoursAvant);
 
 public sealed record SaisieRythme(int ServiceId, int? Mois);
 
-public sealed record SaisieReglagesRelances(bool Automatiques, int JoursAvant, List<SaisieRythme>? Rythmes);
+/// <summary>Papiers = contrôle technique et assurance ; null = réglage inchangé.</summary>
+public sealed record SaisieReglagesRelances(bool Automatiques, int JoursAvant, List<SaisieRythme>? Rythmes, bool? PapiersAutomatiques = null, int? PapiersJoursAvant = null);
 
 public sealed record ClassementRelance(EtatRelance Etat);
 
@@ -29,7 +30,7 @@ public static class RelancesEndpoints
     {
         var groupe = app.MapGroup("/api/gerant/relances").RequireAuthorization(AccesModuleHandler.Politique(Modules.Relances)).WithTags("Relances d'entretien");
 
-        groupe.MapGet("", async (AounAutoDbContext db, ServiceRelances relances, CancellationToken ct) =>
+        groupe.MapGet("", async (AounAutoDbContext db, ServiceRelances relances, ServicePapiers papiers, CancellationToken ct) =>
         {
             var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
             var rythmes = await db.RythmesEntretien.AsNoTracking().ToDictionaryAsync(r => r.ServiceId, r => r.Mois, ct);
@@ -37,7 +38,8 @@ public static class RelancesEndpoints
             return new RelancesDto(await relances.ARappelerAsync(ct), await relances.FaitesAsync(ct), reglages.RelancesAutomatiques, reglages.RelanceJoursAvant,
                 reglages.CoutMessageMarketingUsd,
                 services.OrderByDescending(s => s.Categorie).ThenBy(s => s.Ordre)
-                    .Select(s => new RythmeDto(s.Id, CalculEcheance.NomCourt(s.Nom), s.Categorie, rythmes.TryGetValue(s.Id, out var mois) ? mois : null)).ToList());
+                    .Select(s => new RythmeDto(s.Id, CalculEcheance.NomCourt(s.Nom), s.Categorie, rythmes.TryGetValue(s.Id, out var mois) ? mois : null)).ToList(),
+                await papiers.DusAsync(ct), await papiers.FaitsAsync(ct), reglages.PapiersAutomatiques, reglages.PapiersJoursAvant);
         });
 
         groupe.MapGet("/{passageId:guid}/apercu", async (Guid passageId, ServiceRelances relances, CancellationToken ct) =>
@@ -59,10 +61,18 @@ public static class RelancesEndpoints
                 ? Results.BadRequest(new { erreur = "Choix inconnu." })
                 : await relances.ClasserAsync(passageId, c.Etat, Nom(moi), ct) ? Results.NoContent() : DejaTraite());
 
+        groupe.MapPost("/papiers/{vehiculeId:guid}/envoyer", async (Guid vehiculeId, ServicePapiers papiers, ClaimsPrincipal moi, CancellationToken ct) =>
+            await papiers.EnvoyerAsync(vehiculeId, Nom(moi), ct) is { } resultat ? Results.Ok(new { envoiWhatsApp = resultat }) : DejaTraite());
+
+        groupe.MapPost("/papiers/{vehiculeId:guid}/classer", async (Guid vehiculeId, ClassementRelance c, ServicePapiers papiers, ClaimsPrincipal moi, CancellationToken ct) =>
+            c.Etat is not (EtatRelance.Appelee or EtatRelance.Ignoree)
+                ? Results.BadRequest(new { erreur = "Choix inconnu." })
+                : await papiers.ClasserAsync(vehiculeId, c.Etat, Nom(moi), ct) ? Results.NoContent() : DejaTraite());
+
         app.MapPut("/api/admin/relances", async (SaisieReglagesRelances s, AounAutoDbContext db, CancellationToken ct) =>
         {
-            if (s.JoursAvant is < 0 or > 60)
-                return Results.BadRequest(new { erreur = "Le rappel part entre 0 et 60 jours avant l'échéance." });
+            if (s.JoursAvant is < 0 or > 60 || s.PapiersJoursAvant is < 1 or > 60)
+                return Results.BadRequest(new { erreur = "Le rappel part au plus 60 jours avant l'échéance (au moins 1 jour pour le contrôle technique et l'assurance)." });
             var rythmes = (s.Rythmes ?? []).Where(r => r.Mois is not null).DistinctBy(r => r.ServiceId).ToList();
             if (rythmes.Any(r => r.Mois is < 1 or > RythmeEntretien.MoisMaximum))
                 return Results.BadRequest(new { erreur = $"Le rythme se donne en mois, de 1 à {RythmeEntretien.MoisMaximum}." });
@@ -70,7 +80,9 @@ public static class RelancesEndpoints
             if (await db.Services.CountAsync(x => ids.Contains(x.Id), ct) != ids.Count)
                 return Results.BadRequest(new { erreur = "Prestation inconnue : rechargez la page." });
             await using var transaction = await db.Database.BeginTransactionAsync(ct);
-            await db.Reglages.ExecuteUpdateAsync(r => r.SetProperty(x => x.RelancesAutomatiques, s.Automatiques).SetProperty(x => x.RelanceJoursAvant, s.JoursAvant), ct);
+            await db.Reglages.ExecuteUpdateAsync(r => r.SetProperty(x => x.RelancesAutomatiques, s.Automatiques).SetProperty(x => x.RelanceJoursAvant, s.JoursAvant)
+                .SetProperty(x => x.PapiersAutomatiques, x => s.PapiersAutomatiques ?? x.PapiersAutomatiques)
+                .SetProperty(x => x.PapiersJoursAvant, x => s.PapiersJoursAvant ?? x.PapiersJoursAvant), ct);
             // Seulement les prestations affichées : une prestation masquée du catalogue garde son rythme.
             var affichees = (s.Rythmes ?? []).Select(r => r.ServiceId).ToList();
             await db.RythmesEntretien.Where(r => affichees.Contains(r.ServiceId)).ExecuteDeleteAsync(ct);
@@ -93,4 +105,11 @@ public sealed class RelancesDuJour(ServiceRelances relances)
 {
     [AutomaticRetry(Attempts = 0)]
     public Task ExecuterAsync(CancellationToken ct) => relances.ExecuterAsync(ct);
+}
+
+/// <summary>Tâche Hangfire du matin : contrôle technique et assurance qui arrivent à leur date.</summary>
+public sealed class PapiersDuJour(ServicePapiers papiers)
+{
+    [AutomaticRetry(Attempts = 0)]
+    public Task ExecuterAsync(CancellationToken ct) => papiers.ExecuterAsync(ct);
 }

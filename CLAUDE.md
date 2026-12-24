@@ -174,6 +174,7 @@ Détails : `docs/relances-et-planning.md`.
 
 - **Relances** (`/relances`, module `relances`) : échéance = date ou kilométrage noté par le mécanicien, sinon rythme de la prestation réglé par l'admin. Traitées comme du marketing : seulement aux clients qui ont accepté les offres, les autres sont à appeler. Envoi automatique **coupé au départ**. Modèle `entretien_a_prevoir` à faire valider chez Meta.
 - **Planning** (`/planning`, module `planning`) : l'appli confie chaque voiture à une personne présente du bon poste et change la personne en cas d'absence ; un choix à la main est gardé. Un rendez-vous peut être annulé (`StatutRdv.Annule`) ou déplacé ; l'appli propose à qui donner un créneau libéré, le garage appelle avant de déplacer.
+- **Contrôle technique et assurance** (24/12/2026) : dates de fin notées à la réception, client prévenu une fois, 15 jours avant (réglable), envoi actif au départ. Noter la date = le client veut être prévenu ; « STOP » arrête ces rappels. Modèle `papiers_voiture` à faire valider chez Meta.
 - Les deux modules sont ouverts au gérant au départ.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)

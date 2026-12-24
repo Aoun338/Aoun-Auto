@@ -81,6 +81,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<CleServeur> ClesServeur => Set<CleServeur>();
     public DbSet<RythmeEntretien> RythmesEntretien => Set<RythmeEntretien>();
     public DbSet<RelanceEntretien> RelancesEntretien => Set<RelanceEntretien>();
+    public DbSet<RappelPapier> RappelsPapiers => Set<RappelPapier>();
     public DbSet<Affectation> Affectations => Set<Affectation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

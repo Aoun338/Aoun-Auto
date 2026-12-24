@@ -38,6 +38,22 @@ internal sealed class RelanceEntretienConfiguration : IEntityTypeConfiguration<R
     }
 }
 
+internal sealed class RappelPapierConfiguration : IEntityTypeConfiguration<RappelPapier>
+{
+    public void Configure(EntityTypeBuilder<RappelPapier> builder)
+    {
+        builder.ToTable("RappelsPapiers");
+        builder.Property(r => r.Id).ValueGeneratedNever();
+        builder.HasIndex(r => new { r.VehiculeId, r.Type, r.Echeance }).IsUnique();
+        builder.HasIndex(r => r.Le);
+        builder.HasOne<Vehicule>().WithMany().HasForeignKey(r => r.VehiculeId).OnDelete(DeleteBehavior.Cascade);
+        builder.Property(r => r.Type).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Etat).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Par).HasMaxLength(100);
+        builder.Property(r => r.Resultat).HasMaxLength(RelanceEntretien.ResultatMaximum);
+    }
+}
+
 internal sealed class AffectationConfiguration : IEntityTypeConfiguration<Affectation>
 {
     public void Configure(EntityTypeBuilder<Affectation> builder)

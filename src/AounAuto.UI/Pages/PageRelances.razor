@@ -7,7 +7,7 @@
 
 <PageTitle>Relances d'entretien · Aoun Auto</PageTitle>
 
-<EnTete Sur="Garder le contact" Titre="Relances d'entretien" Texte="Les clients dont la vidange ou un autre entretien arrive à échéance." />
+<EnTete Sur="Garder le contact" Titre="Relances d'entretien" Texte="Entretiens, contrôle technique et assurance qui arrivent à leur date." />
 
 @if (_relances is null)
 {
@@ -17,6 +17,38 @@ else
 {
     var r = _relances;
     var aEcrire = r.ARappeler.Where(e => e is { PeutEcrire: true, Echeance: not null }).Select(e => e.ClientId).Distinct().Count();
+
+    <h2 class="aa-section">Contrôle technique et assurance</h2>
+    @if (r.Papiers.Count == 0)
+    {
+        <p class="aa-vide">Aucune date dans les @r.PapiersJoursAvant prochains jours. Les dates se notent à la réception, dans « Nouvelle voiture ».</p>
+    }
+    else if (r.PapiersAutomatiques)
+    {
+        <div class="aa-bandeau-info mb-3">L'appli prévient ces clients au prochain envoi, chaque matin à 9 h.</div>
+    }
+    @foreach (var d in r.Papiers)
+    {
+        <article class="aa-poste" @key="d.VehiculeId" aria-label="@($"{d.Client} {d.Immatriculation}")">
+            <div class="aa-poste__plaque">@string.Join(" · ", new[] { d.Modele, d.Immatriculation }.Where(x => !string.IsNullOrWhiteSpace(x)))</div>
+            @foreach (var x in d.Papiers)
+            {
+                <MudText Typo="Typo.body1">@NomPapier(x.Type) : <b>@x.Date.ToString("dd/MM/yyyy")</b></MudText>
+            }
+            <MudText Typo="Typo.body2" Class="mt-1">@(d.Client ?? "Client") · <a href="@($"tel:{d.Telephone}")">@d.Telephone</a></MudText>
+            @if (d.Echec is not null)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Le message n'est pas parti (@d.Echec). Réessayez ou appelez le client.</MudAlert>
+            }
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => EnvoyerPapiersAsync(d))">@(d.Echec is null ? "Prévenir maintenant" : "Réessayer")</MudButton>
+                <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => ClasserPapiersAsync(d, "Appelee"))">J'ai appelé</MudButton>
+                <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => ClasserPapiersAsync(d, "Ignoree"))">Pas de rappel</MudButton>
+            </div>
+        </article>
+    }
+
+    <h2 class="aa-section">Entretiens</h2>
 
     @if (r.ARappeler.Count == 0)
     {
@@ -87,15 +119,24 @@ else
         }
     }
 
-    @if (r.Faites.Count > 0)
+    @if (r.Faites.Count + r.PapiersFaits.Count > 0)
     {
         <h2 class="aa-section">Déjà fait (60 derniers jours)</h2>
+        @foreach (var f in r.PapiersFaits)
+        {
+            <div class="aa-ligne" @key="f.Id">
+                <span class="aa-ligne__corps">
+                    <span class="aa-ligne__titre">@(f.Client ?? f.Telephone) · @NomPapier(f.Type) du @f.Echeance.ToString("dd/MM/yyyy")</span>
+                    <span class="aa-ligne__texte">@Suite(f.Etat, f.Resultat, f.Par, f.Le)</span>
+                </span>
+            </div>
+        }
         @foreach (var f in r.Faites)
         {
             <div class="aa-ligne" @key="f.PassageId">
                 <span class="aa-ligne__corps">
                     <span class="aa-ligne__titre">@(f.Client ?? f.Telephone) · @f.Prestation</span>
-                    <span class="aa-ligne__texte">@Suite(f)</span>
+                    <span class="aa-ligne__texte">@Suite(f.Etat, f.Resultat, f.Par, f.Le)</span>
                 </span>
                 @if (f.RendezVous is not null)
                 {
@@ -108,6 +149,10 @@ else
     <AuthorizeView Roles="admin">
         <h2 class="aa-section">Réglages des relances</h2>
         <section class="aa-inspection__bloc" aria-label="Réglages des relances">
+            <MudText Typo="Typo.subtitle1"><b>Contrôle technique et assurance</b></MudText>
+            <MudSwitch T="bool" @bind-Value="_papiersAutomatiques" Color="Color.Primary" Label="Prévenir le client automatiquement" />
+            <MudNumericField @bind-Value="_papiersJoursAvant" Label="Combien de jours avant la date (1 à 60)" Min="1" Max="60" />
+            <MudText Typo="Typo.subtitle1" Class="mt-4"><b>Entretiens</b></MudText>
             <MudSwitch T="bool" @bind-Value="_automatiques" Color="Color.Primary" Label="Envoyer les rappels automatiquement chaque matin" />
             <MudText Typo="Typo.body2" Class="mb-2" Style="color:var(--aa-texte-2)">
                 Seuls les clients qui ont accepté les offres reçoivent un message. Sur WhatsApp, chaque message coûte environ @Cout(r.CoutMessageUsd).
@@ -136,8 +181,8 @@ else
     private Relances? _relances;
     private Guid? _apercuDe;
     private ApercuRelance? _apercu;
-    private bool _enCours, _automatiques;
-    private int _joursAvant;
+    private bool _enCours, _automatiques, _papiersAutomatiques;
+    private int _joursAvant, _papiersJoursAvant;
 
     private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
 
@@ -149,7 +194,7 @@ else
         {
             _relances = await Api.RelancesAsync();
             if (_relances is { } r)
-                (_automatiques, _joursAvant) = (r.Automatiques, r.JoursAvant);
+                (_automatiques, _joursAvant, _papiersAutomatiques, _papiersJoursAvant) = (r.Automatiques, r.JoursAvant, r.PapiersAutomatiques, r.PapiersJoursAvant);
         }
         catch (ErreurApi e)
         {
@@ -168,9 +213,21 @@ else
         return null;
     }, recharger: false);
 
-    private Task EnvoyerAsync(EntretienDu e) => AgirAsync(async () =>
+    private Task EnvoyerAsync(EntretienDu e) => EnvoyerAsync(() => Api.EnvoyerRelanceAsync(e.PassageId));
+
+    private Task EnvoyerPapiersAsync(PapiersDus d) => EnvoyerAsync(() => Api.EnvoyerRappelPapiersAsync(d.VehiculeId));
+
+    private Task ClasserPapiersAsync(PapiersDus d, string etat) => AgirAsync(async () =>
     {
-        var resultat = await Api.EnvoyerRelanceAsync(e.PassageId);
+        await Api.ClasserRappelPapiersAsync(d.VehiculeId, etat);
+        return (etat == "Appelee" ? "Noté : client appelé." : "Pas de rappel pour ces dates.", Severity.Success);
+    });
+
+    private static string NomPapier(string type) => type == "Assurance" ? "Assurance" : "Contrôle technique";
+
+    private Task EnvoyerAsync(Func<Task<ResultatEtape?>> envoi) => AgirAsync(async () =>
+    {
+        var resultat = await envoi();
         return resultat?.EnvoiWhatsApp?.StartsWith("échec") == true
             ? ($"Le message n'est pas parti ({resultat.EnvoiWhatsApp}). Appelez le client.", Severity.Warning)
             : ("Rappel envoyé.", Severity.Success);
@@ -198,7 +255,7 @@ else
 
     private Task ReglerAsync() => AgirAsync(async () =>
     {
-        await Api.ReglerRelancesAsync(_automatiques, _joursAvant, _relances!.Rythmes);
+        await Api.ReglerRelancesAsync(_automatiques, _joursAvant, _relances!.Rythmes, _papiersAutomatiques, _papiersJoursAvant);
         return ("Réglages enregistrés.", Severity.Success);
     });
 
@@ -258,15 +315,15 @@ else
 
     private static string Km(EntretienDu e) => (e.ProchainKilometrage ?? 0).ToString("#,0", new System.Globalization.NumberFormatInfo { NumberGroupSeparator = " " });
 
-    private static string Suite(RelanceFaite f)
+    private static string Suite(string etat, string? resultat, string? qui, DateTimeOffset moment)
     {
-        var le = f.Le.ToOffset(TimeSpan.FromHours(1)).ToString("d MMM 'à' HH:mm", Francais);
-        var par = f.Par is null ? "" : $" par {f.Par}";
-        return f.Etat switch
+        var le = moment.ToOffset(TimeSpan.FromHours(1)).ToString("d MMM 'à' HH:mm", Francais);
+        var par = qui is null ? "" : $" par {qui}";
+        return etat switch
         {
             "Appelee" => $"Appelé{par}, {le}",
-            "Ignoree" => $"Pas de rappel{(f.Par is null ? "" : $", choisi par {f.Par}")}, {le}",
-            _ => $"{(f.Resultat == "notification" ? "Notification envoyée" : "Message envoyé")}{(f.Par is null ? " par l'appli" : par)}, {le}",
+            "Ignoree" => $"Pas de rappel{(qui is null ? "" : $", choisi par {qui}")}, {le}",
+            _ => $"{(resultat == "notification" ? "Notification envoyée" : "Message envoyé")}{(qui is null ? " par l'appli" : par)}, {le}",
         };
     }
 

@@ -29,6 +29,18 @@ public class SaisieNouvelleVoitureTests
     private static List<string> Champs(SaisieNouvelleVoiture s) => s.Valider(Modeles, Services).Select(e => e.Champ).ToList();
 
     [Fact]
+    public void Dates_des_papiers_facultatives_mais_jamais_passees()
+    {
+        var jour = SaisieNouvelleVoiture.Aujourdhui;
+        var s = Valide();
+        (s.ControleTechniqueLe, s.AssuranceLe) = (jour.AddDays(-1), jour.AddYears(20));
+        Assert.Equal([SaisieNouvelleVoiture.ChampControle, SaisieNouvelleVoiture.ChampAssurance], Champs(s));
+        (s.ControleTechniqueLe, s.AssuranceLe) = (jour, null);
+        Assert.Empty(Champs(s));
+        Assert.Equal(jour, s.VersPassage(Modeles, Services).ControleTechniqueLe);
+    }
+
+    [Fact]
     public void Formulaire_vide_liste_les_obligatoires_dans_l_ordre_de_l_ecran()
     {
         Assert.Equal(

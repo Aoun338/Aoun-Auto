@@ -854,11 +854,17 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateOnly?>("AssuranceLe")
+                        .HasColumnType("date");
+
                     b.Property<int?>("CategorieVehiculeId")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("ClientId")
                         .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ControleTechniqueLe")
+                        .HasColumnType("date");
 
                     b.Property<string>("Couleur")
                         .HasMaxLength(20)
@@ -2692,6 +2698,12 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<TimeOnly>("Ouverture")
                         .HasColumnType("time without time zone");
 
+                    b.Property<bool>("PapiersAutomatiques")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("PapiersJoursAvant")
+                        .HasColumnType("integer");
+
                     b.Property<int>("PostesDetailing")
                         .HasColumnType("integer");
 
@@ -2741,6 +2753,8 @@ namespace AounAuto.Infrastructure.Migrations
                             MargePieces = 30m,
                             Nom = "Aoun Auto",
                             Ouverture = new TimeOnly(8, 0, 0),
+                            PapiersAutomatiques = true,
+                            PapiersJoursAvant = 15,
                             PostesDetailing = 1,
                             PostesLavage = 1,
                             PostesMecanique = 1,
@@ -2778,6 +2792,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer")
                         .HasDefaultValueSql("nextval('\"NumerosMembre\"')");
+
+                    b.Property<bool>("RefuseRappels")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Telephone")
                         .IsRequired()
@@ -3779,6 +3796,48 @@ namespace AounAuto.Infrastructure.Migrations
                             Cle = "agent-whatsapp",
                             Active = true
                         });
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Relances.RappelPapier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("Echeance")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Etat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Resultat")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("VehiculeId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Le");
+
+                    b.HasIndex("VehiculeId", "Type", "Echeance")
+                        .IsUnique();
+
+                    b.ToTable("RappelsPapiers", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Relances.RelanceEntretien", b =>
@@ -4989,6 +5048,15 @@ namespace AounAuto.Infrastructure.Migrations
                         });
 
                     b.Navigation("Reponses");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Relances.RappelPapier", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Atelier.Vehicule", null)
+                        .WithMany()
+                        .HasForeignKey("VehiculeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Relances.RelanceEntretien", b =>

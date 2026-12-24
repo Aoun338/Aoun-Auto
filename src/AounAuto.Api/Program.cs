@@ -173,6 +173,7 @@ if (hangfireActif)
     var taches = app.Services.GetRequiredService<IRecurringJobManager>();
     taches.AddOrUpdate<RepartitionDuPlanning>("planning-atelier", p => p.ExecuterAsync(CancellationToken.None), Cron.Minutely());
     // 8 h UTC = 9 h à Tunis : le garage est ouvert et peut répondre au client.
+    taches.AddOrUpdate<PapiersDuJour>("papiers-voiture", r => r.ExecuterAsync(CancellationToken.None), Cron.Daily(8));
     taches.AddOrUpdate<RelancesDuJour>("relances-entretien", r => r.ExecuterAsync(CancellationToken.None), Cron.Daily(8));
 }
 

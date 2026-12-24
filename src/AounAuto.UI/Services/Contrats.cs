@@ -89,6 +89,9 @@ public sealed class NouveauPassage
 
     /// <summary>Service du catalogue choisi (null pour « Autre ») : sa fiche de consommation sort les produits du stock.</summary>
     public int? ServiceId { get; set; }
+
+    public DateOnly? ControleTechniqueLe { get; set; }
+    public DateOnly? AssuranceLe { get; set; }
 }
 
 /// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
@@ -618,7 +621,18 @@ public sealed class RythmePrestation
     public int? Mois { get; set; }
 }
 
-public sealed record Relances(List<EntretienDu> ARappeler, List<RelanceFaite> Faites, bool Automatiques, int JoursAvant, decimal CoutMessageUsd, List<RythmePrestation> Rythmes);
+public sealed record Relances(List<EntretienDu> ARappeler, List<RelanceFaite> Faites, bool Automatiques, int JoursAvant, decimal CoutMessageUsd, List<RythmePrestation> Rythmes,
+    List<PapiersDus> Papiers, List<PapierFait> PapiersFaits, bool PapiersAutomatiques, int PapiersJoursAvant);
+
+/// <summary>Contrôle technique et assurance.</summary>
+public sealed record PapierAEcheance(string Type, DateOnly Date);
+
+public sealed record PapiersDus(Guid VehiculeId, string? Client, string Telephone, string Immatriculation, string? Modele, List<PapierAEcheance> Papiers, string? Echec);
+
+public sealed record PapierFait(Guid Id, string? Client, string Telephone, string Immatriculation, string Type, DateOnly Echeance, string Etat,
+    DateTimeOffset Le, string? Par, string? Resultat);
+
+public sealed record PapiersConnus(DateOnly? ControleTechniqueLe, DateOnly? AssuranceLe);
 
 public sealed record ApercuRelance(string Texte, DateTimeOffset? Creneau, string Canal);
 

@@ -156,13 +156,14 @@ Et pour la connexion à l'appli en production : `code_connexion`, catégorie **A
 
 ### Offres (espace client)
 
-Trois modèles de plus, langue **français**, catégorie **Marketing** (Meta facture ces messages ; ils ne partent qu'aux clients qui ont accepté les offres) :
+Quatre modèles de plus, langue **français**, catégorie **Marketing** (Meta facture ces messages ; ils ne partent qu'aux clients qui ont accepté les offres) :
 
 | Nom | Texte | Paramètres |
 | --- | --- | --- |
 | `offre_promo` | Bonjour {{1}}, {{2}} chez {{3}} jusqu'au {{4}}. Répondez STOP pour ne plus recevoir d'offres. | 1. prénom, 2. description de l'offre, 3. nom du garage, 4. dernier jour (jj/mm) |
 | `anniversaire` | Joyeux anniversaire {{1}} ! {{2}} vous offre : {{3}}, jusqu'au {{4}}. Répondez STOP pour ne plus recevoir d'offres. | 1. prénom, 2. nom du garage, 3. nom de l'offre, 4. fin du mois (jj/mm) |
 | `entretien_a_prevoir` | Bonjour {{1}}, un entretien est à prévoir pour votre voiture {{2}} : {{3}}, vers le {{4}}. Créneau libre : {{5}}. | 1. prénom, 2. voiture, 3. prestation, 4. date (jj/mm/aaaa), 5. créneau. Boutons de réponse rapide, dans cet ordre : Réserver, Autre jour, STOP |
+| `papiers_voiture` | Bonjour {{1}}, votre voiture {{2}} a une échéance proche : {{3}}. Pensez à la renouveler à temps. Répondez STOP pour ne plus recevoir ces rappels. | 1. prénom, 2. voiture, 3. papier et date (« contrôle technique le 12/01/2027 ») |
 
 Un client qui écrit « STOP » (ou « arrêt », « stop offres ») ne reçoit plus d'offres ; l'agent lui répond quand même normalement.
 
