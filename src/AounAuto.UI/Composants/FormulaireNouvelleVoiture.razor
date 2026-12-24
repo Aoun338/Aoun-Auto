@@ -68,7 +68,7 @@
                 <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampTelephone">
                     <label class="aa-nv__label" for="nv-telephone-saisie">Téléphone du client <span class="aa-nv__requis" aria-hidden="true">*</span></label>
                     <MudTextField T="string" InputId="nv-telephone-saisie" Value="S.Telephone" ValueChanged="v => { S.Telephone = v; Modifie(); }"
-                                  Immediate="true" OnBlur="() => _telephoneQuitte = true" InputType="InputType.Telephone"
+                                  Immediate="true" OnBlur="TelephoneQuitteAsync" InputType="InputType.Telephone"
                                   Variant="Variant.Outlined" Placeholder="53 106 714" Adornment="Adornment.Start" AdornmentText="+216"
                                   MaxLength="20" Required="true" autocomplete="off"
                                   Error="@(Erreur(SaisieNouvelleVoiture.ChampTelephone) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampTelephone)"
@@ -99,7 +99,7 @@
                     <label class="aa-nv__label" for="nv-immatriculation-saisie">Immatriculation <span class="aa-nv__requis" aria-hidden="true">*</span></label>
                     <MudTextField T="string" InputId="nv-immatriculation-saisie" Value="S.Immatriculation" ValueChanged="v => { S.Immatriculation = v; Modifie(); }"
                                   Immediate="true" Variant="Variant.Outlined" Placeholder="123 TU 4567" Class="aa-nv__plaque"
-                                  MaxLength="SaisieNouvelleVoiture.ImmatriculationMax" Required="true" autocomplete="off"
+                                  MaxLength="SaisieNouvelleVoiture.ImmatriculationMax" Required="true" autocomplete="off" OnBlur="ChercherPapiersAsync"
                                   Error="@(Erreur(SaisieNouvelleVoiture.ChampImmatriculation) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampImmatriculation)" />
                 </div>
                 <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampMarque">
@@ -208,6 +208,20 @@
                     <div class="aa-nv__label" id="nv-couleur">Couleur <span class="aa-nv__facultatif">@(CouleursVehicule.Nom(S.Couleur) ?? "Facultatif")</span></div>
                     <CouleurVehicule Valeur="@S.Couleur" ValeurChanged="v => { S.Couleur = v; Modifie(); }" Etiquette="nv-couleur" />
                 </div>
+
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampControle">
+                    <label class="aa-nv__label" for="nv-controle-saisie">Fin du contrôle technique <span class="aa-nv__facultatif">Facultatif</span></label>
+                    <MudTextField T="string" InputId="nv-controle-saisie" InputType="InputType.Date" Variant="Variant.Outlined"
+                                  Value="@Iso(S.ControleTechniqueLe)" ValueChanged="v => { S.ControleTechniqueLe = Lire(v); Modifie(); }"
+                                  Error="@(Erreur(SaisieNouvelleVoiture.ChampControle) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampControle)" />
+                </div>
+                <div class="aa-nv__champ" id="@SaisieNouvelleVoiture.ChampAssurance">
+                    <label class="aa-nv__label" for="nv-assurance-saisie">Fin de l'assurance <span class="aa-nv__facultatif">Facultatif</span></label>
+                    <MudTextField T="string" InputId="nv-assurance-saisie" InputType="InputType.Date" Variant="Variant.Outlined"
+                                  Value="@Iso(S.AssuranceLe)" ValueChanged="v => { S.AssuranceLe = Lire(v); Modifie(); }"
+                                  Error="@(Erreur(SaisieNouvelleVoiture.ChampAssurance) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampAssurance)" />
+                </div>
+                <p class="aa-nv__champ aa-nv__champ--large aa-nv__intro">Demandez au client s'il veut être prévenu : il reçoit un message avant chaque date.</p>
             </div>
         }
     </section>
@@ -383,6 +397,54 @@
         // Avant le premier essai, seul un téléphone tapé mais incomplet est signalé, en quittant le champ.
         return champ == SaisieNouvelleVoiture.ChampTelephone && _telephoneQuitte && !string.IsNullOrWhiteSpace(S.Telephone) ? erreur.Message : null;
     }
+
+    private Task TelephoneQuitteAsync()
+    {
+        _telephoneQuitte = true;
+        return ChercherPapiersAsync();
+    }
+
+    private string? _papiersCherches;
+
+    /// <summary>Client et plaque connus : reprend les dates déjà données, sans toucher à ce qui est saisi.</summary>
+    private async Task ChercherPapiersAsync()
+    {
+        if (!SaisieNouvelleVoiture.TelephoneValide(S.Telephone) || string.IsNullOrWhiteSpace(S.Immatriculation))
+            return;
+        var cherche = $"{S.Telephone!.Trim()}|{S.Immatriculation.Trim()}";
+        if (cherche == _papiersCherches)
+            return;
+        // Autre voiture : les dates reprises de la précédente ne sont pas les siennes.
+        if (_papiersRepris is { } avant)
+        {
+            if (S.ControleTechniqueLe == avant.ControleTechniqueLe)
+                S.ControleTechniqueLe = null;
+            if (S.AssuranceLe == avant.AssuranceLe)
+                S.AssuranceLe = null;
+        }
+        (_papiersCherches, _papiersRepris) = (cherche, null);
+        try
+        {
+            var connus = await Api.PapiersConnusAsync(S.Telephone, S.Immatriculation);
+            if (cherche != _papiersCherches || connus is null)
+                return;
+            _papiersRepris = new PapiersConnus(S.ControleTechniqueLe is null ? connus.ControleTechniqueLe : null, S.AssuranceLe is null ? connus.AssuranceLe : null);
+            S.ControleTechniqueLe ??= connus.ControleTechniqueLe;
+            S.AssuranceLe ??= connus.AssuranceLe;
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            _papiersCherches = null; // les dates restent à saisir à la main
+        }
+        Modifie();
+    }
+
+    private PapiersConnus? _papiersRepris;
+
+    private static string? Iso(DateOnly? date) => date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    private static DateOnly? Lire(string? saisie) =>
+        DateOnly.TryParseExact(saisie, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
 
     private async Task ChoisirMarqueAsync(string? marque)
     {

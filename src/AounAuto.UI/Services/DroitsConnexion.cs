@@ -35,6 +35,8 @@ public sealed class DroitsConnexion(ClientApi api)
         if (chemin == "/atelier" || chemin.StartsWith("/atelier/") || chemin == "/vehicules" || chemin.StartsWith("/vehicules/")) return "atelier";
         if (chemin == "/caisse") return "caisse";
         if (chemin == "/personnel") return "personnel";
+        if (chemin == "/planning") return "planning";
+        if (chemin == "/relances") return "relances";
         if (chemin == "/routines") return "routines";
         if (chemin == "/poste" || chemin.StartsWith("/poste/")) return "postes";
         if (chemin == "/qualite" || (chemin.StartsWith("/qualite/") && chemin != "/qualite/points")) return "qualite";

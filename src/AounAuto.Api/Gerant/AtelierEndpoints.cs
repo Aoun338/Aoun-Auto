@@ -6,6 +6,7 @@ using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Relances;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Offres;
 using AounAuto.Domain.Qualite;
@@ -29,7 +30,10 @@ public sealed record PassageDto(
     int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementDto>? Blocages = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null,
+    DateOnly? ControleTechniqueLe = null, DateOnly? AssuranceLe = null);
+
+public sealed record PapiersConnusDto(DateOnly? ControleTechniqueLe, DateOnly? AssuranceLe);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -85,6 +89,16 @@ public static class AtelierEndpoints
             return resultat;
         });
 
+        // Dates déjà données pour cette voiture : le formulaire les remplit, le comptoir n'a pas à les redemander.
+        groupe.MapGet("/papiers", async (string telephone, string immatriculation, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            var jour = HeureTunisie.Jour(horloge.GetUtcNow());
+            var plaque = immatriculation.Trim().ToUpperInvariant();
+            var v = !NumeroTelephone.TryNormaliser(telephone, out var numero) ? null
+                : await db.Vehicules.AsNoTracking().SingleOrDefaultAsync(x => x.Client.Telephone == numero && x.Immatriculation == plaque, ct);
+            return new PapiersConnusDto(v?.ControleTechniqueLe >= jour ? v.ControleTechniqueLe : null, v?.AssuranceLe >= jour ? v.AssuranceLe : null);
+        });
+
         groupe.MapPost("", async (NouveauPassage n, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
         {
             if (!NumeroTelephone.TryNormaliser(n.Telephone, out var telephone))
@@ -108,6 +122,8 @@ public static class AtelierEndpoints
                 return Results.BadRequest(new { erreur = "Couleur inconnue." });
 
             var maintenant = horloge.GetUtcNow();
+            if (!Papiers.DateValide(n.ControleTechniqueLe, HeureTunisie.Jour(maintenant)) || !Papiers.DateValide(n.AssuranceLe, HeureTunisie.Jour(maintenant)))
+                return Results.BadRequest(new { erreur = $"Contrôle technique et assurance : donnez la prochaine date, dans les {Papiers.AnneesMaximum} ans, ou laissez vide." });
             var client = await db.Clients.SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
             if (client is null)
             {
@@ -137,6 +153,11 @@ public static class AtelierEndpoints
                 vehicule.CategorieVehiculeId = n.CategorieVehiculeId;
             if (n.Couleur is not null)
                 vehicule.Couleur = n.Couleur;
+            // Vide = rien de nouveau : la date déjà connue reste. Une nouvelle date vaut accord pour être prévenu, même après un ancien « STOP ».
+            if ((n.ControleTechniqueLe is { } controle && controle != vehicule.ControleTechniqueLe) || (n.AssuranceLe is { } assurance && assurance != vehicule.AssuranceLe))
+                client.RefuseRappels = false;
+            vehicule.ControleTechniqueLe = n.ControleTechniqueLe ?? vehicule.ControleTechniqueLe;
+            vehicule.AssuranceLe = n.AssuranceLe ?? vehicule.AssuranceLe;
 
             var passage = new Passage
             {

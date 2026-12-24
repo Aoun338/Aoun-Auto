@@ -625,3 +625,20 @@ a.aa-ligne--lien, .aa-poste__lien { color: inherit; text-decoration: none; }
 .aa-moment__second:disabled { opacity: .55; }
 .aa-reussites { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--aa-succes); }
 .aa-reussites span { color: var(--aa-texte); }
+
+/* Planning de l'atelier et relances d'entretien */
+.aa-choix { display: block; }
+.aa-choix > span { display: block; font-size: .8125rem; color: var(--aa-texte-2); margin-bottom: 4px; }
+.aa-choix select { width: 100%; min-height: 48px; padding: 0 12px; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); background: var(--aa-carte); color: inherit; font: inherit; font-weight: 600; }
+.aa-choix select:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
+.aa-deplacer { margin-top: 10px; padding: 12px; background: var(--aa-fond); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); }
+.aa-deplacer__heures { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin-top: 12px; }
+.aa-deplacer__heure { min-height: 44px; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); background: var(--aa-carte); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.aa-deplacer__heure[aria-pressed="true"] { background: var(--aa-primaire); border-color: var(--aa-primaire); color: #fff; }
+.aa-deplacer__heure:focus-visible { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
+.aa-relance__message { background: var(--aa-info-fond); border-radius: var(--aa-rayon-petit); padding: 12px 14px; font-size: .9375rem; line-height: 1.5; white-space: pre-line; }
+.aa-relance__rythme { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--aa-bordure); }
+.aa-relance__rythme:first-of-type { border-top: 0; }
+.aa-relance__rythme > span { flex: 1; min-width: 0; font-size: .9375rem; }
+.aa-relance__rythme .mud-input-control { flex: 0 0 120px; }
+.aa-inspection__bloc > .aa-ligne:last-child { border-bottom: 1px solid var(--aa-bordure); }

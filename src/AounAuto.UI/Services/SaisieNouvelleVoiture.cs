@@ -30,7 +30,11 @@ public sealed class SaisieNouvelleVoiture
     public const string ChampTelephone = "nv-telephone", ChampNom = "nv-nom", ChampImmatriculation = "nv-immatriculation",
         ChampMarque = "nv-marque", ChampModele = "nv-modele", ChampModeleLibre = "nv-modele-libre",
         ChampPrestation = "nv-prestation", ChampTravaux = "nv-travaux", ChampPoste = "nv-poste",
-        ChampDuree = "nv-duree", ChampMontant = "nv-montant";
+        ChampDuree = "nv-duree", ChampMontant = "nv-montant",
+        ChampControle = "nv-controle", ChampAssurance = "nv-assurance";
+
+    /// <summary>Au-delà, c'est une faute de frappe sur l'année (comme l'API).</summary>
+    public const int AnneesPapiersMaximum = 5;
 
     public static readonly string[] Postes = ["Lavage", "Detailing", "Mecanique"];
 
@@ -46,6 +50,13 @@ public sealed class SaisieNouvelleVoiture
     public string? ModeleLibre { get; set; }
     public int? CategorieVehiculeId { get; set; }
     public string? Couleur { get; set; }
+
+    /// <summary>Fin du contrôle technique et de l'assurance : le client est prévenu avant.</summary>
+    public DateOnly? ControleTechniqueLe { get; set; }
+    public DateOnly? AssuranceLe { get; set; }
+
+    /// <summary>Jour de Tunis.</summary>
+    public static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
 
     // Prestations
     public int? ServiceId { get; set; }
@@ -174,6 +185,16 @@ public sealed class SaisieNouvelleVoiture
         else if (Modele(modeles)?.Length > ModeleMax)
             Ajouter(ChampModeleLibre, SectionVoiture.Vehicule, "Modèle", $"{ModeleMax} caractères au maximum.");
 
+        void Papier(DateOnly? date, string champ, string libelle)
+        {
+            if (date < Aujourdhui)
+                Ajouter(champ, SectionVoiture.Vehicule, libelle, "Cette date est passée : mettez la prochaine, ou laissez vide.");
+            else if (date > Aujourdhui.AddYears(AnneesPapiersMaximum))
+                Ajouter(champ, SectionVoiture.Vehicule, libelle, "Vérifiez l'année.");
+        }
+        Papier(ControleTechniqueLe, ChampControle, "Contrôle technique");
+        Papier(AssuranceLe, ChampAssurance, "Assurance");
+
         if (ServiceId is null)
             Ajouter(ChampPrestation, SectionVoiture.Prestations, "Prestation", "Choisissez une prestation (ou « Autre »).");
         else if (ServiceId == Autre && Vide(TravauxLibres))
@@ -221,6 +242,8 @@ public sealed class SaisieNouvelleVoiture
         DureeMinutes = DureeMinutes,
         CategorieVehiculeId = CategorieVehiculeId,
         Couleur = Couleur,
+        ControleTechniqueLe = ControleTechniqueLe,
+        AssuranceLe = AssuranceLe,
         ServiceId = ServiceId is > 0 ? ServiceId : null,
     };
 

@@ -5,6 +5,8 @@ using AounAuto.Domain.Matin;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.Planning;
+using AounAuto.Infrastructure.Relances;
 using AounAuto.Infrastructure.RendezVous;
 using Microsoft.EntityFrameworkCore;
 
@@ -43,7 +45,9 @@ public static class MatinEndpoints
         return app;
     }
 
-    private static async Task<MatinDto> LireAsync(AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
+    private static async Task<MatinDto> LireAsync(AounAutoDbContext db, ServicePlanningAtelier planning, ServiceRelances relances,
+        ServicePapiers papiers,
+        TimeProvider horloge, CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
         var jour = HeureTunisie.Jour(maintenant);
@@ -119,6 +123,9 @@ public static class MatinEndpoints
             candidates.Add(new DecisionDuJour(SorteDecision.VoitureEnRetard,
                 $"{Voiture(p)} devait être prête à {Heure(p.FinPrevueLe)} : changez sa durée ou passez-la à « prête ».",
                 "Ouvrir l'atelier", "/atelier", Depuis: p.FinPrevueLe));
+        foreach (var t in (await planning.LireAsync(jour, ct)).Travaux.Where(t => t.Alerte is not null))
+            candidates.Add(new DecisionDuJour(SorteDecision.SansPersonne, $"{t.Voiture ?? t.Plaque ?? t.Client ?? "Une voiture"}, {t.Prestation} à {Heure(t.Debut)} : {t.Alerte}.",
+                "Ouvrir le planning", "/planning", Depuis: t.Debut));
         if (conversations.Count > 0)
             candidates.Add(new DecisionDuJour(SorteDecision.MessagesATraiter,
                 conversations.Count == 1
@@ -135,6 +142,16 @@ public static class MatinEndpoints
                     : $"{aEncaisser.Count} voitures sont prêtes et pas encore payées")
                 + (aEncaisser.Sum(p => p.MontantTtc ?? 0) is > 0m and var total ? $" ({PageDuMatin.Montant(total)})." : "."),
                 "Voir la caisse", "/caisse", Depuis: aEncaisser.Min(p => p.PreteLe)));
+
+        // Avec l'envoi automatique, il ne reste à voir que les clients à appeler : pas une décision du jour.
+        if (!reglages.RelancesAutomatiques && (await relances.ARappelerAsync(ct)).Count(e => e.Echeance is not null) is var dus and > 0)
+            candidates.Add(new DecisionDuJour(SorteDecision.EntretiensARappeler,
+                dus == 1 ? "Un client a un entretien qui arrive à échéance." : $"{dus} clients ont un entretien qui arrive à échéance.", "Voir les rappels", "/relances"));
+
+        if ((await papiers.DusAsync(ct)).Count(d => d.Echec is not null || !reglages.PapiersAutomatiques) is var aPrevenir and > 0)
+            candidates.Add(new DecisionDuJour(SorteDecision.EntretiensARappeler,
+                (aPrevenir == 1 ? "Un client est à prévenir" : $"{aPrevenir} clients sont à prévenir") + " : contrôle technique ou assurance bientôt à refaire.",
+                "Voir les rappels", "/relances"));
 
         var decisions = PageDuMatin.Choisir(candidates)
             .Select(d => new DecisionMatinDto(d.Sorte, d.Texte, d.Action, d.Lien, d.RdvId))

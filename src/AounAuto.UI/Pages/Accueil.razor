@@ -46,6 +46,14 @@
                             <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="_rdvAValider"
                                    Texte="@(_rdvAValider > 0 ? $"{_rdvAValider} demande(s) à valider" : "Aucune demande en attente")" />
                         }
+                        @if (_modules.Contains("planning"))
+                        {
+                            <Tuile Href="/planning" Icone="@Icons.Material.Outlined.CalendarMonth" Titre="Planning" Texte="Qui fait quelle voiture, créneaux libérés" />
+                        }
+                        @if (_modules.Contains("relances"))
+                        {
+                            <Tuile Href="/relances" Icone="@Icons.Material.Outlined.NotificationsActive" Titre="Relances d'entretien" Texte="Clients dont l'entretien arrive à échéance" />
+                        }
                         @if (_modules.Contains("messages") && !AvecMatin)
                         {
                             <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"

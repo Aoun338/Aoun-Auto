@@ -27,6 +27,8 @@ public enum EtatDecision
     Introuvable,
     CreneauPasse,
     PosteOccupe,
+    /// <summary>Déplacement : l'heure choisie n'est pas libre (ou le garage est fermé).</summary>
+    CreneauIndisponible,
 }
 
 public sealed record ResultatDecision(EtatDecision Etat, string? EnvoiClient = null);
@@ -170,7 +172,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
     {
         var maintenant = horloge.GetUtcNow();
         return await db.RendezVous.AsNoTracking().Include(r => r.Service)
-            .Where(r => r.ClientId == clientId && r.Fin > maintenant).OrderBy(r => r.Debut).ToListAsync(ct);
+            .Where(r => r.ClientId == clientId && r.Fin > maintenant && r.Statut != StatutRdv.Annule).OrderBy(r => r.Debut).ToListAsync(ct);
     }
 
     /// <summary>
@@ -211,6 +213,71 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
             return new ResultatDecision(EtatDecision.DejaTraitee);
 
         return new ResultatDecision(EtatDecision.Faite, await NotifierAsync(demande, valider));
+    }
+
+    /// <summary>Le client ne vient plus : le créneau se libère. Aucun message ne part, c'est le client qui a prévenu (ou le garage l'appelle).</summary>
+    public async Task<bool> AnnulerAsync(Guid id, CancellationToken ct)
+    {
+        var maintenant = horloge.GetUtcNow();
+        return await db.RendezVous.Where(r => r.Id == id && r.Statut != StatutRdv.Annule)
+            .ExecuteUpdateAsync(r => r.SetProperty(x => x.Statut, StatutRdv.Annule).SetProperty(x => x.TraiteLe, maintenant)
+                .SetProperty(x => x.NotificationClient, (string?)null), ct) == 1;
+    }
+
+    /// <summary>Départs d'une journée pour déplacer ce rendez-vous : sa propre place compte comme libre.</summary>
+    public async Task<List<(DateTimeOffset Debut, bool Libre)>?> JourneePourDeplacerAsync(Guid id, DateOnly jour, CancellationToken ct)
+    {
+        var rdv = await db.RendezVous.AsNoTracking().Include(r => r.Service).SingleOrDefaultAsync(r => r.Id == id, ct);
+        if (rdv is null)
+            return null;
+        var poste = Postes.Pour(rdv.Service.Categorie);
+        var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
+        var maintenant = horloge.GetUtcNow();
+        return CalculCreneaux.Journee(reglages, poste, await OccupesAsync(db, poste, maintenant, ct, id), rdv.Fin - rdv.Debut, maintenant, jour);
+    }
+
+    /// <summary>
+    /// Met le rendez-vous à une autre heure et prévient le client. À faire après l'accord du client : le rendez-vous devient validé.
+    /// </summary>
+    public async Task<ResultatDecision> DeplacerAsync(Guid id, DateTimeOffset debut, CancellationToken ct)
+    {
+        var maintenant = horloge.GetUtcNow();
+        var debutUtc = debut.ToUniversalTime();
+        DemandeRdv? demande;
+        await using (var verrou = new AounAutoDbContext(options))
+        await using (var transaction = await verrou.Database.BeginTransactionAsync(ct))
+        {
+            await verrou.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({VerrouPlanning})", ct);
+            demande = await verrou.RendezVous.Include(r => r.Client).Include(r => r.Service).SingleOrDefaultAsync(r => r.Id == id, ct);
+            if (demande is null)
+                return new ResultatDecision(EtatDecision.Introuvable);
+            if (demande.Statut == StatutRdv.Annule || (demande.Statut == StatutRdv.Valide && demande.Debut == debutUtc))
+                return new ResultatDecision(EtatDecision.DejaTraitee);
+            var poste = Postes.Pour(demande.Service.Categorie);
+            var reglages = await verrou.Reglages.AsNoTracking().SingleAsync(ct);
+            var duree = demande.Fin - demande.Debut;
+            if (!CalculCreneaux.EstLibre(reglages, poste, await OccupesAsync(verrou, poste, maintenant, ct, id), debutUtc, duree, maintenant))
+                return new ResultatDecision(EtatDecision.CreneauIndisponible);
+            (demande.Debut, demande.Fin, demande.Statut, demande.TraiteLe) = (debutUtc, debutUtc + duree, StatutRdv.Valide, maintenant);
+            (demande.NotificationClient, demande.NotificationLe) = (NotificationEnCours, maintenant);
+            await verrou.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        return new ResultatDecision(EtatDecision.Faite, await NotifierAsync(demande, true));
+    }
+
+    /// <summary>Premier départ libre pour ce service à partir d'un jour, sans reprendre un créneau de <paramref name="sauf"/>.</summary>
+    public async Task<DateTimeOffset?> PremierLibreAsync(Service service, DateOnly du, int jours, IReadOnlySet<DateTimeOffset> sauf, CancellationToken ct)
+    {
+        var poste = Postes.Pour(service.Categorie);
+        var reglages = await db.Reglages.AsNoTracking().SingleAsync(ct);
+        var maintenant = horloge.GetUtcNow();
+        var occupes = await OccupesAsync(db, poste, maintenant, ct);
+        for (var jour = du; jour < du.AddDays(jours); jour = jour.AddDays(1))
+            foreach (var (debut, libre) in CalculCreneaux.Journee(reglages, poste, occupes, Duree(service), AuPlusTot(reglages, maintenant), jour))
+                if (libre && !sauf.Contains(debut))
+                    return debut.ToUniversalTime();
+        return null;
     }
 
     /// <summary>Renvoie au client un message de décision qui n'est pas parti ; null s'il n'y a rien à renvoyer.</summary>
@@ -378,10 +445,11 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
     /// <summary>
     /// Ce qui occupe un type de poste : rendez-vous validés ou en attente, et voitures à l'atelier.
     /// </summary>
-    private static async Task<List<Creneau>> OccupesAsync(AounAutoDbContext db, TypePoste poste, DateTimeOffset maintenant, CancellationToken ct)
+    private static async Task<List<Creneau>> OccupesAsync(AounAutoDbContext db, TypePoste poste, DateTimeOffset maintenant, CancellationToken ct,
+        Guid? sauf = null)
     {
         var rdv = await db.RendezVous.AsNoTracking()
-            .Where(r => r.Fin > maintenant && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
+            .Where(r => r.Fin > maintenant && r.Id != sauf && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
             .Select(r => new { r.Service.Categorie, r.Debut, r.Fin }).ToListAsync(ct);
         return [.. rdv.Where(r => Postes.Pour(r.Categorie) == poste).Select(r => new Creneau(r.Debut, r.Fin)),
                 .. await VoituresAsync(db, poste, maintenant, ct)];

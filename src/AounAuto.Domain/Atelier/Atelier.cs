@@ -22,6 +22,10 @@ public class Vehicule
 
     /// <summary>Couleur de carrosserie, une clé de <see cref="CouleursVehicule"/> ; null = pas encore notée.</summary>
     public string? Couleur { get; set; }
+
+    /// <summary>Fin de validité du contrôle technique et de l'assurance, données par le client à la réception pour être prévenu avant.</summary>
+    public DateOnly? ControleTechniqueLe { get; set; }
+    public DateOnly? AssuranceLe { get; set; }
 }
 
 /// <summary>Couleurs proposées à la réception (la vue 3D de l'inspection prend cette teinte).</summary>

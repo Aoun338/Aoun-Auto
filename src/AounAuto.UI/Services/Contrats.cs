@@ -89,6 +89,9 @@ public sealed class NouveauPassage
 
     /// <summary>Service du catalogue choisi (null pour « Autre ») : sa fiche de consommation sort les produits du stock.</summary>
     public int? ServiceId { get; set; }
+
+    public DateOnly? ControleTechniqueLe { get; set; }
+    public DateOnly? AssuranceLe { get; set; }
 }
 
 /// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
@@ -449,7 +452,7 @@ public sealed record DefautControle(string Section, string Libelle, string? Note
 public sealed record VoiturePoste(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     string FinPrevue, bool EnRetard, string? Controle, int Tour, string? RemarqueControle, List<DefautControle> Defauts,
-    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages, string? PourQui = null, bool PourMoi = false);
 
 public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -585,3 +588,52 @@ public sealed record CompteRemplacant(Guid Id, string Nom, string Role);
 public sealed record Autonomie(ReglesAutonomie Regles, AbsencePrevue? Absence, List<CompteRemplacant> Comptes, List<PointPreparation> Preparation,
     List<PointSuivi> Maintenant, List<PointSuivi> SeptJours, int OuvertureFaites, int OuvertureTotal, int FermetureFaites, int FermetureTotal,
     int VoituresFinies);
+
+// Planning de l'atelier et relances d'entretien
+
+public sealed record PersonnePlanning(Guid Id, string Nom, string[] Postes, string PostePrevu, TimeOnly Debut, TimeOnly Fin, string? Statut, int Travaux, int Minutes)
+{
+    public bool Absente => Statut is "Absent" or "Conge" or "Malade";
+}
+
+public sealed record TravailPlanning(Guid? RdvId, Guid? PassageId, string Etat, DateTimeOffset Debut, DateTimeOffset Fin, string? Client, string Telephone,
+    string? Voiture, string? Plaque, string Prestation, string Poste, Guid? EmployeId, string? Employe, bool Manuelle, string? Note, string? Alerte);
+
+public sealed record CandidatCreneau(Guid RdvId, string? Client, string Telephone, string Prestation, DateTimeOffset Actuel, bool ARappeler);
+
+public sealed record CreneauLibere(Guid RdvId, DateTimeOffset Debut, DateTimeOffset Fin, string Poste, string Prestation, List<CandidatCreneau> Candidats);
+
+public sealed record PlanningAtelier(DateOnly Jour, bool Ferme, bool EquipePrevue, List<PersonnePlanning> Equipe, List<TravailPlanning> Travaux, List<CreneauLibere> Liberes);
+
+public sealed record DepartRdv(DateTimeOffset Debut, bool Libre);
+
+public sealed record EntretienDu(Guid PassageId, Guid ClientId, string? Client, string Telephone, string Immatriculation, string? Modele, string Prestation,
+    DateOnly FaitLe, DateOnly? Echeance, string Source, int? ProchainKilometrage, string? AFairePlusTard, bool PeutEcrire, string? Echec);
+
+public sealed record RelanceFaite(Guid PassageId, string? Client, string Telephone, string Immatriculation, string Prestation, DateOnly? Echeance,
+    string Etat, DateTimeOffset Le, string? Par, string? Resultat, string? RendezVous);
+
+public sealed class RythmePrestation
+{
+    public int ServiceId { get; set; }
+    public string Service { get; set; } = "";
+    public string Categorie { get; set; } = "";
+    public int? Mois { get; set; }
+}
+
+public sealed record Relances(List<EntretienDu> ARappeler, List<RelanceFaite> Faites, bool Automatiques, int JoursAvant, decimal CoutMessageUsd, List<RythmePrestation> Rythmes,
+    List<PapiersDus> Papiers, List<PapierFait> PapiersFaits, bool PapiersAutomatiques, int PapiersJoursAvant);
+
+/// <summary>Contrôle technique et assurance.</summary>
+public sealed record PapierAEcheance(string Type, DateOnly Date);
+
+public sealed record PapiersDus(Guid VehiculeId, string? Client, string Telephone, string Immatriculation, string? Modele, List<PapierAEcheance> Papiers, string? Echec);
+
+public sealed record PapierFait(Guid Id, string? Client, string Telephone, string Immatriculation, string Type, DateOnly Echeance, string Etat,
+    DateTimeOffset Le, string? Par, string? Resultat);
+
+public sealed record PapiersConnus(DateOnly? ControleTechniqueLe, DateOnly? AssuranceLe);
+
+public sealed record ApercuRelance(string Texte, DateTimeOffset? Creneau, string Canal);
+
+public sealed record EnvoiRelances(int Partis, int Echecs);

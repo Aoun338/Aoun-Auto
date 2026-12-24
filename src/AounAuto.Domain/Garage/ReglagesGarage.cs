@@ -61,4 +61,16 @@ public class ReglagesGarage
 
     /// <summary>Quand une voiture passe à « prête », les produits de la fiche de consommation de son service sortent du stock.</summary>
     public bool ConsommationAutomatique { get; set; } = true;
+
+    /// <summary>Vrai : les rappels d'entretien partent seuls le matin. Faux au départ : quelqu'un les envoie depuis la page Relances.</summary>
+    public bool RelancesAutomatiques { get; set; }
+
+    /// <summary>Le rappel est proposé ce nombre de jours avant l'échéance.</summary>
+    public int RelanceJoursAvant { get; set; } = 14;
+
+    /// <summary>Vrai : le client est prévenu seul, le matin, avant la fin de son contrôle technique ou de son assurance.</summary>
+    public bool PapiersAutomatiques { get; set; } = true;
+
+    /// <summary>Ce rappel part ce nombre de jours avant la date.</summary>
+    public int PapiersJoursAvant { get; set; } = 15;
 }

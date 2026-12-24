@@ -154,6 +154,47 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
     }
 
+    /// <summary>Le client ne vient plus : le créneau se libère.</summary>
+    public Task AnnulerRendezVousAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/rdv/{id}/annuler", new { });
+
+    public Task<List<DepartRdv>?> CreneauxRendezVousAsync(Guid id, DateOnly jour) => GetAsync<List<DepartRdv>>($"api/gerant/rdv/{id}/creneaux?jour={Iso(jour)}");
+
+    public Task<ResultatEtape?> DeplacerRendezVousAsync(Guid id, DateTimeOffset debut) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/gerant/rdv/{id}/deplacer", new { debut });
+
+    // Planning de l'atelier
+    public Task<PlanningAtelier?> PlanningAtelierAsync(DateOnly jour) => GetAsync<PlanningAtelier>($"api/gerant/planning/{Iso(jour)}");
+
+    /// <param name="employeId">null = laisser l'appli répartir.</param>
+    public Task ChoisirPersonneAsync(Guid? rdvId, Guid? passageId, Guid? employeId) => PutAsync("api/gerant/planning/personne", new { rdvId, passageId, employeId });
+
+    // Relances d'entretien
+    public Task<Relances?> RelancesAsync() => GetAsync<Relances>("api/gerant/relances");
+
+    public Task<ApercuRelance?> ApercuRelanceAsync(Guid passageId) => GetAsync<ApercuRelance>($"api/gerant/relances/{passageId}/apercu");
+
+    public Task<ResultatEtape?> EnvoyerRelanceAsync(Guid passageId) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/gerant/relances/{passageId}/envoyer", new { });
+
+    public Task<EnvoiRelances?> EnvoyerRelancesAsync() => EnvoyerLireAsync<EnvoiRelances>(HttpMethod.Post, "api/gerant/relances/envoyer", new { });
+
+    /// <param name="etat">« Appelee » ou « Ignoree ».</param>
+    public Task ClasserRelanceAsync(Guid passageId, string etat) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/relances/{passageId}/classer", new { etat });
+
+    public Task ReglerRelancesAsync(bool automatiques, int joursAvant, IEnumerable<RythmePrestation> rythmes, bool papiersAutomatiques, int papiersJoursAvant) =>
+        PutAsync("api/admin/relances", new { automatiques, joursAvant, rythmes = rythmes.Select(r => new { r.ServiceId, r.Mois }), papiersAutomatiques, papiersJoursAvant });
+
+    // Contrôle technique et assurance
+    public Task<ResultatEtape?> EnvoyerRappelPapiersAsync(Guid vehiculeId) =>
+        EnvoyerLireAsync<ResultatEtape>(HttpMethod.Post, $"api/gerant/relances/papiers/{vehiculeId}/envoyer", new { });
+
+    public Task ClasserRappelPapiersAsync(Guid vehiculeId, string etat) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/gerant/relances/papiers/{vehiculeId}/classer", new { etat });
+
+    /// <summary>Dates déjà données pour cette voiture (encore à venir).</summary>
+    public Task<PapiersConnus?> PapiersConnusAsync(string telephone, string immatriculation) =>
+        GetAsync<PapiersConnus>($"api/gerant/passages/papiers?telephone={Uri.EscapeDataString(telephone)}&immatriculation={Uri.EscapeDataString(immatriculation)}");
+
     public Task ChangerDureeAsync(Guid id, int dureeMinutes) => PutAsync($"api/gerant/passages/{id}/fin-prevue", new { dureeMinutes });
 
     public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc, string? motifException = null)

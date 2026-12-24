@@ -13,9 +13,10 @@ public sealed class MessagesClient(DbContextOptions<AounAutoDbContext> options, 
 {
     public static readonly TimeSpan FenetreReponse = TimeSpan.FromHours(24);
 
+    /// <param name="charges">Charges des boutons du modèle, s'il en a (le texte libre n'a pas de bouton).</param>
     /// <returns>« texte », « modele » ou « échec : … ».</returns>
     public async Task<string> PrevenirAsync(Client client, string texteLibre, string modele, IReadOnlyList<string> parametres,
-        AuteurMessage auteur, CancellationToken ct)
+        AuteurMessage auteur, CancellationToken ct, IReadOnlyList<string>? charges = null)
     {
         // Contexte à part : les nouveaux essais ci-dessous ne touchent pas au travail en cours de l'appelant.
         await using var db = new AounAutoDbContext(options);
@@ -30,7 +31,9 @@ public sealed class MessagesClient(DbContextOptions<AounAutoDbContext> options, 
         {
             idMeta = fenetreOuverte
                 ? await envoi.EnvoyerTexteAsync(client.Telephone, texteLibre, ct)
-                : await envoi.EnvoyerModeleAsync(client.Telephone, modele, "fr", parametres, ct);
+                : charges is null
+                    ? await envoi.EnvoyerModeleAsync(client.Telephone, modele, "fr", parametres, ct)
+                    : await envoi.EnvoyerModeleAvecBoutonsAsync(client.Telephone, modele, "fr", parametres, charges, ct);
         }
         catch (ErreurWhatsApp e)
         {

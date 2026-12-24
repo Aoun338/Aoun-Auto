@@ -1,0 +1,337 @@
+@page "/planning"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@implements IDisposable
+@inject ClientApi Api
+@inject DroitsConnexion Droits
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogues
+
+<PageTitle>Planning · Aoun Auto</PageTitle>
+
+<EnTete Sur="@(_jour == Aujourdhui ? "Aujourd'hui" : "Planning de l'atelier")" Titre="@Titre">
+    <div class="aa-caisse__barre">
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronLeft" aria-label="Jour précédent" Variant="Variant.Outlined" OnClick="@(() => ChangerJourAsync(_jour.AddDays(-1)))" />
+        @if (_jour != Aujourdhui)
+        {
+            <MudButton Variant="Variant.Text" OnClick="@(() => ChangerJourAsync(Aujourdhui))">Aujourd'hui</MudButton>
+        }
+        <MudIconButton Icon="@Icons.Material.Filled.ChevronRight" aria-label="Jour suivant" Variant="Variant.Outlined" OnClick="@(() => ChangerJourAsync(_jour.AddDays(1)))" />
+    </div>
+</EnTete>
+
+@if (_planning is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var p = _planning;
+    @if (p.Ferme)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">Le garage est fermé ce jour-là.</MudAlert>
+    }
+    else if (!p.EquipePrevue && !Passe)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+            Personne n'est prévu ce jour-là, l'appli ne peut donc pas répartir les voitures.
+            @if (_modules.Contains("personnel"))
+            {
+                <MudLink Href="/personnel">Remplir les horaires de l'équipe</MudLink>
+            }
+        </MudAlert>
+    }
+    @if (p.Travaux.Count(t => t.Alerte is not null) is > 0 and var sansPersonne)
+    {
+        <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">
+            @(sansPersonne == 1 ? "1 voiture n'a personne." : $"{sansPersonne} voitures n'ont personne.") Changez l'heure ou choisissez quelqu'un.
+        </MudAlert>
+    }
+
+    @foreach (var l in p.Liberes)
+    {
+        <section class="aa-inspection__bloc" @key="l.RdvId" aria-label="@($"Créneau libéré à {l.Debut:HH:mm}")">
+            <h2 class="aa-inspection__titre">
+                <MudIcon Icon="@Icons.Material.Outlined.EventBusy" Size="Size.Small" />Créneau libéré à @l.Debut.ToString("HH:mm"), @NomPoste(l.Poste).ToLowerInvariant()
+            </h2>
+            @if (l.Candidats.Count == 0)
+            {
+                <MudText Typo="Typo.body2">Aucun client à avancer pour l'instant : le créneau est de nouveau proposé sur WhatsApp et dans l'appli.</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.body2" Class="mb-2">Appelez un de ces clients. S'il est d'accord, déplacez-le ici : il reçoit la nouvelle heure.</MudText>
+                @foreach (var c in l.Candidats)
+                {
+                    <div class="aa-ligne" @key="c.RdvId">
+                        <span class="aa-ligne__corps">
+                            <span class="aa-ligne__titre">@(c.Client ?? "Client") · <a href="@($"tel:{c.Telephone}")">@c.Telephone</a></span>
+                            <span class="aa-ligne__texte">@c.Prestation, @(c.ARappeler ? "à rappeler, avait demandé" : "prévu") @Moment(c.Actuel)</span>
+                        </span>
+                        @if (PeutRdv)
+                        {
+                            <MudButton Variant="Variant.Outlined" Disabled="_enCours" OnClick="@(() => DonnerAsync(l, c))">Déplacer ici</MudButton>
+                        }
+                    </div>
+                }
+            }
+        </section>
+    }
+
+    @if (p.Travaux.Count == 0)
+    {
+        <p class="aa-vide">Aucune voiture prévue.</p>
+    }
+    @foreach (var groupe in p.Travaux.GroupBy(t => t.Poste).OrderBy(g => Array.IndexOf(OrdrePostes, g.Key)))
+    {
+        <h2 class="aa-section">@NomPoste(groupe.Key) (@groupe.Count())</h2>
+        @foreach (var t in groupe)
+        {
+            var id = (t.RdvId ?? t.PassageId)!.Value;
+            <article class="aa-poste @(t.Alerte is null ? "" : "aa-poste--retouche")" @key="id" aria-label="@($"{t.Debut:HH:mm} {t.Prestation}")">
+                <div class="d-flex align-center gap-2">
+                    <div class="flex-grow-1" style="min-width:0">
+                        <div class="aa-poste__plaque">@Heures(t)</div>
+                        <MudText Typo="Typo.body1">@t.Prestation</MudText>
+                    </div>
+                    <span class="aa-puce aa-puce--@Ton(t.Etat)">@t.Etat</span>
+                </div>
+                <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">
+                    @string.Join(" · ", new[] { t.Voiture, t.Plaque, t.Client }.Where(x => !string.IsNullOrWhiteSpace(x)))
+                    @if (t.RdvId is not null)
+                    {
+                        <span> · <a href="@($"tel:{t.Telephone}")">@t.Telephone</a></span>
+                    }
+                </MudText>
+                @if (t.Alerte is not null)
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1" Style="color:var(--aa-alerte)"><b>@t.Alerte.</b></MudText>
+                }
+                @if (t.Etat == "À valider")
+                {
+                    <MudText Typo="Typo.body2" Class="mt-1">
+                        L'appli choisit quelqu'un dès que la demande est validée.
+                        @if (PeutRdv)
+                        {
+                            <MudLink Href="/rendez-vous">Répondre à la demande</MudLink>
+                        }
+                    </MudText>
+                }
+                else if (t.Etat == "Au contrôle" || Passe)
+                {
+                    @if (t.Employe is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">Faite par @t.Employe</MudText>
+                    }
+                }
+                else
+                {
+                    <label class="aa-choix mt-2">
+                        <span>Qui s'en occupe</span>
+                        <select value="@(t.EmployeId?.ToString() ?? "")" disabled="@_enCours" @onchange="@(e => ChoisirAsync(t, e.Value as string))">
+                            <option value="">@(t.EmployeId is null ? "Personne pour l'instant" : "Laisser l'appli choisir")</option>
+                            @foreach (var e in p.Equipe.Where(e => e.Postes.Contains(t.Poste)))
+                            {
+                                <option value="@e.Id" disabled="@e.Absente">@e.Nom@(e.Absente ? $" ({NomStatut(e.Statut)})" : "")</option>
+                            }
+                        </select>
+                    </label>
+                    @if (t.Note is not null)
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1">Changé par l'appli : @t.Note.</MudText>
+                    }
+                    else if (t.Manuelle)
+                    {
+                        <MudText Typo="Typo.body2" Class="mt-1" Style="color:var(--aa-texte-2)">Choisi à la main, l'appli n'y touche pas.</MudText>
+                    }
+                }
+                @if (t is { RdvId: { } rdv, Etat: "Attendue" } && PeutRdv && !Passe)
+                {
+                    @if (_deplace == rdv)
+                    {
+                        <DeplacerRendezVous RdvId="rdv" Jour="_jour" Fait="FiniAsync" Ferme="@(() => _deplace = null)" />
+                    }
+                    else
+                    {
+                        <div class="d-flex gap-2 mt-1">
+                            <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => _deplace = rdv)">Changer l'heure</MudButton>
+                            <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => AnnulerAsync(t, rdv))">Le client annule</MudButton>
+                        </div>
+                    }
+                }
+            </article>
+        }
+    }
+
+    @if (p.Equipe.Count > 0)
+    {
+        <h2 class="aa-section">L'équipe du jour</h2>
+        @foreach (var e in p.Equipe)
+        {
+            <div class="aa-ligne" @key="e.Id">
+                <span class="aa-ligne__corps">
+                    <span class="aa-ligne__titre">@e.Nom</span>
+                    <span class="aa-ligne__texte">@NomPoste(e.PostePrevu), @e.Debut.ToString("HH:mm") à @e.Fin.ToString("HH:mm")</span>
+                </span>
+                @if (e.Absente)
+                {
+                    <span class="aa-puce aa-puce--alerte">@NomStatut(e.Statut)</span>
+                }
+                else
+                {
+                    <span class="aa-puce aa-puce--@(e.Travaux == 0 ? "neutre" : "info")">@(e.Travaux == 0 ? "Libre" : $"{e.Travaux} voiture{(e.Travaux > 1 ? "s" : "")}, {Duree(e.Minutes)}")</span>
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    private static readonly System.Globalization.CultureInfo Francais = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+    private static readonly string[] OrdrePostes = ["Lavage", "Detailing", "Mecanique"];
+
+    private DateOnly _jour = Aujourdhui;
+    private PlanningAtelier? _planning;
+    private HashSet<string> _modules = [];
+    private Guid? _deplace;
+    private bool _enCours, _ferme;
+    private System.Threading.Timer? _minuterie;
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+    private bool Passe => _jour < Aujourdhui;
+    private bool PeutRdv => _modules.Contains("rendez-vous");
+    private string Titre => Majuscule(_jour.ToString("dddd d MMMM", Francais));
+
+    protected override async Task OnInitializedAsync()
+    {
+        _modules = await Droits.ModulesAsync();
+        await ChargerAsync(false);
+        if (_ferme)
+            return; // page quittée pendant le premier chargement
+        _minuterie = new System.Threading.Timer(_ => InvokeAsync(() => _enCours || _deplace is not null ? Task.CompletedTask : ChargerAsync(true)), null, 30_000, 30_000);
+    }
+
+    private Task ChangerJourAsync(DateOnly jour)
+    {
+        (_jour, _planning, _deplace) = (jour, null, null);
+        return ChargerAsync(false);
+    }
+
+    private async Task ChargerAsync(bool silencieux)
+    {
+        var demande = _jour;
+        try
+        {
+            var planning = await Api.PlanningAtelierAsync(demande);
+            if (demande != _jour)
+                return; // un autre jour a été choisi entre-temps
+            _planning = planning;
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            if (!silencieux)
+                Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            if (!silencieux)
+                Snackbar.Add("Connexion impossible pour l'instant.", Severity.Warning);
+        }
+    }
+
+    private Task ChoisirAsync(TravailPlanning t, string? valeur) => AgirAsync(async () =>
+    {
+        await Api.ChoisirPersonneAsync(t.RdvId, t.PassageId, Guid.TryParse(valeur, out var id) ? id : null);
+        return "Planning mis à jour.";
+    });
+
+    private async Task AnnulerAsync(TravailPlanning t, Guid rdv)
+    {
+        if (await Dialogues.ShowMessageBoxAsync("Annuler ce rendez-vous ?",
+                $"{t.Client ?? "Client"}, {t.Prestation} à {t.Debut:HH:mm}. Le créneau se libère. L'appli n'envoie aucun message au client.",
+                yesText: "Oui, annuler", cancelText: "Garder") == true)
+            await AgirAsync(async () =>
+            {
+                await Api.AnnulerRendezVousAsync(rdv);
+                return "Rendez-vous annulé, le créneau est libre.";
+            });
+    }
+
+    private async Task DonnerAsync(CreneauLibere l, CandidatCreneau c)
+    {
+        if (await Dialogues.ShowMessageBoxAsync("Le client est d'accord ?", $"{c.Client ?? "Client"} viendra {Moment(l.Debut)} et reçoit un message avec la nouvelle heure.",
+                yesText: "Oui, déplacer", cancelText: "Pas encore") == true)
+            await AgirAsync(async () =>
+            {
+                var resultat = await Api.DeplacerRendezVousAsync(c.RdvId, l.Debut);
+                return resultat?.EnvoiWhatsApp?.StartsWith("échec") == true
+                    ? $"Déplacé, mais le client n'est pas prévenu ({resultat.EnvoiWhatsApp}). Appelez-le."
+                    : "Rendez-vous déplacé, le client est prévenu.";
+            });
+    }
+
+    private async Task FiniAsync()
+    {
+        _deplace = null;
+        await ChargerAsync(false);
+    }
+
+    private async Task AgirAsync(Func<Task<string>> action)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            var message = await action();
+            Snackbar.Add(message, message.Contains("pas prévenu") ? Severity.Warning : Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (HttpRequestException)
+        {
+            Snackbar.Add("Connexion perdue : vérifiez le planning avant de recommencer.", Severity.Warning);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+        await ChargerAsync(false);
+    }
+
+    /// <summary>Une voiture arrivée un autre jour montre sa date d'arrivée.</summary>
+    private string Heures(TravailPlanning t) =>
+        DateOnly.FromDateTime(t.Debut.DateTime) == _jour && t.Fin.Date == t.Debut.Date ? $"{t.Debut:HH:mm} à {t.Fin:HH:mm}" : $"Depuis {Moment(t.Debut)}";
+
+    private static string Moment(DateTimeOffset m) => m.ToString("ddd d MMM 'à' HH:mm", Francais);
+
+    private static string Duree(int minutes) => minutes < 60 ? $"{minutes} min" : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60:00}";
+
+    private static string Majuscule(string texte) => char.ToUpper(texte[0], Francais) + texte[1..];
+
+    private static string Ton(string etat) => etat switch
+    {
+        "À valider" => "alerte",
+        "En cours" => "info",
+        "Au contrôle" => "succes",
+        _ => "neutre",
+    };
+
+    private static string NomStatut(string? statut) => statut switch
+    {
+        "Conge" => "en congé",
+        "Malade" => "malade",
+        _ => "absent(e)",
+    };
+
+    private static string NomPoste(string poste) => poste == "Mecanique" ? "Mécanique" : poste;
+
+    public void Dispose()
+    {
+        _ferme = true;
+        _minuterie?.Dispose();
+    }
+}
