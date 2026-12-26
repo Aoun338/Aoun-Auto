@@ -31,6 +31,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<MessageWhatsApp> Messages => Set<MessageWhatsApp>();
+    public DbSet<DiscussionSite> DiscussionsSite => Set<DiscussionSite>();
+    public DbSet<MessageSite> MessagesSite => Set<MessageSite>();
     public DbSet<JournalAgent> JournalAgent => Set<JournalAgent>();
     public DbSet<FonctionActivable> FonctionsActivables => Set<FonctionActivable>();
     public DbSet<Vehicule> Vehicules => Set<Vehicule>();

@@ -101,6 +101,16 @@ Dans un autre terminal, envoyer un faux message signé comme Meta :
 
 La réponse de l'agent apparaît dans l'appli, menu **Messages** (http://localhost:5280/messages).
 
+### Chat du site client
+
+La fenêtre de chat du site (Next.js) utilise le même modèle et les mêmes garde-fous que l'agent WhatsApp (`AssistantSite`, `BoucleAgent`).
+
+- Les boutons RDV, Devis, Prestations et prix, Adresse et horaires répondent depuis la base, sans IA.
+- Les questions écrites passent par l'IA. Si elle échoue, est trop lente ou ne sait pas, le visiteur laisse son numéro et la discussion arrive dans **Messages → Chat du site**.
+- Réglages : `Agent:DelaiSiteSecondes` (25), `Agent:ReponsesSiteParJour` (500, borne le coût). Ollama est lent au premier appel : mettre `Agent:DelaiSiteSecondes` à 90 sur le PC.
+- Interrupteur : ligne `assistant-site` de la table `FeatureFlags`.
+- Nom et phrase d'accueil : `front-client/src/lib/chat.ts`.
+
 ### Passer à Claude Haiku (production)
 
 ```powershell
@@ -150,6 +160,7 @@ Modèles à créer chez Meta (WhatsApp Manager → Modèles de messages, langue 
 | `rdv_confirme` | Bonjour {{1}}, votre rendez-vous du {{2}} est confirmé. Adresse : {{3}}. À bientôt ! | aucun |
 | `rdv_a_rappeler` | Bonjour {{1}}, le créneau du {{2}} n'est pas possible. Le garage va vous appeler. | aucun |
 | `voiture_prete` | Bonjour {{1}}, votre voiture {{2}} est prête. Montant : {{3}} DT. À bientôt ! | aucun |
+| `message_site` | Nouveau message du site de {{1}}, numéro {{2}} : {{3}}. Ouvrez l'appli pour répondre. | aucun |
 | `demande_correction_caisse` | {{1}} demande une correction de la caisse du {{2}} : {{3}}. Ouvrez l'appli pour valider. | aucun |
 
 Et pour la connexion à l'appli en production : `code_connexion`, catégorie **Authentification**, avec le bouton **Copier le code** (Meta fournit le texte). Tant que WhatsApp est simulé, le code est écrit dans le journal du serveur.

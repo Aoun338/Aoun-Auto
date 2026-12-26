@@ -35,6 +35,12 @@ public class FiltreTexteLibreTests
     [InlineData("On vous attend !")]
     [InlineData("C'est bon, à demain !")]
     [InlineData("rdv tconfirma")]
+    // Derja en lettres latines : seuls les mots courants de la liste passent, jamais un prix, une heure ou une durée.
+    [InlineData("el lavage b 20dt")]
+    [InlineData("b9adech ? 3andek b 20")]
+    [InlineData("ejja m3a 9h")]
+    [InlineData("ta5ou 5min barka")]
+    [InlineData("met7ell men 8 lel 18")]
     [InlineData("موعدك محجوز")]
     [InlineData("تمّ تأكيد الموعد")]
     public void Texte_bloque(string texte) => Assert.NotNull(FiltreTexteLibre.PremierProbleme(texte, Noms));
@@ -46,6 +52,8 @@ public class FiltreTexteLibreTests
     [InlineData("Quel jour vous convient pour le rendez-vous ?")]
     [InlineData("Avec plaisir, bonne journée !")]
     [InlineData("Je n'ai pas cette information, voulez-vous que je transmette au gérant ?")]
+    [InlineData("Marhbe bik ! Chnowa t7eb ta3mel lel karhba ?")]
+    [InlineData("3aslema, kifech najmou n3awnouk ?")]
     [InlineData("مرحبا، كيف يمكنني مساعدتك؟")]
     public void Texte_accepte(string texte) => Assert.Null(FiltreTexteLibre.PremierProbleme(texte, Noms));
 }

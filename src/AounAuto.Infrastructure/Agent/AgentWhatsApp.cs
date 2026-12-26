@@ -17,7 +17,7 @@ public sealed partial class AgentWhatsApp(
     TimeProvider horloge, ILogger<AgentWhatsApp> journal)
 {
     public const string MessageSecours = "Merci pour votre message ! Un conseiller du garage vous répond très vite.";
-    public const int ToursMaximum = 5;
+    public const int ToursMaximum = BoucleAgent.ToursMaximum;
     private const int TailleHistorique = 20;
 
     public async Task TraiterAsync(Guid conversationId, CancellationToken ct)
@@ -65,7 +65,10 @@ public sealed partial class AgentWhatsApp(
         string reponse;
         try
         {
-            reponse = await BoucleAsync(conversation, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
+            var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
+            var consignes = PromptAgent.Consignes(nomGarage, horloge.GetUtcNow());
+            reponse = await new BoucleAgent(db, modele, outils, horloge, journal)
+                .RepondreAsync(conversation, conversation.ClientId, consignes, OutilsAgent.Definitions, Historique(messages), ct) ?? Secours(conversation, "L'agent n'a pas su répondre");
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -74,64 +77,6 @@ public sealed partial class AgentWhatsApp(
             reponse = Secours(conversation, "Erreur de l'agent");
         }
         await RepondreAsync(conversation, reponse, ct);
-    }
-
-    private async Task<string?> BoucleAsync(Conversation conversation, List<MessageAgent> historique, CancellationToken ct)
-    {
-        var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
-        var consignes = PromptAgent.Consignes(nomGarage, horloge.GetUtcNow());
-
-        var dejaCorrige = false;
-        for (var tour = 0; tour < ToursMaximum; tour++)
-        {
-            var reponse = await modele.RepondreAsync(consignes, historique, OutilsAgent.Definitions, ct);
-            if (reponse.Appels.Count == 0)
-            {
-                // Le code a préparé la réponse à partir de la base : le texte du modèle n'est pas envoyé.
-                if (outils.Reponse is { } fiches)
-                    return fiches;
-
-                var texte = reponse.Texte?.Trim();
-                if (string.IsNullOrEmpty(texte))
-                    return null;
-                if (FiltreTexteLibre.PremierProbleme(texte, await outils.NomsArticlesAsync(ct)) is not { } interdit)
-                    return texte;
-
-                journal.LogWarning("Texte du modèle refusé ({Passage}) pour la conversation {Conversation}", interdit, conversation.Id);
-                if (dejaCorrige)
-                    return Secours(conversation, $"Réponse de l'agent bloquée, passage non vérifié ({interdit}) : {texte}");
-
-                // Une seule chance de passer par un outil ; sinon le gérant prend le relais.
-                dejaCorrige = true;
-                historique.Add(new MessageAssistant(texte, []));
-                historique.Add(new MessageUtilisateur(
-                    $"[Contrôle automatique, pas un message du client] Ta réponse n'a pas été envoyée à cause de « {interdit} ». "
-                    + "N'écris jamais toi-même un prix, une durée, un horaire ou l'état d'un rendez-vous : "
-                    + "appelle l'outil qui convient, il l'envoie au client. Ne parle pas de ce contrôle."));
-                continue;
-            }
-
-            historique.Add(reponse);
-            var resultats = new List<ResultatOutil>();
-            foreach (var appel in reponse.Appels)
-            {
-                var sortie = await outils.ExecuterAsync(appel.Nom, appel.Entree, conversation, ct);
-                db.JournalAgent.Add(new JournalAgent
-                {
-                    ConversationId = conversation.Id,
-                    Outil = appel.Nom,
-                    Entree = appel.Entree.GetRawText(),
-                    Sortie = sortie,
-                    Le = horloge.GetUtcNow(),
-                });
-                resultats.Add(new ResultatOutil(appel.Id, sortie));
-            }
-            await db.SaveChangesAsync(ct);
-            if (outils.DemandeEnregistree)
-                return outils.Reponse;
-            historique.Add(new ResultatsOutils(resultats));
-        }
-        return null; // trop de tours : on arrête là
     }
 
     /// <summary>Les messages en tours alternés, en commençant par le client.</summary>

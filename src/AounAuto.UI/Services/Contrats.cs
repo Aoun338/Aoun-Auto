@@ -56,6 +56,12 @@ public sealed record MessageConversation(Guid Id, string Sens, string Auteur, st
 
 public sealed record ConversationDetail(ConversationResume Conversation, List<MessageConversation> Messages);
 
+// Chat du site client
+public sealed record DiscussionResume(Guid Id, string? Nom, string? Telephone, bool TelephoneVerifie, string? Voiture, string Statut,
+    bool AttendReponse, string? Raison, string? DernierMessage, DateTimeOffset DernierMessageLe);
+public sealed record MessageDiscussion(Guid Id, string Auteur, string Texte, bool Photo, DateTimeOffset Le);
+public sealed record DiscussionDetail(DiscussionResume Discussion, List<MessageDiscussion> Messages);
+
 public sealed record PassageAtelier(
     Guid Id, string? Client, string Telephone, string Immatriculation, string? Modele, string Travaux,
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
@@ -248,7 +254,8 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
     int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
-    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0,
+    int DiscussionsSiteEnAttente = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);

@@ -156,6 +156,15 @@ Détails : `docs/reservation-premium.md`.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
+## Décisions du 26/12/2026 (chat du site client)
+
+- **Fenêtre de chat** en bas à droite du site (demande d'Oussama, modèle : pitstop-tunisie.com) : accueil en derja, boutons RDV et Devis, photo, image, message. Nom de l'assistante : « Aya » (à confirmer), logo du garage, toujours présentée comme automatique.
+- Même agent que WhatsApp (`BoucleAgent`, outils, filtre du texte libre). Les boutons répondent depuis la base **sans IA** ; seules les questions écrites appellent l'IA, avec un plafond par jour.
+- **Prix du chat = grille par taille de véhicule**, comme le reste du site (« prix à confirmer » tant qu'elle est vide), pas les prix uniques de l'agent WhatsApp.
+- **Rendez-vous** : le chat renvoie vers `/reserver`. **Devis** : besoin, voiture, prénom, téléphone, photos (6 au plus) ; le garage répond dans le chat, par téléphone ou WhatsApp. L'IA ne regarde pas les photos et ne donne jamais de prix de devis.
+- Visiteur anonyme reconnu par un jeton du navigateur ; un client connecté peut aussi demander l'état de sa voiture et de ses rendez-vous.
+- Côté garage : page Messages → « Chat du site » (module `messages`), alerte WhatsApp `message_site` (à faire valider chez Meta) seulement si le visiteur est joignable.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

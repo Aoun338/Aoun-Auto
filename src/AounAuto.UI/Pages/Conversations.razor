@@ -7,11 +7,48 @@
 
 <PageTitle>Messages · Aoun Auto</PageTitle>
 
-<EnTete Sur="À traiter" Titre="Messages WhatsApp" />
+<EnTete Sur="À traiter" Titre="Messages" />
 
-@if (_conversations is null)
+<div class="d-flex gap-2 mb-3" role="group" aria-label="Origine des messages">
+    <MudButton Variant="@(_site ? Variant.Outlined : Variant.Filled)" Color="Color.Secondary" aria-pressed="@((!_site).ToString().ToLowerInvariant())"
+               OnClick="() => _site = false">WhatsApp@(Nombre(_conversations?.Count(c => c.Statut == "ATraiter")))</MudButton>
+    <MudButton Variant="@(_site ? Variant.Filled : Variant.Outlined)" Color="Color.Secondary" aria-pressed="@(_site.ToString().ToLowerInvariant())"
+               OnClick="() => _site = true">Chat du site@(Nombre(_discussions?.Count(d => d.AttendReponse)))</MudButton>
+</div>
+
+@if (_conversations is null || _discussions is null)
 {
     <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_site)
+{
+    if (_discussions.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">Aucune discussion sur le site pour l'instant.</MudAlert>
+    }
+    else
+    {
+        <MudPaper Elevation="1">
+            <MudList T="Guid">
+                @foreach (var d in _discussions)
+                {
+                    <MudListItem T="Guid" Href="@($"/messages/site/{d.Id}")">
+                        <div class="d-flex align-center">
+                            <MudText Typo="Typo.subtitle1" Class="flex-grow-1">@(d.Nom ?? d.Telephone ?? "Visiteur du site")</MudText>
+                            <PuceStatut Statut="@(d.AttendReponse ? "ATraiter" : d.Statut)" />
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Extrait(d.DernierMessage)</MudText>
+                        @if (d.AttendReponse && d.Raison is not null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Warning" Class="d-block">@Extrait(d.Raison)</MudText>
+                        }
+                        <MudText Typo="Typo.caption" Class="mud-text-secondary">@d.DernierMessageLe.ToLocalTime().ToString("dd/MM HH:mm")@(d.Voiture is null ? "" : $" · {d.Voiture}")</MudText>
+                    </MudListItem>
+                    <MudDivider />
+                }
+            </MudList>
+        </MudPaper>
+    }
 }
 else if (_conversations.Count == 0)
 {
@@ -43,11 +80,15 @@ else
 
 @code {
     private List<ConversationResume>? _conversations;
+    private List<DiscussionResume>? _discussions;
+    private bool _site;
     private Timer? _minuterie;
 
     protected override async Task OnInitializedAsync()
     {
         await ChargerAsync();
+        // On ouvre l'onglet où quelqu'un attend.
+        _site = _conversations?.Any(c => c.Statut == "ATraiter") != true && _discussions?.Any(d => d.AttendReponse) == true;
         // Rafraîchissement toutes les 5 secondes (le temps réel viendra plus tard).
         _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
     }
@@ -57,6 +98,7 @@ else
         try
         {
             _conversations = await Api.ConversationsAsync();
+            _discussions = await Api.DiscussionsSiteAsync();
             StateHasChanged();
         }
         catch (ErreurApi e)
@@ -64,6 +106,8 @@ else
             Snackbar.Add(e.Message, Severity.Error);
         }
     }
+
+    private static string Nombre(int? n) => n > 0 ? $" ({n})" : "";
 
     private static string Extrait(string? texte) =>
         texte is null ? "" : texte.Length > 80 ? texte[..80] + "…" : texte;

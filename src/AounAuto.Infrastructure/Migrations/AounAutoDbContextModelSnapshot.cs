@@ -2784,6 +2784,60 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("Conversations");
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Messagerie.DiscussionSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("AttendReponse")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("DernierMessageLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("JetonHache")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Nom")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RaisonATraiter")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Statut")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Telephone")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<bool>("TelephoneVerifie")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Voiture")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("JetonHache")
+                        .IsUnique();
+
+                    b.HasIndex("AttendReponse", "DernierMessageLe");
+
+                    b.ToTable("DiscussionsSite");
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Messagerie.JournalAgent", b =>
                 {
                     b.Property<long>("Id")
@@ -2816,6 +2870,52 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("ConversationId");
 
                     b.ToTable("AgentLogs", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Messagerie.MessageSite", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Auteur")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("DiscussionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("Numero")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<long>("Numero"));
+
+                    b.Property<string>("PhotoFichier")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("PhotoType")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Texte")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DiscussionId", "Numero");
+
+                    b.ToTable("MessagesSite");
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Messagerie.MessageWhatsApp", b =>
@@ -3647,6 +3747,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Cle = "agent-whatsapp",
                             Active = true
+                        },
+                        new
+                        {
+                            Cle = "assistant-site",
+                            Active = true
                         });
                 });
 
@@ -4227,6 +4332,15 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Messagerie.MessageSite", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Messagerie.DiscussionSite", null)
+                        .WithMany()
+                        .HasForeignKey("DiscussionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Messagerie.MessageWhatsApp", b =>

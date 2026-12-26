@@ -155,6 +155,15 @@ else
                             </a>
                         </li>
                     }
+                    @if (t.AValider.DiscussionsSiteEnAttente > 0)
+                    {
+                        <li>
+                            <a href="/messages" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">Site</span>
+                                <span>@t.AValider.DiscussionsSiteEnAttente visiteur(s) du site attend(ent) une réponse</span>
+                            </a>
+                        </li>
+                    }
                     @if (t.AValider.RemboursementsAValider > 0)
                     {
                         <li>
@@ -205,8 +214,8 @@ else
     <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Factures fournisseurs, stock, fournisseurs" />
     <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
            Pastille="@(_tableau?.AValider.RendezVousEnAttente ?? 0)" Texte="Demandes WhatsApp et appli" />
-    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
-           Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
+    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages"
+           Pastille="@((_tableau?.AValider.ConversationsATraiter ?? 0) + (_tableau?.AValider.DiscussionsSiteEnAttente ?? 0))" Texte="Conversations passées à un humain" />
     <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
     <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Texte="Lavagistes qui demandent la mécanique" />
 </nav>
@@ -299,7 +308,7 @@ else
     private static string Signe(decimal v) => v > 0 ? "+" : "";
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
-        && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
+        && a.ConversationsATraiter == 0 && a.DiscussionsSiteEnAttente == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
         && a.FacturesAPayer == 0;
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>

@@ -58,6 +58,8 @@ public static class DependencyInjection
                 : sp.GetRequiredService<ModeleOllama>());
         services.AddScoped<OutilsAgent>();
         services.AddScoped<AgentWhatsApp>();
+        services.AddSingleton<QuotaAssistantSite>();
+        services.AddScoped<AssistantSite>();
         services.AddHostedService<TraitementConversations>();
         services.AddScoped<IEnvoiWhatsApp>(sp =>
             sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel
