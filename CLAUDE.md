@@ -168,6 +168,13 @@ Détails et sources : `docs/autonomie-atelier.md`.
 - **« Je suis bloqué »** (`Signalements`, modèle WhatsApp `blocage_atelier` à faire valider chez Meta), **ouverture et fermeture** (`/routines`, module `routines`), **remplaçant pendant une absence** (`AbsencesAdmin`, 60 jours au plus ; accès du gérant, jamais l'argent ni les règles) et suivi à distance (`/autonomie`).
 - Une prestation se retrouve par sa `PrestationCle`, pas par son numéro : les prestations ajoutées par migration n'ont pas d'`Id` fixe.
 
+## Décisions du 26/12/2026 (vitres teintées, étapes montrées au client)
+
+Détails : `docs/vitres-teintees-et-etapes-client.md`.
+
+- **Étapes montrées au client** : 5 à 7 par prestation (`Domain/Catalogue/EtapesClient.cs`), résumé de la fiche d'atelier `EtapesTravail`, à relire quand une fiche change. Visibles sans connexion sur `/prestations/{cle}` et dans `/reserver`.
+- **Vitres teintées** (`vitres-teintees`, arrière seulement) : masquées jusqu'à ce que l'admin confirme la règle tunisienne, saisisse durée et prix, puis les active. Aucun pourcentage légal ni prix affiché.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

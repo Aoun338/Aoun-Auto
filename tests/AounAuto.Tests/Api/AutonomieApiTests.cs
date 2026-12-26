@@ -88,6 +88,20 @@ public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(3, await db.EtapesTravail.Where(e => e.ServiceId == null).Select(e => e.Poste).Distinct().CountAsync());
     }
 
+    /// <summary>Vitres teintées : masquée au départ, jamais de prix inventé, et le contrôle ne demande pas de vérifier un lavage.</summary>
+    [Fact]
+    public async Task Les_vitres_teintees_arrivent_masquees_avec_leur_controle()
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var vitres = await db.Services.SingleAsync(s => s.PrestationCle == "vitres-teintees");
+        Assert.False(vitres.Actif);
+        Assert.Null(vitres.PrixTtc);
+        Assert.Null(vitres.DureeMinutes);
+        var points = AounAuto.Domain.Qualite.PointControle.Applicables(await db.PointsControle.AsNoTracking().Where(p => p.Id <= 34).ToListAsync(),
+            AounAuto.Domain.Garage.TypePoste.Detailing, vitres.Id);
+        Assert.Equal([1, 2, 3, 4, 5, 8, 19], points.Select(p => p.Id).Order());
+    }
+
     /// <summary>Un moment se relit à une pause : court, sans doublon, et d'un seul tenant.</summary>
     [Fact]
     public async Task Chaque_methode_se_lit_par_moments_courts()
