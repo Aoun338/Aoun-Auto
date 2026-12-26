@@ -5,11 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
-  Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Loader2, MessageCircle, Pencil, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Silhouette } from "@/components/icones";
+import { iconesPrestations } from "@/components/icones-prestations";
 import { useClient } from "@/components/session";
 import {
   Champ, Chargement, EnTetePhoto, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
@@ -48,12 +48,6 @@ const vide: Etat = {
 };
 const CLE_BROUILLON = "aa_reservation_v2";
 
-/** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
-const icones: Record<string, typeof Droplets> = {
-  "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
-};
-
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
 const MARQUES_COURANTES = [
   "Audi", "BMW", "Chery", "Citroën", "Dacia", "Fiat", "Ford", "Geely", "Haval", "Honda", "Hyundai", "Isuzu", "Jeep", "Kia", "Land Rover",
@@ -86,6 +80,16 @@ export default function Reserver() {
     window.addEventListener("popstate", surRetour);
     return () => window.removeEventListener("popstate", surRetour);
   }, []);
+  // Prestation choisie sur la page d'accueil (/reserver?prestation=polissage) : elle est déjà cochée ici.
+  // Lue une fois connecté, puis retirée de l'adresse pour qu'un rechargement garde les choix faits depuis.
+  useEffect(() => {
+    if (!session.client) return;
+    const demandee = new URLSearchParams(window.location.search).get("prestation");
+    if (!demandee) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEtat((x) => (x.cle === demandee ? x : { ...x, cle: demandee, serviceId: null, options: [], jour: null, debut: null }));
+    history.replaceState({ etape: 1 }, "", window.location.pathname);
+  }, [session.client]);
   useEffect(() => {
     if (!envoyee) sessionStorage.setItem(CLE_BROUILLON, JSON.stringify(etat));
   }, [etat, envoyee]);
@@ -130,6 +134,14 @@ export default function Reserver() {
   const prestation = catalogue.donnees?.prestations.find((p) => p.cle === etat.cle) ?? null;
   const formule = prestation?.formules.find((f) => f.serviceId === etat.serviceId) ?? null;
   const optionsChoisies = catalogue.donnees?.options.filter((o) => etat.options.includes(o.id)).map((o) => o.nom) ?? [];
+
+  // Prestation venue de l'accueil : sa formule unique est choisie d'office ; inconnue ou pas réservable, elle est oubliée.
+  useEffect(() => {
+    if (!catalogue.donnees || !etat.cle || etat.serviceId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!prestation?.reservable) maj({ cle: null });
+    else if (prestation.formules.length === 1) maj({ serviceId: prestation.formules[0].serviceId });
+  }, [catalogue.donnees, prestation, etat.cle, etat.serviceId, maj]);
 
   // Nom et prénom : repris du compte une fois chargé.
   useEffect(() => {
@@ -371,7 +383,7 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
         {!catalogue && !erreurCatalogue && Array.from({ length: 6 }, (_, i) => <Chargement key={i} className="h-48" />)}
         {catalogue?.prestations.map((p) => {
           const actif = p.cle === etat.cle;
-          const Icone = icones[p.cle] ?? Sparkles;
+          const Icone = iconesPrestations[p.cle] ?? Sparkles;
           const src = photo(p.photo);
           return (
             <motion.button key={p.cle} type="button" role="radio" aria-checked={actif} disabled={!p.reservable} onClick={() => choisir(p)}
