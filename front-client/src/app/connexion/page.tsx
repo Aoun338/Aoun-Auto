@@ -11,6 +11,7 @@ import { BlocNotifications } from "@/components/bloc-notifications";
 import { useSession } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
 import { signalerAppareil, telephoneMemorise } from "@/lib/appareil";
+import { retourSur } from "@/lib/navigation";
 import { etatNotifications } from "@/lib/notifications";
 import type { Profil, ReponseCode, ReponseConnexion } from "@/lib/types";
 
@@ -43,8 +44,8 @@ export default function Connexion() {
     setDepuisQr(new URLSearchParams(window.location.search).get("depuis") === "qr");
   }, []);
 
-  /** Fin du parcours : la carte fidélité pour qui arrive au garage, l'accueil sinon. */
-  const terminer = () => router.replace(depuisQr ? "/fidelite" : "/");
+  /** Fin du parcours : la carte fidélité pour qui arrive au garage, sinon la page demandée avant la connexion. */
+  const terminer = () => router.replace(depuisQr ? "/fidelite" : retourSur(new URLSearchParams(window.location.search).get("retour")));
 
   /** Après le profil : proposer les notifications, sauf si elles sont déjà actives ou impossibles. */
   async function apresProfil() {

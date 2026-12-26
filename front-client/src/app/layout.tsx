@@ -17,7 +17,11 @@ export const viewport: Viewport = { themeColor: "#0b0c0e", width: "device-width"
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="fr" className={`${dmSans.variable} ${outfit.variable}`}>
+    <html lang="fr" className={`${dmSans.variable} ${outfit.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Avant le premier affichage : un client déjà connecté ne voit pas passer la page publique. */}
+        <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("aa_jeton"))document.documentElement.dataset.session="1"}catch{}` }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <Session>{children}</Session>
       </body>

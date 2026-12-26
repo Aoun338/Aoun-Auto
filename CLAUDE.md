@@ -156,6 +156,12 @@ Détails : `docs/reservation-premium.md`.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
+## Décisions du 26/12/2026 (page d'accueil publique)
+
+- `/` du site client est visible **sans connexion** : Réserver et Services en haut, offres juste dessous, prestations, déroulement, questions, contact. Inspiration demandée par Oussama : customdetailing.pl et pure-detail.com (mise en page seulement, aucun texte ni photo repris). Un client connecté garde son espace client sur la même adresse.
+- Une offre y paraît seulement si l'admin l'a activée, qu'elle est en cours et qu'il reste des places (`/api/offres`, public). Une prestation y paraît si elle est réservable. Aucun prix, avis ou chiffre inventé.
+- La connexion ramène à la page demandée (`/connexion?retour=…`), avec la prestation déjà cochée.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

@@ -137,6 +137,7 @@ app.MapWebhookWhatsApp();
 app.MapEspaceClient();
 app.MapAppareilsClient();
 app.MapReservation();
+app.MapOffresPubliques();
 app.MapAvantages();
 app.MapOffres();
 app.MapTableauDeBord();
