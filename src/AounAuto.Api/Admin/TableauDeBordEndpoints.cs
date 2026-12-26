@@ -16,7 +16,8 @@ public sealed record ComparaisonDto(DateOnly Du, DateOnly Au, decimal TotalRecet
 /// <param name="Corrections">Les 5 plus anciennes demandes de correction en attente.</param>
 public sealed record AValiderDto(int CorrectionsEnAttente, List<DemandeDto> Corrections, int RendezVousEnAttente, int ConversationsATraiter,
     int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0, int RemboursementsAValider = 0,
-    decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0,
+    int DiscussionsSiteEnAttente = 0);
 
 public sealed record TableauDeBordDto(Periode Periode, DateOnly Du, DateOnly Au, Bilan Bilan, ComparaisonDto Precedente,
     int NouveauxClients, AValiderDto AValider);
@@ -99,6 +100,7 @@ public static class TableauDeBordEndpoints
             await db.DemandesRemboursement.AsNoTracking().Where(d => d.Statut == Domain.Achats.StatutRemboursement.Soumise)
                 .SumAsync(d => (decimal?)d.MontantDemande, ct) ?? 0,
             await db.Achats.AsNoTracking().CountAsync(a => a.PayePar == Domain.Achats.PayePar.Garage && !a.Paye
-                && a.Statut != Domain.Achats.StatutAchat.Annule, ct));
+                && a.Statut != Domain.Achats.StatutAchat.Annule, ct),
+            await db.DiscussionsSite.AsNoTracking().CountAsync(d => d.AttendReponse, ct));
     }
 }

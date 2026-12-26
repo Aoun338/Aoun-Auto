@@ -69,6 +69,9 @@ public static class MatinEndpoints
             .OrderBy(c => c.DernierMessageLe)
             .ToListAsync(ct);
 
+        // Visiteurs du chat du site qui attendent une réponse du garage.
+        var discussions = await db.DiscussionsSite.AsNoTracking().Where(d => d.AttendReponse).OrderBy(d => d.DernierMessageLe).ToListAsync(ct);
+
         // ---- Voitures du jour ----
         var voitures = passages.Select(p => new VoitureDuJourDto(
                 Heure(p.RecueLe), p.RecueLe, p.Vehicule.Modele, p.Vehicule.Immatriculation, NomClient(p.Client), p.Travaux, p.Poste,
@@ -121,6 +124,12 @@ public static class MatinEndpoints
                     ? $"{NomClient(conversations[0].Client)} attend votre réponse sur WhatsApp" + (conversations[0].RaisonATraiter is { Length: > 0 } raison ? $" ({raison})." : ".")
                     : $"{conversations.Count} clients attendent votre réponse sur WhatsApp.",
                 "Répondre", conversations.Count == 1 ? $"/messages/{conversations[0].Id}" : "/messages", Depuis: conversations[0].DernierMessageLe));
+        if (discussions.Count > 0)
+            candidates.Add(new DecisionDuJour(SorteDecision.MessagesATraiter,
+                discussions.Count == 1
+                    ? $"{discussions[0].Nom ?? "Un visiteur"} attend votre réponse sur le site."
+                    : $"{discussions.Count} visiteurs attendent votre réponse sur le site.",
+                "Répondre", discussions.Count == 1 ? $"/messages/site/{discussions[0].Id}" : "/messages", Depuis: discussions[0].DernierMessageLe));
         foreach (var r in rdvs.Where(r => r.Statut == StatutRdv.ARappeler))
             candidates.Add(new DecisionDuJour(SorteDecision.ClientARappeler,
                 $"Rappelez {Qui(r, vehicules)} pour fixer un autre créneau ({r.Service.Nom}).",
@@ -140,7 +149,7 @@ public static class MatinEndpoints
             PageDuMatin.Date(jour),
             PageDuMatin.Horaires(reglages, jour),
             reglages.JoursFermeture.Contains(jour.DayOfWeek),
-            new CompteursMatinDto(voitures.Count, enAttente.Count, conversations.Count, aEncaisser.Count, aEncaisser.Sum(p => p.MontantTtc ?? 0)),
+            new CompteursMatinDto(voitures.Count, enAttente.Count, conversations.Count + discussions.Count, aEncaisser.Count, aEncaisser.Sum(p => p.MontantTtc ?? 0)),
             decisions, voitures, demandes);
     }
 

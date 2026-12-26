@@ -127,9 +127,21 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     }
 
     /// <summary>La photo en adresse « data: » : une balise img ne sait pas envoyer le jeton.</summary>
-    public async Task<string?> PhotoAsync(Guid photoId)
+    public Task<string?> PhotoAsync(Guid photoId) => ImageAsync($"api/gerant/inspections/photos/{photoId}");
+
+    public Task<List<DiscussionResume>?> DiscussionsSiteAsync() => GetAsync<List<DiscussionResume>>("api/gerant/discussions-site");
+
+    public Task<DiscussionDetail?> DiscussionSiteAsync(Guid id) => GetAsync<DiscussionDetail>($"api/gerant/discussions-site/{id}");
+
+    public Task RepondreDiscussionAsync(Guid id, string texte) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/discussions-site/{id}/reponse", new { texte });
+
+    public Task DiscussionTraiteeAsync(Guid id) => EnvoyerAsync(HttpMethod.Post, $"api/gerant/discussions-site/{id}/traitee", new { });
+
+    public Task<string?> PhotoDiscussionAsync(Guid messageId) => ImageAsync($"api/gerant/discussions-site/photos/{messageId}");
+
+    private async Task<string?> ImageAsync(string url)
     {
-        using var requete = await RequeteAsync(HttpMethod.Get, $"api/gerant/inspections/photos/{photoId}");
+        using var requete = await RequeteAsync(HttpMethod.Get, url);
         var reponse = await http.SendAsync(requete);
         if (reponse.StatusCode == HttpStatusCode.NotFound)
             return null;

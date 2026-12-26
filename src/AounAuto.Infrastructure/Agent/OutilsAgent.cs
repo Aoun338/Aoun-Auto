@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Catalogue;
 using AounAuto.Domain.Commun;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
@@ -21,6 +22,16 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
     private const string FormatDebut = "yyyy-MM-dd'T'HH:mm";
 
     public const string MesRendezVous = "mes_rendez_vous";
+
+    /// <summary>Outils du chat du site seulement (voir <see cref="DefinitionsSite"/>).</summary>
+    public const string PrixSite = "prestations_et_prix";
+    public const string ReserverEnLigne = "reserver_en_ligne";
+
+    /// <summary>L'agent renvoie le visiteur vers la réservation en ligne : la fenêtre de chat affiche le bouton.</summary>
+    public bool ReservationProposee { get; private set; }
+
+    /// <summary>Ce que le client lit quand la conversation passe au gérant.</summary>
+    public string MessagePasserLaMain { get; set; } = "Votre message est transmis au gérant, il vous répond très vite.";
 
     private readonly List<(string Outil, string Texte)> _fiches = [];
 
@@ -102,20 +113,47 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
             })),
     ];
 
-    public Task<string> ExecuterAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct)
-    {
-        return AppelerAsync(nom, entree, conversation, ct);
-    }
+    /// <summary>
+    /// Outils du chat du site. Les prix suivent la grille par taille de véhicule, comme sur le reste du site ;
+    /// la prise de rendez-vous passe par la page de réservation, qui vérifie le numéro et demande la voiture.
+    /// </summary>
+    public static IReadOnlyList<OutilDefinition> DefinitionsSite(bool connecte) =>
+    [
+        new(PrixSite,
+            "Envoie au visiteur les prestations du garage avec leur description, leur durée et leur prix. "
+            + "À appeler dès qu'il parle d'une prestation, d'un prix, d'une durée ou demande ce que fait le garage.",
+            Schema(new
+            {
+                type = "object",
+                properties = new
+                {
+                    recherche = new { type = "string", description = "Mots de la prestation voulue, en français, par exemple « polissage » ; à omettre pour envoyer toute la liste." },
+                    voiture = new { type = "string", description = "Marque et modèle de la voiture si le visiteur les a donnés, par exemple « Golf 8 »." },
+                },
+            })),
+        Definitions.Single(d => d.Nom == InfosGarage),
+        new(ReserverEnLigne,
+            "Affiche au visiteur le bouton de réservation en ligne, où il choisit la prestation, sa voiture et un créneau libre. "
+            + "À appeler quand il veut un rendez-vous ou demande s'il y a de la place.",
+            Schema(new { type = "object", properties = new { } })),
+        .. connecte ? Definitions.Where(d => d.Nom is MaVoiture or MesRendezVous) : [],
+        Definitions.Single(d => d.Nom == PasserLaMain),
+    ];
 
-    private async Task<string> AppelerAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct) => nom switch
+    /// <param name="clientId">Le client reconnu ; null pour un visiteur du site qui n'est pas connecté.</param>
+    public async Task<string> ExecuterAsync(string nom, JsonElement entree, IEchangeAgent conversation, Guid? clientId, CancellationToken ct) => nom switch
     {
+        PrixSite => await PrixSiteAsync(entree, ct),
+        ReserverEnLigne => ReserverEnLigneVers(),
+        MaVoiture or DemanderRdv or MesRendezVous when clientId is null =>
+            Erreur("Visiteur non connecté : on ne sait pas qui il est. Appelle passer_la_main."),
         Catalogue => await CatalogueAsync(entree, ct),
         InfosGarage => await InfosGarageAsync(ct),
         PasserLaMain => PasserLaMainVers(conversation, entree),
-        MaVoiture => await MaVoitureAsync(conversation.ClientId, ct),
+        MaVoiture => await MaVoitureAsync(clientId!.Value, ct),
         CreneauxLibres => await CreneauxLibresAsync(entree, ct),
-        DemanderRdv => await DemanderRdvAsync(entree, conversation.ClientId, ct),
-        MesRendezVous => await MesRendezVousAsync(conversation.ClientId, ct),
+        DemanderRdv => await DemanderRdvAsync(entree, clientId!.Value, ct),
+        MesRendezVous => await MesRendezVousAsync(clientId!.Value, ct),
         _ => $"Outil inconnu : {nom}.",
     };
 
@@ -281,6 +319,81 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
         return JsonSerializer.Serialize(new { noms = articles.Select(a => a.Nom), resultat = "prix et durées envoyés au client" }, Json);
     }
 
+    private string ReserverEnLigneVers()
+    {
+        ReservationProposee = true;
+        Fiche(ReserverEnLigne, "Choisissez la prestation, votre voiture et un créneau libre. Le garage vous répond ensuite sur WhatsApp.");
+        return JsonSerializer.Serialize(new { resultat = "bouton affiché au visiteur" }, Json);
+    }
+
+    /// <summary>Prestations du site : prix de la grille, exact si la voiture est reconnue, sinon du plus petit au plus grand gabarit.</summary>
+    private async Task<string> PrixSiteAsync(JsonElement entree, CancellationToken ct)
+    {
+        var services = (await db.Services.AsNoTracking().Where(s => s.Actif && s.PrestationCle != null).ToListAsync(ct))
+            .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre).ToList();
+        var categories = await db.CategoriesVehicule.AsNoTracking().Where(c => c.Actif).ToListAsync(ct);
+        var tarifs = await db.Tarifs.AsNoTracking().ToListAsync(ct);
+        var modele = Champ(entree, "voiture") is { Length: > 0 } voiture
+            ? ReconnaissanceModele.Trouver(voiture, await db.ModelesVehicule.AsNoTracking().ToListAsync(ct))
+            : null;
+        var pour = modele is null ? categories : categories.Where(c => c.Id == modele.CategorieVehiculeId).ToList();
+
+        var prestations = Prestations.Toutes.OrderBy(p => p.Ordre)
+            .Select(p => (Prestation: p, Formules: services.Where(s => s.PrestationCle == p.Cle).ToList()))
+            .Where(p => p.Formules.Count > 0).ToList();
+        var mots = TexteSimple.Simplifier(Champ(entree, "recherche") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var trouvees = mots.Length == 0 ? [] : prestations.Where(p =>
+        {
+            var texte = TexteSimple.Simplifier($"{p.Prestation.Nom} {string.Join(' ', p.Formules.Select(f => f.Nom))}");
+            return mots.All(m => texte.Contains(m, StringComparison.Ordinal));
+        }).ToList();
+        var liste = trouvees.Count > 0 ? trouvees : prestations;
+
+        // Prix d'une ou plusieurs formules : « 20 DT », « de 20 DT à 40 DT », « sur devis », ou null s'il n'est pas encore fixé.
+        string? Prix(List<Service> formules)
+        {
+            var prix = formules.SelectMany(s => pour.Select(c => GrilleTarifaire.Calculer(s, c, tarifs))).ToList();
+            var montants = prix.Where(p => p.Statut == StatutTarif.Prix).Select(p => p.PrixTtc!.Value).ToList();
+            if (montants.Count > 0)
+                return montants.Min() == montants.Max() ? Dinars(montants[0]) : $"de {Dinars(montants.Min())} à {Dinars(montants.Max())}";
+            return prix.Count > 0 && prix.All(p => p.Statut == StatutTarif.SurDevis) ? "sur devis" : null;
+        }
+
+        var aConfirmer = false;
+        var lignes = new List<string>();
+        if (liste.Count > 3)
+        {
+            // Toute la liste : une ligne courte par prestation, le détail vient quand le visiteur en choisit une.
+            foreach (var (prestation, formules) in liste)
+            {
+                var prix = Prix(formules);
+                aConfirmer |= prix is null;
+                lignes.Add($"- {prestation.Nom}" + (prix is null ? "" : $" : {prix}"));
+            }
+        }
+        else
+        {
+            foreach (var (prestation, formules) in liste)
+            {
+                lignes.Add($"{prestation.Nom} : {prestation.Description}");
+                foreach (var s in formules)
+                {
+                    var prix = Prix([s]);
+                    aConfirmer |= prix is null;
+                    lignes.Add($"- {s.Nom} : {prix ?? "prix à confirmer"}" + (s.DureeMinutes is { } d ? $" ({Duree(d)})" : ""));
+                }
+            }
+        }
+        if (modele is not null)
+            lignes.Insert(0, $"Pour une {modele.NomComplet} :");
+        if (aConfirmer)
+            lignes.Add("Le garage confirme le prix selon votre voiture.");
+        else if (modele is null && lignes.Any(l => l.Contains(" : de ", StringComparison.Ordinal)))
+            lignes.Add("Le prix dépend de la taille de la voiture : donnez-nous la marque et le modèle.");
+        Fiche(PrixSite, string.Join('\n', lignes));
+        return JsonSerializer.Serialize(new { noms = prestations.Select(p => p.Prestation.Nom), resultat = "prestations et prix envoyés au visiteur" }, Json);
+    }
+
     private async Task<string> InfosGarageAsync(CancellationToken ct)
     {
         var r = await db.Reglages.AsNoTracking().SingleAsync(ct);
@@ -305,7 +418,7 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
     // JSON lisible pour le modèle : accents et « + » gardés tels quels (jamais affiché dans une page web).
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    private string PasserLaMainVers(Conversation conversation, JsonElement entree)
+    private string PasserLaMainVers(IEchangeAgent conversation, JsonElement entree)
     {
         conversation.Statut = StatutConversation.ATraiter;
         var texte = entree.ValueKind == JsonValueKind.Object && entree.TryGetProperty("raison", out var raison)
@@ -314,9 +427,13 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
         conversation.RaisonATraiter = texte is { Length: > Conversation.LongueurRaisonMax }
             ? texte[..Conversation.LongueurRaisonMax]
             : texte;
-        Fiche(PasserLaMain, "Votre message est transmis au gérant, il vous répond très vite.");
+        Fiche(PasserLaMain, MessagePasserLaMain);
         return "Le gérant est prévenu et le client est informé.";
     }
+
+    /// <summary>« 45 min », « 1 h 30 » ou « 10 h ».</summary>
+    private static string Duree(int minutes) => minutes < 60 ? $"{minutes} min"
+        : minutes % 60 == 0 ? $"{minutes / 60} h" : $"{minutes / 60} h {minutes % 60:00}";
 
     /// <summary>« 35 DT » ou « 47,500 DT ».</summary>
     private static string Dinars(decimal montant) =>

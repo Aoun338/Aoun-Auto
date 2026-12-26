@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
+import { FenetreChat } from "@/components/chat/fenetre-chat";
 import { Session } from "@/components/session";
 import "./globals.css";
 
@@ -19,7 +20,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="fr" className={`${dmSans.variable} ${outfit.variable}`}>
       <body className="min-h-dvh antialiased">
-        <Session>{children}</Session>
+        <Session>
+          {children}
+          <FenetreChat />
+        </Session>
       </body>
     </html>
   );
