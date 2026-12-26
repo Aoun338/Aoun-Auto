@@ -122,7 +122,7 @@ export default function Accueil() {
         <div className="-mr-5 flex snap-x gap-3 overflow-x-auto pb-1 pr-5 [scrollbar-width:none]">
           {catalogue.chargement && <><Bloc className="h-44 w-[200px] shrink-0" /><Bloc className="h-44 w-[200px] shrink-0" /></>}
           {vitrine.map((p) => (
-            <Link key={p.cle} href="/reserver" className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte">
+            <Link key={p.cle} href={`/prestations/${p.cle}`} className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte">
               <Image src={photo(p.photo)!} alt="" width={480} height={270} className="h-[120px] w-full object-cover" />
               <div className="px-3.5 pb-3.5 pt-3">
                 <p className="titre font-semibold">{p.nom}</p>

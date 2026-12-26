@@ -19,6 +19,7 @@ public static class Prestations
     public const string ProtectionCarrosserie = "protection-carrosserie";
     public const string MecaniqueRapide = "mecanique-rapide";
     public const string RenovationPhares = "renovation-phares";
+    public const string VitresTeintees = "vitres-teintees";
 
     public static readonly IReadOnlyList<Prestation> Toutes =
     [
@@ -31,7 +32,8 @@ public static class Prestations
         new(Polissage, "Polissage", "Correction des micro-rayures et retour de la brillance de la peinture.", "img/prestations/polissage", 7),
         new(ProtectionCarrosserie, "Protection céramique", "Une protection longue durée qui garde la peinture brillante et facile à laver.", "img/prestations/protection-carrosserie", 8),
         new(RenovationPhares, "Rénovation des phares", "Phares ternis ou jaunis remis à neuf, pour mieux voir et être vu.", "img/prestations/renovation-phares", 9),
-        new(MecaniqueRapide, "Mécanique rapide", "Diagnostic, vidange, plaquettes : les interventions courantes.", "img/prestations/mecanique-rapide", 10),
+        new(VitresTeintees, "Vitres teintées", "Un film posé à l'intérieur des vitres arrière : moins de chaleur, moins d'UV et plus de discrétion.", "img/prestations/vitres-teintees", 10),
+        new(MecaniqueRapide, "Mécanique rapide", "Diagnostic, vidange, plaquettes : les interventions courantes.", "img/prestations/mecanique-rapide", 11),
     ];
 
     public static Prestation? Trouver(string? cle) => Toutes.FirstOrDefault(p => p.Cle == cle);

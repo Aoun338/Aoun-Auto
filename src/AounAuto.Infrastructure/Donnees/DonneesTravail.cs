@@ -170,6 +170,28 @@ internal static class DonneesTravail
         new("Finitions", "Feux allumés et vérifiés des deux côtés"),
     ];
 
+    /// <summary>Pose d'un film teinté, d'après les fiches de pose des fabricants (sources : docs/vitres-teintees-et-etapes-client.md).</summary>
+    private static readonly E[] Vitres =
+    [
+        Degats,
+        new("Préparation", "Vitres à teinter et teinte relues sur la demande, conformes à la règle en vigueur", "Pare-brise et vitres avant : aucun film sans l'accord du responsable.", true),
+        new("Préparation", "Vitres contrôlées : rayures, éclats, ancien film, fils de dégivrage", "Le film ne cache pas un défaut du verre : signalez-le avant de commencer."),
+        new("Préparation", "Lieu fermé, propre et bien éclairé", "Une poussière sous le film se voit toujours. Pas de courant d'air ni de ponçage à côté."),
+        new("Préparation", "Garnitures, boutons de portes et plage arrière protégés de l'eau", "Film plastique et serviettes. L'eau savonneuse abîme les commandes de vitres et les haut-parleurs.", true),
+        new("Nettoyage", "Joints et bord haut des vitres brossés puis rincés", "Baissez la vitre pour nettoyer le bord, puis remontez-la. C'est de là que vient la poussière."),
+        new("Nettoyage", "Face intérieure nettoyée deux fois, à l'eau savonneuse et à la raclette", "Sur la lunette, jamais de lame : elle coupe les fils de dégivrage. Éponge non abrasive seulement."),
+        new("Découpe", "Film découpé un peu plus grand, sur la face extérieure de la vitre", "Vitre mouillée, lame neuve. Marquez le contour et ne coupez pas en appuyant sur le verre : il se raye."),
+        new("Découpe", "Film mis en forme à l'air chaud sur les vitres bombées", "Pistolet toujours en mouvement, pas trop près : le film brûle et un verre trop chaud casse. Chassez les plis du centre vers les bords."),
+        new("Découpe", "Contour ajusté à la vitre, coins arrondis"),
+        new("Pose", "Vitre et film bien mouillés, film posé sur la face intérieure", "Tant que tout est mouillé, le film glisse et se place. Alignez d'abord le bord du haut."),
+        new("Pose", "Eau chassée du centre vers les bords", "Raclette avec feutre, gestes réguliers qui se chevauchent."),
+        new("Pose", "Bords repris avec un papier absorbant autour de la raclette", "L'eau qui reste au bord décolle le film."),
+        new("Pose", "Chaque vitre vérifiée à la lampe : ni bulle, ni pli, ni poussière", "Un léger voile d'humidité est normal et part en séchant. Un pli ou une poussière ne part pas : refaites la vitre."),
+        new("Remise", "Protections retirées, garnitures et sièges secs"),
+        new("Remise", "Commandes des vitres teintées marquées « Ne pas baisser »", "Un ruban sur chaque bouton suffit."),
+        new("Remise", "Consignes données au comptoir pour le client", "Ne pas baisser ni nettoyer les vitres pendant la durée écrite par le fabricant du film : souvent de 3 jours à 2 semaines. Ensuite, pas de produit à l'ammoniaque ni d'éponge abrasive.", true),
+    ];
+
     private static readonly E[] Vapeur =
     [
         Degats with { Libelle = PreparationInterieur[0].Libelle, Consigne = PreparationInterieur[0].Consigne },
@@ -286,6 +308,9 @@ internal static class DonneesTravail
         .. FinMecanique,
     ];
 
+    /// <summary>Méthode des vitres teintées, posée par sa propre migration (la prestation est arrivée après les autres).</summary>
+    public static string InsertionVitresTeintees() => Insertion([(null, Prestations.VitresTeintees, TypePoste.Detailing, Vitres)]);
+
     /// <summary>Une méthode vise un service par son numéro, ou par sa clé quand le numéro dépend de la base ; ni l'un ni l'autre : méthode générale du poste.</summary>
     private static readonly (int? Service, string? Cle, TypePoste Poste, E[] Etapes)[] Methodes =
     [
@@ -330,10 +355,12 @@ internal static class DonneesTravail
     /// SQL d'insertion des méthodes, joué une seule fois par la migration MethodesProfessionnelles. Elles ne passent pas par HasData :
     /// plusieurs services n'ont pas de numéro fixe, et l'admin modifie ensuite ses listes sans qu'une migration les écrase.
     /// </summary>
-    public static string InsertionEtapes()
+    public static string InsertionEtapes() => Insertion(Methodes);
+
+    private static string Insertion(IEnumerable<(int? Service, string? Cle, TypePoste Poste, E[] Etapes)> methodes)
     {
         var sql = new StringBuilder();
-        foreach (var (service, cle, poste, etapes) in Methodes)
+        foreach (var (service, cle, poste, etapes) in methodes)
         {
             var (id, source) = (service, cle) switch
             {

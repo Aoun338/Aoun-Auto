@@ -5,10 +5,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, PanelTop, Pencil,
   Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { EtapesPrestation } from "@/components/etapes-prestation";
 import { Silhouette } from "@/components/icones";
 import { useClient } from "@/components/session";
 import {
@@ -51,7 +52,7 @@ const CLE_BROUILLON = "aa_reservation_v2";
 /** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
 const icones: Record<string, typeof Droplets> = {
   "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
+  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "vitres-teintees": PanelTop, "mecanique-rapide": Wrench,
 };
 
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
@@ -81,7 +82,12 @@ export default function Reserver() {
         sessionStorage.removeItem(CLE_BROUILLON);
       }
     }
-    history.replaceState({ etape: 1 }, "");
+    // Venu d'une fiche prestation : son choix remplace celui du brouillon, le véhicule et les coordonnées restent.
+    const demande = new URLSearchParams(window.location.search);
+    const cle = demande.get("prestation");
+    if (cle)
+      setEtat((x) => ({ ...x, etape: 1, cle, serviceId: Number(demande.get("formule")) || null, options: [], jour: null, debut: null }));
+    history.replaceState({ etape: 1 }, "", window.location.pathname);
     const surRetour = (e: PopStateEvent) => setEtat((x) => ({ ...x, etape: (e.state?.etape ?? 1) as NumeroEtape }));
     window.addEventListener("popstate", surRetour);
     return () => window.removeEventListener("popstate", surRetour);
@@ -355,6 +361,7 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
   erreurCatalogue: string | null; recharger: () => void; categorieConnue: boolean; erreur?: string; garage: Garage | null;
 }) {
   const choisie = catalogue?.prestations.find((p) => p.cle === etat.cle) ?? null;
+  const etapesChoisies = choisie?.formules.find((f) => f.serviceId === etat.serviceId)?.etapes ?? choisie?.etapes ?? [];
   const choisir = (p: Prestation) =>
     maj({ cle: p.cle, serviceId: p.formules.length === 1 ? p.formules[0].serviceId : null, options: [], jour: null, debut: null });
   const whatsapp = lienWhatsApp(garage?.telephone);
@@ -415,12 +422,16 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
       </div>
       {catalogue?.prestations.some((p) => !p.reservable) && whatsapp && (
         <p className="mt-3 text-xs text-metal">
-          Prestation grisée : pas encore réservable en ligne.{" "}
+          Prestation grisée : pas encore réservable en ligne (
+          {catalogue.prestations.filter((p) => !p.reservable).map((p, i) => (
+            <span key={p.cle}>{i > 0 && ", "}<Link href={`/prestations/${p.cle}`} className="text-white underline underline-offset-2">{p.nom}</Link></span>
+          ))}
+          ).{" "}
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline underline-offset-2">Demandez sur WhatsApp</a>
         </p>
       )}
 
-      {choisie && (choisie.formules.length > 1 || (choisie.optionsPossibles && (catalogue?.options.length ?? 0) > 0)) && (
+      {choisie && (
         <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-[20px] border border-white/10 bg-noir/40 p-4 sm:p-5">
           <p className="text-sm text-[#d0d0d0]">{choisie.description}</p>
           {choisie.formules.length > 1 && (
@@ -462,6 +473,15 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
                 })}
               </div>
             </>
+          )}
+          {etapesChoisies.length > 0 && (
+            <details key={`${choisie.cle}-${etat.serviceId}`} className="group mt-5 border-t border-white/10 pt-1">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                Comment on travaille, en {etapesChoisies.length} étapes
+                <ChevronRight className="size-4 text-metal transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              <EtapesPrestation etapes={etapesChoisies} className="mt-3" />
+            </details>
           )}
         </motion.section>
       )}
