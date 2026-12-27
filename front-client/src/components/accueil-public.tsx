@@ -247,6 +247,9 @@ function CarteService({ prestation, rang, total }: { prestation: Prestation; ran
   );
 }
 
+/** Photo libre de droits, créditée sur /credits (à remplacer par une Porsche 911 rouge, demande du 27/12/2026). */
+const PHOTO_BANDEAU = "/img/reservation/fond-studio.webp";
+
 const etapes = [
   ["Vous choisissez", "La prestation, votre voiture et un créneau libre."],
   ["Le garage confirme", "Votre demande est vérifiée, puis confirmée sur WhatsApp."],
@@ -256,9 +259,15 @@ const etapes = [
 
 function Deroulement() {
   return (
-    <section id="deroulement" className="scroll-mt-20 border-t border-white/[.07] py-16 lg:py-24">
+    <section id="deroulement" className="scroll-mt-16 border-t border-white/[.07] pb-16 lg:scroll-mt-20 lg:pb-24">
+      {/* Bandeau : la voiture sur toute la largeur, le titre posé en bas sur le dégradé. */}
+      <div className="relative isolate flex h-[340px] flex-col justify-end overflow-hidden sm:h-[440px] lg:h-[640px]">
+        <Image src={PHOTO_BANDEAU} alt="BMW Série 3 noire" fill sizes="100vw" quality={75} className="-z-10 object-cover" />
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_22%,rgba(8,8,8,.1)_55%,#080808_100%)]" />
+        <MentionPhoto className="absolute right-5 top-5 lg:right-10 lg:top-8" />
+        <div className={largeur}><TitreSection>Comment ça se passe</TitreSection></div>
+      </div>
       <div className={largeur}>
-        <TitreSection>Comment ça se passe</TitreSection>
         <ol className="mt-8 grid gap-x-8 lg:mt-12 lg:grid-cols-4">
           {etapes.map(([titre, texte], i) => (
             <li key={titre} className="flex gap-5 border-t border-white/15 py-6 lg:block lg:pb-0">
