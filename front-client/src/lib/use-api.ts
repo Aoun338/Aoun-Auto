@@ -22,5 +22,5 @@ export function useApi<T>(chemin: string | null, actif = true) {
   return { donnees, erreur, chargement: donnees === null && erreur === null, recharger };
 }
 
-export const lienWhatsApp = (telephone: string | undefined) =>
+export const lienWhatsApp = (telephone: string | null | undefined) =>
   telephone ? `https://wa.me/${telephone.replace(/\D/g, "")}` : undefined;

@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { jeton } from "@/lib/api";
+import { lienConnexion } from "@/lib/navigation";
 import { signalerAppareil } from "@/lib/appareil";
 import { enregistrerServiceWorker } from "@/lib/notifications";
 
@@ -77,12 +78,12 @@ export function useSession() {
   return valeur;
 }
 
-/** Page réservée au client connecté : renvoie vers la connexion sinon. */
+/** Page réservée au client connecté : renvoie vers la connexion sinon, puis le ramène ici. */
 export function useClient() {
   const session = useSession();
   const router = useRouter();
   useEffect(() => {
-    if (session.pret && !session.client) router.replace("/connexion");
+    if (session.pret && !session.client) router.replace(lienConnexion(window.location.pathname + window.location.search));
   }, [session.pret, session.client, router]);
   return session;
 }
