@@ -247,8 +247,8 @@ function CarteService({ prestation, rang, total }: { prestation: Prestation; ran
   );
 }
 
-/** Photo libre de droits, créditée sur /credits (à remplacer par une Porsche 911 rouge, demande du 27/12/2026). */
-const PHOTO_BANDEAU = "/img/reservation/fond-studio.webp";
+/** Photo libre de droits, créditée sur /credits. */
+const PHOTO_BANDEAU = "/img/accueil/porsche-911-rouge.webp";
 
 const etapes = [
   ["Vous choisissez", "La prestation, votre voiture et un créneau libre."],
@@ -261,8 +261,8 @@ function Deroulement() {
   return (
     <section id="deroulement" className="scroll-mt-16 border-t border-white/[.07] pb-16 lg:scroll-mt-20 lg:pb-24">
       {/* Bandeau : la voiture sur toute la largeur, le titre posé en bas sur le dégradé. */}
-      <div className="relative isolate flex h-[340px] flex-col justify-end overflow-hidden sm:h-[440px] lg:h-[640px]">
-        <Image src={PHOTO_BANDEAU} alt="BMW Série 3 noire" fill sizes="100vw" quality={75} className="-z-10 object-cover" />
+      <div className="relative isolate flex h-[280px] flex-col justify-end overflow-hidden sm:h-[480px] lg:h-[680px]">
+        <Image src={PHOTO_BANDEAU} alt="Porsche 911 rouge, phares allumés dans le noir" fill sizes="100vw" quality={75} className="-z-10 object-cover object-[62%_40%]" />
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_22%,rgba(8,8,8,.1)_55%,#080808_100%)]" />
         <MentionPhoto className="absolute right-5 top-5 lg:right-10 lg:top-8" />
         <div className={cn(largeur, "pb-3")}><TitreSection>Comment ça se passe</TitreSection></div>

@@ -160,6 +160,7 @@ Détails : `docs/reservation-premium.md`.
 
 - `/` du site client est visible **sans connexion** : Réserver et Services en haut, offres juste dessous, prestations, déroulement, questions, contact. Inspiration demandée par Oussama : customdetailing.pl et pure-detail.com (mise en page seulement, aucun texte ni photo repris). Un client connecté garde son espace client sur la même adresse.
 - Une offre y paraît seulement si l'admin l'a activée, qu'elle est en cours et qu'il reste des places (`/api/offres`, public). Une prestation y paraît si elle est réservable. Aucun prix, avis ou chiffre inventé.
+- Bandeau **Porsche 911 rouge** (demande d'Oussama du 27/12/2026) au-dessus du déroulement : photo Unsplash libre de droits, créditée sur `/credits`, pas celle de Pitstop.
 - La connexion ramène à la page demandée (`/connexion?retour=…`), avec la prestation déjà cochée.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
