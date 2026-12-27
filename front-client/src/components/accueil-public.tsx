@@ -265,7 +265,7 @@ function Deroulement() {
         <Image src={PHOTO_BANDEAU} alt="BMW Série 3 noire" fill sizes="100vw" quality={75} className="-z-10 object-cover" />
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_22%,rgba(8,8,8,.1)_55%,#080808_100%)]" />
         <MentionPhoto className="absolute right-5 top-5 lg:right-10 lg:top-8" />
-        <div className={largeur}><TitreSection>Comment ça se passe</TitreSection></div>
+        <div className={cn(largeur, "pb-3")}><TitreSection>Comment ça se passe</TitreSection></div>
       </div>
       <div className={largeur}>
         <ol className="mt-8 grid gap-x-8 lg:mt-12 lg:grid-cols-4">
