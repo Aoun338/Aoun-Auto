@@ -321,12 +321,12 @@ public static class RemboursementsEndpoints
             }
 
             // L'argent revient dans le tiroir : la dépense du jour disparaît, aux mêmes conditions qu'une dépense de la caisse.
-            if (reglement.DepenseId is { } depenseId && await db.Depenses.AsNoTracking().SingleOrDefaultAsync(d => d.Id == depenseId, ct) is { } depense)
+            if (reglement.DepenseId is { } depenseId && await db.Depenses.SingleOrDefaultAsync(d => d.Id == depenseId, ct) is { } depense)
             {
                 var fermee = await db.CloturesCaisse.AnyAsync(c => c.Jour == depense.Jour, ct);
                 if (!moi.IsInRole(Roles.Admin) && !LectureCaisse.ModifiableParComptoir(depense.Jour, fermee, maintenant))
                     return Erreur("Ce versement est compté dans la caisse d'un jour passé ou fermé : seul l'admin peut l'annuler.");
-                await db.Depenses.Where(d => d.Id == depenseId).ExecuteDeleteAsync(ct);
+                db.Depenses.Remove(depense); // avec le reste : si l'annulation est refusée, la caisse ne bouge pas
             }
 
             if (reglement.DemandeRemboursementId is { } demandeId)
@@ -340,7 +340,7 @@ public static class RemboursementsEndpoints
             var sauve = await SauverAsync(db, ct);
             await transaction.CommitAsync(ct);
             return sauve;
-        }).RequireAuthorization().WithTags("Remboursements");
+        }).RequireAuthorization(p => p.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement())).WithTags("Remboursements");
 
         return app;
     }

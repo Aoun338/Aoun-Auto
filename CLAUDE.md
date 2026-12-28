@@ -156,6 +156,20 @@ Détails : `docs/reservation-premium.md`.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
 
+## Corrections du 28/12/2026 (revue de code)
+
+Revue : https://claude.ai/artifact/4TbA84D6e8nuyaBdFzN6At ; tests : `CorrectionsRevueApiTests`.
+
+- **Montant annoncé** : une voiture « prête » ne revient à l'atelier que par l'admin ou le gérant, avec un motif. Annonce, paiement, annulation, correction et retour s'écrivent dans le journal financier (objet `Passage`). La suite d'un changement d'étape est dans `ServiceEtapes`.
+- **WhatsApp** : un message accepté puis non livré (`statuses: failed`) est noté dans `Messages.EchecLivraison` et affiché sur la voiture et dans la conversation. Au démarrage, l'agent reprend les messages de moins de 24 h restés sans réponse.
+- **Connexion** : limites par adresse et par numéro (`LimiteurConnexion`), larges car le Wi-Fi du garage est partagé. Jeton de l'admin valable 1 jour (`Jwt:DureeJoursAdmin`), 7 jours pour les autres. En mode test, le code d'un compte de l'équipe n'est jamais renvoyé à travers un lien public.
+- **Rendez-vous** : à l'arrivée, la voiture est reliée au rendez-vous validé du jour (même client, même poste, plaque compatible) ; un créneau n'est plus compté deux fois.
+- **Stock** : si la sortie automatique échoue deux fois, l'atelier affiche une alerte sur la voiture (`Passages.StockNonSorti`).
+- **Espace client** : seulement sur le site Next.js. L'appli Blazor est celle de l'équipe ; un client y trouve un lien vers le site (`SiteClient:Adresse`).
+- **En-têtes de sécurité** : dans `deploy/Caddyfile`. Une nouvelle ressource externe (police, script, image) doit y être autorisée, sinon le navigateur la bloque.
+- **Démarrage de l'appli Blazor** : `index.html` charge `_framework/blazor.webassembly.js` sous son nom simple. Ne pas remettre `#[.{fingerprint}]` : publié depuis l'API, .NET 10 ne le remplace pas et l'appli reste sur « chargement… » en production (dotnet/runtime#121993).
+- **Accord pour les promos** : le client le change sur la page Fidélité du site (`BlocOffres`).
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

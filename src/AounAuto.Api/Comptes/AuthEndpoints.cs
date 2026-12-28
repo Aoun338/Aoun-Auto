@@ -1,5 +1,4 @@
 using System.Security.Claims;
-using System.Threading.RateLimiting;
 using AounAuto.Domain.Comptes;
 using AounAuto.Infrastructure.Comptes;
 using AounAuto.Infrastructure.Donnees;
@@ -15,26 +14,6 @@ public sealed record DemandeConnexion(string? Telephone, string? Code);
 public sealed record ReponseConnexion(string Jeton, string Nom, IList<string> Roles, bool NomARenseigner);
 public sealed record Moi(string Nom, string Telephone, string[] Roles);
 
-/// <summary>Limite les demandes de code : 3 par numéro et par 10 minutes.</summary>
-public sealed class LimiteurDemandesCode : IDisposable
-{
-    private readonly PartitionedRateLimiter<string> _limiteur = PartitionedRateLimiter.Create<string, string>(
-        telephone => RateLimitPartition.GetFixedWindowLimiter(telephone, _ => new FixedWindowRateLimiterOptions
-        {
-            PermitLimit = 3,
-            Window = TimeSpan.FromMinutes(10),
-            QueueLimit = 0,
-        }));
-
-    public bool Autoriser(string telephone)
-    {
-        using var bail = _limiteur.AttemptAcquire(telephone);
-        return bail.IsAcquired;
-    }
-
-    public void Dispose() => _limiteur.Dispose();
-}
-
 public static class AuthEndpoints
 {
     /// <summary>Modèle Meta à faire valider, catégorie « Authentification », avec le bouton « Copier le code ».</summary>
@@ -42,22 +21,24 @@ public static class AuthEndpoints
 
     private const string MessageEnvoi = "Un code de connexion vient d'être envoyé sur WhatsApp.";
 
+    private const string MessageCodeDansLaConsole = "Mode test : le code de ce compte s'affiche seulement dans la fenêtre de l'API, sur le PC.";
+
     public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app, bool simulation)
     {
         var groupe = app.MapGroup("/api/auth").WithTags("Connexion");
 
-        groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurDemandesCode limiteur,
-            LimiteurNouveauxNumeros nouveaux, AounAutoDbContext db, IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
+        groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurConnexion limiteur,
+            LimiteurNouveauxNumeros nouveaux, HttpContext http, AounAutoDbContext db, IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
         {
             if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone))
                 return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
-            if (!limiteur.Autoriser(telephone))
+            if (!limiteur.AutoriserCode(telephone, http.Connection.RemoteIpAddress))
                 return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             // Inscription ouverte : les codes vers des numéros sans compte sont plafonnés par heure.
             if (!await connexion.ACompteAsync(telephone, ct))
             {
                 var limite = await db.Reglages.AsNoTracking().Select(r => r.LimiteCodesNouveauxParHeure).SingleAsync(ct);
-                if (!nouveaux.Autoriser(limite))
+                if (!limiteur.AutoriserNouveau(http.Connection.RemoteIpAddress) || !nouveaux.Autoriser(limite))
                     return Results.Json(new { erreur = "Trop de demandes en ce moment, réessayez plus tard." },
                         statusCode: StatusCodes.Status429TooManyRequests);
             }
@@ -76,12 +57,20 @@ public static class AuthEndpoints
                     journal.LogError("Code de connexion non envoyé à {Telephone} : {Erreur}", telephone, e.Message);
                 }
             }
+            // Par un lien public (tunnel), le code d'un compte de l'équipe n'est jamais renvoyé : le numéro suffirait pour entrer comme admin.
+            if (simulation && code is not null && !OrigineLocale.Est(http) && await connexion.EstDeLEquipeAsync(telephone, ct))
+            {
+                journal.LogWarning("Mode test, demande venue d'un lien public : code de connexion de {Telephone} = {Code}", telephone, code);
+                return Results.Ok(new ReponseCode(MessageCodeDansLaConsole, null));
+            }
             return Results.Ok(new ReponseCode(MessageEnvoi, simulation ? code : null));
         });
 
         groupe.MapPost("/connexion", async (DemandeConnexion demande, ServiceConnexion connexion,
-            UserManager<Utilisateur> utilisateurs, EmetteurJeton emetteur, CancellationToken ct) =>
+            UserManager<Utilisateur> utilisateurs, EmetteurJeton emetteur, LimiteurConnexion limiteur, HttpContext http, CancellationToken ct) =>
         {
+            if (!limiteur.AutoriserEssai(http.Connection.RemoteIpAddress))
+                return Results.StatusCode(StatusCodes.Status429TooManyRequests);
             if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone) || string.IsNullOrWhiteSpace(demande.Code))
                 return Results.Unauthorized();
 

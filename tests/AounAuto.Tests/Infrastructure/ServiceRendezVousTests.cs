@@ -74,6 +74,27 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
     }
 
     [Fact]
+    public async Task Une_voiture_repartie_en_avance_libere_le_creneau_de_son_rendez_vous()
+    {
+        var client = await NouveauClient();
+        var id = (await Demander(client, Tunis(1, 14))).Id!.Value;
+        Assert.Null((await Demander(await NouveauClient(), Tunis(1, 14))).Id);
+
+        await using (var db = baseDeTest.CreerContexte())
+        {
+            await db.RendezVous.Where(r => r.Id == id).ExecuteUpdateAsync(r => r.SetProperty(x => x.Statut, StatutRdv.Valide));
+            db.Passages.Add(new Passage
+            {
+                ClientId = client, Vehicule = new Vehicule { ClientId = client, Immatriculation = "200 TU 2" }, Travaux = "Lavage", RendezVousId = id,
+                Poste = TypePoste.Lavage, Etape = EtapePassage.Prete, RecueLe = _horloge.GetUtcNow(), FinPrevueLe = _horloge.GetUtcNow().AddHours(1),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.NotNull((await Demander(await NouveauClient(), Tunis(1, 14))).Id);
+    }
+
+    [Fact]
     public async Task Lavage_detailing_et_mecanique_ont_chacun_leur_poste()
     {
         Assert.NotNull((await Demander(await NouveauClient(), Tunis(2, 10))).Id);

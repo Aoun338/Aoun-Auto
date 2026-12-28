@@ -23,6 +23,11 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
     /// <summary>Dossier des photos d'inspection ; un dossier temporaire propre au test par défaut.</summary>
     public string DossierPhotos { get; init; } = Path.Combine(Path.GetTempPath(), "aoun-photos-" + Guid.NewGuid().ToString("N"));
 
+    /// <summary>L'agent reprend au démarrage les messages sans réponse (base partagée : coupé par défaut).</summary>
+    public bool RepriseAuDemarrage { get; init; }
+
+    public bool DureesJetonReelles { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:AounAuto", baseDeTest.ConnectionString);
@@ -31,7 +36,12 @@ public sealed class ApiFactory(BaseDeTestFixture baseDeTest, TimeProvider? horlo
         builder.UseSetting("Comptes:TelephoneGerant", TelephoneGerant);
         builder.UseSetting("Comptes:NomGerant", "Gérant test");
         // Jetons longs : les tests de la caisse se placent sur des jours passés avec une horloge factice.
-        builder.UseSetting("Jwt:DureeJours", "36500");
+        if (!DureesJetonReelles)
+        {
+            builder.UseSetting("Jwt:DureeJours", "36500");
+            builder.UseSetting("Jwt:DureeJoursAdmin", "36500");
+        }
+        builder.UseSetting("Agent:RepriseAuDemarrage", RepriseAuDemarrage ? "true" : "false"); // base partagée entre les tests
         builder.UseSetting("Hangfire:Actif", "false"); // la relance est testée directement
         builder.UseSetting("WhatsApp:Simulation", "true");
         builder.UseSetting("Photos:Dossier", DossierPhotos);

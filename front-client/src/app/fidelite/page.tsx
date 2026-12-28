@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 import { Alerte, Bloc, BoutonRetour, NavBas, Page } from "@/components/communs";
 import { BlocNotifications } from "@/components/bloc-notifications";
+import { BlocOffres } from "@/components/bloc-offres";
 import { CarteMembre } from "@/components/carte-membre";
 import { useClient } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
@@ -109,7 +110,7 @@ export default function Fidelite() {
           <p className="mx-0.5 mt-3 text-[13px] leading-relaxed text-gris">Un tampon par lavage payé, ajouté par le garage à la récupération.</p>
         )}
 
-        {session.client && <div className="mt-6"><BlocNotifications /></div>}
+        {session.client && <div className="mt-6 space-y-3"><BlocNotifications /><BlocOffres /></div>}
 
         {d && d.visites.length > 0 && (
           <>

@@ -8,21 +8,22 @@ namespace AounAuto.Api.Garage;
 /// <summary>Infos publiques du garage : pas de taux internes (TVA, marge, main d'œuvre).</summary>
 public sealed record GarageDto(
     string Nom, string Adresse, string? LienGoogleMaps, string? Telephone,
-    string Ouverture, string Fermeture, string[] JoursFermeture);
+    string Ouverture, string Fermeture, string[] JoursFermeture, string? SiteClient = null);
 
 public static class GarageEndpoints
 {
 
     public static IEndpointRouteBuilder MapGarage(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/garage", async (AounAutoDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/garage", async (AounAutoDbContext db, IConfiguration configuration, CancellationToken ct) =>
         {
             var r = await db.Reglages.AsNoTracking().SingleAsync(ct);
             return new GarageDto(
                 r.Nom, r.Adresse, r.LienGoogleMaps, r.Telephone,
                 r.Ouverture.ToString("HH:mm", CultureInfo.InvariantCulture),
                 r.Fermeture.ToString("HH:mm", CultureInfo.InvariantCulture),
-                r.JoursFermeture.Select(JoursFrancais.Nom).ToArray());
+                r.JoursFermeture.Select(JoursFrancais.Nom).ToArray(),
+                configuration["SiteClient:Adresse"]);
         }).WithTags("Garage");
 
         return app;

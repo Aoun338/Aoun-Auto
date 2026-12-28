@@ -10,9 +10,10 @@ GARDER="${GARDER:-14}"
 mkdir -p "$CIBLE"
 
 fichier="$CIBLE/aounauto-$(date +%Y-%m-%d-%H%M).dump"
+# « < /dev/null » partout : sinon docker compose exec lit l'entrée du script de déploiement, qui s'arrête alors sans erreur.
 # Format « custom » de pg_dump : compressé, restaurable avec pg_restore.
 docker compose -f "$DOSSIER/docker-compose.prod.yml" --project-directory "$DOSSIER" \
-  exec -T postgres pg_dump -U aoun -d aounauto -Fc > "$fichier.partiel"
+  exec -T postgres pg_dump -U aoun -d aounauto -Fc < /dev/null > "$fichier.partiel"
 mv "$fichier.partiel" "$fichier"
 chmod 600 "$fichier"
 
@@ -20,17 +21,22 @@ chmod 600 "$fichier"
 ls -1t "$CIBLE"/aounauto-*.dump | tail -n +"$((GARDER + 1))" | xargs -r rm -f
 echo "Sauvegarde faite : $fichier ($(du -h "$fichier" | cut -f1))"
 
-# Photos des inspections : une archive par mois, gardées toutes (une photo d'un mois passé ne change plus).
-# Refaites chaque nuit pour le mois en cours et le précédent (photos ajoutées ou retirées le jour du changement de mois).
+# Fichiers (volume « photos ») : une archive par mois, gardées toutes (un fichier d'un mois passé ne change plus).
+# Elle contient tous les dossiers du mois : photos des inspections (AAAA-MM), factures d'achat (factures/AAAA-MM)
+# et tout dossier nommé « quelque-chose-AAAA-MM ».
+# Refaite chaque nuit pour le mois en cours et le précédent (fichiers ajoutés ou retirés le jour du changement de mois).
 PHOTOS="$CIBLE/photos"
 mkdir -p "$PHOTOS"
 compose=(docker compose -f "$DOSSIER/docker-compose.prod.yml" --project-directory "$DOSSIER")
 for mois in "$(date +%Y-%m)" "$(date -d "$(date +%Y-%m-01) -1 month" +%Y-%m)"; do
-  if "${compose[@]}" exec -T api test -d "/home/app/photos/$mois"; then
+  dossiers=$("${compose[@]}" exec -T api sh -c \
+    'cd /home/app/photos && for d in "$1" *-"$1" */"$1"; do if [ -d "$d" ]; then echo "$d"; fi; done' sh "$mois" < /dev/null)
+  if [ -n "$dossiers" ]; then
+    mapfile -t liste <<< "$dossiers"
     archive="$PHOTOS/photos-$mois.tar.gz"
-    "${compose[@]}" exec -T api tar -C /home/app/photos -czf - "$mois" > "$archive.partiel"
+    "${compose[@]}" exec -T api tar -C /home/app/photos -czf - -- "${liste[@]}" < /dev/null > "$archive.partiel"
     mv "$archive.partiel" "$archive"
     chmod 600 "$archive"
-    echo "Photos sauvegardées : $archive ($(du -h "$archive" | cut -f1))"
+    echo "Fichiers sauvegardés : $archive ($(du -h "$archive" | cut -f1)) : ${liste[*]}"
   fi
 done

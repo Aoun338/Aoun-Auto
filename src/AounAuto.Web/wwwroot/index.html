@@ -10,7 +10,6 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Aoun Auto" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <link rel="preload" id="webassembly" />
     <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
     <!-- ?v= : changer la valeur à chaque modification de app.css pour que le navigateur recharge le style. -->
@@ -21,7 +20,6 @@
     <link rel="icon" type="image/svg+xml" href="img/logo/aoun-auto-icone.svg" />
     <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
-    <script type="importmap"></script>
 </head>
 
 <body>
@@ -34,7 +32,8 @@
         <a href="." class="reload">Recharger</a>
         <span class="dismiss">🗙</span>
     </div>
-    <script src="_framework/blazor.webassembly#[.{fingerprint}].js"></script>
+    <!-- Nom simple exprès : publié depuis l'API, .NET 10 ne remplace pas le nom avec empreinte (dotnet/runtime#121993) et l'appli ne démarre pas. -->
+    <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
     <script>navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });</script>
 </body>

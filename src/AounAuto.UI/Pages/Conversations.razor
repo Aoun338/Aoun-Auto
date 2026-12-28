@@ -29,6 +29,10 @@ else
                         <PuceStatut Statut="@c.Statut" />
                     </div>
                     <MudText Typo="Typo.body2" Class="mud-text-secondary">@Extrait(c.DernierMessage)</MudText>
+                    @if (c.DernierNonLivre)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">Dernier message non livré</MudText>
+                    }
                     @if (c.RaisonATraiter is not null && c.Statut == "ATraiter")
                     {
                         <MudText Typo="Typo.caption" Color="Color.Warning">@c.RaisonATraiter</MudText>

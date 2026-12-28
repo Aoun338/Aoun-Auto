@@ -47,10 +47,12 @@ services:
       GoogleWallet__IdEmetteur: ${GOOGLE_WALLET_ID_EMETTEUR:-}
       GoogleWallet__FichierCompteService: /run/secrets-aoun/google-wallet.json
       GoogleWallet__Origine: https://${DOMAINE_CLIENT}
+      # Lien donné à un client qui se connecte par erreur dans l'appli de l'équipe.
+      SiteClient__Adresse: https://${DOMAINE_CLIENT}
     volumes:
       # Clés de protection des données d'ASP.NET Core, gardées entre deux mises à jour.
       - cles:/home/app/.aspnet/DataProtection-Keys
-      # Photos des inspections à la réception (copiées par sauvegarde.sh, une archive par mois).
+      # Photos des inspections et factures d'achat (copiées par sauvegarde.sh, une archive par mois).
       - photos:/home/app/photos
       # Clés de services externes (Google Wallet), en lecture seule.
       - ./secrets:/run/secrets-aoun:ro

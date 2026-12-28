@@ -54,6 +54,18 @@ else
             <MudText Typo="Typo.body2">@(p.Client ?? "Client") · @p.Telephone</MudText>
             <MudText Typo="Typo.body2" Class="mud-text-secondary">@p.Travaux</MudText>
             <MudText Typo="Typo.body2">Montant : @(p.MontantTtc is { } m ? $"{m:0.000} DT" : "non fixé")@(p.MontantAvantRemise is { } avant && avant != p.MontantTtc ? $" (au lieu de {avant:0.000} DT)" : "")</MudText>
+            @if (p.MessageNonLivre is not null)
+            {
+                <MudAlert Severity="Severity.Error" Dense="true" Class="my-1">
+                    Le message « voiture prête » n'est pas arrivé au client : @p.MessageNonLivre. Appelez le @p.Telephone.
+                </MudAlert>
+            }
+            @if (p.StockNonSorti)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="my-1">
+                    Les produits de cette voiture ne sont pas sortis du stock. Sortez-les avec le bouton « Produits ».
+                </MudAlert>
+            }
             @if (p.Avantage is not null)
             {
                 <div class="d-flex align-center gap-2">
@@ -149,10 +161,25 @@ else
                     @if (p.Etape == "Prete")
                     {
                         <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" OnClick="@(() => ChangerAsync(p, Payee))">Payée</MudButton>
+                        @if (_responsable && _retourOuvert != p.Id)
+                        {
+                            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => (_retourOuvert, _motifRetour) = (p.Id, null))">Remettre à l'atelier</MudButton>
+                        }
                     }
                 </div>
             }
-            else if (_admin)
+            @if (p.Etape == "Prete" && _retourOuvert == p.Id)
+            {
+                @* Le client a déjà reçu un prix : le motif reste dans le journal financier. *@
+                <div class="d-flex flex-wrap align-center gap-2 mt-2">
+                    <MudTextField @bind-Value="_motifRetour" Label="Pourquoi la voiture revient à l'atelier ?" MaxLength="300" Immediate="true"
+                                  Variant="Variant.Outlined" Margin="Margin.Dense" Style="min-width:220px" />
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_motifRetour))"
+                               OnClick="@(() => ChangerAsync(p, EnCours))">Remettre à l'atelier</MudButton>
+                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => _retourOuvert = null)">Fermer</MudButton>
+                </div>
+            }
+            @if (p.Etape == "Payee" && _admin)
             {
                 @* Seul l'admin annule un paiement : la voiture redevient « prête » et sort de la caisse du jour. *@
                 <MudButton Class="mt-2" Size="Size.Small" Variant="Variant.Text" Color="Color.Error" Disabled="_enCours"
@@ -176,12 +203,16 @@ else
     private readonly Dictionary<Guid, decimal?> _montants = new();
 
     [CascadingParameter] private Task<AuthenticationState>? EtatAuth { get; set; }
-    private bool _admin;
+    private bool _admin, _responsable;
+    private Guid? _retourOuvert;
+    private string? _motifRetour;
     private HashSet<string> _modules = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _admin = EtatAuth is not null && (await EtatAuth).User.IsInRole("admin");
+        var moi = EtatAuth is null ? null : (await EtatAuth).User;
+        _admin = moi?.IsInRole("admin") == true;
+        _responsable = _admin || moi?.IsInRole("gerant") == true;
         _modules = await Droits.ModulesAsync();
         _formulaireOuvert = _formulaireCree = Nouvelle is "1" or "true";
         await ChargerAsync();
@@ -301,7 +332,9 @@ else
         try
         {
             // Annuler un paiement n'envoie pas de montant : il reste celui annoncé au client.
-            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null);
+            var resultat = await Api.ChangerEtapeAsync(p.Id, etape, etape == "Prete" && p.Etape != "Payee" ? _montants.GetValueOrDefault(p.Id) : null,
+                p.Etape == "Prete" ? _motifRetour : null);
+            _retourOuvert = null;
             var message = resultat?.EnvoiWhatsApp switch
             {
                 "texte" => "Client prévenu sur WhatsApp.",

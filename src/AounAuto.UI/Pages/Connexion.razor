@@ -99,8 +99,7 @@
                 return;
             }
             await Etat.ConnecterAsync(reponse.Jeton);
-            // Nouveau client : son prénom d'abord (le garage l'appelle par son nom).
-            Navigation.NavigateTo(reponse.NomARenseigner ? "/bienvenue" : "/");
+            Navigation.NavigateTo("/");
         }
         finally
         {

@@ -38,6 +38,10 @@ else
                     <MudText Typo="Typo.caption" Class="mud-text-secondary">
                         @(m.Auteur switch { "Agent" => "Agent · ", "Gerant" => "Vous · ", _ => "" })@m.Le.ToLocalTime().ToString("dd/MM HH:mm")
                     </MudText>
+                    @if (m.EchecLivraison is not null)
+                    {
+                        <MudText Typo="Typo.caption" Color="Color.Error">Non livré : @m.EchecLivraison</MudText>
+                    }
                 </MudPaper>
             </div>
         }

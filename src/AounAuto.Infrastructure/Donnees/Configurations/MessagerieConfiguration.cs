@@ -36,6 +36,7 @@ internal sealed class MessageWhatsAppConfiguration : IEntityTypeConfiguration<Me
         builder.Property(m => m.Sens).HasConversion<string>().HasMaxLength(20);
         builder.Property(m => m.Auteur).HasConversion<string>().HasMaxLength(20);
         builder.Property(m => m.IdMeta).HasMaxLength(200);
+        builder.Property(m => m.EchecLivraison).HasMaxLength(MessageWhatsApp.LongueurEchecMax);
         builder.HasIndex(m => m.IdMeta).IsUnique();
         builder.HasIndex(m => new { m.ConversationId, m.Le });
         builder.HasOne<Conversation>().WithMany().HasForeignKey(m => m.ConversationId);

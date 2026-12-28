@@ -62,7 +62,7 @@ devtunnel create aoun-auto
 devtunnel port create aoun-auto -p 5280
 ```
 
-> **Sécurité :** ne pas ajouter `--allow-anonymous`. En développement, le code de connexion s'affiche à l'écran (mode simulation) : un tunnel ouvert à tous donnerait l'accès gérant à quiconque connaît l'adresse et ton numéro. Sans cette option, Safari demande de se connecter avec le même compte Microsoft ou GitHub que `devtunnel user login` avant d'ouvrir l'appli. Couper le tunnel (Ctrl+C) après chaque session de test.
+> **Sécurité :** ne pas ajouter `--allow-anonymous`. En développement, le code de connexion s'affiche à l'écran (mode simulation) : un tunnel ouvert à tous laisserait n'importe qui entrer avec le numéro d'un client. Par une adresse publique, le code d'un compte de l'équipe (admin, gérant, comptoir…) n'est jamais affiché à l'écran : il apparaît seulement dans la fenêtre de l'API, sur le PC. Sans cette option, Safari demande de se connecter avec le même compte Microsoft ou GitHub que `devtunnel user login` avant d'ouvrir l'appli. Couper le tunnel (Ctrl+C) après chaque session de test.
 
 À chaque session de test (l'API doit tourner, étape 3) :
 
@@ -75,7 +75,7 @@ La commande affiche une adresse du type `https://xxxx-5280.euw.devtunnels.ms`.
 Sur l'iPhone :
 
 1. Ouvrir cette adresse dans **Safari**.
-2. Se connecter au tunnel avec le compte Microsoft ou GitHub (une fois), puis à l'appli avec le numéro du gérant et le code affiché.
+2. Se connecter au tunnel avec le compte Microsoft ou GitHub (une fois), puis à l'appli avec le numéro du gérant et le code écrit dans la fenêtre de l'API sur le PC.
 3. Bouton **Partager** → **Sur l'écran d'accueil** → **Ajouter**.
 4. L'appli « Aoun Auto » apparaît sur l'écran d'accueil et s'ouvre en plein écran.
 

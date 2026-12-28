@@ -1,3 +1,4 @@
+using AounAuto.Domain.Comptes;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.Extensions.Configuration;
@@ -34,8 +35,13 @@ public sealed class EmetteurJeton(IConfiguration configuration, TimeProvider hor
             Subject = new ClaimsIdentity(claims),
             IssuedAt = maintenant,
             NotBefore = maintenant,
-            Expires = maintenant.AddDays(configuration.GetValue("Jwt:DureeJours", 7)),
+            Expires = maintenant.AddDays(Jours(roles)),
             SigningCredentials = new SigningCredentials(Cle(configuration), SecurityAlgorithms.HmacSha256),
         });
     }
+
+    /// <summary>L'admin tient l'argent et les accès : son jeton ne vaut qu'un jour (téléphone perdu ou volé).</summary>
+    private int Jours(IList<string> roles) => roles.Contains(Roles.Admin)
+        ? configuration.GetValue("Jwt:DureeJoursAdmin", 1)
+        : configuration.GetValue("Jwt:DureeJours", 7);
 }

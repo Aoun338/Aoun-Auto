@@ -1,7 +1,22 @@
 # Caddy obtient et renouvelle seul les certificats HTTPS (Let's Encrypt) pour les deux domaines de .env.
 
+# En-têtes de sécurité des deux sites : seuls les fichiers du site lui-même se chargent, et aucune autre page ne peut l'afficher dans un cadre.
+# 'unsafe-inline' est nécessaire : Blazor et Next.js écrivent un script dans la page, différent à chaque version.
+# 'wasm-unsafe-eval' : Blazor (WebAssembly). blob: et data: : photos avant envoi, facture PDF affichée, vue 3D de l'inspection.
+(securite) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; worker-src 'self' blob:; frame-src data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		-Server
+	}
+}
+
 # Appli du gérant et de l'atelier (API + PWA Blazor), webhook WhatsApp, /sante.
 {$DOMAINE} {
+	import securite
 	encode zstd gzip
 	reverse_proxy api:8080
 }
@@ -9,6 +24,7 @@
 # Site client Next.js. Les appels /api/* vont directement à l'API, sans passer par Next.js
 # (même adresse pour le navigateur : pas de CORS, la connexion du client reste valable).
 {$DOMAINE_CLIENT} {
+	import securite
 	encode zstd gzip
 	handle /api/* {
 		reverse_proxy api:8080

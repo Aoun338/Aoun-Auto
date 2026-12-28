@@ -95,12 +95,18 @@ public static class StockEndpoints
                 .GroupBy(a => a.FournisseurId!.Value)
                 .Select(g => new { g.Key, Nombre = g.Count(), Total = g.Sum(a => a.TotalTtc), APayer = g.Where(a => !a.Paye).Sum(a => a.TotalTtc) })
                 .ToDictionaryAsync(x => x.Key, ct);
+            // Paiements déjà versés sur des factures pas encore soldées (une annulation est un règlement négatif).
+            var verses = await (from r in db.Reglements.AsNoTracking()
+                                join a in db.Achats on r.AchatId equals a.Id
+                                where r.Type == TypeReglement.PaiementFournisseur && !a.Paye && a.Statut != StatutAchat.Annule && a.FournisseurId != null
+                                group r by a.FournisseurId!.Value into g
+                                select new { g.Key, Total = g.Sum(r => r.Montant) }).ToDictionaryAsync(x => x.Key, x => x.Total, ct);
             var fournisseurs = await db.Fournisseurs.AsNoTracking().OrderBy(f => f.Nom).ToListAsync(ct);
             return Results.Ok(fournisseurs.Select(f =>
             {
                 var t = totaux.GetValueOrDefault(f.Id);
                 return new FournisseurDto(f.Id, f.Nom, f.MatriculeFiscal, f.Telephone, f.Adresse, f.Note, f.Actif, t?.Nombre ?? 0,
-                    couts ? t?.Total ?? 0 : 0, couts ? t?.APayer ?? 0 : 0);
+                    couts ? t?.Total ?? 0 : 0, couts ? (t?.APayer ?? 0) - verses.GetValueOrDefault(f.Id) : 0);
             }).ToList());
         });
 

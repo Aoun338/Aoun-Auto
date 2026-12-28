@@ -156,10 +156,10 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task ChangerDureeAsync(Guid id, int dureeMinutes) => PutAsync($"api/gerant/passages/{id}/fin-prevue", new { dureeMinutes });
 
-    public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc)
+    public async Task<ResultatEtape?> ChangerEtapeAsync(Guid id, string etape, decimal? montantTtc, string? motif = null)
     {
         using var requete = await RequeteAsync(HttpMethod.Put, $"api/gerant/passages/{id}/etape");
-        requete.Content = JsonContent.Create(new { etape, montantTtc }, options: Json);
+        requete.Content = JsonContent.Create(new { etape, montantTtc, motif }, options: Json);
         var reponse = await http.SendAsync(requete);
         await VerifierAsync(reponse);
         return await reponse.Content.ReadFromJsonAsync<ResultatEtape>(Json);
@@ -206,17 +206,6 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         EnvoyerAsync(HttpMethod.Post, "api/gerant/comptes", new { telephone, nom, role });
 
     public Task ChangerActifAsync(Guid id, bool actif) => PutAsync($"api/gerant/comptes/{id}/actif", new { actif });
-
-    // Espace client
-
-    public Task<AccueilClient?> AccueilClientAsync() => GetAsync<AccueilClient>("api/client/accueil");
-
-    public Task<NouveauJeton?> RenseignerNomAsync(string nom) => EnvoyerLireAsync<NouveauJeton>(HttpMethod.Put, "api/client/nom", new { nom });
-
-    public Task<ProfilDuClient?> ProfilAsync() => GetAsync<ProfilDuClient>("api/client/profil");
-
-    public Task ModifierProfilAsync(DateOnly? dateNaissance, bool accepteOffres) =>
-        PutAsync("api/client/profil", new { dateNaissance, accepteOffres });
 
     // Avantages à l'atelier
 

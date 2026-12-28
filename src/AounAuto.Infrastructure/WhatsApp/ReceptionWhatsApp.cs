@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace AounAuto.Infrastructure.WhatsApp;
@@ -17,8 +18,19 @@ public sealed class FileMessagesEntrants
 }
 
 /// <summary>Enregistre un message entrant : crée le client et sa conversation au premier message.</summary>
-public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge)
+public sealed class ReceptionWhatsApp(AounAutoDbContext db, TimeProvider horloge, ILogger<ReceptionWhatsApp> journal)
 {
+    /// <summary>Note sur le message envoyé que Meta n'a pas pu le livrer. Un message sans conversation (code, alerte au gérant) va dans le journal technique.</summary>
+    public async Task NoterEchecAsync(string idMeta, string raison, CancellationToken ct)
+    {
+        if (raison.Length > MessageWhatsApp.LongueurEchecMax)
+            raison = raison[..MessageWhatsApp.LongueurEchecMax];
+        var notes = await db.Messages.Where(m => m.IdMeta == idMeta && m.Sens == SensMessage.Sortant)
+            .ExecuteUpdateAsync(m => m.SetProperty(x => x.EchecLivraison, raison), ct);
+        if (notes == 0)
+            journal.LogWarning("Message WhatsApp {IdMeta} non livré : {Raison}", idMeta, raison);
+    }
+
     private static readonly HashSet<string> MotsStop = new(StringComparer.OrdinalIgnoreCase) { "stop", "arrêt", "arret", "stop offres" };
 
     /// <returns>L'id de la conversation, ou null si ce message (même id Meta) est déjà enregistré.</returns>

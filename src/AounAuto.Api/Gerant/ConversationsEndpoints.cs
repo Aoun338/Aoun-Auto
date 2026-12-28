@@ -7,9 +7,10 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record ConversationResume(
     Guid Id, string? Client, string Telephone, StatutConversation Statut,
-    string? DernierMessage, DateTimeOffset DernierMessageLe, string? RaisonATraiter, bool FenetreOuverte);
+    string? DernierMessage, DateTimeOffset DernierMessageLe, string? RaisonATraiter, bool FenetreOuverte,
+    bool DernierNonLivre = false);
 
-public sealed record MessageDto(Guid Id, SensMessage Sens, AuteurMessage Auteur, string Texte, DateTimeOffset Le);
+public sealed record MessageDto(Guid Id, SensMessage Sens, AuteurMessage Auteur, string Texte, DateTimeOffset Le, string? EchecLivraison = null);
 
 public sealed record ConversationDetail(ConversationResume Conversation, IReadOnlyList<MessageDto> Messages);
 
@@ -34,13 +35,14 @@ public static class ConversationsEndpoints
             var derniers = await db.Messages.AsNoTracking()
                 .Where(m => ids.Contains(m.ConversationId))
                 .GroupBy(m => m.ConversationId)
-                .Select(g => g.OrderByDescending(m => m.Le).Select(m => new { m.ConversationId, m.Texte }).First())
-                .ToDictionaryAsync(m => m.ConversationId, m => m.Texte, ct);
+                .Select(g => g.OrderByDescending(m => m.Le).Select(m => new { m.ConversationId, m.Texte, NonLivre = m.EchecLivraison != null }).First())
+                .ToDictionaryAsync(m => m.ConversationId, ct);
 
             return conversations
                 .OrderBy(c => c.Statut == StatutConversation.ATraiter ? 0 : 1)
                 .ThenByDescending(c => c.DernierMessageLe)
-                .Select(c => Resume(c, derniers.GetValueOrDefault(c.Id), maintenant))
+                .Select(c => Resume(c, derniers.GetValueOrDefault(c.Id)?.Texte, maintenant)
+                    with { DernierNonLivre = derniers.GetValueOrDefault(c.Id)?.NonLivre == true })
                 .ToList();
         });
 
@@ -52,7 +54,7 @@ public static class ConversationsEndpoints
             var messages = await db.Messages.AsNoTracking()
                 .Where(m => m.ConversationId == id)
                 .OrderByDescending(m => m.Le).Take(100)
-                .Select(m => new MessageDto(m.Id, m.Sens, m.Auteur, m.Texte, m.Le))
+                .Select(m => new MessageDto(m.Id, m.Sens, m.Auteur, m.Texte, m.Le, m.EchecLivraison))
                 .ToListAsync(ct);
             messages.Reverse();
             return Results.Ok(new ConversationDetail(

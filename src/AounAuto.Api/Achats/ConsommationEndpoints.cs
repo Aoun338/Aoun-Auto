@@ -237,7 +237,7 @@ public static class ConsommationEndpoints
                 return Erreur(e.Message);
             }
             JournalFinancier.Ecrire(db, "Stock", passageId, null, "Sortie vers une voiture", new { Produits = lignes.Count }, s.Motif, par, maintenant);
-            return await SauverAsync(db, ct);
+            return await SauverSortiesAsync(passageId, db, ct);
         });
 
         sortir.MapPost("/voitures/{passageId:guid}/fiche", async (Guid passageId, AounAutoDbContext db, ServiceConsommation consommation,
@@ -249,7 +249,7 @@ public static class ConsommationEndpoints
                 return Erreur("La fiche de consommation a déjà été appliquée à cette voiture.");
             if (await consommation.AppliquerAsync(passageId, CaisseEndpoints.IdDe(moi), horloge.GetUtcNow(), ct) == 0)
                 return Erreur("Rien à sortir : pas de fiche pour ce service, ou ses produits sont en rupture.");
-            return await SauverAsync(db, ct);
+            return await SauverSortiesAsync(passageId, db, ct);
         });
 
         sortir.MapPost("/sorties/{id:guid}/annuler", async (Guid id, SaisieMotif s, AounAutoDbContext db, TimeProvider horloge, ClaimsPrincipal moi,
@@ -279,6 +279,13 @@ public static class ConsommationEndpoints
         });
 
         return app;
+    }
+
+    /// <summary>Produits sortis à la main : l'alerte « stock non sorti » de la voiture disparaît avec la même sauvegarde.</summary>
+    private static async Task<IResult> SauverSortiesAsync(Guid passageId, AounAutoDbContext db, CancellationToken ct)
+    {
+        (await db.Passages.SingleAsync(p => p.Id == passageId, ct)).StockNonSorti = false;
+        return await SauverAsync(db, ct);
     }
 
     private static async Task<IResult> SauverAsync(AounAutoDbContext db, CancellationToken ct)
