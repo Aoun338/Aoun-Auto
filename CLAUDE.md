@@ -167,6 +167,8 @@ Revue : https://claude.ai/artifact/4TbA84D6e8nuyaBdFzN6At ; tests : `Corrections
 - **Stock** : si la sortie automatique échoue deux fois, l'atelier affiche une alerte sur la voiture (`Passages.StockNonSorti`).
 - **Espace client** : seulement sur le site Next.js. L'appli Blazor est celle de l'équipe ; un client y trouve un lien vers le site (`SiteClient:Adresse`).
 - **En-têtes de sécurité** : dans `deploy/Caddyfile`. Une nouvelle ressource externe (police, script, image) doit y être autorisée, sinon le navigateur la bloque.
+- **Démarrage de l'appli Blazor** : `index.html` charge `_framework/blazor.webassembly.js` sous son nom simple. Ne pas remettre `#[.{fingerprint}]` : publié depuis l'API, .NET 10 ne le remplace pas et l'appli reste sur « chargement… » en production (dotnet/runtime#121993).
+- **Accord pour les promos** : le client le change sur la page Fidélité du site (`BlocOffres`).
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
