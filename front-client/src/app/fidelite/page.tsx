@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { Alerte, Bloc, BoutonRetour, NavBas, Page } from "@/components/communs";
+import { Alerte, Bloc, BoutonRetour, ModuleEteint, NavBas, Page } from "@/components/communs";
 import { BlocNotifications } from "@/components/bloc-notifications";
 import { BlocOffres } from "@/components/bloc-offres";
 import { CarteMembre } from "@/components/carte-membre";
@@ -13,16 +13,16 @@ import { useClient } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
 import { estInstallee, estIos } from "@/lib/appareil";
 import { montant } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
+import { useApi, useGarage } from "@/lib/use-api";
 import type { AccueilClient, CarteMembre as CarteMembreDto } from "@/lib/types";
 
 const date = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(iso));
-const postes: Record<string, string> = { Lavage: "Lavage", Detailing: "Detailing", Mecanique: "Mécanique" };
 
 export default function Fidelite() {
   const session = useClient();
   const accueil = useApi<AccueilClient>("/api/client/accueil", session.client);
   const membre = useApi<CarteMembreDto>("/api/client/carte", session.client);
+  const { garage, actif } = useGarage();
   const d = accueil.donnees;
   const m = membre.donnees;
   const [iphone, setIphone] = useState<{ ios: boolean; installee: boolean } | null>(null);
@@ -43,6 +43,8 @@ export default function Fidelite() {
       setWallet({ envoi: false, erreur: e instanceof ErreurApi ? e.message : "Google Wallet est indisponible pour le moment." });
     }
   }
+
+  if (!actif("offres")) return <ModuleEteint titre="Pas de carte fidélité">Ce garage ne propose pas de carte fidélité pour le moment.</ModuleEteint>;
 
   return (
     <Page>
@@ -119,7 +121,7 @@ export default function Fidelite() {
               {d.visites.map((v, i) => (
                 <li key={i} className="flex items-center gap-3 border-b border-ligne py-3 last:border-0">
                   <div className="flex-1">
-                    <p className="font-semibold">{postes[v.poste] ?? v.poste}</p>
+                    <p className="font-semibold">{garage?.postes.find((p) => p.cle === v.poste)?.nom ?? (v.poste === "Mecanique" ? "Mécanique" : v.poste)}</p>
                     <p className="mt-0.5 text-xs text-gris">{date(v.payeeLe)}{v.avantage ? ` · ${v.avantage}` : ""}</p>
                   </div>
                   <span className="text-[13px] font-semibold text-gris-2">{montant(v.montant)}</span>
@@ -128,7 +130,7 @@ export default function Fidelite() {
             </ul>
           </>
         )}
-        <Button asChild className="mt-5 w-full"><Link href="/reserver">Réserver le prochain lavage</Link></Button>
+        {actif("rendez-vous") && <Button asChild className="mt-5 w-full"><Link href="/reserver">Réserver le prochain lavage</Link></Button>}
       </div>
       <NavBas />
     </Page>

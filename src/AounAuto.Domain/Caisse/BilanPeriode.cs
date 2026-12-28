@@ -59,7 +59,7 @@ public static class Periodes
 }
 
 /// <param name="Marge">Bénéfice ÷ recettes en pour cent, null sans recette.</param>
-public sealed record BilanService(string Nom, decimal Recettes, decimal Depenses, decimal Benefice, int NombreVoitures, decimal? Marge);
+public sealed record BilanService(TypePoste Poste, string Nom, decimal Recettes, decimal Depenses, decimal Benefice, int NombreVoitures, decimal? Marge);
 
 /// <param name="Services">Lavage, detailing et mécanique, chacun avec ses dépenses propres.</param>
 /// <param name="DepensesCommunes">Loyer, eau, électricité… comptées dans le bénéfice total, pas dans un service.</param>
@@ -88,7 +88,7 @@ public static class CalculBilan
             var duPoste = r.Where(x => x.Poste == o.Poste).ToList();
             var rec = Arrondir(duPoste.Sum(x => x.Montant));
             var dep = Arrondir(d.Where(x => x.Colonne == o.Colonne).Sum(x => x.Montant));
-            return new BilanService(o.Nom, rec, dep, rec - dep, duPoste.Count, Marge(rec, rec - dep));
+            return new BilanService(o.Poste, o.Nom, rec, dep, rec - dep, duPoste.Count, Marge(rec, rec - dep));
         }).ToList();
         var communes = Arrondir(d.Where(x => x.Colonne == ColonneDepense.Commun).Sum(x => x.Montant));
         var totalRecettes = services.Sum(s => s.Recettes);

@@ -2,12 +2,13 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
 <PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
 
-<EnTete Sur="@(_fiche is null ? "Contrôle qualité" : $"Contrôle qualité · {PageMonPoste.NomPoste(_fiche.Voiture.Poste)}")"
+<EnTete Sur="@(_fiche is null ? "Contrôle qualité" : $"Contrôle qualité · {Garage.NomPosteMinuscule(_fiche.Voiture.Poste)}")"
         Titre="@(_fiche is null ? "Liste de contrôle" : $"{_fiche.Voiture.Immatriculation} {_fiche.Voiture.Modele}")"
         Texte="@(_fiche?.Voiture.Travaux)" />
 

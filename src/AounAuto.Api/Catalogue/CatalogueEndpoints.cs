@@ -17,8 +17,9 @@ public static class CatalogueEndpoints
 
         groupe.MapGet("/services", async (AounAutoDbContext db, CancellationToken ct) =>
         {
+            var proposees = (await db.ModulesGarageAsync(ct)).Categories;
             var services = await db.Services.AsNoTracking()
-                .Where(s => s.Actif)
+                .Where(s => s.Actif && proposees.Contains(s.Categorie))
                 .ToListAsync(ct);
             // Tri en mémoire : la catégorie est stockée en texte, on suit l'ordre de l'énumération.
             return services

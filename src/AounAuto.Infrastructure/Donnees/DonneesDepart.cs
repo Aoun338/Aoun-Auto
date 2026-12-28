@@ -22,7 +22,7 @@ internal static class DonneesDepart
         Service(7, Categorie.Detailing, "Polissage complet (correction multi-étapes + protection)", 600, 500.000m, 4, Prestations.Polissage),
         // Durées de mécanique à confirmer par Oussama.
         Service(8, Categorie.Mecanique, "Diagnostic", null, 30.000m, 1, Prestations.MecaniqueRapide),
-        Service(9, Categorie.Mecanique, "Vidange + filtres (main d'œuvre, hors pièces)", null, 40.000m, 2, Prestations.MecaniqueRapide),
+        Service(9, Categorie.Vidange, "Vidange + filtres (main d'œuvre, hors pièces)", null, 40.000m, 2, Prestations.Vidange),
         Service(10, Categorie.Mecanique, "Plaquettes de frein (main d'œuvre)", null, 60.000m, 3, Prestations.MecaniqueRapide),
         Service(11, Categorie.Mecanique, "Autres travaux", null, null, 4, Prestations.MecaniqueRapide, estForfait: false),
         // 19/12/2026 : la rénovation des phares devient une prestation. Désactivée au départ : l'admin saisit la durée,

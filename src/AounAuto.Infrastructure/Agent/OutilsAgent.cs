@@ -4,8 +4,10 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Commun;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.RendezVous;
@@ -101,6 +103,11 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
                 required = new[] { "raison" },
             })),
     ];
+
+    /// <summary>Sans le module Rendez-vous, l'agent n'a pas les outils de prise de rendez-vous.</summary>
+    public static IReadOnlyList<OutilDefinition> Pour(EtatModules garage) => garage.Actif(Modules.RendezVous)
+        ? Definitions
+        : [.. Definitions.Where(d => d.Nom is not (CreneauxLibres or DemanderRdv or MesRendezVous))];
 
     public Task<string> ExecuterAsync(string nom, JsonElement entree, Conversation conversation, CancellationToken ct)
     {
@@ -259,12 +266,13 @@ public sealed partial class OutilsAgent(AounAutoDbContext db, ServiceRendezVous 
 
     /// <summary>Noms du catalogue, pour les reconnaître dans le texte du modèle.</summary>
     public async Task<List<string>> NomsArticlesAsync(CancellationToken ct) =>
-        [.. await db.Services.AsNoTracking().Where(s => s.Actif).Select(s => s.Nom).ToListAsync(ct),
+        [.. await db.Services.AsNoTracking().Where(s => s.Actif).Select(s => s.Nom).ToListAsync(ct), // même éteints : le modèle ne doit pas les citer
          .. await db.Options.AsNoTracking().Where(o => o.Actif).Select(o => o.Nom).ToListAsync(ct)];
 
     private async Task<string> CatalogueAsync(JsonElement entree, CancellationToken ct)
     {
-        var articles = (await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct))
+        var proposees = (await db.ModulesGarageAsync(ct)).Categories;
+        var articles = (await db.Services.AsNoTracking().Where(s => s.Actif && proposees.Contains(s.Categorie)).ToListAsync(ct))
             .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
             .Select(s => (s.Nom, Ligne: $"- {s.Nom} : {(s.PrixTtc is { } p ? Dinars(p) : "sur devis")}"
                                         + (s.DureeMinutes is { } d ? $" ({d} min)" : "")))

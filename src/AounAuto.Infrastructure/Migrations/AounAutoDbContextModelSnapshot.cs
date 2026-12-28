@@ -2241,11 +2241,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Id = 9,
                             Actif = true,
-                            Categorie = "Mecanique",
+                            Categorie = "Vidange",
                             EstForfait = true,
                             Nom = "Vidange + filtres (main d'œuvre, hors pièces)",
                             Ordre = 2,
-                            PrestationCle = "mecanique-rapide",
+                            PrestationCle = "vidange",
                             PrixTtc = 40.000m
                         },
                         new
@@ -3660,6 +3660,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Cle = "agent-whatsapp",
                             Active = true
+                        },
+                        new
+                        {
+                            Cle = "module:mecanique",
+                            Active = false
                         });
                 });
 

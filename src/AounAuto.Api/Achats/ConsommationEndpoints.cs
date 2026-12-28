@@ -84,7 +84,8 @@ public static class ConsommationEndpoints
         app.MapGet("/api/stock/consommations", async (AounAutoDbContext db, VerificationDroits droits, ClaimsPrincipal moi, CancellationToken ct) =>
         {
             var couts = await droits.AAsync(moi, Modules.AchatsTous);
-            var services = await db.Services.AsNoTracking().Where(s => s.Actif).OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
+            var proposees = (await db.ModulesGarageAsync(ct)).Categories;
+            var services = await db.Services.AsNoTracking().Where(s => s.Actif && proposees.Contains(s.Categorie)).OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
                 .Select(s => new { s.Id, s.Nom }).ToListAsync(ct);
             var lignes = await db.ConsommationsService.AsNoTracking().ToListAsync(ct);
             var produits = await db.Produits.AsNoTracking().OrderBy(p => p.Nom).ToListAsync(ct);

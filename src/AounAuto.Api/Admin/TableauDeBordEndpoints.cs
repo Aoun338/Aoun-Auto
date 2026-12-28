@@ -1,7 +1,9 @@
 using AounAuto.Api.Caisse;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Caisse;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
@@ -42,18 +44,40 @@ public static class TableauDeBordEndpoints
             var bilan = await BilanAsync(db, courante, ct);
             var avant = await BilanAsync(db, precedente, ct);
 
+            var garage = await db.ModulesGarageAsync(ct);
             var (debut, fin) = Bornes(courante);
             var nouveaux = await db.Clients.AsNoTracking().CountAsync(c => c.CreeLe >= debut && c.CreeLe < fin, ct);
 
-            return Results.Ok(new TableauDeBordDto(p, courante.Du, courante.Au, bilan.Bilan,
+            return Results.Ok(new TableauDeBordDto(p, courante.Du, courante.Au, PourGarage(bilan.Bilan, garage),
                 new ComparaisonDto(precedente.Du, precedente.Au, avant.Bilan.TotalRecettes, avant.Bilan.Benefice, avant.Bilan.NombreVoitures,
                     CalculBilan.Evolution(bilan.Bilan.TotalRecettes, avant.Bilan.TotalRecettes),
                     CalculBilan.Evolution(bilan.Bilan.Benefice, avant.Bilan.Benefice)),
                 nouveaux,
-                await AValiderAsync(db, courante, aujourdhui, bilan.JoursActifs, ct)));
+                SansModulesEteints(await AValiderAsync(db, courante, aujourdhui, bilan.JoursActifs, ct), garage)));
         }).RequireAuthorization("Admin").WithTags("Admin");
 
         return app;
+    }
+
+    /// <summary>Un service que le garage ne propose pas disparaît du bilan, sauf s'il porte encore de l'argent sur la période.</summary>
+    private static Bilan PourGarage(Bilan bilan, EtatModules garage) => bilan with
+    {
+        Services = [.. bilan.Services
+            .Where(s => garage.Postes.Contains(s.Poste) || s.Recettes != 0 || s.Depenses != 0 || s.NombreVoitures > 0)
+            .Select(s => s with { Nom = garage.NomPoste(s.Poste) })],
+    };
+
+    private static AValiderDto SansModulesEteints(AValiderDto a, EtatModules garage)
+    {
+        if (!garage.Actif(Modules.Caisse))
+            a = a with { CorrectionsEnAttente = 0, Corrections = [], JoursNonFermes = [] };
+        if (!garage.Actif(Modules.RendezVous))
+            a = a with { RendezVousEnAttente = 0 };
+        if (!garage.Actif(Modules.Messages))
+            a = a with { ConversationsATraiter = 0 };
+        if (!garage.Actif(ModulesGarage.AchatsStock))
+            a = a with { AchatsAValider = 0, RemboursementsAValider = 0, MontantRemboursementsAValider = 0, FacturesAPayer = 0 };
+        return a;
     }
 
     private static (DateTimeOffset Debut, DateTimeOffset Fin) Bornes(Intervalle i) =>

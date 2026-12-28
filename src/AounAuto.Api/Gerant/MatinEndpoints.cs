@@ -1,5 +1,6 @@
 using System.Globalization;
 using AounAuto.Domain.Atelier;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Matin;
 using AounAuto.Domain.Messagerie;
@@ -45,6 +46,7 @@ public static class MatinEndpoints
 
     private static async Task<MatinDto> LireAsync(AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
     {
+        var garage = await db.ModulesGarageAsync(ct);
         var maintenant = horloge.GetUtcNow();
         var jour = HeureTunisie.Jour(maintenant);
         var debutJour = HeureTunisie.DebutJourUtc(jour);
@@ -68,6 +70,12 @@ public static class MatinEndpoints
             .Where(c => c.Statut == StatutConversation.ATraiter)
             .OrderBy(c => c.DernierMessageLe)
             .ToListAsync(ct);
+
+        // Module éteint pour ce garage : rien à montrer ni à décider.
+        if (!garage.Actif(Modules.RendezVous))
+            rdvs.Clear();
+        if (!garage.Actif(Modules.Messages))
+            conversations.Clear();
 
         // ---- Voitures du jour ----
         var voitures = passages.Select(p => new VoitureDuJourDto(
@@ -130,7 +138,7 @@ public static class MatinEndpoints
                 (aEncaisser.Count == 1 ? $"{Voiture(aEncaisser[0])} est prête et pas encore payée"
                     : $"{aEncaisser.Count} voitures sont prêtes et pas encore payées")
                 + (aEncaisser.Sum(p => p.MontantTtc ?? 0) is > 0m and var total ? $" ({PageDuMatin.Montant(total)})." : "."),
-                "Voir la caisse", "/caisse", Depuis: aEncaisser.Min(p => p.PreteLe)));
+                garage.Actif(Modules.Caisse) ? "Voir la caisse" : "Ouvrir l'atelier", garage.Actif(Modules.Caisse) ? "/caisse" : "/atelier", Depuis: aEncaisser.Min(p => p.PreteLe)));
 
         var decisions = PageDuMatin.Choisir(candidates)
             .Select(d => new DecisionMatinDto(d.Sorte, d.Texte, d.Action, d.Lien, d.RdvId))

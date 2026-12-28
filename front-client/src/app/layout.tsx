@@ -8,7 +8,7 @@ const outfit = Outfit({ variable: "--font-outfit", subsets: ["latin"], weight: [
 
 export const metadata: Metadata = {
   title: "Aoun Auto",
-  description: "Réservez votre lavage, detailing ou mécanique rapide chez Aoun Auto, et suivez votre voiture.",
+  description: "Prenez soin de votre voiture chez Aoun Auto et suivez-la depuis votre téléphone.",
   // Ouverte depuis l'écran d'accueil de l'iPhone, l'appli s'affiche sans la barre de Safari (et peut recevoir les notifications).
   appleWebApp: { capable: true, title: "Aoun Auto", statusBarStyle: "black-translucent" },
 };

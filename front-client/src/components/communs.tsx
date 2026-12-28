@@ -4,22 +4,25 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
 import { CalendarDays, Car, ChevronLeft, Gift, Home } from "lucide-react";
+import { lienWhatsApp, useGarage } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 
-const liens = [
+const liens: { href: string; nom: string; Icone: typeof Home; module?: "rendez-vous" | "offres" }[] = [
   { href: "/", nom: "Accueil", Icone: Home },
-  { href: "/reserver", nom: "Réserver", Icone: CalendarDays },
+  { href: "/reserver", nom: "Réserver", Icone: CalendarDays, module: "rendez-vous" },
   { href: "/suivi", nom: "Ma voiture", Icone: Car },
-  { href: "/fidelite", nom: "Fidélité", Icone: Gift },
+  { href: "/fidelite", nom: "Fidélité", Icone: Gift, module: "offres" },
 ];
 
 export function NavBas() {
   const chemin = usePathname();
+  const { actif: moduleActif } = useGarage();
+  const visibles = liens.filter((l) => !l.module || moduleActif(l.module));
   return (
     <nav aria-label="Navigation principale"
       className="fixed inset-x-0 bottom-0 z-30 border-t border-[#222428] bg-nuit/95 pb-[max(14px,env(safe-area-inset-bottom))] pt-2 backdrop-blur">
-      <ul className="mx-auto grid max-w-md grid-cols-4">
-        {liens.map(({ href, nom, Icone }) => {
+      <ul className="mx-auto grid max-w-md" style={{ gridTemplateColumns: `repeat(${visibles.length}, minmax(0, 1fr))` }}>
+        {visibles.map(({ href, nom, Icone }) => {
           const actif = href === "/" ? chemin === "/" : chemin.startsWith(href);
           return (
             <li key={href}>
@@ -87,4 +90,19 @@ export function Alerte({ children }: { children: React.ReactNode }) {
 
 export function Page({ children, className }: { children: React.ReactNode; className?: string }) {
   return <main className={cn("mx-auto min-h-dvh max-w-md pb-32", className)}>{children}</main>;
+}
+
+/** Page d'un module que ce garage n'utilise pas (lien gardé en favori, par exemple). */
+export function ModuleEteint({ titre, children }: { titre: string; children: React.ReactNode }) {
+  const { garage } = useGarage();
+  const whatsapp = lienWhatsApp(garage?.telephone);
+  return (
+    <Page className="px-5 pt-4">
+      <BoutonRetour href="/" label="Retour à l'accueil" />
+      <h1 className="titre mt-6 text-[30px] font-bold leading-tight">{titre}</h1>
+      <p className="mt-3 text-[15px] text-gris">{children}</p>
+      {whatsapp && <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex min-h-11 items-center font-semibold text-rouge-clair underline underline-offset-4">Écrire au garage sur WhatsApp</a>}
+      <NavBas />
+    </Page>
+  );
 }

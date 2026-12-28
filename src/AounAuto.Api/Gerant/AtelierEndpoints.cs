@@ -96,8 +96,9 @@ public static class AtelierEndpoints
             if (n.Immatriculation.Trim().Length > 30 || n.Modele?.Trim().Length > 100 || n.Nom?.Trim().Length > 200 || n.Travaux.Trim().Length > 500)
                 return Results.BadRequest(new { erreur = "Texte trop long : immatriculation 30 caractères, modèle 100, nom 200, travaux 500 au maximum." });
 
-            if (n.Poste is not { } poste || !Enum.IsDefined(poste))
-                return Results.BadRequest(new { erreur = "Choisissez le poste : lavage, detailing ou mécanique." });
+            var garage = await db.ModulesGarageAsync(ct);
+            if (n.Poste is not { } poste || !garage.Postes.Contains(poste))
+                return Results.BadRequest(new { erreur = $"Choisissez le poste : {string.Join(", ", garage.Postes.Select(garage.NomPoste)).ToLowerInvariant()}." });
             if (n.DureeMinutes is not (>= 1 and <= DureeMaximum))
                 return Results.BadRequest(new { erreur = "Indiquez la durée prévue en minutes (30 jours au maximum)." });
 
@@ -243,6 +244,7 @@ public static class AtelierEndpoints
 
             if (changement.Etape == EtapePassage.Prete && passage.Etape < EtapePassage.Prete
                 && await db.Reglages.AnyAsync(r => r.ControleQualiteObligatoire, ct)
+                && await db.ModuleActifAsync(Modules.Qualite, ct)
                 && !await db.ControlesQualite.AnyAsync(c => c.PassageId == id && c.Statut == StatutControle.Valide, ct))
                 return Results.Conflict(new { erreur = "Contrôle qualité à faire : la voiture ne peut être annoncée prête qu'après un contrôle réussi." });
 

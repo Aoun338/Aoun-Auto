@@ -21,14 +21,15 @@ public sealed class ServiceDroits(AounAutoDbContext db, IMemoryCache cache)
                 .GroupBy(d => d.Role).ToDictionary(g => g.Key, g => g.Select(d => d.Module).ToHashSet());
         }))!;
 
-    /// <summary>Modules ouverts à une personne qui a ces rôles ; l'admin a tout.</summary>
+    /// <summary>Modules ouverts à une personne qui a ces rôles ; l'admin a tout ce qui est allumé pour le garage.</summary>
     public async Task<HashSet<string>> ModulesAsync(IEnumerable<string> roles, CancellationToken ct)
     {
         var liste = roles.ToList();
+        var garage = await db.ModulesGarageAsync(ct);
         if (liste.Contains(Roles.Admin))
-            return Modules.Tous.Select(m => m.Cle).ToHashSet();
+            return Modules.Tous.Select(m => m.Cle).Where(garage.DroitOuvert).ToHashSet();
         var matrice = await MatriceAsync(ct);
-        return liste.SelectMany(r => matrice.GetValueOrDefault(r) ?? []).ToHashSet();
+        return liste.SelectMany(r => matrice.GetValueOrDefault(r) ?? []).Where(garage.DroitOuvert).ToHashSet();
     }
 
     public async Task ChangerAsync(string role, string module, bool autorise, CancellationToken ct)

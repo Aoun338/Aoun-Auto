@@ -3,6 +3,7 @@
 @attribute [Authorize]
 @implements IDisposable
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
 @* Page du matin : la journée du garage en un écran et les 2 décisions qui ne peuvent pas attendre.
@@ -37,18 +38,27 @@ else
             <span class="aa-matin__nombre">@m.Compteurs.VoituresDuJour</span>
             <span class="aa-matin__libelle">@Pluriel(m.Compteurs.VoituresDuJour, "voiture du jour", "voitures du jour")</span>
         </a>
-        <a class="aa-matin__chiffre" href="/rendez-vous">
-            <span class="aa-matin__nombre">@m.Compteurs.RdvAValider</span>
-            <span class="aa-matin__libelle">RDV à valider</span>
-        </a>
-        <a class="aa-matin__chiffre" href="/messages">
-            <span class="aa-matin__nombre">@m.Compteurs.MessagesATraiter</span>
-            <span class="aa-matin__libelle">@Pluriel(m.Compteurs.MessagesATraiter, "message à traiter", "messages à traiter")</span>
-        </a>
-        <a class="aa-matin__chiffre" href="/caisse">
-            <span class="aa-matin__nombre">@m.Compteurs.AEncaisser</span>
-            <span class="aa-matin__libelle">@Pluriel(m.Compteurs.AEncaisser, "voiture à encaisser", "voitures à encaisser")</span>
-        </a>
+        @if (Garage.Actif("rendez-vous"))
+        {
+            <a class="aa-matin__chiffre" href="/rendez-vous">
+                <span class="aa-matin__nombre">@m.Compteurs.RdvAValider</span>
+                <span class="aa-matin__libelle">RDV à valider</span>
+            </a>
+        }
+        @if (Garage.Actif("messages"))
+        {
+            <a class="aa-matin__chiffre" href="/messages">
+                <span class="aa-matin__nombre">@m.Compteurs.MessagesATraiter</span>
+                <span class="aa-matin__libelle">@Pluriel(m.Compteurs.MessagesATraiter, "message à traiter", "messages à traiter")</span>
+            </a>
+        }
+        @if (Garage.Actif("caisse"))
+        {
+            <a class="aa-matin__chiffre" href="/caisse">
+                <span class="aa-matin__nombre">@m.Compteurs.AEncaisser</span>
+                <span class="aa-matin__libelle">@Pluriel(m.Compteurs.AEncaisser, "voiture à encaisser", "voitures à encaisser")</span>
+            </a>
+        }
     </nav>
 
     <section class="aa-matin__decisions" aria-labelledby="titre-decisions">
@@ -115,7 +125,7 @@ else
                                         <div class="aa-matin__detail">@(string.Join(" · ", new[] { v.Plaque, v.Client }.Where(x => !string.IsNullOrWhiteSpace(x))))</div>
                                     </td>
                                     <td>@v.Prestation</td>
-                                    <td>@NomPoste(v.Poste)</td>
+                                    <td>@Garage.NomPoste(v.Poste)</td>
                                     <td><EtapeMatin Etape="@v.Etape" EnRetard="@v.EnRetard" /></td>
                                 </tr>
                             }
@@ -129,7 +139,7 @@ else
                             <a class="aa-matin__voiture" href="@(v.PassageId is null ? "/rendez-vous" : "/atelier")">
                                 <span class="aa-matin__voiture-texte">
                                     <span class="aa-matin__voiture-nom">@v.Heure · @(v.Voiture ?? "Voiture")@(v.Plaque is null ? "" : $" · {v.Plaque}")</span>
-                                    <span class="aa-matin__detail">@v.Prestation · @NomPoste(v.Poste)</span>
+                                    <span class="aa-matin__detail">@v.Prestation · @Garage.NomPoste(v.Poste)</span>
                                 </span>
                                 <span class="aa-matin__voiture-etape"><EtapeMatin Etape="@v.Etape" EnRetard="@v.EnRetard" /></span>
                             </a>
@@ -139,47 +149,65 @@ else
             }
         </section>
 
-        <section class="aa-matin__carte" aria-labelledby="titre-demandes">
-            <div class="aa-matin__carte-haut">
-                <h2 id="titre-demandes" class="aa-matin__carte-titre">Demandes de RDV</h2>
-                @if (m.Demandes.Count > DemandesAffichees)
+        @if (Garage.Actif("rendez-vous"))
+        {
+            <section class="aa-matin__carte" aria-labelledby="titre-demandes">
+                <div class="aa-matin__carte-haut">
+                    <h2 id="titre-demandes" class="aa-matin__carte-titre">Demandes de RDV</h2>
+                    @if (m.Demandes.Count > DemandesAffichees)
+                    {
+                        <a class="aa-matin__lien" href="/rendez-vous">Tout voir (@m.Demandes.Count)</a>
+                    }
+                </div>
+                @if (m.Demandes.Count == 0)
                 {
-                    <a class="aa-matin__lien" href="/rendez-vous">Tout voir (@m.Demandes.Count)</a>
+                    <p class="aa-vide">Aucune demande en attente.</p>
                 }
-            </div>
-            @if (m.Demandes.Count == 0)
-            {
-                <p class="aa-vide">Aucune demande en attente.</p>
-            }
-            else
-            {
-                @foreach (var d in m.Demandes.Take(DemandesAffichees))
+                else
                 {
-                    <div class="aa-matin__demande" @key="d.Id">
-                        <div class="aa-matin__demande-qui">@d.Qui</div>
-                        <div class="aa-matin__detail">@d.Prestation, @d.Quand (@(d.Origine == "Application" ? "appli" : "WhatsApp"))</div>
-                        <div class="aa-matin__boutons">
-                            <button type="button" class="aa-matin__bouton aa-matin__bouton--plein" disabled="@_enCours"
-                                    @onclick="@(() => DeciderAsync(d.Id, Valider))">Valider</button>
-                            <button type="button" class="aa-matin__bouton aa-matin__bouton--contour" disabled="@_enCours"
-                                    @onclick="@(() => DeciderAsync(d.Id, Refuser))">Refuser</button>
+                    @foreach (var d in m.Demandes.Take(DemandesAffichees))
+                    {
+                        <div class="aa-matin__demande" @key="d.Id">
+                            <div class="aa-matin__demande-qui">@d.Qui</div>
+                            <div class="aa-matin__detail">@d.Prestation, @d.Quand (@(d.Origine == "Application" ? "appli" : "WhatsApp"))</div>
+                            <div class="aa-matin__boutons">
+                                <button type="button" class="aa-matin__bouton aa-matin__bouton--plein" disabled="@_enCours"
+                                        @onclick="@(() => DeciderAsync(d.Id, Valider))">Valider</button>
+                                <button type="button" class="aa-matin__bouton aa-matin__bouton--contour" disabled="@_enCours"
+                                        @onclick="@(() => DeciderAsync(d.Id, Refuser))">Refuser</button>
+                            </div>
                         </div>
-                    </div>
+                    }
                 }
-            }
-        </section>
+            </section>
+        }
     </div>
 
     <h2 class="aa-section">Aller à</h2>
     <nav class="aa-tuiles" aria-label="Aller à">
         <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-        <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="m.Compteurs.RdvAValider"
-               Texte="Demandes et rendez-vous validés" />
-        <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="m.Compteurs.MessagesATraiter"
-               Texte="Conversations avec les clients" />
-        <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
-        <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Nouvel achat avec sa facture, stock du garage" />
-        <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
+        @if (Garage.Actif("rendez-vous"))
+        {
+            <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous" Pastille="m.Compteurs.RdvAValider"
+                   Texte="Demandes et rendez-vous validés" />
+        }
+        @if (Garage.Actif("messages"))
+        {
+            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="m.Compteurs.MessagesATraiter"
+                   Texte="Conversations avec les clients" />
+        }
+        @if (Garage.Actif("caisse"))
+        {
+            <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses du jour et fermeture" />
+        }
+        @if (Garage.Actif("achats-stock"))
+        {
+            <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Nouvel achat avec sa facture, stock du garage" />
+        }
+        @if (Garage.Actif("personnel"))
+        {
+            <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Qui est là aujourd'hui, planning de la semaine" />
+        }
     </nav>
 }
 
@@ -257,13 +285,6 @@ else
     }
 
     private static string Pluriel(int n, string un, string plusieurs) => n > 1 ? plusieurs : un;
-
-    private static string NomPoste(string poste) => poste switch
-    {
-        "Mecanique" => "Mécanique",
-        "Detailing" => "Detailing",
-        _ => "Lavage",
-    };
 
     public void Dispose()
     {

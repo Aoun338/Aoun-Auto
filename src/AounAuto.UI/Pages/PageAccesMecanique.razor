@@ -2,12 +2,13 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
-<PageTitle>Accès mécanique · Aoun Auto</PageTitle>
+<PageTitle>Accès @Garage.NomPosteMinuscule("Mecanique") · Aoun Auto</PageTitle>
 
-<EnTete Sur="Équipe" Titre="Accès à la mécanique"
-        Texte="Quand le mécanicien est absent, un lavagiste peut demander à voir et faire avancer les voitures de la mécanique. L'accès s'arrête seul à minuit." />
+<EnTete Sur="Équipe" Titre="@($"Accès au poste {Garage.NomPosteMinuscule("Mecanique")}")"
+        Texte="Quand le mécanicien est absent, un lavagiste peut demander à voir et faire avancer les voitures de ce poste. L'accès s'arrête seul à minuit." />
 
 @if (_demandes is null)
 {
@@ -80,8 +81,8 @@ else
             await Api.DeciderAccesMecaniqueAsync(d.Id, decision);
             Snackbar.Add(decision switch
             {
-                "accepter" => $"{d.Nom} voit la mécanique jusqu'à ce soir.",
-                "retirer" => $"{d.Nom} ne voit plus la mécanique.",
+                "accepter" => $"{d.Nom} voit ce poste jusqu'à ce soir.",
+                "retirer" => $"{d.Nom} ne voit plus ce poste.",
                 _ => "Demande refusée.",
             }, Severity.Success);
             await ChargerAsync();

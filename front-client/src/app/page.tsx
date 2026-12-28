@@ -10,24 +10,31 @@ import { IconeWhatsApp } from "@/components/icones";
 import { useClient } from "@/components/session";
 import { etapes, rangEtape } from "@/components/suivi-etapes";
 import { heure, jourLong, majuscule, photo } from "@/lib/format";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
-import type { AccueilClient, CatalogueReservation, Garage, Reservation } from "@/lib/types";
+import { lienWhatsApp, useApi, useGarage } from "@/lib/use-api";
+import type { AccueilClient, CatalogueReservation, Reservation } from "@/lib/types";
 
 const apparition = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 } };
+
+/** Carte d'une prestation : elle mène à la réservation seulement si le garage prend les rendez-vous en ligne. */
+function Prestation({ lien, children }: { lien: boolean; children: React.ReactNode }) {
+  const classe = "w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte";
+  return lien ? <Link href="/reserver" className={classe}>{children}</Link> : <div className={classe}>{children}</div>;
+}
 
 export default function Accueil() {
   const session = useClient();
   const pret = session.client;
   const accueil = useApi<AccueilClient>("/api/client/accueil", pret);
   const rdv = useApi<Reservation[]>("/api/client/reservations", pret);
-  const garage = useApi<Garage>("/api/garage");
+  const { garage, actif } = useGarage();
+  const reservation = actif("rendez-vous");
   const catalogue = useApi<CatalogueReservation>("/api/prestations");
 
   const prenom = accueil.donnees?.nom || session.nom;
   const enCours = accueil.donnees?.enCours[0];
   const carte = accueil.donnees?.cartes[0];
   const prochain = rdv.donnees?.filter((r) => new Date(r.fin) > new Date()).sort((a, b) => a.debut.localeCompare(b.debut))[0];
-  const vitrine = catalogue.donnees?.prestations.filter((p) => p.reservable).slice(0, 6) ?? [];
+  const vitrine = catalogue.donnees?.prestations.filter((p) => p.formules.length > 0).slice(0, 6) ?? [];
 
   return (
     <Page>
@@ -44,14 +51,14 @@ export default function Accueil() {
         </header>
         <MentionPhoto className="absolute right-5 top-[70px]" />
         <motion.div {...apparition} transition={{ duration: .5 }} className="absolute inset-x-0 bottom-0 px-5 pb-6">
-          <p className="surtitre mb-2.5">Lavage · Detailing · Mécanique</p>
+          <p className="surtitre mb-2.5">{garage?.activites.join(" · ") ?? "\u00a0"}</p>
           <h1 className="titre text-[34px] font-bold leading-[1.08] tracking-tight">
             {prenom ? `Bonjour ${prenom}.` : "Bonjour."}<br />Votre voiture mérite le meilleur.
           </h1>
           <div className="mt-5 flex gap-2.5">
-            <Button asChild className="flex-1"><Link href="/reserver">Réserver un créneau <ArrowRight className="size-[18px]" aria-hidden="true" /></Link></Button>
-            {garage.donnees && (
-              <a href={lienWhatsApp(garage.donnees.telephone)} target="_blank" rel="noopener" aria-label="Écrire au garage sur WhatsApp"
+            {reservation && <Button asChild className="flex-1"><Link href="/reserver">Réserver un créneau <ArrowRight className="size-[18px]" aria-hidden="true" /></Link></Button>}
+            {garage && (
+              <a href={lienWhatsApp(garage.telephone)} target="_blank" rel="noopener" aria-label="Écrire au garage sur WhatsApp"
                 className="grid size-14 place-items-center rounded-2xl border border-creme/25 bg-carte/70 hover:bg-carte">
                 <IconeWhatsApp />
               </a>
@@ -96,7 +103,7 @@ export default function Accueil() {
           </motion.div>
         )}
 
-        {carte && (
+        {carte && actif("offres") && (
           <motion.div {...apparition} transition={{ delay: .2 }}>
             <Link href="/fidelite" className="flex items-center gap-3.5 rounded-[20px] border border-[#2c2e33] bg-[linear-gradient(135deg,#1f2024_0%,#141518_100%)] p-4">
               <div className="flex-1">
@@ -117,18 +124,18 @@ export default function Accueil() {
 
         <div className="mt-3 flex items-baseline justify-between">
           <h2 className="titre text-xl font-bold">Nos prestations</h2>
-          <Link href="/reserver" className="text-[13px] font-semibold text-rouge-clair">Réserver</Link>
+          {reservation && <Link href="/reserver" className="text-[13px] font-semibold text-rouge-clair">Réserver</Link>}
         </div>
         <div className="-mr-5 flex snap-x gap-3 overflow-x-auto pb-1 pr-5 [scrollbar-width:none]">
           {catalogue.chargement && <><Bloc className="h-44 w-[200px] shrink-0" /><Bloc className="h-44 w-[200px] shrink-0" /></>}
           {vitrine.map((p) => (
-            <Link key={p.cle} href="/reserver" className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte">
+            <Prestation key={p.cle} lien={reservation}>
               <Image src={photo(p.photo)!} alt="" width={480} height={270} className="h-[120px] w-full object-cover" />
               <div className="px-3.5 pb-3.5 pt-3">
                 <p className="titre font-semibold">{p.nom}</p>
                 <p className="mt-0.5 line-clamp-2 text-xs text-gris">{p.description}</p>
               </div>
-            </Link>
+            </Prestation>
           ))}
         </div>
         <p className="text-[11px] text-[#74777d]">Photos d&apos;illustration · <Link href="/credits" className="underline">crédits</Link></p>

@@ -163,7 +163,7 @@ public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, in
 
 public sealed record ModeleVehicule(int Id, string Marque, string Modele, int CategorieVehiculeId, string? Photo);
 
-/// <summary>Prestation du catalogue ; Categorie = Lavage, Detailing ou Mecanique (c'est aussi le poste).</summary>
+/// <summary>Prestation du catalogue ; Categorie = Lavage, Detailing, Vidange ou Mecanique ; Poste = où elle se fait.</summary>
 public sealed record ServiceCatalogue(int Id, string Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis);
 
 public sealed record PrixTarif(string Statut, decimal? PrixTtc);
@@ -474,6 +474,14 @@ public sealed record ReglageQualite(bool Obligatoire);
 
 // Accès des profils
 public sealed record ProfilEquipe(string Role, string Nom);
+
+/// <summary>Un poste de ce garage : la clé de l'API et le nom à afficher.</summary>
+public sealed record PosteGarage(string Cle, string Nom);
+
+/// <summary>Modules et postes allumés pour ce garage (route publique /api/garage).</summary>
+public sealed record GarageAffiche(string[] Modules, PosteGarage[] Postes);
+
+public sealed record ModuleDuGarage(string Cle, string Nom, string Description, string Groupe, bool Actif);
 
 public sealed record ModuleAppli(string Cle, string Nom, string Description, string Groupe);
 

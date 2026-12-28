@@ -5,11 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplet, Droplets, Gem, Loader2, MessageCircle, Pencil,
   Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Silhouette } from "@/components/icones";
+import { ModuleEteint } from "@/components/communs";
 import { useClient } from "@/components/session";
 import {
   Champ, Chargement, EnTetePhoto, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
@@ -20,7 +21,7 @@ import {
   annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation, simplifier,
   type Erreurs, type SaisieClient, type SaisieVehicule,
 } from "@/lib/reservation";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
+import { lienWhatsApp, useApi, useGarage } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import type {
   Calendrier, CatalogueReservation, CategorieVehicule, Formule, Garage, Journee, ModeleVehicule, Prestation, Profil, Reservation,
@@ -51,7 +52,7 @@ const CLE_BROUILLON = "aa_reservation_v2";
 /** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
 const icones: Record<string, typeof Droplets> = {
   "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
+  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench, vidange: Droplet,
 };
 
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
@@ -115,7 +116,7 @@ export default function Reserver() {
   const modeles = useApi<ModeleVehicule[]>("/api/tarifs/modeles");
   const vehicules = useApi<VehiculeClient[]>(session.client ? "/api/client/vehicules" : null);
   const profil = useApi<Profil>(session.client ? "/api/client/profil" : null);
-  const garage = useApi<Garage>("/api/garage");
+  const { garage, actif } = useGarage();
 
   // Véhicule choisi → gabarit (catégorie) : celui de la voiture enregistrée, ou celui du modèle reconnu, sinon à confirmer.
   const enregistre = etat.vehicule.mode === "enregistre" ? vehicules.donnees?.find((v) => v.id === etat.vehicule.vehiculeId) ?? null : null;
@@ -171,7 +172,8 @@ export default function Reserver() {
       </div>
     );
   }
-  if (envoyee) return <Envoyee reservation={envoyee} garage={garage.donnees} />;
+  if (!actif("rendez-vous")) return <ModuleEteint titre="Pas de réservation en ligne">Le garage ne prend pas de rendez-vous ici. Écrivez-lui pour connaître ses disponibilités.</ModuleEteint>;
+  if (envoyee) return <Envoyee reservation={envoyee} garage={garage} />;
 
   const glisse = reduit
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: .15 } }
@@ -194,7 +196,7 @@ export default function Reserver() {
         </header>
 
         <section className="mt-[210px] max-w-3xl lg:mt-14">
-          <p className="surtitre !text-rouge-vif">Aoun Auto · Lavage · Detailing · Mécanique</p>
+          <p className="surtitre !text-rouge-vif">{["Aoun Auto", ...(garage?.activites ?? [])].join(" · ")}</p>
           <h1 className={cn("titre mt-3 font-bold tracking-tight", etat.etape > 1 ? "text-[28px]/[1.1] lg:text-[52px]/[1.05]" : "text-[38px]/[1.05] lg:text-[52px]/[1.05]")}>
             Réservez votre rendez-vous
           </h1>
@@ -210,7 +212,7 @@ export default function Reserver() {
                 <motion.div key={etat.etape} {...glisse}>
                   {etat.etape === 1 && (
                     <EtapePrestation titre={titre} etat={etat} maj={(p) => { maj(p); setErreurs({}); }} catalogue={catalogue.donnees} erreurCatalogue={catalogue.erreur}
-                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage.donnees} />
+                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage} />
                   )}
                   {etat.etape === 2 && (
                     <EtapeVehicule titre={titre} etat={etat} majVehicule={majVehicule} erreurs={erreurs} vehicules={vehicules.donnees}
@@ -224,7 +226,7 @@ export default function Reserver() {
                     <EtapeClient titre={titre} client={etat.client} majClient={majClient} erreurs={erreurs} profil={profil.donnees} />
                   )}
                   {etat.etape === 5 && (
-                    <EtapeConfirmation titre={titre} {...resume} profil={profil.donnees} garage={garage.donnees} aller={revenir}
+                    <EtapeConfirmation titre={titre} {...resume} profil={profil.donnees} garage={garage} aller={revenir}
                       categorieId={categorieId} reconnuId={reconnu?.id ?? null}
                       surConnexion={session.connecter}
                       surVehiculeEnregistre={(id) => { majVehicule({ mode: "enregistre", vehiculeId: id }); vehicules.recharger(); }}
@@ -292,7 +294,7 @@ function ResumeCourt({ prestation, formule, nomVehicule, vehiculeConnu, categori
   return (
     <>
       <p className="truncate text-sm font-semibold">{ligne1}</p>
-      <p className="truncate text-xs text-metal">{ligne2 || "Lavage, detailing ou mécanique"}</p>
+      <p className="truncate text-xs text-metal">{ligne2 || "Durée et prix selon la prestation"}</p>
     </>
   );
 }

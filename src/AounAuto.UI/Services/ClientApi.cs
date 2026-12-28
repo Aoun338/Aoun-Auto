@@ -449,6 +449,12 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     private static object SaisieFournisseur(FournisseurFiche f) => new { f.Nom, f.MatriculeFiscal, f.Telephone, f.Adresse, f.Note, f.Actif };
     // Accès des profils
+    public Task<GarageAffiche?> GarageAsync() => GetAsync<GarageAffiche>("api/garage");
+
+    public Task<List<ModuleDuGarage>?> ModulesGarageAsync() => GetAsync<List<ModuleDuGarage>>("api/admin/modules");
+
+    public Task ChangerModuleGarageAsync(string cle, bool actif) => PutAsync($"api/admin/modules/{cle}", new { actif });
+
     public Task<List<string>?> MesModulesAsync() => GetAsync<List<string>>("api/moi/modules");
 
     public Task<DroitsProfils?> DroitsProfilsAsync() => GetAsync<DroitsProfils>("api/admin/droits");

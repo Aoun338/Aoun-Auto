@@ -1,6 +1,7 @@
 @page "/qualite/points"
 @attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
 <PageTitle>Points de contrôle · Aoun Auto</PageTitle>
@@ -13,7 +14,7 @@
     <MudAutocomplete T="string" @bind-Value="_nouveau.Section" Label="Section" SearchFunc="ChercherSectionAsync" CoerceValue="true" MaxLength="60" />
     <MudTextField @bind-Value="_nouveau.Libelle" Label="Ce qu'il faut vérifier" MaxLength="200" />
     <div class="d-flex flex-wrap">
-        @foreach (var (cle, nom) in Postes)
+        @foreach (var (cle, nom) in Garage.PostesAvec(_nouveau.Postes))
         {
             <MudCheckBox T="bool" Value="@_nouveau.Postes.Contains(cle)" ValueChanged="@(c => Basculer(_nouveau, cle, c))" Label="@nom" />
         }
@@ -40,7 +41,7 @@ else
                         {
                             <MudTextField @bind-Value="p.Libelle" Label="Point" MaxLength="200" Margin="Margin.Dense" />
                             <div class="d-flex flex-wrap">
-                                @foreach (var (cle, nom) in Postes)
+                                @foreach (var (cle, nom) in Garage.PostesAvec(p.Postes))
                                 {
                                     <MudCheckBox T="bool" Value="@p.Postes.Contains(cle)" ValueChanged="@(c => Basculer(p, cle, c))" Label="@nom" Size="Size.Small" />
                                 }
@@ -50,7 +51,7 @@ else
                         else
                         {
                             <span class="aa-ligne__titre" style="font-weight:500">@p.Libelle</span>
-                            <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(PageMonPoste.NomPoste)))</span>
+                            <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(Garage.NomPosteMinuscule)))</span>
                         }
                     </div>
                     @if (_edition != p.Id)
@@ -66,8 +67,6 @@ else
 }
 
 @code {
-    private static readonly (string Cle, string Nom)[] Postes = [("Lavage", "Lavage"), ("Detailing", "Detailing"), ("Mecanique", "Mécanique")];
-
     private List<PointControleEdition>? _points;
     private PointControleEdition _nouveau = new();
     private int? _edition;

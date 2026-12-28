@@ -170,6 +170,16 @@ Revue : https://claude.ai/artifact/4TbA84D6e8nuyaBdFzN6At ; tests : `Corrections
 - **Démarrage de l'appli Blazor** : `index.html` charge `_framework/blazor.webassembly.js` sous son nom simple. Ne pas remettre `#[.{fingerprint}]` : publié depuis l'API, .NET 10 ne le remplace pas et l'appli reste sur « chargement… » en production (dotnet/runtime#121993).
 - **Accord pour les promos** : le client le change sur la page Fidélité du site (`BlocOffres`).
 
+## Décisions du 28/12/2026 (modules du garage)
+
+- **L'appli contient tout, chaque garage n'affiche que ce qu'il utilise** (demande d'Oussama ; l'appli pourra aussi être vendue à d'autres garages). Ne pas supprimer une activité ou un module : l'éteindre. Aoun Auto : lavage, detailing, vidange ; la mécanique est éteinte, pas supprimée.
+- Page de l'admin **« Modules du garage »** (`/modules`) : 4 activités (lavage, detailing, vidange, mécanique ; au moins une allumée) et les modules. Un module éteint disparaît pour toute l'équipe, admin compris, et sur le site client ; ses données restent.
+- **État** : table `FeatureFlags`, clé `module:<cle>`, **pas de ligne = allumé**. Liste dans `Domain/Reglages/ModulesGarage.cs`, lecture par `db.ModulesGarageAsync()`. C'est le premier filtre ; « Accès des profils » vient après.
+- **Nouveau module** : un droit ajouté dans `Modules.Tous` a tout de suite son interrupteur (à regrouper dans `ModulesGarage` s'il dépend d'un autre). Une route sans droit de module se ferme avec `.AvecModule(cle)`.
+- **Vidange** : catégorie et prestation à part, sur le poste `TypePoste.Mecanique`, affiché « Vidange » quand la mécanique est éteinte (`EtatModules.NomPoste`, `EtatGarage.NomPoste` côté Blazor).
+- Affiche `/affiche` (QR code) : elle parle toujours de la carte fidélité, à ne pas imprimer si « Offres et fidélité » est éteint.
+- Une installation (sa propre base) par garage pour l'instant ; nom, logo et couleurs d'un autre garage : pas fait.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

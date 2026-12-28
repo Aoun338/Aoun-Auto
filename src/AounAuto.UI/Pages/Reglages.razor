@@ -1,6 +1,7 @@
 @page "/reglages"
 @attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
 <PageTitle>Réglages · Aoun Auto</PageTitle>
@@ -38,18 +39,30 @@ else
         </div>
 
         <MudGrid Spacing="2" Class="mt-2">
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="Postes mécanique" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.DelaiRelanceMinutes" Label="Relance RDV (min)" Min="1" />
-            </MudItem>
+            @if (Garage.PosteActif("Lavage"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.PosteActif("Detailing"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.PosteActif("Mecanique"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="@($"Postes {Garage.NomPosteMinuscule("Mecanique")}")" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.Actif("rendez-vous"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.DelaiRelanceMinutes" Label="Relance RDV (min)" Min="1" />
+                </MudItem>
+            }
             <MudItem xs="4">
                 <MudNumericField @bind-Value="_reglages.TauxTva" Label="TVA (%)" Min="0m" />
             </MudItem>

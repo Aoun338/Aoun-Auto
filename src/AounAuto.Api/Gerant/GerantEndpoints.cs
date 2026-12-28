@@ -31,10 +31,13 @@ public static class GerantEndpoints
         var gerant = app.MapGroup("/api/gerant").RequireAuthorization("Admin").WithTags("Admin");
 
         gerant.MapGet("/catalogue/services", async (AounAutoDbContext db, CancellationToken ct) =>
-            (await db.Services.AsNoTracking().ToListAsync(ct))
+        {
+            var proposees = (await db.ModulesGarageAsync(ct)).Categories;
+            return (await db.Services.AsNoTracking().Where(s => proposees.Contains(s.Categorie)).ToListAsync(ct))
                 .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
                 .Select(s => new ServiceGerantDto(s.Id, s.Categorie, s.Nom, s.DureeMinutes, s.PrixTtc, s.EstSurDevis, s.Actif, s.Ordre, s.EstForfait))
-                .ToList());
+                .ToList();
+        });
 
         gerant.MapPut("/catalogue/services/{id:int}", async (int id, ModificationService m, AounAutoDbContext db, CancellationToken ct) =>
         {

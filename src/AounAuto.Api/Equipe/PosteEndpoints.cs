@@ -77,7 +77,9 @@ public static class PosteEndpoints
                 acces = await db.DemandesAccesMecanique.AsNoTracking().Where(d => d.CompteId == id && d.Jour == jour)
                     .OrderByDescending(d => d.DemandeeLe).Select(d => Dto(d)).FirstOrDefaultAsync(ct);
             }
-            return new MonPosteDto(droits.Postes, droits.PeutAgir, lavagiste, acces, voitures);
+            // Pas de poste mécanique dans ce garage (ni vidange) : rien à demander.
+            var demandePossible = lavagiste && (await db.ModulesGarageAsync(ct)).DroitOuvert(Modules.AccesMecanique);
+            return new MonPosteDto(droits.Postes, droits.PeutAgir, demandePossible, acces, voitures);
         });
 
         poste.MapPost("/voitures/{id:guid}/commencer", async (Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge,
@@ -141,7 +143,7 @@ public static class PosteEndpoints
             IEnvoiWhatsApp envoi, UserManager<Utilisateur> utilisateurs, IConfiguration configuration, ILoggerFactory journaux,
             CancellationToken ct) =>
         {
-            if (!moi.IsInRole(Roles.Lavagiste))
+            if (!moi.IsInRole(Roles.Lavagiste) || !(await db.ModulesGarageAsync(ct)).DroitOuvert(Modules.AccesMecanique))
                 return Results.Forbid();
             var id = CompteDe(moi);
             var maintenant = horloge.GetUtcNow();

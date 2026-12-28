@@ -11,12 +11,12 @@ public enum TypePoste
 
 public static class Postes
 {
-    /// <summary>Chaque catégorie de service a son propre type de poste.</summary>
+    /// <summary>Poste de chaque catégorie de service ; la vidange se fait sur le poste mécanique.</summary>
     public static TypePoste Pour(Categorie categorie) => categorie switch
     {
         Categorie.Lavage => TypePoste.Lavage,
         Categorie.Detailing => TypePoste.Detailing,
-        Categorie.Mecanique => TypePoste.Mecanique,
+        Categorie.Mecanique or Categorie.Vidange => TypePoste.Mecanique,
         _ => throw new ArgumentOutOfRangeException(nameof(categorie), categorie, "Catégorie sans poste."),
     };
 }

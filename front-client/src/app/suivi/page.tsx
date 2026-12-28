@@ -10,12 +10,13 @@ import { IconeWhatsApp } from "@/components/icones";
 import { useClient } from "@/components/session";
 import { etapes, rangEtape } from "@/components/suivi-etapes";
 import { heure, montant, photo } from "@/lib/format";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
+import { lienWhatsApp, useApi, useGarage } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import type { AccueilClient, Garage, VehiculeClient } from "@/lib/types";
 
 export default function Suivi() {
   const session = useClient();
+  const { actif } = useGarage();
   const accueil = useApi<AccueilClient>("/api/client/accueil", session.client);
   const vehicules = useApi<VehiculeClient[]>("/api/client/vehicules", session.client);
   const garage = useApi<Garage>("/api/garage");
@@ -52,7 +53,7 @@ export default function Suivi() {
           <div className="rounded-[20px] border border-ligne bg-carte p-5">
             <p className="titre text-lg font-semibold">Aucune voiture au garage</p>
             <p className="mt-1 text-sm text-gris">Quand le garage reçoit votre voiture, vous suivez ici chaque étape, jusqu&apos;au moment de la récupérer.</p>
-            <Button asChild className="mt-4 w-full"><Link href="/reserver">Réserver un créneau</Link></Button>
+            {actif("rendez-vous") && <Button asChild className="mt-4 w-full"><Link href="/reserver">Réserver un créneau</Link></Button>}
           </div>
         )}
         {voiture && (

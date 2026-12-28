@@ -4,6 +4,7 @@ using AounAuto.Api.Achats;
 using AounAuto.Api.Caisse;
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Messagerie;
+using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
 using AounAuto.Infrastructure.Wallet;
@@ -95,7 +96,7 @@ public sealed class ServiceEtapes(AounAutoDbContext db, MessagesClient messages,
     /// </summary>
     private async Task SortirConsommationAsync(Guid passageId, DateTimeOffset maintenant, ClaimsPrincipal moi, CancellationToken ct)
     {
-        if (!await db.Reglages.AnyAsync(r => r.ConsommationAutomatique, ct))
+        if (!await db.Reglages.AnyAsync(r => r.ConsommationAutomatique, ct) || !await db.ModuleActifAsync(ModulesGarage.AchatsStock, ct))
             return;
         for (var essai = 1; ; essai++)
         {

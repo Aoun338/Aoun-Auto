@@ -1,0 +1,79 @@
+@page "/modules"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject EtatGarage Garage
+@inject ISnackbar Snackbar
+
+<PageTitle>Modules du garage · Aoun Auto</PageTitle>
+
+<EnTete Sur="Gérer le garage" Titre="Modules du garage"
+        Texte="Gardez seulement ce que ce garage utilise. Un module éteint disparaît pour toute l'équipe et sur le site client. Rien n'est supprimé : tout revient quand vous le rallumez." />
+
+@if (_modules is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var groupe in _modules.GroupBy(m => m.Groupe))
+    {
+        <h2 class="aa-section">@groupe.Key <span class="aa-inspection__compte">@groupe.Count(m => m.Actif) sur @groupe.Count()</span></h2>
+        <div class="aa-liste">
+            @foreach (var m in groupe)
+            {
+                <div class="aa-ligne @(m.Actif ? "" : "aa-ligne--inactive")" @key="m.Cle">
+                    <div class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@m.Nom</span>
+                        <span class="aa-ligne__texte">@m.Description</span>
+                    </div>
+                    <MudSwitch T="bool" Value="m.Actif" ValueChanged="@(v => ChangerAsync(m, v))" Color="Color.Success" Disabled="_enCours"
+                               aria-label="@m.Nom" />
+                </div>
+            }
+        </div>
+    }
+
+    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-4">
+        L'atelier, le catalogue, les tarifs, les comptes et les réglages restent toujours là.
+        Pour choisir qui voit chaque module allumé : <a href="/acces-profils">Accès des profils</a>.
+    </MudAlert>
+}
+
+@code {
+    private List<ModuleDuGarage>? _modules;
+    private bool _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _modules = await Api.ModulesGarageAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task ChangerAsync(ModuleDuGarage m, bool actif)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.ChangerModuleGarageAsync(m.Cle, actif);
+            Snackbar.Add($"{m.Nom} : {(actif ? "allumé" : "éteint")} pour tout le garage.", Severity.Success);
+            await ChargerAsync();
+            await Garage.RechargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}
