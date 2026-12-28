@@ -17,5 +17,6 @@ builder.Services.AddScoped<EtatConnexion>();
 builder.Services.AddScoped<AuthenticationStateProvider>(sp => sp.GetRequiredService<EtatConnexion>());
 builder.Services.AddScoped<ClientApi>();
 builder.Services.AddScoped<DroitsConnexion>();
+builder.Services.AddScoped<EtatGarage>();
 
 await builder.Build().RunAsync();

@@ -60,6 +60,9 @@ internal sealed class FonctionActivableConfiguration : IEntityTypeConfiguration<
         builder.ToTable("FeatureFlags");
         builder.HasKey(f => f.Cle);
         builder.Property(f => f.Cle).HasMaxLength(100);
-        builder.HasData(new FonctionActivable { Cle = FonctionActivable.AgentWhatsApp, Active = true });
+        builder.HasData(
+            new FonctionActivable { Cle = FonctionActivable.AgentWhatsApp, Active = true },
+            // 28/12/2026 : le garage garde le lavage, le detailing et la vidange. L'admin rallume la mécanique sur « Modules du garage ».
+            new FonctionActivable { Cle = ModulesGarage.PrefixeCle + ModulesGarage.Mecanique, Active = false });
     }
 }

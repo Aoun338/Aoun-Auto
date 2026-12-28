@@ -2,12 +2,13 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
-<PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
+<TitrePage Texte="Contrôle qualité" />
 
-<EnTete Sur="@(_fiche is null ? "Contrôle qualité" : $"Contrôle qualité · {PageMonPoste.NomPoste(_fiche.Voiture.Poste)}")"
+<EnTete Sur="@(_fiche is null ? "Contrôle qualité" : $"Contrôle qualité · {Garage.NomPosteMinuscule(_fiche.Voiture.Poste)}")"
         Titre="@(_fiche is null ? "Liste de contrôle" : $"{_fiche.Voiture.Immatriculation} {_fiche.Voiture.Modele}")"
         Texte="@(_fiche?.Voiture.Travaux)" />
 
@@ -62,7 +63,7 @@ else
     <div class="aa-qc__progres" aria-live="polite">
         <div class="aa-qc__progres-texte">
             <span>@faits / @total vérifiés</span>
-            <span style="color:@(defauts > 0 ? "var(--aa-action)" : "var(--aa-succes)")">@(defauts > 0 ? $"{defauts} défaut(s)" : faits == total ? "Tout est conforme" : "")</span>
+            <span style="color:@(defauts > 0 ? "var(--aa-danger)" : "var(--aa-succes)")">@(defauts > 0 ? $"{defauts} défaut(s)" : faits == total ? "Tout est conforme" : "")</span>
         </div>
         <div class="aa-qc__barre @(defauts > 0 ? "aa-qc__barre--defaut" : "")" role="progressbar" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@faits"
              aria-label="Points vérifiés">

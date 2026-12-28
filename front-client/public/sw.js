@@ -1,4 +1,4 @@
-// Service worker de l'appli client Aoun Auto : affiche les notifications du garage (promos, offres).
+// Service worker de l'appli client du garage : affiche les notifications du garage (promos, offres).
 // Le serveur envoie { titre, texte, url } chiffré ; le navigateur le déchiffre avant de nous le donner.
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -11,11 +11,11 @@ self.addEventListener("push", (event) => {
   } catch {
     donnees = { texte: event.data ? event.data.text() : "" };
   }
-  const titre = donnees.titre || "Aoun Auto";
+  const titre = donnees.titre || "Votre garage";
   event.waitUntil(self.registration.showNotification(titre, {
     body: donnees.texte || "",
-    icon: "/logo/aoun-auto-icone-pleine-192.png",
-    badge: "/logo/aoun-auto-icone-pleine-192.png",
+    icon: "/api/garage/icone",
+    badge: "/api/garage/icone",
     lang: "fr",
     data: { url: typeof donnees.url === "string" && donnees.url.startsWith("/") ? donnees.url : "/" },
   }));

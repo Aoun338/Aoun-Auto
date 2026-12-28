@@ -1,9 +1,10 @@
 @page "/comptes"
 @attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
-<PageTitle>Comptes · Aoun Auto</PageTitle>
+<TitrePage Texte="Comptes" />
 
 <EnTete Sur="Gérer le garage" Titre="Comptes de l'équipe" />
 
@@ -12,9 +13,12 @@
     <MudText Typo="Typo.caption" Class="mud-text-secondary">Connexion avec un code reçu sur WhatsApp. Ce que chaque profil voit se règle dans <a href="/acces-profils">Accès des profils</a>.</MudText>
     <MudRadioGroup T="string" @bind-Value="_role" Class="d-flex flex-column mt-2">
         <MudRadio T="string" Value="@("employe")" Color="Color.Primary">Comptoir : atelier et caisse du jour</MudRadio>
-        <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : en plus, rendez-vous, messages WhatsApp, contrôle qualité, accès mécanique (ni prix, ni comptes, ni corrections de caisse)</MudRadio>
-        <MudRadio T="string" Value="@("lavagiste")" Color="Color.Primary">Lavagiste : voitures du lavage et du detailing ; la mécanique sur accord du gérant, pour la journée</MudRadio>
-        <MudRadio T="string" Value="@("mecanicien")" Color="Color.Primary">Mécanicien : voitures de la mécanique</MudRadio>
+        <MudRadio T="string" Value="@("gerant")" Color="Color.Primary">Gérant : la journée du garage, sans les prix, les comptes ni les corrections de caisse</MudRadio>
+        <MudRadio T="string" Value="@("lavagiste")" Color="Color.Primary">@TexteLavagiste</MudRadio>
+        @if (Garage.PosteActif("Mecanique"))
+        {
+            <MudRadio T="string" Value="@("mecanicien")" Color="Color.Primary">Mécanicien : voitures du poste @Garage.NomPosteMinuscule("Mecanique")</MudRadio>
+        }
         <MudRadio T="string" Value="@("apprenti")" Color="Color.Primary">Apprenti : voit les voitures de l'atelier, sans changer leur avancement</MudRadio>
         <MudRadio T="string" Value="@("qualite")" Color="Color.Primary">Contrôle qualité : liste de contrôle sur tablette ou téléphone avant chaque remise</MudRadio>
     </MudRadioGroup>
@@ -53,6 +57,9 @@ else
     private string _nom = "";
     private string _role = "employe";
     private bool _enCours;
+
+    private string TexteLavagiste => "Lavagiste : voitures du lavage et du detailing"
+        + (Garage.PosteActif("Mecanique") ? $" ; le poste {Garage.NomPosteMinuscule("Mecanique")} sur accord du gérant, pour la journée" : "");
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 

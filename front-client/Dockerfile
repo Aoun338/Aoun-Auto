@@ -25,6 +25,7 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
+    API_URL=http://api:8080 \
     TZ=Africa/Tunis
 # Sortie « standalone » de Next.js : seulement ce qu'il faut pour tourner, sans node_modules complet.
 COPY --from=construction --chown=node:node /app/.next/standalone ./

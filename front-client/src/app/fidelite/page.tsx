@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { Alerte, Bloc, BoutonRetour, NavBas, Page } from "@/components/communs";
+import { Alerte, Bloc, BoutonRetour, ModuleEteint, NavBas, Page } from "@/components/communs";
 import { BlocNotifications } from "@/components/bloc-notifications";
 import { BlocOffres } from "@/components/bloc-offres";
 import { CarteMembre } from "@/components/carte-membre";
@@ -13,16 +13,16 @@ import { useClient } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
 import { estInstallee, estIos } from "@/lib/appareil";
 import { montant } from "@/lib/format";
-import { useApi } from "@/lib/use-api";
+import { useApi, useGarage } from "@/lib/use-api";
 import type { AccueilClient, CarteMembre as CarteMembreDto } from "@/lib/types";
 
 const date = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", timeZone: "Africa/Tunis" }).format(new Date(iso));
-const postes: Record<string, string> = { Lavage: "Lavage", Detailing: "Detailing", Mecanique: "Mécanique" };
 
 export default function Fidelite() {
   const session = useClient();
   const accueil = useApi<AccueilClient>("/api/client/accueil", session.client);
   const membre = useApi<CarteMembreDto>("/api/client/carte", session.client);
+  const { garage, actif } = useGarage();
   const d = accueil.donnees;
   const m = membre.donnees;
   const [iphone, setIphone] = useState<{ ios: boolean; installee: boolean } | null>(null);
@@ -43,6 +43,8 @@ export default function Fidelite() {
       setWallet({ envoi: false, erreur: e instanceof ErreurApi ? e.message : "Google Wallet est indisponible pour le moment." });
     }
   }
+
+  if (!actif("offres")) return <ModuleEteint titre="Pas de carte fidélité">Ce garage ne propose pas de carte fidélité pour le moment.</ModuleEteint>;
 
   return (
     <Page>
@@ -83,16 +85,16 @@ export default function Fidelite() {
           const reste = Math.max(0, c.sur - c.tampons);
           return (
             <motion.section key={c.offreId} initial={{ opacity: 0, y: 14, rotateX: 8 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: .5 }}
-              className="relative mt-6 overflow-hidden rounded-[26px] border border-[#4a1520] bg-[radial-gradient(130%_90%_at_100%_0%,#5a0b18_0%,#24070d_45%,#141518_100%)] p-5">
+              className="relative mt-6 overflow-hidden rounded-[26px] border border-rouge/35 bg-[radial-gradient(130%_90%_at_100%_0%,color-mix(in_srgb,var(--color-rouge)_42%,#0b0c0e)_0%,color-mix(in_srgb,var(--color-rouge)_15%,#0b0c0e)_45%,#141518_100%)] p-5">
               <svg width="220" height="220" viewBox="0 0 220 220" fill="none" aria-hidden="true" className="absolute -bottom-16 -right-12 opacity-[.14]">
                 <circle cx="110" cy="110" r="100" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="70" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="40" stroke="#f5f3ef" strokeWidth="2" />
               </svg>
               <div className="flex items-center justify-between">
-                <span className="surtitre !text-[#f2c9d0]">Vos tampons</span>
-                <span className="text-xs text-[#f2c9d0]">{c.nom}</span>
+                <span className="surtitre !text-[#e6e1da]">Vos tampons</span>
+                <span className="text-xs text-[#e6e1da]">{c.nom}</span>
               </div>
-              <p className="titre mt-4 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#d8a9b1]"> / {c.sur} lavages</span></p>
-              <p className="mt-2 text-sm text-[#f2c9d0]">{reste === 0 ? "Votre prochain lavage est offert" : `Encore ${reste} lavage${reste > 1 ? "s" : ""} payé${reste > 1 ? "s" : ""} et le suivant est offert`}</p>
+              <p className="titre mt-4 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#c4beb6]"> / {c.sur} lavages</span></p>
+              <p className="mt-2 text-sm text-[#e6e1da]">{reste === 0 ? "Votre prochain lavage est offert" : `Encore ${reste} lavage${reste > 1 ? "s" : ""} payé${reste > 1 ? "s" : ""} et le suivant est offert`}</p>
               <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${c.sur + 1}, minmax(0, 1fr))` }} role="img"
                 aria-label={`${c.tampons} tampons sur ${c.sur}, le lavage suivant est offert`}>
                 {Array.from({ length: c.sur }, (_, i) => (
@@ -101,7 +103,7 @@ export default function Fidelite() {
                     {i < c.tampons && <Check className="size-5" strokeWidth={2.6} />}
                   </motion.span>
                 ))}
-                <span className="grid aspect-square place-items-center rounded-full bg-rouge text-center text-[10px] font-bold leading-tight">{c.sur + 1}e<br />offert</span>
+                <span className="grid aspect-square place-items-center rounded-full bg-rouge text-sur-rouge text-center text-[10px] font-bold leading-tight">{c.sur + 1}e<br />offert</span>
               </div>
             </motion.section>
           );
@@ -119,7 +121,7 @@ export default function Fidelite() {
               {d.visites.map((v, i) => (
                 <li key={i} className="flex items-center gap-3 border-b border-ligne py-3 last:border-0">
                   <div className="flex-1">
-                    <p className="font-semibold">{postes[v.poste] ?? v.poste}</p>
+                    <p className="font-semibold">{garage?.postes.find((p) => p.cle === v.poste)?.nom ?? (v.poste === "Mecanique" ? "Mécanique" : v.poste)}</p>
                     <p className="mt-0.5 text-xs text-gris">{date(v.payeeLe)}{v.avantage ? ` · ${v.avantage}` : ""}</p>
                   </div>
                   <span className="text-[13px] font-semibold text-gris-2">{montant(v.montant)}</span>
@@ -128,7 +130,7 @@ export default function Fidelite() {
             </ul>
           </>
         )}
-        <Button asChild className="mt-5 w-full"><Link href="/reserver">Réserver le prochain lavage</Link></Button>
+        {actif("rendez-vous") && <Button asChild className="mt-5 w-full"><Link href="/reserver">Réserver le prochain lavage</Link></Button>}
       </div>
       <NavBas />
     </Page>

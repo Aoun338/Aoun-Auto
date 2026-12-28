@@ -5,11 +5,12 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplet, Droplets, Gem, Loader2, MessageCircle, Pencil,
   Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Silhouette } from "@/components/icones";
+import { ModuleEteint } from "@/components/communs";
 import { useClient } from "@/components/session";
 import {
   Champ, Chargement, EnTetePhoto, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
@@ -20,7 +21,8 @@ import {
   annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation, simplifier,
   type Erreurs, type SaisieClient, type SaisieVehicule,
 } from "@/lib/reservation";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
+import { Logo, useMarque } from "@/components/marque";
+import { lienWhatsApp, useApi, useGarage } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import type {
   Calendrier, CatalogueReservation, CategorieVehicule, Formule, Garage, Journee, ModeleVehicule, Prestation, Profil, Reservation,
@@ -51,7 +53,7 @@ const CLE_BROUILLON = "aa_reservation_v2";
 /** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
 const icones: Record<string, typeof Droplets> = {
   "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
+  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench, vidange: Droplet,
 };
 
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
@@ -115,7 +117,8 @@ export default function Reserver() {
   const modeles = useApi<ModeleVehicule[]>("/api/tarifs/modeles");
   const vehicules = useApi<VehiculeClient[]>(session.client ? "/api/client/vehicules" : null);
   const profil = useApi<Profil>(session.client ? "/api/client/profil" : null);
-  const garage = useApi<Garage>("/api/garage");
+  const { garage, actif } = useGarage();
+  const { nom: nomGarage } = useMarque();
 
   // Véhicule choisi → gabarit (catégorie) : celui de la voiture enregistrée, ou celui du modèle reconnu, sinon à confirmer.
   const enregistre = etat.vehicule.mode === "enregistre" ? vehicules.donnees?.find((v) => v.id === etat.vehicule.vehiculeId) ?? null : null;
@@ -171,7 +174,8 @@ export default function Reserver() {
       </div>
     );
   }
-  if (envoyee) return <Envoyee reservation={envoyee} garage={garage.donnees} />;
+  if (!actif("rendez-vous")) return <ModuleEteint titre="Pas de réservation en ligne">Le garage ne prend pas de rendez-vous ici. Écrivez-lui pour connaître ses disponibilités.</ModuleEteint>;
+  if (envoyee) return <Envoyee reservation={envoyee} garage={garage} />;
 
   const glisse = reduit
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: .15 } }
@@ -185,8 +189,8 @@ export default function Reserver() {
       <EnTetePhoto />
       <div className="relative z-10 mx-auto max-w-6xl px-5 pb-40 pt-[max(16px,env(safe-area-inset-top))] lg:px-10 lg:pb-16">
         <header className="flex items-center justify-between py-2">
-          <Link href="/" aria-label="Aoun Auto, retour à l'accueil" className="flex min-h-11 items-center">
-            <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={132} height={40} priority className="h-9 w-auto lg:h-10" />
+          <Link href="/" aria-label={`${nomGarage}, retour à l'accueil`} className="flex min-h-11 items-center">
+            <Logo className="h-9 w-auto lg:h-10" />
           </Link>
           <Link href="/" className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm text-metal hover:text-white">
             <ArrowLeft className="size-4" aria-hidden="true" /> Accueil
@@ -194,7 +198,7 @@ export default function Reserver() {
         </header>
 
         <section className="mt-[210px] max-w-3xl lg:mt-14">
-          <p className="surtitre !text-rouge-vif">Aoun Auto · Lavage · Detailing · Mécanique</p>
+          <p className="surtitre !text-rouge-vif-clair">{[nomGarage, ...(garage?.activites ?? [])].join(" · ")}</p>
           <h1 className={cn("titre mt-3 font-bold tracking-tight", etat.etape > 1 ? "text-[28px]/[1.1] lg:text-[52px]/[1.05]" : "text-[38px]/[1.05] lg:text-[52px]/[1.05]")}>
             Réservez votre rendez-vous
           </h1>
@@ -210,7 +214,7 @@ export default function Reserver() {
                 <motion.div key={etat.etape} {...glisse}>
                   {etat.etape === 1 && (
                     <EtapePrestation titre={titre} etat={etat} maj={(p) => { maj(p); setErreurs({}); }} catalogue={catalogue.donnees} erreurCatalogue={catalogue.erreur}
-                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage.donnees} />
+                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage} />
                   )}
                   {etat.etape === 2 && (
                     <EtapeVehicule titre={titre} etat={etat} majVehicule={majVehicule} erreurs={erreurs} vehicules={vehicules.donnees}
@@ -224,7 +228,7 @@ export default function Reserver() {
                     <EtapeClient titre={titre} client={etat.client} majClient={majClient} erreurs={erreurs} profil={profil.donnees} />
                   )}
                   {etat.etape === 5 && (
-                    <EtapeConfirmation titre={titre} {...resume} profil={profil.donnees} garage={garage.donnees} aller={revenir}
+                    <EtapeConfirmation titre={titre} {...resume} profil={profil.donnees} garage={garage} aller={revenir}
                       categorieId={categorieId} reconnuId={reconnu?.id ?? null}
                       surConnexion={session.connecter}
                       surVehiculeEnregistre={(id) => { majVehicule({ mode: "enregistre", vehiculeId: id }); vehicules.recharger(); }}
@@ -246,7 +250,7 @@ export default function Reserver() {
                       </Button>
                     )}
                     <span className="hidden flex-1 lg:block" />
-                    <Button className="bg-rouge-vif px-7 shadow-[0_10px_30px_-10px_rgba(229,9,20,.8)] hover:bg-[#c40812]" onClick={continuer}>
+                    <Button className="bg-rouge-vif px-7 shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-rouge-vif)_80%,transparent)] hover:bg-rouge-vif-fonce" onClick={continuer}>
                       Continuer <ArrowRight className="size-4" aria-hidden="true" />
                     </Button>
                   </div>
@@ -292,7 +296,7 @@ function ResumeCourt({ prestation, formule, nomVehicule, vehiculeConnu, categori
   return (
     <>
       <p className="truncate text-sm font-semibold">{ligne1}</p>
-      <p className="truncate text-xs text-metal">{ligne2 || "Lavage, detailing ou mécanique"}</p>
+      <p className="truncate text-xs text-metal">{ligne2 || "Durée et prix selon la prestation"}</p>
     </>
   );
 }
@@ -333,7 +337,7 @@ function ResumeLateral({ prestation, formule, optionsChoisies, nomVehicule, vehi
         </div>
       )}
       <p className="flex items-center gap-2 border-t border-white/10 px-5 py-3.5 text-xs text-metal">
-        <Banknote className="size-4 text-rouge-vif" aria-hidden="true" /> Paiement sur place, en espèces
+        <Banknote className="size-4 text-rouge-vif-clair" aria-hidden="true" /> Paiement sur place, en espèces
       </p>
     </div>
   );
@@ -379,17 +383,17 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
               className={cn("group relative overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-[border-color,box-shadow,transform] duration-200",
                 actif ? "halo-rouge border-transparent" : "border-white/10 hover:-translate-y-0.5 hover:border-white/25",
                 !p.reservable && "cursor-not-allowed opacity-50 hover:translate-y-0")}>
-              {/* Téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels Aoun Auto). */}
+              {/* Téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels du garage). */}
               <span className="relative block h-[168px] sm:hidden">
                 {src && <Image src={src} alt="" fill sizes="50vw" className="object-cover" />}
                 <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_15%,rgba(8,8,8,.6)_50%,rgba(8,8,8,.96)_100%)]" />
                 <span className="absolute inset-x-3 bottom-3 block">
-                  <Icone className="size-6 text-rouge-vif drop-shadow-[0_0_8px_rgba(229,9,20,.6)]" strokeWidth={1.8} aria-hidden="true" />
+                  <Icone className="size-6 text-rouge-vif-clair drop-shadow-[0_0_8px_color-mix(in_srgb,var(--color-rouge-vif)_60%,transparent)]" strokeWidth={1.8} aria-hidden="true" />
                   <span className="titre mt-1 block pr-9 text-[15px] font-semibold leading-tight">{p.nom}</span>
                   <span className="mt-1 block truncate text-[11px] text-[#cfcfcf]">{p.reservable ? (categorieConnue ? `${dureesDe(p.formules)} · ${etiquettePrix(p.formules, true)}` : dureesDe(p.formules)) : "Bientôt en ligne"}</span>
                 </span>
-                {p.reservable && <span aria-hidden="true" className={cn("absolute bottom-9 right-3 grid size-8 place-items-center rounded-full shadow-[0_0_16px_rgba(229,9,20,.55)]",
-                  actif ? "bg-white text-rouge-vif" : "bg-rouge-vif text-white")}>
+                {p.reservable && <span aria-hidden="true" className={cn("absolute bottom-9 right-3 grid size-8 place-items-center rounded-full shadow-[0_0_16px_color-mix(in_srgb,var(--color-rouge-vif)_55%,transparent)]",
+                  actif ? "bg-white text-rouge-vif" : "bg-rouge-vif text-sur-rouge")}>
                   {actif ? <Check className="size-4" strokeWidth={3} /> : <ArrowRight className="size-4" strokeWidth={2.4} />}
                 </span>}
               </span>
@@ -455,7 +459,7 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
                     <button key={o.id} type="button" aria-pressed={actif}
                       onClick={() => maj({ options: actif ? etat.options.filter((x) => x !== o.id) : [...etat.options, o.id] })}
                       className={cn("min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors",
-                        actif ? "bg-rouge-vif text-white" : "border border-white/15 hover:border-white/35")}>
+                        actif ? "bg-rouge-vif text-sur-rouge" : "border border-white/15 hover:border-white/35")}>
                       {actif && <Check className="-mt-0.5 mr-1 inline size-3.5" strokeWidth={3} aria-hidden="true" />}{o.nom}
                     </button>
                   );
@@ -587,7 +591,7 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
           </Champ>
           {nettoyerImmatriculation(v.immatriculation) && (
             <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:col-span-2">
-              <input type="checkbox" className="size-5 accent-[#e50914]" checked={v.enregistrer} onChange={(e) => majVehicule({ enregistrer: e.target.checked })} />
+              <input type="checkbox" className="size-5 accent-rouge-vif" checked={v.enregistrer} onChange={(e) => majVehicule({ enregistrer: e.target.checked })} />
               Enregistrer cette voiture dans « Mes voitures »
             </label>
           )}
@@ -596,7 +600,7 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
 
       {montrerGabarit && (
         <motion.section key={`${nomVehicule}-${categorie?.id}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} aria-live="polite"
-          className="mt-6 flex items-center gap-4 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,rgba(229,9,20,.14),rgba(8,8,8,.4)_60%)] p-4">
+          className="mt-6 flex items-center gap-4 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-rouge-vif)_14%,transparent),rgba(8,8,8,.4)_60%)] p-4">
           <span className="grid h-14 w-20 shrink-0 place-items-center rounded-2xl bg-noir text-white"><Silhouette type={categorie?.silhouette ?? "berline"} /></span>
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium text-[#d6d6d6]">Catégorie du véhicule</p>
@@ -685,7 +689,7 @@ function EtapeCreneau({ titre, etat, maj, formule, erreur }: {
                           <button type="button" disabled={!libre} aria-pressed={actif} onClick={() => maj({ jour: j, debut: null })}
                             aria-label={`${majuscule(jourLong(`${j}T12:00:00+01:00`))}, ${etatJour}`}
                             className={cn("relative mx-auto grid aspect-square w-full max-w-11 place-items-center rounded-full text-[15px] font-semibold transition-colors",
-                              actif ? "bg-rouge-vif text-white shadow-[0_0_20px_rgba(229,9,20,.5)]"
+                              actif ? "bg-rouge-vif text-sur-rouge shadow-[0_0_20px_color-mix(in_srgb,var(--color-rouge-vif)_50%,transparent)]"
                                 : libre ? "text-white hover:bg-white/10" : "text-white/25",
                               info && (info.ferme || info.libres === 0) && "line-through")}>
                             {numeroJour(j)}
@@ -888,7 +892,7 @@ function EtapeConfirmation({
             <div className="mb-1 flex items-center justify-between">
               <h3 className="text-xs font-semibold uppercase tracking-[.16em] text-metal">{s.titre}</h3>
               <button type="button" onClick={() => aller(s.etape)} aria-label={`Modifier : ${s.titre}`}
-                className="flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] font-semibold text-white hover:text-rouge-vif">
+                className="flex min-h-11 items-center gap-1 rounded-full px-2 text-[13px] font-semibold text-white hover:text-rouge-vif-clair">
                 <Pencil className="size-3.5" aria-hidden="true" /> Modifier
               </button>
             </div>
@@ -904,13 +908,13 @@ function EtapeConfirmation({
         ))}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,rgba(229,9,20,.16),rgba(8,8,8,.4)_60%)] p-4">
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-[20px] border border-white/10 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--color-rouge-vif)_16%,transparent),rgba(8,8,8,.4)_60%)] p-4">
         <div>
           <p className="text-sm text-metal">Prix</p>
           <p className="titre text-2xl font-bold">{prixAffiche(formule, vehiculeConnu, categorie)}</p>
         </div>
         <p className="flex max-w-xs items-start gap-2 text-[13px] text-[#d0d0d0]">
-          <Banknote className="mt-0.5 size-4 shrink-0 text-rouge-vif" aria-hidden="true" />
+          <Banknote className="mt-0.5 size-4 shrink-0 text-rouge-vif-clair" aria-hidden="true" />
           Paiement sur place, en espèces uniquement. Le prix est confirmé avant les travaux.
         </p>
       </div>
@@ -931,7 +935,7 @@ function EtapeConfirmation({
           <Button variant="contour" className="border-white/20 px-5" onClick={() => history.back()} disabled={envoi}>
             <ArrowLeft className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Retour</span>
           </Button>
-          <Button className="flex-1 bg-rouge-vif shadow-[0_10px_30px_-10px_rgba(229,9,20,.8)] hover:bg-[#c40812] lg:flex-none lg:px-10" onClick={confirmer} disabled={envoi} aria-busy={envoi}>
+          <Button className="flex-1 bg-rouge-vif shadow-[0_10px_30px_-10px_color-mix(in_srgb,var(--color-rouge-vif)_80%,transparent)] hover:bg-rouge-vif-fonce lg:flex-none lg:px-10" onClick={confirmer} disabled={envoi} aria-busy={envoi}>
             {envoi ? <><Loader2 className="size-5 animate-spin" aria-hidden="true" /> Envoi en cours…</> : "Confirmer mon rendez-vous"}
           </Button>
         </div>
@@ -953,7 +957,7 @@ function Envoyee({ reservation, garage }: { reservation: Reservation; garage: Ga
         <div className="verre-fort rounded-[28px] p-6 text-center sm:p-8">
           <svg width="96" height="96" viewBox="0 0 120 120" fill="none" aria-hidden="true" className="mx-auto">
             <circle cx="60" cy="60" r="56" stroke="rgba(255,255,255,.12)" strokeWidth="2" />
-            <motion.circle cx="60" cy="60" r="46" stroke="#e50914" strokeWidth="4" transform="rotate(-90 60 60)"
+            <motion.circle cx="60" cy="60" r="46" stroke="var(--color-rouge-vif)" strokeWidth="4" transform="rotate(-90 60 60)"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: .8, ease: "easeOut" }} />
             <motion.path d="M40 61 L54 75 L81 46" stroke="#fff" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round"
               initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: .6, duration: .45 }} />

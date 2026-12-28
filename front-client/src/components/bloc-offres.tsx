@@ -30,7 +30,7 @@ export function BlocOffres() {
   return (
     <div className="rounded-[20px] border border-ligne bg-carte p-4">
       <label className="flex min-h-11 items-center gap-3 text-sm">
-        <input type="checkbox" className="size-5 shrink-0 accent-[#c8102e]" checked={profil.accepteOffres} disabled={envoi}
+        <input type="checkbox" className="size-5 shrink-0 accent-rouge" checked={profil.accepteOffres} disabled={envoi}
           onChange={(e) => changer(e.target.checked)} />
         Je veux recevoir les promos du garage (notification ou WhatsApp).
       </label>

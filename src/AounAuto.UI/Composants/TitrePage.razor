@@ -1,0 +1,14 @@
+@* Titre de l'onglet : la page, puis le nom du garage. *@
+@inject EtatGarage Garage
+@implements IDisposable
+
+<PageTitle>@Texte · @Garage.Nom</PageTitle>
+
+@code {
+    [Parameter, EditorRequired] public string Texte { get; set; } = "";
+
+    // Sans paramètre changé, Blazor ne redessine pas ce composant : il suit lui-même les réglages du garage.
+    protected override void OnInitialized() => Garage.Change += Redessiner;
+    public void Dispose() => Garage.Change -= Redessiner;
+    private void Redessiner() => InvokeAsync(StateHasChanged);
+}

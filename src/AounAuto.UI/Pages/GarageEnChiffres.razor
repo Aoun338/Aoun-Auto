@@ -1,14 +1,11 @@
 @* Accueil de l'admin : le garage en chiffres (jour, semaine, mois), ce qui attend sa décision, et les réglages. *@
 @inject ClientApi Api
+@inject EtatGarage Garage
 
-<section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-    <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
-    <span class="aa-bandeau__mention">Photo d'illustration</span>
-    <div class="aa-bandeau__contenu">
-        <div class="aa-bandeau__texte">Bonjour @Nom</div>
-        <h1 class="aa-bandeau__titre" tabindex="-1">Le garage en chiffres</h1>
-    </div>
-</section>
+<BandeauPhoto Emplacement="gestion-accueil" PhotoDepart="img/vehicules/mercedes-classe-c-960.webp">
+    <div class="aa-bandeau__texte">Bonjour @Nom</div>
+    <h1 class="aa-bandeau__titre" tabindex="-1">Le garage en chiffres</h1>
+</BandeauPhoto>
 
 <div class="aa-admin__periode mt-4">
     <div class="aa-segments aa-admin__segments" role="radiogroup" aria-label="Période">
@@ -199,16 +196,37 @@ else
 
 <h2 class="aa-section">La journée</h2>
 <nav class="aa-tuiles" aria-label="La journée">
-    <Tuile Href="/matin" Icone="@Icons.Material.Outlined.WbSunny" Titre="Page du matin" Texte="Voitures du jour et les 2 décisions du jour" />
+    @if (Garage.Actif("matin"))
+    {
+        <Tuile Href="/matin" Icone="@Icons.Material.Outlined.WbSunny" Titre="Page du matin" Texte="Voitures du jour et les 2 décisions du jour" />
+    }
     <Tuile Href="/atelier" Icone="@Icons.Material.Outlined.Garage" Titre="Atelier" Texte="Voitures au garage, « prête » prévient le client" />
-    <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses, fermeture du jour" />
-    <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Factures fournisseurs, stock, fournisseurs" />
-    <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
-           Pastille="@(_tableau?.AValider.RendezVousEnAttente ?? 0)" Texte="Demandes WhatsApp et appli" />
-    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
-           Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
-    <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
-    <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Texte="Lavagistes qui demandent la mécanique" />
+    @if (Garage.Actif("caisse"))
+    {
+        <Tuile Href="/caisse" Icone="@Icons.Material.Outlined.PointOfSale" Titre="Caisse" Texte="Recettes, dépenses, fermeture du jour" />
+    }
+    @if (Garage.Actif("achats-stock"))
+    {
+        <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Factures fournisseurs, stock, fournisseurs" />
+    }
+    @if (Garage.Actif("rendez-vous"))
+    {
+        <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
+               Pastille="@(_tableau?.AValider.RendezVousEnAttente ?? 0)" Texte="Demandes WhatsApp et appli" />
+    }
+    @if (Garage.Actif("messages"))
+    {
+        <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
+               Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
+    }
+    @if (Garage.Actif("qualite"))
+    {
+        <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
+    }
+    @if (Garage.Actif("postes") && Garage.PosteActif("Mecanique"))
+    {
+        <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="@($"Accès {Garage.NomPosteMinuscule("Mecanique")}")" Texte="Lavagistes qui demandent ce poste" />
+    }
 </nav>
 
 <h2 class="aa-section">Régler le garage</h2>
@@ -216,10 +234,18 @@ else
     <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
            Texte="Prix par prestation et taille de véhicule" />
     <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
-    <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres et fidélité" Texte="Carte fidélité, bons, promos WhatsApp" />
-    <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Équipe, planning, présences, bilan du mois" />
-    <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes et rôles" Texte="Gérant, comptoir, lavagistes, mécaniciens, contrôle" />
+    @if (Garage.Actif("offres"))
+    {
+        <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres et fidélité" Texte="Carte fidélité, bons, promos WhatsApp" />
+    }
+    @if (Garage.Actif("personnel"))
+    {
+        <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Équipe, planning, présences, bilan du mois" />
+    }
+    <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes et rôles" Texte="Connexion de chaque personne de l'équipe" />
     <Tuile Href="/acces-profils" Icone="@Icons.Material.Outlined.AdminPanelSettings" Titre="Accès des profils" Texte="Ce que chaque profil voit et fait" />
+    <Tuile Href="/identite" Icone="@Icons.Material.Outlined.Palette" Titre="Identité du garage" Texte="Nom, logo, couleurs et photos" />
+    <Tuile Href="/modules" Icone="@Icons.Material.Outlined.ToggleOn" Titre="Modules du garage" Texte="Afficher ou masquer selon le besoin" />
     <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes, jours fermés" />
 </nav>
 

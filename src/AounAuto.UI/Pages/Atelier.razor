@@ -2,11 +2,12 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject DroitsConnexion Droits
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
 
-<PageTitle>Atelier · Aoun Auto</PageTitle>
+<TitrePage Texte="Atelier" />
 
 <EnTete Sur="Au garage" Titre="Atelier" Texte="Voitures reçues, en cours et prêtes. « Prête » prévient le client sur WhatsApp." />
 
@@ -118,7 +119,7 @@ else
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Inventory2" Href="@($"/stock/voitures/{p.Id}")">Produits</MudButton>
                 }
-                @if (p.Controle is not null && p.Etape is "Recue" or "EnCours")
+                @if (Garage.Actif("qualite") && p.Controle is not null && p.Etape is "Recue" or "EnCours")
                 {
                     <span class="aa-puce @(p.Controle switch { "Valide" => "aa-puce--succes", "ARetoucher" => "aa-puce--alerte", _ => "aa-puce--info" })">
                         @(p.Controle switch { "Valide" => $"Contrôle OK{(p.ControlePar is null ? "" : $" ({p.ControlePar})")}", "ARetoucher" => "En retouche", _ => "Au contrôle qualité" })
@@ -127,7 +128,7 @@ else
             </div>
             @if (p.Etape is "Recue" or "EnCours")
             {
-                <MudText Typo="Typo.body2">Poste @NomPoste(p.Poste) · fin prévue @p.FinPrevue</MudText>
+                <MudText Typo="Typo.body2">Poste @Garage.NomPosteMinuscule(p.Poste) · fin prévue @p.FinPrevue</MudText>
                 @if (p.EnRetard)
                 {
                     <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-1">
@@ -364,13 +365,6 @@ else
             _enCours = false;
         }
     }
-
-    private static string NomPoste(string poste) => poste switch
-    {
-        "Mecanique" => "mécanique",
-        "Detailing" => "detailing",
-        _ => "lavage",
-    };
 
     private static string NomEtape(string etape) => etape switch
     {

@@ -2,17 +2,14 @@
 @inject ClientApi Api
 @inject EtatConnexion Etat
 @inject NavigationManager Navigation
+@inject EtatGarage Garage
 
-<PageTitle>Connexion · Aoun Auto</PageTitle>
+<TitrePage Texte="Connexion" />
 
-<section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-    <img src="img/vehicules/bmw-serie-3-960.webp" alt="" aria-hidden="true" />
-    <span class="aa-bandeau__mention">Photo d'illustration</span>
-    <div class="aa-bandeau__contenu">
-        <div class="aa-bandeau__titre">Lavage et detailing</div>
-        <div class="aa-bandeau__texte">Le suivi de votre voiture et de vos rendez-vous.</div>
-    </div>
-</section>
+<BandeauPhoto Emplacement="gestion-connexion" PhotoDepart="img/vehicules/bmw-serie-3-960.webp">
+    <div class="aa-bandeau__titre">@Garage.Nom</div>
+    <div class="aa-bandeau__texte">@Garage.Activites</div>
+</BandeauPhoto>
 
 <MudPaper Class="pa-5 mt-4" Elevation="1">
     <h1 class="aa-entete__titre mb-1" tabindex="-1">Connexion</h1>

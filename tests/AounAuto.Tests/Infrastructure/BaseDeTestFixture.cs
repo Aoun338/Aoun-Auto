@@ -25,6 +25,8 @@ public sealed class BaseDeTestFixture : IAsyncLifetime
         await _conteneur.StartAsync();
         await using var db = CreerContexte();
         await db.Database.MigrateAsync();
+        // La mécanique est éteinte au départ (décision du 28/12/2026) ; les tests couvrent toute l'appli. ModulesGarageApiTests teste les modules éteints.
+        await db.FonctionsActivables.Where(f => f.Cle == "module:mecanique").ExecuteDeleteAsync();
     }
 
     public Task DisposeAsync() => _conteneur.DisposeAsync().AsTask();

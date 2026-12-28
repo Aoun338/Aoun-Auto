@@ -55,7 +55,7 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
         var reponse = await Factory().CreateClient().GetFromJsonAsync<JsonElement>("/api/prestations?categorieId=3");
 
         var prestations = reponse.GetProperty("prestations").EnumerateArray().ToList();
-        Assert.Equal(10, prestations.Count);
+        Assert.Equal(11, prestations.Count); // avec la vidange, à part de la mécanique depuis le 28/12/2026
         var polissage = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.Polissage);
         Assert.True(polissage.GetProperty("reservable").GetBoolean());
         var formules = polissage.GetProperty("formules").EnumerateArray().ToList();

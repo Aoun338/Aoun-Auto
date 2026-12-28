@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Donnees;
@@ -26,7 +27,8 @@ public sealed partial class AgentWhatsApp(
         if (conversation.Statut == StatutConversation.Gerant)
             return; // le gérant a repris la main : l'agent se tait
 
-        var agentActif = await db.FonctionsActivables.AnyAsync(f => f.Cle == FonctionActivable.AgentWhatsApp && f.Active, ct);
+        var agentActif = await db.FonctionsActivables.AnyAsync(f => f.Cle == FonctionActivable.AgentWhatsApp && f.Active, ct)
+            && await db.ModuleActifAsync(Modules.Messages, ct);
         if (!agentActif)
         {
             conversation.Statut = StatutConversation.ATraiter;
@@ -78,13 +80,15 @@ public sealed partial class AgentWhatsApp(
 
     private async Task<string?> BoucleAsync(Conversation conversation, List<MessageAgent> historique, CancellationToken ct)
     {
+        var garage = await db.ModulesGarageAsync(ct);
         var nomGarage = await db.Reglages.AsNoTracking().Select(r => r.Nom).SingleAsync(ct);
-        var consignes = PromptAgent.Consignes(nomGarage, horloge.GetUtcNow());
+        var consignes = PromptAgent.Consignes(nomGarage, garage, horloge.GetUtcNow());
+        var definitions = OutilsAgent.Pour(garage);
 
         var dejaCorrige = false;
         for (var tour = 0; tour < ToursMaximum; tour++)
         {
-            var reponse = await modele.RepondreAsync(consignes, historique, OutilsAgent.Definitions, ct);
+            var reponse = await modele.RepondreAsync(consignes, historique, definitions, ct);
             if (reponse.Appels.Count == 0)
             {
                 // Le code a préparé la réponse à partir de la base : le texte du modèle n'est pas envoyé.

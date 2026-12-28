@@ -170,6 +170,23 @@ Revue : https://claude.ai/artifact/4TbA84D6e8nuyaBdFzN6At ; tests : `Corrections
 - **Démarrage de l'appli Blazor** : `index.html` charge `_framework/blazor.webassembly.js` sous son nom simple. Ne pas remettre `#[.{fingerprint}]` : publié depuis l'API, .NET 10 ne le remplace pas et l'appli reste sur « chargement… » en production (dotnet/runtime#121993).
 - **Accord pour les promos** : le client le change sur la page Fidélité du site (`BlocOffres`).
 
+## Décisions du 28/12/2026 (modules du garage)
+
+- **L'appli contient tout, chaque garage n'affiche que ce qu'il utilise** (demande d'Oussama ; l'appli pourra aussi être vendue à d'autres garages). Ne pas supprimer une activité ou un module : l'éteindre. Aoun Auto : lavage, detailing, vidange ; la mécanique est éteinte, pas supprimée.
+- Page de l'admin **« Modules du garage »** (`/modules`) : 4 activités (lavage, detailing, vidange, mécanique ; au moins une allumée) et les modules. Un module éteint disparaît pour toute l'équipe, admin compris, et sur le site client ; ses données restent.
+- **État** : table `FeatureFlags`, clé `module:<cle>`, **pas de ligne = allumé**. Liste dans `Domain/Reglages/ModulesGarage.cs`, lecture par `db.ModulesGarageAsync()`. C'est le premier filtre ; « Accès des profils » vient après.
+- **Nouveau module** : un droit ajouté dans `Modules.Tous` a tout de suite son interrupteur (à regrouper dans `ModulesGarage` s'il dépend d'un autre). Une route sans droit de module se ferme avec `.AvecModule(cle)`.
+- **Vidange** : catégorie et prestation à part, sur le poste `TypePoste.Mecanique`, affiché « Vidange » quand la mécanique est éteinte (`EtatModules.NomPoste`, `EtatGarage.NomPoste` côté Blazor).
+- Une installation (sa propre base) par garage pour l'instant.
+
+## Décisions du 28/12/2026 (identité du garage)
+
+- **Nom, logo, couleurs et photos réglables** par l'admin, page « Identité du garage » (`/identite`) : couleurs dans `Reglages` (`CouleurBarre`, `CouleurAction`), images dans `ImagesGarage` (fichiers dans `Photos:Dossier/identite`). Emplacements dans `Domain/Garage/IdentiteGarage.cs`. Rien de réglé = apparence de départ.
+- **Ne plus écrire « Aoun Auto » ni une couleur de marque dans un écran.** Blazor : `Garage.Nom`, `<TitrePage>`, `<LogoGarage>`, `<BandeauPhoto>`, variables `--aa-*` (`--aa-action-texte` pour le texte posé sur l'action, `--aa-danger` pour une alerte ou un montant négatif, toujours rouge). Next.js : `useMarque()`, `<Logo>`, `usePhoto()`, classes `rouge*` et `text-sur-rouge` (elles suivent la couleur d'action).
+- Les images fournies avec l'appli portent la marque Aoun Auto : elles ne servent que si le garage s'appelle « Aoun Auto ». Un autre garage sans logo voit son nom écrit, et ses initiales en icône.
+- L'API calcule les teintes lisibles (`CouleursGarage`, contraste 4,5) et refuse une barre trop claire. SVG refusé par l'API (le navigateur de l'admin le convertit en PNG).
+- Le site client lit l'identité côté serveur (`lib/marque.ts`, `API_URL` aussi à l'exécution) : ses pages ne sont plus figées à la construction.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

@@ -53,9 +53,9 @@ public class BilanPeriodeTests
             [(TypePoste.Lavage, 20m, null), (TypePoste.Lavage, 0m, 20m), (TypePoste.Detailing, 400m, 500m), (TypePoste.Mecanique, 120m, null)],
             [(ColonneDepense.Lavage, 5m), (ColonneDepense.Mecanique, 80m), (ColonneDepense.Commun, 35m)]);
 
-        Assert.Equal(new BilanService("Lavage", 20m, 5m, 15m, 2, 75m), b.Services[0]);
-        Assert.Equal(new BilanService("Detailing", 400m, 0m, 400m, 1, 100m), b.Services[1]);
-        Assert.Equal(new BilanService("Mécanique", 120m, 80m, 40m, 1, 33m), b.Services[2]);
+        Assert.Equal(new BilanService(TypePoste.Lavage, "Lavage", 20m, 5m, 15m, 2, 75m), b.Services[0]);
+        Assert.Equal(new BilanService(TypePoste.Detailing, "Detailing", 400m, 0m, 400m, 1, 100m), b.Services[1]);
+        Assert.Equal(new BilanService(TypePoste.Mecanique, "Mécanique", 120m, 80m, 40m, 1, 33m), b.Services[2]);
         Assert.Equal(35m, b.DepensesCommunes);
         Assert.Equal(540m, b.TotalRecettes);
         Assert.Equal(120m, b.TotalDepenses);

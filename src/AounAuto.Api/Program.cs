@@ -125,6 +125,8 @@ app.MapAuth(simulation);
 app.MapCatalogue();
 app.MapTarifs();
 app.MapGarage();
+app.MapModulesGarage();
+app.MapIdentite();
 app.MapGerant();
 app.MapConversations();
 app.MapAtelier();

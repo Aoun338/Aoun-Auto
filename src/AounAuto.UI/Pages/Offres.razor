@@ -1,10 +1,11 @@
 @page "/offres"
 @attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogues
 
-<PageTitle>Offres · Aoun Auto</PageTitle>
+<TitrePage Texte="Offres" />
 
 <div class="d-flex align-center my-4">
     <MudText Typo="Typo.h5" Class="flex-grow-1">Offres</MudText>
@@ -32,9 +33,10 @@
         @if (e.Declencheur is "CumulPassages" or "PremierPassage" or "ApresPassage")
         {
             <MudSelect T="string" @bind-Value="e.PosteDeclencheur" Label="Poste qui déclenche" Disabled="_regleFigee">
-                <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
-                <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                @foreach (var p in Garage.PostesAvec(e.PosteDeclencheur))
+                {
+                    <MudSelectItem T="string" Value="@p.Cle">@p.Nom</MudSelectItem>
+                }
             </MudSelect>
         }
         @if (e.Declencheur == "CumulPassages")
@@ -48,9 +50,10 @@
         </MudSelect>
         <MudSelect T="string" @bind-Value="e.PosteCadeau" Label="Poste du cadeau" Clearable="@(e.Cadeau == "Remise")" Disabled="_regleFigee"
                    HelperText="@(e.Cadeau == "Remise" ? "Vide : la remise vaut pour tous les postes." : null)">
-            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
-            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
-            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+            @foreach (var p in Garage.PostesAvec(e.PosteCadeau))
+            {
+                <MudSelectItem T="string" Value="@p.Cle">@p.Nom</MudSelectItem>
+            }
         </MudSelect>
         @if (e.Cadeau == "Remise")
         {

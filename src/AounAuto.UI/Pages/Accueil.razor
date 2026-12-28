@@ -1,7 +1,7 @@
 @page "/"
 @attribute [Authorize]
 
-<PageTitle>Accueil · Aoun Auto</PageTitle>
+<TitrePage Texte="Accueil" />
 
 <AuthorizeView Roles="admin">
     <Authorized>
@@ -69,8 +69,8 @@
                         }
                         @if (_modules.Contains("acces-mecanique"))
                         {
-                            <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
-                                   Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
+                            <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="@($"Accès {Garage.NomPosteMinuscule("Mecanique")}")" Pastille="_accesEnAttente"
+                                   Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir ce poste à un lavagiste")" />
                         }
                         @if (_modules.Contains("personnel") && !AvecMatin)
                         {
@@ -92,6 +92,7 @@
     [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
     [Inject] private ClientApi Api { get; set; } = null!;
     [Inject] private DroitsConnexion Droits { get; set; } = null!;
+    [Inject] private EtatGarage Garage { get; set; } = null!;
 
     private HashSet<string>? _modules;
     private int _aTraiter;

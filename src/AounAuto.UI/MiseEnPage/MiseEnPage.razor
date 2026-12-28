@@ -2,9 +2,18 @@
 @inject EtatConnexion Etat
 @inject NavigationManager Navigation
 @inject DroitsConnexion Droits
+@inject EtatGarage Garage
 @implements IDisposable
 
-<MudThemeProvider Theme="Theme.Aoun" />
+<MudThemeProvider Theme="_theme" />
+<HeadContent>
+    <meta name="theme-color" content="@(Garage.Couleurs?.Barre ?? "#0F172A")" />
+    <meta name="apple-mobile-web-app-title" content="@Garage.Nom" />
+    @if (Garage.StyleCouleurs is { } style)
+    {
+        <style>@((MarkupString)style)</style>
+    }
+</HeadContent>
 <MudPopoverProvider />
 <MudDialogProvider />
 <MudSnackbarProvider />
@@ -16,8 +25,11 @@
             <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Color="Color.Inherit" Edge="Edge.Start"
                            aria-label="Retour" Href="@parent" />
         }
-        <a href="/" class="aa-marque" aria-label="Aoun Auto, accueil">
-            <img class="aa-marque__logo" src="img/logo/aoun-auto-logo-fond-sombre.svg" alt="" width="104" height="32" />
+        <a href="/" class="aa-marque" aria-label="@($"{Garage.Nom}, accueil")">
+            @if (_charge)
+            {
+                <LogoGarage />
+            }
         </a>
         <MudSpacer />
         <AuthorizeView>
@@ -37,7 +49,14 @@
             else if (Acces is false)
             {
                 <MudAlert Severity="Severity.Warning" Class="mt-6">
-                    Votre profil n'a pas accès à cette page. L'admin règle les accès de chaque profil dans « Accès des profils ».
+                    @if (_admin)
+                    {
+                        <span>Ce module est éteint pour ce garage. Vous pouvez le rallumer dans <a href="/modules">Modules du garage</a>.</span>
+                    }
+                    else
+                    {
+                        <span>Votre profil n'a pas accès à cette page. L'admin règle les accès de chaque profil dans « Accès des profils ».</span>
+                    }
                 </MudAlert>
                 <MudButton Class="mt-3" Variant="Variant.Outlined" Href="/">Retour à l'accueil</MudButton>
             }
@@ -46,7 +65,7 @@
                 @Body
             }
             <footer class="mt-10 mb-2" style="text-align:center;font-size:.75rem;color:var(--aa-texte-2)">
-                Aoun Auto · <a href="/credits-photos" style="color:inherit">Crédits photos</a>
+                @Garage.Nom · <a href="/credits-photos" style="color:inherit">Crédits photos</a>
             </footer>
         </MudContainer>
     </MudMainContent>
@@ -71,9 +90,11 @@
         }
     }
 
+    private MudBlazor.MudTheme _theme = Theme.Pour(null);
     private HashSet<string>? _modules;
     private bool _connecte;
     private bool _charge;
+    private bool _admin;
 
     /// <summary>
     /// Une page d'un module fermé au profil connecté n'est pas affichée (l'API refuserait de toute façon).
@@ -84,12 +105,14 @@
         get
         {
             var chemin = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-            if (DroitsConnexion.ModuleDe(chemin) is not { } module)
-                return true;
             if (!_charge)
-                return null;
+                return null; // les écrans attendent de connaître les modules et les postes du garage
             if (!_connecte)
                 return true; // la page elle-même renvoie vers la connexion
+            if (EtatGarage.ModuleDe(chemin) is { } moduleGarage && !Garage.Actif(moduleGarage))
+                return false;
+            if (DroitsConnexion.ModuleDe(chemin) is not { } module)
+                return true;
             return _modules?.Contains(module);
         }
     }
@@ -98,12 +121,16 @@
     {
         Navigation.LocationChanged += Rafraichir;
         Etat.AuthenticationStateChanged += ConnexionChangee;
+        Garage.Change += ModulesChanges;
+        await Garage.ChargerAsync();
+        _theme = Theme.Pour(Garage.Couleurs);
         await ChargerModulesAsync();
     }
 
     private async Task ChargerModulesAsync()
     {
         _connecte = await Etat.JetonAsync() is not null;
+        _admin = (await Etat.GetAuthenticationStateAsync()).User.IsInRole("admin");
         _modules = _connecte ? await Droits.ModulesAsync() : null;
         _charge = true;
     }
@@ -116,12 +143,21 @@
         StateHasChanged();
     }
 
+    private async void ModulesChanges()
+    {
+        _theme = Theme.Pour(Garage.Couleurs);
+        Droits.Oublier();
+        await ChargerModulesAsync();
+        StateHasChanged();
+    }
+
     private void Rafraichir(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
 
     public void Dispose()
     {
         Navigation.LocationChanged -= Rafraichir;
         Etat.AuthenticationStateChanged -= ConnexionChangee;
+        Garage.Change -= ModulesChanges;
     }
 
     private async Task DeconnecterAsync()

@@ -1,3 +1,4 @@
+using AounAuto.UI.Services;
 using MudBlazor;
 
 namespace AounAuto.UI.MiseEnPage;
@@ -10,19 +11,21 @@ public static class Theme
 {
     private static readonly string[] Police = ["DM Sans", "system-ui", "-apple-system", "Segoe UI", "sans-serif"];
 
-    public static readonly MudTheme Aoun = new()
+    /// <summary>Thème aux couleurs du garage ; sans réglage, les couleurs de départ.</summary>
+    public static MudTheme Pour(CouleursGarage? c) => new()
     {
         PaletteLight = new PaletteLight
         {
-            Primary = "#1E293B",
+            Primary = c?.BarreClaire ?? "#1E293B",
             PrimaryContrastText = "#FFFFFF",
             Secondary = "#334155",
-            Tertiary = "#DC2626",
+            Tertiary = c?.Action ?? "#DC2626",
+            TertiaryContrastText = c?.ActionTexte ?? "#FFFFFF",
             Error = "#B91C1C",
             Success = "#15803D",
             Warning = "#B45309",
             Info = "#1D4ED8",
-            AppbarBackground = "#0F172A",
+            AppbarBackground = c?.Barre ?? "#0F172A",
             AppbarText = "#F8FAFC",
             Background = "#F8FAFC",
             Surface = "#FFFFFF",

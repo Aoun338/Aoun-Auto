@@ -91,8 +91,9 @@ public sealed class SaisieNouvelleVoiture
         ServiceId = id;
         if (id is > 0 && services.FirstOrDefault(s => s.Id == id) is { } service)
         {
-            if (Postes.Contains(service.Categorie))
-                Poste = service.Categorie;
+            var poste = service.Categorie == "Vidange" ? "Mecanique" : service.Categorie; // la vidange se fait sur le poste mécanique
+            if (Postes.Contains(poste))
+                Poste = poste;
             if (service.DureeMinutes is > 0)
                 DureeMinutes = service.DureeMinutes;
         }
@@ -182,7 +183,7 @@ public sealed class SaisieNouvelleVoiture
             Ajouter(ServiceId == Autre ? ChampTravaux : ChampPrestation, SectionVoiture.Prestations, "Travaux", $"{TravauxMax} caractères au maximum.");
 
         if (Poste is null || !Postes.Contains(Poste))
-            Ajouter(ChampPoste, SectionVoiture.Prestations, "Poste", "Choisissez le poste : lavage, detailing ou mécanique.");
+            Ajouter(ChampPoste, SectionVoiture.Prestations, "Poste", "Choisissez le poste.");
         if (DureeMinutes is null)
             Ajouter(ChampDuree, SectionVoiture.Prestations, "Durée", "Indiquez la durée prévue en minutes.");
         else if (DureeMinutes is < 1 or > DureeMaximum)

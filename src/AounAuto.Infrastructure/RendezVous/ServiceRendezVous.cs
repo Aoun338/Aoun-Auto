@@ -79,9 +79,15 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         return await EnregistrerAsync(clientId, trouve, debut, null, ct);
     }
 
-    /// <summary>Service réservable dans l'appli : actif et rattaché à une prestation.</summary>
-    public async Task<Service?> ServiceReservableAsync(int id, CancellationToken ct) =>
-        await db.Services.AsNoTracking().SingleOrDefaultAsync(s => s.Id == id && s.Actif && s.PrestationCle != null, ct);
+    /// <summary>Service réservable dans l'appli : actif, rattaché à une prestation, d'une activité proposée par le garage.</summary>
+    public async Task<Service?> ServiceReservableAsync(int id, CancellationToken ct)
+    {
+        var garage = await db.ModulesGarageAsync(ct);
+        return garage.Actif(Modules.RendezVous)
+            ? await db.Services.AsNoTracking().SingleOrDefaultAsync(
+                s => s.Id == id && s.Actif && s.PrestationCle != null && garage.Categories.Contains(s.Categorie), ct)
+            : null;
+    }
 
     /// <summary>Durée réservée pour ce service (60 min si elle n'est pas encore renseignée).</summary>
     public static TimeSpan DureeDe(Service service) => Duree(service);
@@ -360,7 +366,10 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
     private async Task<(Service? Service, string? Erreur)> TrouverServiceAsync(string nom, CancellationToken ct)
     {
         var cherche = TexteSimple.Simplifier(nom.Trim());
-        var actifs = await db.Services.AsNoTracking().Where(s => s.Actif).ToListAsync(ct);
+        var garage = await db.ModulesGarageAsync(ct);
+        if (!garage.Actif(Modules.RendezVous))
+            return (null, "Pas de rendez-vous par message : appelle passer_la_main.");
+        var actifs = await db.Services.AsNoTracking().Where(s => s.Actif && garage.Categories.Contains(s.Categorie)).ToListAsync(ct);
         var exact = actifs.Where(s => TexteSimple.Simplifier(s.Nom) == cherche).ToList();
         if (exact.Count == 1)
             return (exact[0], null);

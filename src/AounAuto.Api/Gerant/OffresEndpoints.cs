@@ -1,6 +1,8 @@
 using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Garage;
+using AounAuto.Api.Garage;
 using AounAuto.Domain.Offres;
+using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
 using Hangfire;
@@ -25,7 +27,7 @@ public static class OffresEndpoints
 {
     public static IEndpointRouteBuilder MapOffres(this IEndpointRouteBuilder app)
     {
-        var groupe = app.MapGroup("/api/gerant/offres").RequireAuthorization("Admin").WithTags("Offres");
+        var groupe = app.MapGroup("/api/gerant/offres").RequireAuthorization("Admin").AvecModule(ModulesGarage.Offres).WithTags("Offres");
 
         groupe.MapGet("", async (AounAutoDbContext db, CancellationToken ct) =>
         {

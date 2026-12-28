@@ -2,10 +2,11 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @inject IDialogService Dialogues
 
-<PageTitle>Caisse · Aoun Auto</PageTitle>
+<TitrePage Texte="Caisse" />
 
 <EnTete Sur="Caisse" Titre="@NomJour(_jour)">
     <div class="aa-caisse__barre">
@@ -55,7 +56,7 @@ else
     </section>
 
     <div class="aa-caisse__colonnes">
-        @foreach (var col in new[] { c.Resume.LavageDetailing, c.Resume.Mecanique, c.Resume.Commun })
+        @foreach (var col in Colonnes(c.Resume))
         {
             <div class="aa-caisse__colonne">
                 <div class="aa-caisse__colonne-nom">@col.Nom</div>
@@ -96,9 +97,10 @@ else
                     <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="e.Montant" Label="Montant (DT)" Format="0.000" Min="0m" /></MudItem>
                     <MudItem xs="6">
                         <MudSelect T="string" @bind-Value="e.Colonne" Label="Colonne">
-                            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                            @foreach (var p in Garage.PostesAvec(e.Colonne))
+                            {
+                                <MudSelectItem T="string" Value="@p.Cle">@p.Nom</MudSelectItem>
+                            }
                             <MudSelectItem T="string" Value="@("Commun")">Commun</MudSelectItem>
                         </MudSelect>
                     </MudItem>
@@ -110,9 +112,10 @@ else
                     <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="e.MontantTtc" Label="Bon montant (DT)" Format="0.000" Min="0m" /></MudItem>
                     <MudItem xs="6">
                         <MudSelect T="string" @bind-Value="e.Poste" Label="Poste">
-                            <MudSelectItem T="string" Value="@("Lavage")">Lavage</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Detailing")">Detailing</MudSelectItem>
-                            <MudSelectItem T="string" Value="@("Mecanique")">Mécanique</MudSelectItem>
+                            @foreach (var p in Garage.PostesAvec(e.Poste))
+                            {
+                                <MudSelectItem T="string" Value="@p.Cle">@p.Nom</MudSelectItem>
+                            }
                         </MudSelect>
                     </MudItem>
                 </MudGrid>
@@ -147,7 +150,7 @@ else
         <div class="aa-ligne">
             <div class="flex-grow-1">
                 <MudText Typo="Typo.body1">@d.Libelle</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(d.Colonne)</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Garage.NomPoste(d.Colonne)</MudText>
             </div>
             <MudText Typo="Typo.body1" Class="mr-2">@Dt(d.Montant)</MudText>
             @if (d.AchatId is { } achatId)
@@ -175,7 +178,7 @@ else
         <div class="aa-ligne">
             <div class="flex-grow-1">
                 <MudText Typo="Typo.body1"><b>@r.Immatriculation</b> · @(r.Client ?? "Client")</MudText>
-                <MudText Typo="Typo.caption" Class="mud-text-secondary">@NomColonne(r.Poste) · payée à @HeureTunis(r.PayeeLe)</MudText>
+                <MudText Typo="Typo.caption" Class="mud-text-secondary">@Garage.NomPoste(r.Poste) · payée à @HeureTunis(r.PayeeLe)</MudText>
                 @if (r.Avantage is not null)
                 {
                     <MudText Typo="Typo.caption" Color="Color.Secondary">@r.Avantage@(r.MontantAvantRemise is { } avant ? $" (prix normal {Dt(avant)})" : "")</MudText>
@@ -395,6 +398,17 @@ else
         _ => e.Type,
     };
 
+    /// <summary>Les colonnes de ce garage ; une colonne qui ne sert plus reste visible si elle porte de l'argent ce jour-là.</summary>
+    private IEnumerable<ColonneCaisse> Colonnes(ResumeCaisse r)
+    {
+        var lavage = Garage.Postes.Where(p => p.Cle is "Lavage" or "Detailing").Select(p => p.Nom).ToList();
+        if (lavage.Count > 0 || r.LavageDetailing.Recettes != 0 || r.LavageDetailing.Depenses != 0)
+            yield return lavage.Count == 1 ? r.LavageDetailing with { Nom = lavage[0] } : r.LavageDetailing;
+        if (Garage.PosteActif("Mecanique") || r.Mecanique.Recettes != 0 || r.Mecanique.Depenses != 0)
+            yield return r.Mecanique with { Nom = Garage.NomPoste("Mecanique") };
+        yield return r.Commun;
+    }
+
     private static string Dt(decimal montant) => $"{montant:0.000} DT";
 
     private static string HeureTunis(DateTimeOffset instant) => instant.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm");
@@ -404,11 +418,4 @@ else
     // Sans culture : l'appli WebAssembly n'embarque pas forcément les données de culture française.
     private static string NomJour(DateOnly jour) => $"{Jours[(int)jour.DayOfWeek]} {jour.Day:00}/{jour.Month:00}";
 
-    private static string NomColonne(string colonne) => colonne switch
-    {
-        "Mecanique" => "Mécanique",
-        "Detailing" => "Detailing",
-        "Commun" => "Commun",
-        _ => "Lavage",
-    };
 }

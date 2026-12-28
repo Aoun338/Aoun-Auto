@@ -1,0 +1,19 @@
+@* Logo du garage sur fond sombre. Sans logo envoyé, un autre garage qu'Aoun Auto voit son nom écrit. *@
+@inject EtatGarage Garage
+@implements IDisposable
+
+@if (Garage.Logo is { } logo)
+{
+    <img class="aa-marque__logo" src="@logo" alt="@Garage.Nom" height="32" />
+}
+else
+{
+    <span class="aa-marque__nom">@Garage.Nom</span>
+}
+
+@code {
+    // Sans paramètre changé, Blazor ne redessine pas ce composant : il suit lui-même les réglages du garage.
+    protected override void OnInitialized() => Garage.Change += Redessiner;
+    public void Dispose() => Garage.Change -= Redessiner;
+    private void Redessiner() => InvokeAsync(StateHasChanged);
+}

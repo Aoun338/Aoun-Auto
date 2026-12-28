@@ -2241,11 +2241,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Id = 9,
                             Actif = true,
-                            Categorie = "Mecanique",
+                            Categorie = "Vidange",
                             EstForfait = true,
                             Nom = "Vidange + filtres (main d'œuvre, hors pièces)",
                             Ordre = 2,
-                            PrestationCle = "mecanique-rapide",
+                            PrestationCle = "vidange",
                             PrixTtc = 40.000m
                         },
                         new
@@ -2620,6 +2620,30 @@ namespace AounAuto.Infrastructure.Migrations
                     b.ToTable("ClesServeur", (string)null);
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Garage.ImageGarage", b =>
+                {
+                    b.Property<string>("Cle")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Fichier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset>("ModifieeLe")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TypeContenu")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Cle");
+
+                    b.ToTable("ImagesGarage", (string)null);
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Garage.ReglagesGarage", b =>
                 {
                     b.Property<int>("Id")
@@ -2635,6 +2659,14 @@ namespace AounAuto.Infrastructure.Migrations
 
                     b.Property<bool>("ControleQualiteObligatoire")
                         .HasColumnType("boolean");
+
+                    b.Property<string>("CouleurAction")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
+
+                    b.Property<string>("CouleurBarre")
+                        .HasMaxLength(7)
+                        .HasColumnType("character varying(7)");
 
                     b.Property<decimal>("CoutMessageMarketingUsd")
                         .HasPrecision(10, 4)
@@ -3660,6 +3692,11 @@ namespace AounAuto.Infrastructure.Migrations
                         {
                             Cle = "agent-whatsapp",
                             Active = true
+                        },
+                        new
+                        {
+                            Cle = "module:mecanique",
+                            Active = false
                         });
                 });
 

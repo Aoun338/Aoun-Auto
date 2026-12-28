@@ -135,8 +135,9 @@ public static class TarifsEndpoints
     {
         var categories = await db.CategoriesVehicule.AsNoTracking()
             .Where(c => !seulementActifs || c.Actif).OrderBy(c => c.Ordre).ToListAsync(ct);
-        var services = (await db.Services.AsNoTracking().Where(s => !seulementActifs || s.Actif).ToListAsync(ct))
-            .Where(s => s.Categorie != Categorie.Mecanique) // la grille par taille concerne le lavage et le detailing
+        var proposees = (await db.ModulesGarageAsync(ct)).Categories;
+        var services = (await db.Services.AsNoTracking().Where(s => (!seulementActifs || s.Actif) && proposees.Contains(s.Categorie)).ToListAsync(ct))
+            .Where(s => s.Categorie is Categorie.Lavage or Categorie.Detailing) // la grille par taille concerne le lavage et le detailing
             .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre).ToList();
         var tarifs = await db.Tarifs.AsNoTracking().ToListAsync(ct);
 

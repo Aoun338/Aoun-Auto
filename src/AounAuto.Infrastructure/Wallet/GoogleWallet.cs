@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
 using AounAuto.Domain.EspaceClient;
+using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.Offres;
@@ -34,7 +35,7 @@ public sealed class OptionsGoogleWallet
     /// <summary>Adresse publique de l'appli client (https://…), pour le logo de la carte et l'origine du bouton.</summary>
     public string? Origine { get; set; }
 
-    public string CheminLogo { get; set; } = "/logo/aoun-auto-icone-pleine-512.png";
+    public string CheminLogo { get; set; } = "/api/garage/icone";
 }
 
 public sealed record CompteServiceGoogle(string Email, string ClePriveePem);
@@ -70,19 +71,19 @@ public sealed class GoogleWallet(IOptions<OptionsGoogleWallet> options, HttpClie
             ["payload"] = new JsonObject
             {
                 ["loyaltyClasses"] = new JsonArray(Classe(nomGarage)),
-                ["loyaltyObjects"] = new JsonArray(Objet(client, carte)),
+                ["loyaltyObjects"] = new JsonArray(Objet(client, nomGarage, carte)),
             },
         };
         return AdresseEnregistrement + SignerRs256(charge, compte);
     }
 
     /// <summary>Met à jour les tampons d'une carte déjà ajoutée (après un paiement ou une annulation).</summary>
-    public async Task<bool> MettreAJourAsync(Client client, CarteDto? carte, CancellationToken ct)
+    public async Task<bool> MettreAJourAsync(Client client, string nomGarage, CarteDto? carte, CancellationToken ct)
     {
         var jeton = await JetonAccesAsync(ct);
         using var requete = new HttpRequestMessage(HttpMethod.Patch, $"{Api}/loyaltyObject/{Uri.EscapeDataString(IdObjet(client.Id))}")
         {
-            Content = JsonContent.Create(Objet(client, carte)),
+            Content = JsonContent.Create(Objet(client, nomGarage, carte)),
         };
         requete.Headers.Authorization = new AuthenticationHeaderValue("Bearer", jeton);
         using var reponse = await http.SendAsync(requete, ct);
@@ -93,7 +94,7 @@ public sealed class GoogleWallet(IOptions<OptionsGoogleWallet> options, HttpClie
         return false;
     }
 
-    public static string NumeroAffiche(int numeroMembre) => $"AA {numeroMembre:000 000}";
+    public static string NumeroAffiche(int numeroMembre, string nomGarage) => $"{IdentiteGarage.Initiales(nomGarage)} {numeroMembre:000 000}";
 
     internal JsonObject Classe(string nomGarage) => new()
     {
@@ -112,9 +113,9 @@ public sealed class GoogleWallet(IOptions<OptionsGoogleWallet> options, HttpClie
         ["reviewStatus"] = "UNDER_REVIEW",
     };
 
-    internal JsonObject Objet(Client client, CarteDto? carte)
+    internal JsonObject Objet(Client client, string nomGarage, CarteDto? carte)
     {
-        var numero = NumeroAffiche(client.NumeroMembre);
+        var numero = NumeroAffiche(client.NumeroMembre, nomGarage);
         var objet = new JsonObject
         {
             ["id"] = IdObjet(client.Id),
@@ -245,7 +246,8 @@ public sealed class MiseAJourWallet(FileMisesAJourWallet file, IServiceScopeFact
             return;
         var client = await db.Clients.AsNoTracking().SingleAsync(c => c.Id == clientId, ct);
         var carte = (await services.GetRequiredService<ServiceOffres>().CartesAsync(clientId, ct)).FirstOrDefault();
-        if (await wallet.MettreAJourAsync(client, carte, ct))
+        var nomGarage = await db.Reglages.Select(r => r.Nom).SingleAsync(ct);
+        if (await wallet.MettreAJourAsync(client, nomGarage, carte, ct))
             await db.CartesWallet.Where(c => c.ClientId == clientId && c.Fournisseur == CarteWallet.Google)
                 .ExecuteUpdateAsync(c => c.SetProperty(x => x.MiseAJourLe, services.GetRequiredService<TimeProvider>().GetUtcNow()), ct);
     }

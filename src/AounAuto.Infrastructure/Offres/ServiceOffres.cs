@@ -1,6 +1,7 @@
 using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Offres;
+using AounAuto.Domain.Reglages;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -28,6 +29,8 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     /// <summary>À appeler quand un passage vient de passer à « payée » : inscrit le client et crée les bons gagnés.</summary>
     public async Task AttribuerApresPaiementAsync(Guid passageId, CancellationToken ct)
     {
+        if (!await db.ModuleActifAsync(ModulesGarage.Offres, ct))
+            return; // module « Offres et fidélité » éteint pour ce garage
         var passage = await db.Passages.AsNoTracking().SingleOrDefaultAsync(p => p.Id == passageId && p.Etape == EtapePassage.Payee, ct);
         if (passage is not { MontantTtc: > 0, PayeeLe: { } payeeLe })
             return;
@@ -82,6 +85,8 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     /// <summary>Cartes de fidélité (offres « tous les N passages ») en cours, avec les tampons du client.</summary>
     public async Task<List<CarteDto>> CartesAsync(Guid clientId, CancellationToken ct)
     {
+        if (!await db.ModuleActifAsync(ModulesGarage.Offres, ct))
+            return [];
         var maintenant = horloge.GetUtcNow();
         var cartes = (await db.Offres.AsNoTracking().Where(o => o.Etat == EtatOffre.Active && o.Declencheur == TypeDeclencheur.CumulPassages)
             .OrderBy(o => o.Id).ToListAsync(ct)).Where(o => o.EstEnCours(maintenant));
@@ -109,6 +114,8 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     /// <summary>Avantages disponibles du client, pour un poste donné ou tous.</summary>
     public async Task<List<AvantageDto>> AvantagesAsync(Guid clientId, TypePoste? poste, CancellationToken ct)
     {
+        if (!await db.ModuleActifAsync(ModulesGarage.Offres, ct))
+            return [];
         var maintenant = horloge.GetUtcNow();
         var bons = (await db.Bons.AsNoTracking().Include(b => b.Offre)
                 .Where(b => b.ClientId == clientId && b.UtiliseLe == null).ToListAsync(ct))
@@ -242,6 +249,8 @@ public sealed class ServiceOffres(AounAutoDbContext db, TimeProvider horloge)
     /// </summary>
     public async Task<bool> CreerBonAnniversaireAsync(Guid clientId, CancellationToken ct)
     {
+        if (!await db.ModuleActifAsync(ModulesGarage.Offres, ct))
+            return false;
         var maintenant = horloge.GetUtcNow();
         var naissance = await db.Clients.Where(c => c.Id == clientId).Select(c => c.DateNaissance).SingleOrDefaultAsync(ct);
         var aujourdhui = Domain.RendezVous.HeureTunisie.Jour(maintenant);

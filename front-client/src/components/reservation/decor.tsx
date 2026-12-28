@@ -3,47 +3,52 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Check } from "lucide-react";
+import { useMarque, usePhoto } from "@/components/marque";
 import { cn } from "@/lib/utils";
 
 /** Photo de fond de la réservation. Pour la remplacer, déposer une autre image au même chemin (voir docs/reservation-premium.md). */
 export const FOND_RESERVATION = "/img/reservation/fond-studio.webp";
-/** Photo d'en-tête sur téléphone (photo du studio fournie par Aoun Auto). */
+/** Photo d'en-tête sur téléphone : le studio d'Aoun Auto, avec son logo au mur, donc jamais montrée par un autre garage. */
 export const FOND_MOBILE = "/img/reservation/fond-mobile.webp";
+const FOND_AUTRE_GARAGE = "/img/vehicules/bmw-serie-3-960.webp";
 
 /**
  * Fond immersif : photo recouverte d'un dégradé noir pour la lisibilité, halo rouge discret.
  * Si la photo ne charge pas, le dégradé seul reste (aucun trou, aucun texte illisible).
  */
 export function FondReservation() {
+  const fond = usePhoto("client-reservation", FOND_RESERVATION);
   const [photoOk, setPhotoOk] = useState(true);
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-noir">
       {photoOk && (
         // Sur téléphone, l'en-tête photo (EnTetePhoto) remplace ce fond : « sizes » n'y charge qu'une vignette minuscule.
-        <Image src={FOND_RESERVATION} alt="" fill priority sizes="(min-width: 1024px) 100vw, 16px" quality={70} onError={() => setPhotoOk(false)}
+        <Image src={fond.src} unoptimized={fond.propre} alt="" fill priority sizes="(min-width: 1024px) 100vw, 16px" quality={70} onError={() => setPhotoOk(false)}
           className="hidden object-cover lg:block lg:object-[70%_50%]" />
       )}
       {/* Lisibilité : sur téléphone noir en bas (formulaire) ; sur ordinateur noir à gauche (texte), voiture visible à droite. */}
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.55)_0%,rgba(8,8,8,.35)_28%,rgba(8,8,8,.88)_62%,#080808_100%)] lg:hidden" />
       <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,rgba(8,8,8,.9)_0%,rgba(8,8,8,.62)_42%,rgba(8,8,8,.12)_78%,rgba(8,8,8,.3)_100%)] lg:block" />
       <div className="absolute inset-0 hidden bg-[linear-gradient(180deg,rgba(8,8,8,.45)_0%,transparent_22%,transparent_70%,#080808_100%)] lg:block" />
-      <div className="absolute -top-40 left-1/2 h-80 w-[120%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(229,9,20,.22),transparent)]" />
-      <div className="absolute inset-x-[8%] top-0 h-16 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(229,9,20,.28),transparent)]" />
-      <div className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(229,9,20,.45),transparent)]" />
+      <div className="absolute -top-40 left-1/2 h-80 w-[120%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-rouge-vif)_22%,transparent),transparent)]" />
+      <div className="absolute inset-x-[8%] top-0 h-16 bg-[radial-gradient(50%_100%_at_50%_0%,color-mix(in_srgb,var(--color-rouge-vif)_28%,transparent),transparent)]" />
+      <div className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,color-mix(in_srgb,var(--color-rouge-vif)_45%,transparent),transparent)]" />
     </div>
   );
 }
 
 /** En-tête photo du téléphone : grande image du studio qui se fond dans le noir sous le titre. */
 export function EnTetePhoto() {
+  const { identite } = useMarque();
+  const fond = usePhoto("client-reservation", identite.aounAuto ? FOND_MOBILE : FOND_AUTRE_GARAGE);
   const [photoOk, setPhotoOk] = useState(true);
   if (!photoOk) return null;
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[64px] h-[300px] overflow-hidden lg:hidden">
-      <Image src={FOND_MOBILE} alt="" fill priority sizes="(max-width: 1023px) 100vw, 16px" quality={75} onError={() => setPhotoOk(false)}
+      <Image src={fond.src} unoptimized={fond.propre} alt="" fill priority sizes="(max-width: 1023px) 100vw, 16px" quality={75} onError={() => setPhotoOk(false)}
         className="object-cover object-[72%_35%]" />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_14%,rgba(8,8,8,.2)_55%,#080808_100%)]" />
-      <span className="absolute right-3 top-3 rounded-full bg-noir/60 px-2 py-0.5 text-[10px] text-[#e6e6e6]">Photo d&apos;illustration</span>
+      {!fond.propre && <span className="absolute right-3 top-3 rounded-full bg-noir/60 px-2 py-0.5 text-[10px] text-[#e6e6e6]">Photo d&apos;illustration</span>}
     </div>
   );
 }
@@ -66,7 +71,7 @@ export function Etapes({ etape, onAller }: { etape: number; onAller: (e: number)
                 aria-label={`Étape ${n} : ${nom}${fait ? " (faite)" : ""}`}
                 className="group flex min-h-11 items-center gap-2.5 rounded-full pr-1 disabled:cursor-default">
                 <span className={cn("grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors",
-                  actif ? "bg-rouge-vif text-white shadow-[0_0_24px_rgba(229,9,20,.55)]"
+                  actif ? "bg-rouge-vif text-sur-rouge shadow-[0_0_24px_color-mix(in_srgb,var(--color-rouge-vif)_55%,transparent)]"
                     : fait ? "bg-white text-noir" : "border border-white/20 bg-noir/60 text-metal",
                   cliquable && "group-hover:ring-2 group-hover:ring-white/30")}>
                   {fait ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : n}

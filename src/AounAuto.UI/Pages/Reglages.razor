@@ -1,11 +1,14 @@
 @page "/reglages"
 @attribute [Authorize(Roles = "admin")]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
-<PageTitle>Réglages · Aoun Auto</PageTitle>
+<TitrePage Texte="Réglages" />
 
-<EnTete Sur="Gérer le garage" Titre="Réglages du garage" />
+<EnTete Sur="Gérer le garage" Titre="Réglages du garage">
+    <div class="aa-entete__texte">Le nom, le logo, les couleurs et les photos sont dans <a href="/identite">Identité du garage</a>.</div>
+</EnTete>
 
 @if (_reglages is null)
 {
@@ -14,7 +17,6 @@
 else
 {
     <MudPaper Class="pa-4" Elevation="1">
-        <MudTextField @bind-Value="_reglages.Nom" Label="Nom du garage" />
         <MudTextField @bind-Value="_reglages.Adresse" Label="Adresse" Lines="2" />
         <MudTextField @bind-Value="_reglages.LienGoogleMaps" Label="Lien Google Maps" />
         <MudTextField @bind-Value="_reglages.Telephone" Label="Téléphone affiché aux clients" InputType="InputType.Telephone" />
@@ -38,18 +40,30 @@ else
         </div>
 
         <MudGrid Spacing="2" Class="mt-2">
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="Postes mécanique" Min="1" />
-            </MudItem>
-            <MudItem xs="6">
-                <MudNumericField @bind-Value="_reglages.DelaiRelanceMinutes" Label="Relance RDV (min)" Min="1" />
-            </MudItem>
+            @if (Garage.PosteActif("Lavage"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesLavage" Label="Postes lavage" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.PosteActif("Detailing"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesDetailing" Label="Postes detailing" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.PosteActif("Mecanique"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.PostesMecanique" Label="@($"Postes {Garage.NomPosteMinuscule("Mecanique")}")" Min="1" />
+                </MudItem>
+            }
+            @if (Garage.Actif("rendez-vous"))
+            {
+                <MudItem xs="6">
+                    <MudNumericField @bind-Value="_reglages.DelaiRelanceMinutes" Label="Relance RDV (min)" Min="1" />
+                </MudItem>
+            }
             <MudItem xs="4">
                 <MudNumericField @bind-Value="_reglages.TauxTva" Label="TVA (%)" Min="0m" />
             </MudItem>

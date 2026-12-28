@@ -2,10 +2,11 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
+<TitrePage Texte="Contrôle qualité" />
 
 <EnTete Sur="Contrôle qualité" Titre="Voitures à contrôler"
         Texte="Chaque voiture passe la liste de contrôle avant d'être annoncée prête au client." />
@@ -39,7 +40,7 @@ else
             <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
                 <span class="aa-ligne__corps">
                     <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
-                    <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · @v.Travaux · fini par @(v.DemandePar ?? "le poste") à @Heure(v.DemandeLe)@(v.Tour > 1 ? $" · contrôle n° {v.Tour}" : "")</span>
+                    <span class="aa-ligne__texte">@Garage.NomPosteMinuscule(v.Poste) · @v.Travaux · fini par @(v.DemandePar ?? "le poste") à @Heure(v.DemandeLe)@(v.Tour > 1 ? $" · contrôle n° {v.Tour}" : "")</span>
                 </span>
                 <span class="aa-puce aa-puce--info">Contrôler</span>
             </a>
@@ -55,7 +56,7 @@ else
                 <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
                     <span class="aa-ligne__corps">
                         <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
-                        <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · par @(v.ControlePar ?? "—") à @Heure(v.ControleLe)</span>
+                        <span class="aa-ligne__texte">@Garage.NomPosteMinuscule(v.Poste) · par @(v.ControlePar ?? "—") à @Heure(v.ControleLe)</span>
                     </span>
                     <span class="aa-puce @(v.Statut == "Valide" ? "aa-puce--succes" : "aa-puce--alerte")">@(v.Statut == "Valide" ? "Contrôle OK" : "En retouche")</span>
                 </a>
@@ -72,7 +73,7 @@ else
                 <a class="aa-ligne" href="@($"/qualite/{v.PassageId}")">
                     <span class="aa-ligne__corps">
                         <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
-                        <span class="aa-ligne__texte">@PageMonPoste.NomPoste(v.Poste) · @v.Travaux</span>
+                        <span class="aa-ligne__texte">@Garage.NomPosteMinuscule(v.Poste) · @v.Travaux</span>
                     </span>
                     <span class="aa-puce aa-puce--neutre">@(v.Etape == "Recue" ? "Reçue" : "En cours")</span>
                 </a>

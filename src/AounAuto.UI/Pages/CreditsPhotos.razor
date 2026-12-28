@@ -1,8 +1,9 @@
 @page "/credits-photos"
+@inject EtatGarage Garage
 
-<PageTitle>Crédits photos · Aoun Auto</PageTitle>
+<TitrePage Texte="Crédits photos" />
 
-<EnTete Sur="Aoun Auto" Titre="Crédits photos"
+<EnTete Sur="@Garage.Nom" Titre="Crédits photos"
         Texte="Les photos de véhicules de l'appli sont des photos d'illustration de modèles de référence. Ce ne sont pas des voitures de nos clients." />
 
 <div class="d-flex flex-column gap-3">

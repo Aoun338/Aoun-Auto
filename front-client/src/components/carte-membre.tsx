@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { Logo, useMarque } from "@/components/marque";
 
 const moisAnnee = (iso: string) =>
   new Intl.DateTimeFormat("fr-FR", { month: "2-digit", year: "2-digit", timeZone: "Africa/Tunis" }).format(new Date(iso));
@@ -32,14 +33,15 @@ function SansContact() {
 export function CarteMembre({ numero, nom, membreDepuis, tampons, sur }: {
   numero: string; nom: string; membreDepuis: string; tampons?: number; sur?: number;
 }) {
+  const { nom: garage } = useMarque();
   return (
     <motion.div initial={{ opacity: 0, y: 18, rotateX: 14 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: .6, ease: "easeOut" }}
       style={{ perspective: 900 }} className="relative">
-      <div role="img" aria-label={`Carte fidélité Aoun Auto, membre ${numero}, ${nom}${sur ? `, ${tampons} lavages sur ${sur}` : ""}`}
-        className="relative aspect-[1.586] w-full overflow-hidden rounded-[18px] border border-white/10 p-[6%] shadow-[0_24px_50px_-18px_rgba(200,16,46,.45),0_10px_24px_-12px_rgba(0,0,0,.8)]"
+      <div role="img" aria-label={`Carte fidélité ${garage}, membre ${numero}, ${nom}${sur ? `, ${tampons} lavages sur ${sur}` : ""}`}
+        className="relative aspect-[1.586] w-full overflow-hidden rounded-[18px] border border-white/10 p-[6%] shadow-[0_24px_50px_-18px_color-mix(in_srgb,var(--color-rouge)_45%,transparent),0_10px_24px_-12px_rgba(0,0,0,.8)]"
         style={{
           background:
-            "radial-gradient(120% 140% at 105% -10%, rgba(200,16,46,.85) 0%, rgba(120,8,26,.55) 28%, rgba(20,21,24,0) 58%)," +
+            "radial-gradient(120% 140% at 105% -10%, color-mix(in srgb, var(--color-rouge) 85%, transparent) 0%, color-mix(in srgb, color-mix(in srgb, var(--color-rouge) 60%, black) 55%, transparent) 28%, rgba(20,21,24,0) 58%)," +
             "radial-gradient(90% 90% at -10% 120%, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 60%)," +
             "linear-gradient(135deg, #1d1f23 0%, #0e0f11 55%, #17181b 100%)",
         }}>
@@ -58,8 +60,7 @@ export function CarteMembre({ numero, nom, membreDepuis, tampons, sur }: {
 
         <div className="relative flex h-full flex-col">
           <div className="flex items-start justify-between">
-            {/* eslint-disable-next-line @next/next/no-img-element -- logo SVG léger, sans optimisation */}
-            <img src="/logo/aoun-auto-logo-blanc.svg" alt="" width={104} height={32} className="h-7 w-auto" />
+            <Logo fond="carte" className="h-7 w-auto" />
             <div className="flex items-center gap-2">
               <span className="text-[10px] font-semibold uppercase tracking-[.18em] text-creme/70">Fidélité</span>
               <SansContact />
@@ -82,7 +83,7 @@ export function CarteMembre({ numero, nom, membreDepuis, tampons, sur }: {
           <div className="mt-[4%] flex items-end justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[8px] font-semibold uppercase tracking-[.2em] text-creme/50">Titulaire</p>
-              <p className="truncate text-[13px] font-semibold uppercase tracking-[.12em] text-creme/95">{nom || "Client Aoun Auto"}</p>
+              <p className="truncate text-[13px] font-semibold uppercase tracking-[.12em] text-creme/95">{nom || `Client ${garage}`}</p>
             </div>
             <div className="shrink-0 text-right">
               <p className="text-[8px] font-semibold uppercase tracking-[.2em] text-creme/50">Membre depuis</p>

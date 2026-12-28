@@ -1,6 +1,7 @@
 @* Formulaire « Nouvelle voiture » de l'atelier : trois blocs (client, véhicule, prestations), validation qui dit
    exactement ce qui manque et mène au champ, puis enregistrement et ouverture de l'inspection. *@
 @inject ClientApi Api
+@inject EtatGarage Garage
 @using Microsoft.JSInterop
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
@@ -81,10 +82,13 @@
                                   Error="@(Erreur(SaisieNouvelleVoiture.ChampNom) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampNom)"
                                   HelperText="Un client déjà connu garde le nom déjà enregistré." />
                 </div>
-                <div class="aa-nv__champ aa-nv__champ--large">
-                    <MudCheckBox T="bool" Value="S.AccepteOffres" ValueChanged="v => { S.AccepteOffres = v; Modifie(); }" Color="Color.Primary"
-                                 Label="Le client accepte les offres sur WhatsApp (facultatif)" />
-                </div>
+                @if (Garage.Actif("offres"))
+                {
+                    <div class="aa-nv__champ aa-nv__champ--large">
+                        <MudCheckBox T="bool" Value="S.AccepteOffres" ValueChanged="v => { S.AccepteOffres = v; Modifie(); }" Color="Color.Primary"
+                                     Label="Le client accepte les offres sur WhatsApp (facultatif)" />
+                    </div>
+                }
             </div>
         }
     </section>
@@ -226,7 +230,7 @@
                                HelperText="Le poste et la durée se remplissent tout seuls (modifiables).">
                         @foreach (var service in _services)
                         {
-                            <MudSelectItem T="int?" Value="@service.Id">@($"{NomPoste(service.Categorie)} · {service.Nom}")</MudSelectItem>
+                            <MudSelectItem T="int?" Value="@service.Id">@($"{Garage.NomPoste(service.Categorie)} · {service.Nom}")</MudSelectItem>
                         }
                         <MudSelectItem T="int?" Value="@SaisieNouvelleVoiture.Autre">Autre (préciser)</MudSelectItem>
                     </MudSelect>
@@ -254,9 +258,9 @@
                     <MudSelect T="string" InputId="nv-poste-saisie" Value="S.Poste" ValueChanged="v => { S.Poste = v; Modifie(); }" Variant="Variant.Outlined"
                                Placeholder="Choisir le poste" AnchorOrigin="Origin.BottomCenter"
                                Error="@(Erreur(SaisieNouvelleVoiture.ChampPoste) is not null)" ErrorText="@Erreur(SaisieNouvelleVoiture.ChampPoste)">
-                        @foreach (var poste in SaisieNouvelleVoiture.Postes)
+                        @foreach (var poste in Garage.Postes)
                         {
-                            <MudSelectItem T="string" Value="@poste">@NomPoste(poste)</MudSelectItem>
+                            <MudSelectItem T="string" Value="@poste.Cle">@poste.Nom</MudSelectItem>
                         }
                     </MudSelect>
                 </div>
@@ -636,10 +640,4 @@
         _ => "acompleter",
     };
 
-    private static string NomPoste(string poste) => poste switch
-    {
-        "Mecanique" => "Mécanique",
-        "Detailing" => "Detailing",
-        _ => "Lavage",
-    };
 }

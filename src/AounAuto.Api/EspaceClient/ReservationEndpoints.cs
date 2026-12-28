@@ -203,7 +203,7 @@ public static class ReservationEndpoints
         return app;
     }
 
-    private static bool PermetOptions(Service service) => service.Categorie != Categorie.Mecanique;
+    private static bool PermetOptions(Service service) => service.Categorie is Categorie.Lavage or Categorie.Detailing;
 
     /// <summary>Année, immatriculation, numéro à appeler et commentaire, nettoyés ; null si une valeur est refusée.</summary>
     internal sealed record ComplementsDemande(int? Annee, string? Immatriculation, string? TelephoneContact, string? Commentaire);
@@ -244,10 +244,16 @@ public static class ReservationEndpoints
     public static async Task<CatalogueReservationDto> CatalogueAsync(AounAutoDbContext db, int? categorieId, CancellationToken ct)
     {
         var categorie = categorieId is { } id ? await db.CategoriesVehicule.AsNoTracking().SingleOrDefaultAsync(c => c.Id == id, ct) : null;
-        var services = await db.Services.AsNoTracking().Where(s => s.Actif && s.PrestationCle != null)
+        var garage = await db.ModulesGarageAsync(ct);
+        var enLigne = garage.Actif(Modules.RendezVous);
+        var rattaches = await db.Services.AsNoTracking().Where(s => s.PrestationCle != null)
             .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre).ToListAsync(ct);
+        var services = rattaches.Where(s => s.Actif && garage.Categories.Contains(s.Categorie)).ToList();
+        // Une prestation dont l'activité est éteinte n'est pas « bientôt en ligne » : elle n'existe pas dans ce garage.
+        var horsGarage = rattaches.GroupBy(s => s.PrestationCle).Where(g => g.All(s => !garage.Categories.Contains(s.Categorie)))
+            .Select(g => g.Key).ToHashSet();
         var tarifs = await db.Tarifs.AsNoTracking().ToListAsync(ct);
-        var prestations = Prestations.Toutes.OrderBy(p => p.Ordre).Select(p =>
+        var prestations = Prestations.Toutes.Where(p => !horsGarage.Contains(p.Cle)).OrderBy(p => p.Ordre).Select(p =>
         {
             var formules = services.Where(s => s.PrestationCle == p.Cle).Select(s =>
             {
@@ -256,7 +262,7 @@ public static class ReservationEndpoints
             }).ToList();
             var famille = services.FirstOrDefault(s => s.PrestationCle == p.Cle);
             return new PrestationDto(p.Cle, p.Nom, p.Description, p.Photo, famille is null ? "" : famille.Categorie.ToString(),
-                formules.Count > 0, famille is not null && PermetOptions(famille), formules);
+                enLigne && formules.Count > 0, famille is not null && PermetOptions(famille), formules);
         }).ToList();
         var options = await db.Options.AsNoTracking().Where(o => o.Actif && o.PourcentageSupplement == null).OrderBy(o => o.Ordre)
             .Select(o => new OptionReservationDto(o.Id, o.Nom)).ToListAsync(ct);

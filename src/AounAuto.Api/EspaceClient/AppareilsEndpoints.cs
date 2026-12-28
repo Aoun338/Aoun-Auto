@@ -117,7 +117,8 @@ public static class AppareilsEndpoints
             var client = await db.Clients.AsNoTracking().SingleOrDefaultAsync(c => c.Telephone == telephone, ct);
             if (client is null)
                 return Results.NotFound();
-            return Results.Ok(new CarteMembreDto(GoogleWallet.NumeroAffiche(client.NumeroMembre), client.Nom ?? "", client.CreeLe,
+            var nomGarage = await db.Reglages.Select(r => r.Nom).SingleAsync(ct);
+            return Results.Ok(new CarteMembreDto(GoogleWallet.NumeroAffiche(client.NumeroMembre, nomGarage), client.Nom ?? "", client.CreeLe,
                 google.Configure, await db.AbonnementsPush.AnyAsync(a => a.ClientId == client.Id, ct)));
         });
 

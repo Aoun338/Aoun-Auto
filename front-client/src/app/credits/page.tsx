@@ -1,7 +1,7 @@
 import Image from "next/image";
 import { BoutonRetour } from "@/components/communs";
 
-export const metadata = { title: "Crédits photos · Aoun Auto" };
+export const metadata = { title: "Crédits photos" };
 
 interface Credit { sujet: string; photo: string; titre: string; auteur: string; fichier: string; licence: "CC BY 2.0" | "CC BY-SA 4.0"; modifications: string }
 
@@ -30,7 +30,7 @@ export default function Credits() {
     <main className="mx-auto max-w-md px-5 pb-16 pt-4">
       <BoutonRetour href="/" label="Retour à l'accueil" />
       <h1 className="titre mt-5 text-[30px] font-bold">Crédits photos</h1>
-      <p className="mt-2 text-sm leading-relaxed text-gris">Toutes les photos de l&apos;appli sont des photos d&apos;illustration. Ce ne sont ni des voitures de nos clients ni des travaux réalisés chez Aoun Auto.</p>
+      <p className="mt-2 text-sm leading-relaxed text-gris">Toutes les photos de l&apos;appli sont des photos d&apos;illustration. Ce ne sont ni des voitures de nos clients ni des travaux réalisés par le garage.</p>
       <ul className="mt-6 flex flex-col gap-4">
         {credits.map((c) => (
           <li key={c.sujet} className="overflow-hidden rounded-[20px] border border-ligne bg-carte">

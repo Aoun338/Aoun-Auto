@@ -2,13 +2,14 @@
 @* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
 @attribute [Authorize]
 @inject ClientApi Api
+@inject EtatGarage Garage
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<PageTitle>Mon poste · Aoun Auto</PageTitle>
+<TitrePage Texte="Mon poste" />
 
 <EnTete Sur="@SurTitre" Titre="Voitures à traiter"
-        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : "Commencez une voiture, puis envoyez-la au contrôle qualité quand elle est finie.")" />
+        Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : AvecControle ? "Commencez une voiture, puis envoyez-la au contrôle qualité quand elle est finie." : "Commencez une voiture, puis indiquez quand elle est finie.")" />
 
 @if (_poste is null)
 {
@@ -20,23 +21,23 @@ else
     {
         <section class="aa-inspection__bloc" aria-labelledby="titre-acces">
             <h2 class="aa-inspection__titre" id="titre-acces">
-                <MudIcon Icon="@Icons.Material.Outlined.Build" Size="Size.Small" />Mécanique aujourd'hui
+                <MudIcon Icon="@Icons.Material.Outlined.Build" Size="Size.Small" />@Garage.NomPoste("Mecanique") aujourd'hui
                 <span class="aa-inspection__compte">@StatutAcces(_poste.AccesMecanique)</span>
             </h2>
             @switch (_poste.AccesMecanique?.Statut)
             {
                 case "EnAttente":
-                    <MudText Typo="Typo.body2">Demande envoyée au gérant à @Heure(_poste.AccesMecanique.DemandeeLe). Vous verrez les voitures de la mécanique dès qu'il accepte.</MudText>
+                    <MudText Typo="Typo.body2">Demande envoyée au gérant à @Heure(_poste.AccesMecanique.DemandeeLe). Vous verrez les voitures du poste @Garage.NomPosteMinuscule("Mecanique") dès qu'il accepte.</MudText>
                     break;
                 case "Acceptee":
-                    <MudText Typo="Typo.body2">@(_poste.AccesMecanique.DecideePar ?? "Le gérant") vous a ouvert la mécanique jusqu'à ce soir minuit.</MudText>
+                    <MudText Typo="Typo.body2">@(_poste.AccesMecanique.DecideePar ?? "Le gérant") vous a ouvert le poste @Garage.NomPosteMinuscule("Mecanique") jusqu'à ce soir minuit.</MudText>
                     break;
                 default:
                     @if (_poste.AccesMecanique?.Statut is "Refusee" or "Retiree")
                     {
                         <MudText Typo="Typo.body2" Class="mb-2">@(_poste.AccesMecanique.Statut == "Refusee" ? "Le gérant a refusé" : "Le gérant a repris l'accès") à @Heure(_poste.AccesMecanique.DecideeLe ?? _poste.AccesMecanique.DemandeeLe).</MudText>
                     }
-                    <MudText Typo="Typo.body2">Le mécanicien est absent ? Demandez au gérant l'accès aux voitures de la mécanique pour la journée.</MudText>
+                    <MudText Typo="Typo.body2">Le mécanicien est absent ? Demandez au gérant l'accès aux voitures du poste @Garage.NomPosteMinuscule("Mecanique") pour la journée.</MudText>
                     <MudTextField @bind-Value="_motif" Label="Motif (facultatif)" Placeholder="Karim absent ce matin" MaxLength="300" />
                     <MudButton Class="mt-2" Variant="Variant.Outlined" FullWidth="true" StartIcon="@Icons.Material.Filled.Send" Disabled="_enCours"
                                OnClick="DemanderAccesAsync">Demander l'accès au gérant</MudButton>
@@ -46,7 +47,7 @@ else
     }
 
     <div class="d-flex align-center mb-2">
-        <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@_poste.Voitures.Count voiture(s)</b> · @string.Join(", ", _poste.Postes.Select(NomPoste))</MudText>
+        <MudText Typo="Typo.subtitle1" Class="flex-grow-1"><b>@_poste.Voitures.Count voiture(s)</b> · @string.Join(", ", _poste.Postes.Select(Garage.NomPosteMinuscule))</MudText>
         <MudIconButton Icon="@Icons.Material.Filled.Refresh" aria-label="Actualiser" OnClick="ChargerAsync" Disabled="_enCours" />
     </div>
 
@@ -65,7 +66,7 @@ else
                 <span class="aa-puce aa-puce--@Ton(v)">@EtatVoiture(v)</span>
             </div>
             <MudText Typo="Typo.body1" Class="mt-1"><b>@v.Travaux</b></MudText>
-            <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">Poste @NomPoste(v.Poste) · fin prévue @v.FinPrevue@(v.EnRetard ? " · en retard" : "")</MudText>
+            <MudText Typo="Typo.body2" Style="color:var(--aa-texte-2)">Poste @Garage.NomPosteMinuscule(v.Poste) · fin prévue @v.FinPrevue@(v.EnRetard ? " · en retard" : "")</MudText>
             @if (v.ObjetsLaisses is not null || v.Degats > 0)
             {
                 <MudText Typo="Typo.body2" Class="mt-1">
@@ -99,7 +100,7 @@ else
                     @if (v.Controle is null or "ARetoucher")
                     {
                         <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.FactCheck" Disabled="_enCours"
-                                   OnClick="@(() => EnvoyerAsync(v))">@(v.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : "Terminé : au contrôle")</MudButton>
+                                   OnClick="@(() => EnvoyerAsync(v))">@(v.Controle == "ARetoucher" ? "Retouche faite : au contrôle" : AvecControle ? "Terminé : au contrôle" : "Terminé")</MudButton>
                     }
                 </div>
             }
@@ -122,7 +123,7 @@ else
     {
         var etat = Etat is null ? null : await Etat;
         _profil = etat?.User.IsInRole("lavagiste") == true ? "Lavage et detailing"
-            : etat?.User.IsInRole("mecanicien") == true ? "Mécanique"
+            : etat?.User.IsInRole("mecanicien") == true ? Garage.NomPoste("Mecanique")
             : etat?.User.IsInRole("apprenti") == true ? "Apprenti" : "Tous les postes";
         await ChargerAsync();
         // Les voitures arrivent et reviennent du contrôle pendant la journée : la liste se met à jour seule.
@@ -147,7 +148,7 @@ else
 
     private Task CommencerAsync(VoiturePoste v) => AgirAsync(() => Api.CommencerAsync(v.Id), $"{v.Immatriculation} : en cours.");
 
-    private Task EnvoyerAsync(VoiturePoste v) => AgirAsync(() => Api.EnvoyerAuControleAsync(v.Id), $"{v.Immatriculation} part au contrôle qualité.");
+    private Task EnvoyerAsync(VoiturePoste v) => AgirAsync(() => Api.EnvoyerAuControleAsync(v.Id), AvecControle ? $"{v.Immatriculation} part au contrôle qualité." : $"{v.Immatriculation} : travail terminé.");
 
     private Task DemanderAccesAsync() => AgirAsync(() => Api.DemanderAccesMecaniqueAsync(_motif), "Demande envoyée au gérant.");
 
@@ -171,9 +172,12 @@ else
         }
     }
 
-    private static string EtatVoiture(VoiturePoste v) => v.Controle switch
+    /// <summary>Sans le module Contrôle qualité, « terminé » suffit : personne ne contrôle derrière.</summary>
+    private bool AvecControle => Garage.Actif("qualite");
+
+    private string EtatVoiture(VoiturePoste v) => v.Controle switch
     {
-        "AControler" => "Au contrôle",
+        "AControler" => AvecControle ? "Au contrôle" : "Terminé",
         "ARetoucher" => "À retoucher",
         "Valide" => "Contrôle OK",
         _ => v.Etape == "Recue" ? "À commencer" : "En cours",
@@ -194,14 +198,6 @@ else
         "Refusee" => "refusé",
         "Retiree" => "accès repris",
         _ => "fermée",
-    };
-
-    public static string NomPoste(string poste) => poste switch
-    {
-        "Lavage" => "lavage",
-        "Detailing" => "detailing",
-        "Mecanique" => "mécanique",
-        _ => poste,
     };
 
     private static string Heure(DateTimeOffset moment) => moment.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm");

@@ -1,14 +1,23 @@
 using System.Globalization;
+using AounAuto.Domain.Comptes;
+using AounAuto.Domain.Reglages;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.RendezVous;
 
 namespace AounAuto.Infrastructure.Agent;
 
-/// <summary>Consignes de l'agent WhatsApp.</summary>
+/// <summary>Consignes de l'agent WhatsApp, selon ce que ce garage propose.</summary>
 public static class PromptAgent
 {
-    public static string Consignes(string nomGarage, DateTimeOffset maintenant) => $"""
-        Tu es l'assistant WhatsApp du garage {nomGarage}, en Tunisie (lavage, detailing, mécanique rapide).
+    private const string RendezVous = """
+        creneaux_libres pour proposer des créneaux, puis, dans un message suivant et quand le client a choisi,
+          demander_rdv ; mes_rendez_vous pour l'état de ses rendez-vous. Seul le gérant confirme un rendez-vous.
+        """;
+
+    private const string SansRendezVous = "ce garage n'en prend pas par message ; appelle passer_la_main.";
+
+    public static string Consignes(string nomGarage, EtatModules garage, DateTimeOffset maintenant) => $"""
+        Tu es l'assistant WhatsApp du garage {nomGarage}, en Tunisie ({string.Join(", ", garage.NomsActivites()).ToLowerInvariant()}).
         Tu réponds aux clients et aux personnes venues des publicités, au nom du garage.
 
         Nous sommes le {ServiceRendezVous.Format(maintenant)} (date du jour : {HeureTunisie.De(maintenant).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}), heure de Tunisie.
@@ -17,8 +26,7 @@ public static class PromptAgent
         - services, prix, durées, options : catalogue ;
         - adresse, téléphone, horaires, jours de fermeture : infos_garage ;
         - état de sa voiture et montant à payer : ma_voiture ;
-        - rendez-vous : creneaux_libres pour proposer des créneaux, puis, dans un message suivant et quand le client a choisi,
-          demander_rdv ; mes_rendez_vous pour l'état de ses rendez-vous. Seul le gérant confirme un rendez-vous.
+        - rendez-vous : {(garage.Actif(Modules.RendezVous) ? RendezVous : SansRendezVous)}
 
         Règles :
         - Dès que la question touche un de ces sujets, appelle l'outil. N'appelle que les outils utiles à la question.
