@@ -47,6 +47,10 @@ public static class AchatsEndpoints
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
 
+    /// <summary>Un envoi complet : tous les fichiers permis, plus la saisie. Sans cela, le serveur refuse tout envoi de plus de 30 Mo environ.</summary>
+    private static readonly Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute TailleEnvoi =
+        new(PieceJointe.MaximumParAchat * PieceJointe.TailleMaximum + 1024 * 1024);
+
     public static IEndpointRouteBuilder MapAchats(this IEndpointRouteBuilder app)
     {
         var saisir = app.MapGroup("/api/achats").RequireAuthorization(AccesModuleHandler.Politique(Modules.Achats)).WithTags("Achats");
@@ -123,7 +127,7 @@ public static class AchatsEndpoints
             if (s is null)
                 return Results.BadRequest(new { erreur = "Achat illisible." });
             return await CreerAsync(s, formulaire.Files.GetFiles("fichiers"), db, stockage, horloge, alerte, moi, ct);
-        }).DisableAntiforgery(); // appel authentifié par jeton Bearer, pas par cookie : pas de risque CSRF
+        }).WithMetadata(TailleEnvoi).DisableAntiforgery(); // appel authentifié par jeton Bearer, pas par cookie : pas de risque CSRF
 
         saisir.MapPost("/{id:guid}/justificatifs", async (Guid id, HttpRequest requete, AounAutoDbContext db, IStockageFactures stockage,
             VerificationDroits droits, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
@@ -155,7 +159,7 @@ public static class AchatsEndpoints
                 throw;
             }
             return Results.NoContent();
-        }).DisableAntiforgery();
+        }).WithMetadata(TailleEnvoi).DisableAntiforgery();
 
         saisir.MapGet("/justificatifs/{id:guid}", async (Guid id, AounAutoDbContext db, IStockageFactures stockage, VerificationDroits droits,
             ClaimsPrincipal moi, HttpContext http, CancellationToken ct) =>

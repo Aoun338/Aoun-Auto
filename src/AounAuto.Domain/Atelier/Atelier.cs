@@ -75,6 +75,12 @@ public class Passage
 
     /// <summary>Bon utilisé sur ce passage (un seul avantage par passage).</summary>
     public Guid? BonId { get; set; }
+
+    /// <summary>Rendez-vous validé pour lequel la voiture est arrivée : il n'occupe plus le poste, la voiture l'occupe à sa place.</summary>
+    public Guid? RendezVousId { get; set; }
+
+    /// <summary>Les produits de la fiche de consommation n'ont pas pu sortir du stock : à faire à la main (bouton « Produits »).</summary>
+    public bool StockNonSorti { get; set; }
 }
 
 public static class EtapesFrancais

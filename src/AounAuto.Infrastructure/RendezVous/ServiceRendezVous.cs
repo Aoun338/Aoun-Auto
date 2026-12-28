@@ -336,6 +336,8 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
     {
         var rdv = await db.RendezVous.AsNoTracking()
             .Where(r => r.Fin > maintenant && (r.Statut == StatutRdv.EnAttente || r.Statut == StatutRdv.Valide))
+            // Voiture déjà arrivée : c'est elle qui occupe le poste (ci-dessous), pas une deuxième fois son rendez-vous.
+            .Where(r => !db.Passages.Any(p => p.RendezVousId == r.Id))
             .Select(r => new { r.Service.Categorie, r.Debut, r.Fin }).ToListAsync(ct);
         return [.. rdv.Where(r => Postes.Pour(r.Categorie) == poste).Select(r => new Creneau(r.Debut, r.Fin)),
                 .. await VoituresAsync(db, poste, maintenant, ct)];

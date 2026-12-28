@@ -1,0 +1,27 @@
+@* L'espace client (carte fidélité, avantages, visites, profil) est sur le site client ; cette appli est celle de l'équipe. *@
+@inject ClientApi Api
+
+<EnTete Sur="Espace client" Titre="Votre espace est sur notre site"
+        Texte="Carte fidélité, avantages, voiture en cours et réservation. Cette adresse est réservée à l'équipe du garage." />
+
+@if (_adresse is not null)
+{
+    <MudButton Href="@_adresse" Variant="Variant.Filled" Color="Color.Tertiary" Size="Size.Large" FullWidth="true"
+               Style="min-height:48px;text-transform:none;font-weight:700">Ouvrir mon espace client</MudButton>
+}
+
+@code {
+    private string? _adresse;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _adresse = (await Api.HorairesGarageAsync())?.SiteClient;
+        }
+        catch (ErreurApi)
+        {
+            // Sans adresse, le texte suffit.
+        }
+    }
+}

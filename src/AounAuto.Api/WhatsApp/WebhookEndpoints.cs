@@ -35,6 +35,9 @@ public static class WebhookEndpoints
             if (!SignatureValide(corps, requete.Headers["X-Hub-Signature-256"].ToString(), options.Value.SecretApp))
                 return Results.Unauthorized();
 
+            foreach (var (idMeta, raison) in LireEchecs(corps))
+                await reception.NoterEchecAsync(idMeta, raison, ct);
+
             foreach (var message in LireMessages(corps))
             {
                 if (!NumeroTelephone.TryNormaliser("+" + message.De, out var telephone))
@@ -123,7 +126,7 @@ public static class WebhookEndpoints
         {
             var valeur = changement.GetProperty("value");
             if (!valeur.TryGetProperty("messages", out var liste))
-                continue; // statuts de livraison, etc.
+                continue; // statuts de livraison : voir LireEchecs
 
             var noms = new Dictionary<string, string?>();
             if (valeur.TryGetProperty("contacts", out var contacts))
@@ -144,6 +147,39 @@ public static class WebhookEndpoints
             }
         }
         return messages;
+    }
+
+    /// <summary>
+    /// Messages que Meta avait acceptés mais n'a pas pu livrer (statut « failed »), avec la raison.
+    /// Les autres statuts (envoyé, livré, lu) ne demandent rien à personne : ils ne sont pas gardés.
+    /// </summary>
+    private static List<(string IdMeta, string Raison)> LireEchecs(string corps)
+    {
+        var echecs = new List<(string, string)>();
+        using var json = JsonDocument.Parse(corps);
+        if (!json.RootElement.TryGetProperty("entry", out var entrees))
+            return echecs;
+        foreach (var entree in entrees.EnumerateArray())
+        foreach (var changement in entree.GetProperty("changes").EnumerateArray())
+        {
+            if (!changement.GetProperty("value").TryGetProperty("statuses", out var statuts))
+                continue;
+            foreach (var s in statuts.EnumerateArray())
+            {
+                if (!s.TryGetProperty("status", out var statut) || statut.GetString() != "failed"
+                    || !s.TryGetProperty("id", out var id) || id.GetString() is not { } idMeta)
+                    continue;
+                var raison = "raison non donnée par WhatsApp";
+                if (s.TryGetProperty("errors", out var erreurs) && erreurs.GetArrayLength() > 0)
+                {
+                    var e = erreurs[0];
+                    var code = e.TryGetProperty("code", out var c) ? c.ToString() : "?";
+                    raison = $"{(e.TryGetProperty("title", out var titre) ? titre.GetString() : "erreur")} (code {code})";
+                }
+                echecs.Add((idMeta, raison));
+            }
+        }
+        return echecs;
     }
 
     /// <summary>Charge d'un bouton de modèle (« rdv:valider:… »), sinon null.</summary>

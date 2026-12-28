@@ -35,7 +35,7 @@ builder.Services.AddOpenApi();
 
 // Mode simulation : le code de connexion est renvoyé à l'écran au lieu d'être envoyé (défaut en développement).
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
-builder.Services.AddSingleton<LimiteurDemandesCode>();
+builder.Services.AddSingleton<LimiteurConnexion>();
 builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
 builder.Services.AddScoped<EnvoiPromo>();
 builder.Services.AddScoped<AnniversairesDuJour>();
@@ -75,9 +75,10 @@ builder.Services.AddScoped<IAuthorizationHandler, AccesModuleHandler>();
 builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
 builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
 builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
+builder.Services.AddScoped<ServiceEtapes>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
-    .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin))
+    .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin).AddRequirements(new CompteActifRequirement()))
     // Espace client : seulement ses propres données, retrouvées par le numéro du jeton.
     .AddPolicy("Client", policy => policy.RequireRole(Roles.Client).AddRequirements(new CompteActifRequirement()));
 // Journée du garage : un module par politique ; l'admin règle quels profils y ont accès (page « Accès des profils »).

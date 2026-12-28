@@ -4,7 +4,7 @@ namespace AounAuto.UI.Services;
 
 public sealed record ReponseCode(string Message, string? CodeSimulation);
 
-public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles, bool NomARenseigner = false);
+public sealed record ReponseConnexion(string Jeton, string Nom, string[] Roles);
 
 public sealed class ServiceGerant
 {
@@ -50,9 +50,10 @@ public sealed class ReglagesGarage
 
 public sealed record ConversationResume(
     Guid Id, string? Client, string Telephone, string Statut,
-    string? DernierMessage, DateTimeOffset DernierMessageLe, string? RaisonATraiter, bool FenetreOuverte);
+    string? DernierMessage, DateTimeOffset DernierMessageLe, string? RaisonATraiter, bool FenetreOuverte,
+    bool DernierNonLivre = false);
 
-public sealed record MessageConversation(Guid Id, string Sens, string Auteur, string Texte, DateTimeOffset Le);
+public sealed record MessageConversation(Guid Id, string Sens, string Auteur, string Texte, DateTimeOffset Le, string? EchecLivraison = null);
 
 public sealed record ConversationDetail(ConversationResume Conversation, List<MessageConversation> Messages);
 
@@ -61,7 +62,8 @@ public sealed record PassageAtelier(
     string Etape, decimal? MontantTtc, DateTimeOffset RecueLe, string Poste, string FinPrevue, bool EnRetard,
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
-    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null);
+    string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null,
+    bool StockNonSorti = false, string? MessageNonLivre = null);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
@@ -176,18 +178,6 @@ public sealed record GrilleTarifs(List<CategorieVehicule> Categories, List<Ligne
 
 public sealed record Avantage(string Ref, int OffreId, string Nom, string Cadeau, decimal? Pourcentage, string? Poste, DateTimeOffset? ExpireLe);
 
-public sealed record CarteFidelite(int OffreId, string Nom, int Tampons, int Sur, bool Inscrit, bool Complete);
-
-public sealed record VoitureEnCours(string Immatriculation, string Etape, DateTimeOffset FinPrevueLe, decimal? Montant);
-
-public sealed record Visite(DateTimeOffset PayeeLe, string Poste, decimal Montant, string? Avantage);
-
-public sealed record AccueilClient(string Nom, List<CarteFidelite> Cartes, List<Avantage> Avantages, List<VoitureEnCours> EnCours, List<Visite> Visites);
-
-public sealed record ProfilDuClient(string Nom, string Telephone, DateOnly? DateNaissance, bool AccepteOffres);
-
-public sealed record NouveauJeton(string Jeton);
-
 public sealed record OffreGerant(int Id, string Nom, string? Description, string Etat, DateTimeOffset? DebutLe, DateTimeOffset? FinLe,
     string Declencheur, string? PosteDeclencheur, int? NombrePassages, string Cadeau, string? PosteCadeau, int Quantite,
     decimal? Pourcentage, int? MaxClients, int? ValiditeJours, int Participants, int BonsUtilises, bool Utilisee);
@@ -255,7 +245,7 @@ public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au
 
 // Personnel
 
-public sealed record HorairesGarage(string Ouverture, string Fermeture);
+public sealed record HorairesGarage(string Ouverture, string Fermeture, string? SiteClient = null);
 
 public sealed class EmployeEquipe
 {

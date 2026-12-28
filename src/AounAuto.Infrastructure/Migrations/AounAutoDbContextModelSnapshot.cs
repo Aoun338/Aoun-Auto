@@ -792,8 +792,14 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("RecueLe")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("RendezVousId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("ServiceId")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("StockNonSorti")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Travaux")
                         .IsRequired()
@@ -804,6 +810,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("RendezVousId")
+                        .IsUnique();
 
                     b.HasIndex("ServiceId");
 
@@ -2832,6 +2841,10 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<Guid>("ConversationId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("EchecLivraison")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<string>("IdMeta")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -4114,6 +4127,11 @@ namespace AounAuto.Infrastructure.Migrations
                         .HasForeignKey("ClientId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("AounAuto.Domain.RendezVous.DemandeRdv", null)
+                        .WithMany()
+                        .HasForeignKey("RendezVousId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("AounAuto.Domain.Catalogue.Service", null)
                         .WithMany()

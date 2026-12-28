@@ -78,6 +78,11 @@ public class MessageWhatsApp
 
     /// <summary>Heure d'enregistrement par le serveur : sert à ordonner les échanges pour l'agent.</summary>
     public DateTimeOffset RecuLe { get; set; }
+
+    /// <summary>Raison donnée par Meta quand un message accepté n'a finalement pas été livré ; null = pas d'échec connu.</summary>
+    public string? EchecLivraison { get; set; }
+
+    public const int LongueurEchecMax = 300;
 }
 
 /// <summary>Trace de chaque outil utilisé par l'agent (table AgentLogs).</summary>
