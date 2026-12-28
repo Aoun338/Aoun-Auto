@@ -8,7 +8,7 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<PageTitle>Inspection · Aoun Auto</PageTitle>
+<TitrePage Texte="Inspection" />
 
 <EnTete Sur="@(_passage is null ? "Réception" : $"Réception · {_passage.Immatriculation} {_passage.Modele}")" Titre="Inspection"
         Texte="État de la voiture à l'arrivée : la trace à montrer si un client conteste un dégât." />

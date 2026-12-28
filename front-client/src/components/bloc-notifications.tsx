@@ -55,7 +55,7 @@ export function BlocNotifications({ compact = false, onChange }: { compact?: boo
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-gris">
           <li>Touchez <Share className="inline size-4 align-[-2px]" aria-label="Partager" /> en bas de Safari.</li>
           <li>Choisissez « Sur l&apos;écran d&apos;accueil ».</li>
-          <li>Ouvrez Aoun Auto depuis la nouvelle icône, puis activez les notifications.</li>
+          <li>Ouvrez l&apos;appli depuis la nouvelle icône, puis activez les notifications.</li>
         </ol>
       </div>
     );

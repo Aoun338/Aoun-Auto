@@ -42,7 +42,13 @@ export interface Profil { nom: string; telephone: string; dateNaissance: string 
 
 export interface Garage { nom: string; adresse: string; lienGoogleMaps: string | null; telephone: string; ouverture: string; fermeture: string; joursFermeture: string[];
   /** Modules et activités allumés, réglés par l'admin sur « Modules du garage ». */
-  modules: string[]; activites: string[]; postes: { cle: string; nom: string }[] }
+  modules: string[]; activites: string[]; postes: { cle: string; nom: string }[]; identite?: Identite }
+
+/** Réglée par l'admin sur « Identité du garage ». `couleurs` null : couleurs de départ. `images` : emplacement → adresse. */
+export interface Identite {
+  aounAuto: boolean; initiales: string; images: Record<string, string>;
+  couleurs: { barre: string | null; action: string | null; actionFonce: string | null; actionTexte: string | null; actionClair: string | null } | null;
+}
 
 export interface Profil { nom: string; telephone: string; dateNaissance: string | null; accepteOffres: boolean }
 export interface CarteMembre { numero: string; nom: string; membreDepuis: string; googleWallet: boolean; notificationsActives: boolean }

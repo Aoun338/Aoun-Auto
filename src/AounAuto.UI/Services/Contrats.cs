@@ -479,7 +479,17 @@ public sealed record ProfilEquipe(string Role, string Nom);
 public sealed record PosteGarage(string Cle, string Nom);
 
 /// <summary>Modules et postes allumés pour ce garage (route publique /api/garage).</summary>
-public sealed record GarageAffiche(string[] Modules, PosteGarage[] Postes);
+public sealed record GarageAffiche(string Nom, string[] Modules, string[] Activites, PosteGarage[] Postes, IdentiteAffichee? Identite);
+
+/// <summary>Couleurs du garage et teintes calculées par l'API pour rester lisibles ; null = couleur de départ.</summary>
+public sealed record CouleursGarage(string? Barre, string? BarreClaire, string? Action, string? ActionFonce, string? ActionTexte, string? ActionClair);
+
+public sealed record IdentiteAffichee(bool AounAuto, string Initiales, CouleursGarage? Couleurs, Dictionary<string, string> Images);
+
+public sealed record EmplacementImage(string Cle, string Nom, string Description, string Groupe, bool Transparente, string? Url);
+
+/// <summary>Page « Identité du garage » (admin).</summary>
+public sealed record IdentiteGarage(string Nom, string? CouleurBarre, string? CouleurAction, EmplacementImage[] Images);
 
 public sealed record ModuleDuGarage(string Cle, string Nom, string Description, string Groupe, bool Actif);
 

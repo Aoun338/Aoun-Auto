@@ -48,7 +48,7 @@ public static class ExportsAchats
     {
         var f = classeur.AddWorksheet("Résumé");
         var t = d.Tableau;
-        f.Cell(1, 1).Value = "Aoun Auto : achats et stock";
+        f.Cell(1, 1).Value = $"{d.NomGarage} : achats et stock";
         f.Cell(1, 1).Style.Font.SetBold().Font.SetFontSize(14);
         f.Cell(2, 1).Value = $"Du {d.Du:dd/MM/yyyy} au {d.Au:dd/MM/yyyy}, généré le {HeureTunisie.De(d.GenereLe):dd/MM/yyyy HH:mm}";
         var ligne = 4;
@@ -272,7 +272,7 @@ public static class ExportsAchats
             page.DefaultTextStyle(s => s.FontSize(9.5f).FontColor("#0F172A"));
             page.Header().Column(c =>
             {
-                c.Item().Text("Aoun Auto : achats et stock").FontSize(16).Bold();
+                c.Item().Text($"{d.NomGarage} : achats et stock").FontSize(16).Bold();
                 c.Item().Text($"Du {d.Du:dd/MM/yyyy} au {d.Au:dd/MM/yyyy}, généré le {HeureTunisie.De(d.GenereLe):dd/MM/yyyy HH:mm}").FontColor("#475569");
                 c.Item().PaddingTop(6).LineHorizontal(1).LineColor("#CBD5E1");
             });

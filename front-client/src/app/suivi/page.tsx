@@ -36,7 +36,7 @@ export default function Suivi() {
         </div>
         <div className="absolute inset-x-5 bottom-4">
           {voiture ? (
-            <span className="inline-flex items-center gap-2 rounded-full bg-rouge/20 px-3 py-1 text-xs font-semibold text-rose">
+            <span className="inline-flex items-center gap-2 rounded-full bg-rouge/20 px-3 py-1 text-xs font-semibold text-rouge-pastel">
               <motion.i className="size-2 rounded-full bg-rouge" animate={{ opacity: [1, .3, 1] }} transition={{ repeat: Infinity, duration: 1.6 }} />
               Au garage
             </span>
@@ -82,12 +82,12 @@ export default function Suivi() {
                       <span aria-hidden="true" className={cn("absolute left-[13px] top-7 h-[calc(100%-8px)] w-0.5", fait ? "bg-creme" : actuel ? "bg-rouge" : "bg-[#2c2e33]")} />
                     )}
                     <span className={cn("z-10 grid size-7 shrink-0 place-items-center rounded-full text-[13px] font-bold",
-                      fait ? "bg-creme text-[#141517]" : actuel ? "bg-rouge text-white shadow-[0_0_0_6px_rgba(200,16,46,.18)]" : "border-2 border-[#2c2e33] bg-carte text-gris")}>
+                      fait ? "bg-creme text-[#141517]" : actuel ? "bg-rouge text-sur-rouge shadow-[0_0_0_6px_color-mix(in_srgb,var(--color-rouge)_18%,transparent)]" : "border-2 border-[#2c2e33] bg-carte text-gris")}>
                       {fait ? <Check className="size-3.5" strokeWidth={3} /> : i + 1}
                     </span>
                     <div>
                       <p className={cn("font-semibold", !fait && !actuel && "text-[#c9c7c2]")}>{e.nom}</p>
-                      <p className={cn("mt-0.5 text-[13px]", actuel ? "text-rose" : "text-gris")}>{actuel ? "En ce moment" : e.detail}</p>
+                      <p className={cn("mt-0.5 text-[13px]", actuel ? "text-rouge-pastel" : "text-gris")}>{actuel ? "En ce moment" : e.detail}</p>
                     </div>
                   </motion.li>
                 );

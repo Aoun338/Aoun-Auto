@@ -72,6 +72,26 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task ModifierCategorieAsync(CategorieVehicule c) =>
         PutAsync($"api/gerant/categories-vehicule/{c.Id}", new { c.Nom, c.Silhouette, c.Ordre, c.Actif });
 
+    public Task<IdentiteGarage?> IdentiteAsync() => GetAsync<IdentiteGarage>("api/admin/identite");
+
+    public Task ModifierIdentiteAsync(string nom, string? couleurBarre, string? couleurAction) =>
+        PutAsync("api/admin/identite", new { nom, couleurBarre, couleurAction });
+
+    public async Task EnvoyerImageGarageAsync(string emplacement, Stream contenu, string type)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/admin/identite/images/{emplacement}");
+        var fichier = new StreamContent(contenu);
+        fichier.Headers.ContentType = new MediaTypeHeaderValue(type);
+        requete.Content = new MultipartFormDataContent { { fichier, "image", "image" } };
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public async Task RetirerImageGarageAsync(string emplacement)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/admin/identite/images/{emplacement}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
     public Task<ReglagesGarage?> ReglagesAsync() => GetAsync<ReglagesGarage>("api/gerant/reglages");
 
     public Task ModifierReglagesAsync(ReglagesGarage r) => PutAsync("api/gerant/reglages", r);

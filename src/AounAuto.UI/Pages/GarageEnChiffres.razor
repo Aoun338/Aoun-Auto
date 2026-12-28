@@ -2,14 +2,10 @@
 @inject ClientApi Api
 @inject EtatGarage Garage
 
-<section class="aa-bandeau mt-4" aria-label="Aoun Auto">
-    <img src="img/vehicules/mercedes-classe-c-960.webp" alt="" aria-hidden="true" />
-    <span class="aa-bandeau__mention">Photo d'illustration</span>
-    <div class="aa-bandeau__contenu">
-        <div class="aa-bandeau__texte">Bonjour @Nom</div>
-        <h1 class="aa-bandeau__titre" tabindex="-1">Le garage en chiffres</h1>
-    </div>
-</section>
+<BandeauPhoto Emplacement="gestion-accueil" PhotoDepart="img/vehicules/mercedes-classe-c-960.webp">
+    <div class="aa-bandeau__texte">Bonjour @Nom</div>
+    <h1 class="aa-bandeau__titre" tabindex="-1">Le garage en chiffres</h1>
+</BandeauPhoto>
 
 <div class="aa-admin__periode mt-4">
     <div class="aa-segments aa-admin__segments" role="radiogroup" aria-label="Période">
@@ -248,6 +244,7 @@ else
     }
     <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes et rôles" Texte="Connexion de chaque personne de l'équipe" />
     <Tuile Href="/acces-profils" Icone="@Icons.Material.Outlined.AdminPanelSettings" Titre="Accès des profils" Texte="Ce que chaque profil voit et fait" />
+    <Tuile Href="/identite" Icone="@Icons.Material.Outlined.Palette" Titre="Identité du garage" Texte="Nom, logo, couleurs et photos" />
     <Tuile Href="/modules" Icone="@Icons.Material.Outlined.ToggleOn" Titre="Modules du garage" Texte="Afficher ou masquer selon le besoin" />
     <Tuile Href="/reglages" Icone="@Icons.Material.Outlined.Tune" Titre="Réglages" Texte="Adresse, horaires, postes, jours fermés" />
 </nav>

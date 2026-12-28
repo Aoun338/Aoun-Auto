@@ -24,6 +24,7 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<Service> Services => Set<Service>();
     public DbSet<OptionService> Options => Set<OptionService>();
     public DbSet<ReglagesGarage> Reglages => Set<ReglagesGarage>();
+    public DbSet<ImageGarage> ImagesGarage => Set<ImageGarage>();
     public DbSet<CategorieVehicule> CategoriesVehicule => Set<CategorieVehicule>();
     public DbSet<ModeleVehicule> ModelesVehicule => Set<ModeleVehicule>();
     public DbSet<TarifService> Tarifs => Set<TarifService>();

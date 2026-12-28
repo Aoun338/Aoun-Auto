@@ -6,7 +6,7 @@
 @inject ISnackbar Snackbar
 @implements IDisposable
 
-<PageTitle>Mon poste · Aoun Auto</PageTitle>
+<TitrePage Texte="Mon poste" />
 
 <EnTete Sur="@SurTitre" Titre="Voitures à traiter"
         Texte="@(_poste?.PeutAgir == false ? "Vous voyez le travail de l'atelier pour apprendre : le chef de poste fait avancer les voitures." : AvecControle ? "Commencez une voiture, puis envoyez-la au contrôle qualité quand elle est finie." : "Commencez une voiture, puis indiquez quand elle est finie.")" />

@@ -12,6 +12,7 @@ import { useSession } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
 import { signalerAppareil, telephoneMemorise } from "@/lib/appareil";
 import { etatNotifications } from "@/lib/notifications";
+import { Logo, useMarque, usePhoto } from "@/components/marque";
 import { useGarage } from "@/lib/use-api";
 import type { Profil, ReponseCode, ReponseConnexion } from "@/lib/types";
 
@@ -25,6 +26,8 @@ export default function Connexion() {
   const router = useRouter();
   const session = useSession();
   const { actif } = useGarage();
+  const { nom: nomGarage } = useMarque();
+  const fond = usePhoto("client-accueil", "/img/vehicules/bmw-serie-3-960.webp");
   const avecOffres = actif("offres"); // carte fidélité, anniversaire et promos
   const [etape, setEtape] = useState<Etape>("numero");
   const [telephone, setTelephone] = useState("");
@@ -114,12 +117,11 @@ export default function Connexion() {
   return (
     <main className="relative mx-auto flex min-h-dvh max-w-md flex-col">
       <div className="relative h-[42dvh] min-h-72 overflow-hidden">
-        <Image src="/img/vehicules/bmw-serie-3-960.webp" alt="" fill priority sizes="(max-width: 448px) 100vw, 448px"
+        <Image src={fond.src} unoptimized={fond.propre} alt="" fill priority sizes="(max-width: 448px) 100vw, 448px"
           className="object-cover object-[55%_50%]" />
         <div className="absolute inset-0 bg-gradient-to-b from-nuit/50 via-transparent to-nuit" />
-        <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={156} height={48} priority unoptimized
-          className="absolute left-5 top-5 h-12 w-auto" />
-        <MentionPhoto className="absolute right-5 top-6" />
+        <Logo className="absolute left-5 top-5 h-12 w-auto" />
+        {!fond.propre && <MentionPhoto className="absolute right-5 top-6" />}
       </div>
 
       <div className="-mt-10 flex flex-1 flex-col px-5 pb-10">
@@ -160,7 +162,7 @@ export default function Connexion() {
             )}
             {etape === "profil" && (
               <>
-                <h1 className="titre text-[30px] font-bold leading-tight">{nouveau ? "Bienvenue chez Aoun Auto" : "Complétez votre carte"}</h1>
+                <h1 className="titre text-[30px] font-bold leading-tight">{nouveau ? `Bienvenue chez ${nomGarage}` : "Complétez votre carte"}</h1>
                 {avecOffres && <p className="text-[15px] text-gris">Votre carte fidélité est créée. Un lavage vous attend le jour de votre anniversaire.</p>}
                 <label className="flex flex-col gap-2 text-sm text-gris">Votre prénom
                   <input className={champ} autoComplete="given-name" maxLength={60} required value={prenom}
@@ -173,7 +175,7 @@ export default function Connexion() {
                   </label>
                 )}
                 {avecOffres && <label className="flex min-h-11 items-start gap-3 text-sm text-gris-2">
-                  <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[#c8102e]" checked={offres} onChange={(e) => setOffres(e.target.checked)} />
+                  <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-rouge" checked={offres} onChange={(e) => setOffres(e.target.checked)} />
                   Je veux recevoir les promos du garage (notification ou WhatsApp). « STOP » sur WhatsApp pour arrêter.
                 </label>}
               </>

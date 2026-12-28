@@ -85,16 +85,16 @@ export default function Fidelite() {
           const reste = Math.max(0, c.sur - c.tampons);
           return (
             <motion.section key={c.offreId} initial={{ opacity: 0, y: 14, rotateX: 8 }} animate={{ opacity: 1, y: 0, rotateX: 0 }} transition={{ duration: .5 }}
-              className="relative mt-6 overflow-hidden rounded-[26px] border border-[#4a1520] bg-[radial-gradient(130%_90%_at_100%_0%,#5a0b18_0%,#24070d_45%,#141518_100%)] p-5">
+              className="relative mt-6 overflow-hidden rounded-[26px] border border-rouge/35 bg-[radial-gradient(130%_90%_at_100%_0%,color-mix(in_srgb,var(--color-rouge)_42%,#0b0c0e)_0%,color-mix(in_srgb,var(--color-rouge)_15%,#0b0c0e)_45%,#141518_100%)] p-5">
               <svg width="220" height="220" viewBox="0 0 220 220" fill="none" aria-hidden="true" className="absolute -bottom-16 -right-12 opacity-[.14]">
                 <circle cx="110" cy="110" r="100" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="70" stroke="#f5f3ef" strokeWidth="2" /><circle cx="110" cy="110" r="40" stroke="#f5f3ef" strokeWidth="2" />
               </svg>
               <div className="flex items-center justify-between">
-                <span className="surtitre !text-[#f2c9d0]">Vos tampons</span>
-                <span className="text-xs text-[#f2c9d0]">{c.nom}</span>
+                <span className="surtitre !text-[#e6e1da]">Vos tampons</span>
+                <span className="text-xs text-[#e6e1da]">{c.nom}</span>
               </div>
-              <p className="titre mt-4 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#d8a9b1]"> / {c.sur} lavages</span></p>
-              <p className="mt-2 text-sm text-[#f2c9d0]">{reste === 0 ? "Votre prochain lavage est offert" : `Encore ${reste} lavage${reste > 1 ? "s" : ""} payé${reste > 1 ? "s" : ""} et le suivant est offert`}</p>
+              <p className="titre mt-4 text-[46px] font-extrabold leading-none">{c.tampons}<span className="text-[22px] font-semibold text-[#c4beb6]"> / {c.sur} lavages</span></p>
+              <p className="mt-2 text-sm text-[#e6e1da]">{reste === 0 ? "Votre prochain lavage est offert" : `Encore ${reste} lavage${reste > 1 ? "s" : ""} payé${reste > 1 ? "s" : ""} et le suivant est offert`}</p>
               <div className="mt-5 grid gap-2" style={{ gridTemplateColumns: `repeat(${c.sur + 1}, minmax(0, 1fr))` }} role="img"
                 aria-label={`${c.tampons} tampons sur ${c.sur}, le lavage suivant est offert`}>
                 {Array.from({ length: c.sur }, (_, i) => (
@@ -103,7 +103,7 @@ export default function Fidelite() {
                     {i < c.tampons && <Check className="size-5" strokeWidth={2.6} />}
                   </motion.span>
                 ))}
-                <span className="grid aspect-square place-items-center rounded-full bg-rouge text-center text-[10px] font-bold leading-tight">{c.sur + 1}e<br />offert</span>
+                <span className="grid aspect-square place-items-center rounded-full bg-rouge text-sur-rouge text-center text-[10px] font-bold leading-tight">{c.sur + 1}e<br />offert</span>
               </div>
             </motion.section>
           );

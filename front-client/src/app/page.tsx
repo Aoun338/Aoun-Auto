@@ -7,6 +7,7 @@ import { ArrowRight, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alerte, Bloc, MentionPhoto, NavBas, Page } from "@/components/communs";
 import { IconeWhatsApp } from "@/components/icones";
+import { Logo, usePhoto } from "@/components/marque";
 import { useClient } from "@/components/session";
 import { etapes, rangEtape } from "@/components/suivi-etapes";
 import { heure, jourLong, majuscule, photo } from "@/lib/format";
@@ -27,6 +28,7 @@ export default function Accueil() {
   const accueil = useApi<AccueilClient>("/api/client/accueil", pret);
   const rdv = useApi<Reservation[]>("/api/client/reservations", pret);
   const { garage, actif } = useGarage();
+  const fond = usePhoto("client-accueil", "/img/vehicules/bmw-serie-3-960.webp");
   const reservation = actif("rendez-vous");
   const catalogue = useApi<CatalogueReservation>("/api/prestations");
 
@@ -39,17 +41,17 @@ export default function Accueil() {
   return (
     <Page>
       <section className="relative h-[540px] overflow-hidden">
-        <Image src="/img/vehicules/bmw-serie-3-960.webp" alt="BMW Série 3 noire, photo d'illustration" fill priority
+        <Image src={fond.src} unoptimized={fond.propre} alt={fond.propre ? "" : "BMW Série 3 noire, photo d'illustration"} fill priority
           sizes="(max-width: 448px) 100vw, 448px" className="object-cover object-[55%_50%]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.55)_0%,rgba(11,12,14,0)_28%,rgba(11,12,14,.35)_55%,#0b0c0e_100%)]" />
         <header className="absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4">
-          <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={130} height={40} priority unoptimized className="h-10 w-auto" />
+          <Logo className="h-10 w-auto" />
           <button type="button" onClick={session.deconnecter} aria-label="Se déconnecter"
             className="grid size-10 place-items-center rounded-full border border-creme/30 bg-nuit/40 font-semibold">
             {(prenom || "?").charAt(0).toUpperCase()}
           </button>
         </header>
-        <MentionPhoto className="absolute right-5 top-[70px]" />
+        {!fond.propre && <MentionPhoto className="absolute right-5 top-[70px]" />}
         <motion.div {...apparition} transition={{ duration: .5 }} className="absolute inset-x-0 bottom-0 px-5 pb-6">
           <p className="surtitre mb-2.5">{garage?.activites.join(" · ") ?? "\u00a0"}</p>
           <h1 className="titre text-[34px] font-bold leading-[1.08] tracking-tight">
@@ -79,7 +81,7 @@ export default function Accueil() {
                   <p className="surtitre">Au garage maintenant</p>
                   <p className="titre mt-1 text-lg font-semibold">{enCours.immatriculation}</p>
                 </div>
-                <span className="rounded-full bg-rouge/20 px-2.5 py-1 text-xs font-semibold text-rose">{etapes[rangEtape(enCours.etape)].nom}</span>
+                <span className="rounded-full bg-rouge/20 px-2.5 py-1 text-xs font-semibold text-rouge-pastel">{etapes[rangEtape(enCours.etape)].nom}</span>
               </div>
               <div className="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
                 {etapes.map((e, i) => (

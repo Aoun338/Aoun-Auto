@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @using static AounAuto.UI.Services.NomsAchats
 
-<PageTitle>Stock · Aoun Auto</PageTitle>
+<TitrePage Texte="Stock" />
 
 <EnTete Sur="Achats et stock" Titre="Stock" Texte="Ce qu'il y a au garage. Les quantités changent par les achats, les sorties vers les voitures et les corrections, jamais à la main.">
     <div class="d-flex flex-wrap gap-2 mt-3">
@@ -63,7 +63,7 @@ else
         </div>
         <div class="aa-caisse__colonne">
             <div class="aa-caisse__colonne-nom">Stock bas</div>
-            <div class="aa-caisse__colonne-benef" style="color:@(s.SousLeSeuil > 0 ? "var(--aa-action)" : "var(--aa-succes)")">@s.SousLeSeuil</div>
+            <div class="aa-caisse__colonne-benef" style="color:@(s.SousLeSeuil > 0 ? "var(--aa-danger)" : "var(--aa-succes)")">@s.SousLeSeuil</div>
         </div>
         @if (s.VoitLesCouts)
         {

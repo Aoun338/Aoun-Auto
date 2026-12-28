@@ -10,7 +10,7 @@ public sealed class EtatGarage(ClientApi api)
 
     private GarageAffiche? _garage;
 
-    /// <summary>Un module vient d'être allumé ou éteint.</summary>
+    /// <summary>Un module, une couleur ou une image vient de changer.</summary>
     public event Action? Change;
 
     public async Task ChargerAsync()
@@ -29,6 +29,41 @@ public sealed class EtatGarage(ClientApi api)
     {
         await ChargerAsync();
         Change?.Invoke();
+    }
+
+    public string Nom => _garage?.Nom ?? "Garage";
+
+    /// <summary>« Lavage, detailing et vidange ».</summary>
+    public string Activites
+    {
+        get
+        {
+            var noms = (_garage?.Activites ?? []).Select((a, i) => i == 0 ? a : a.ToLowerInvariant()).ToArray();
+            return noms.Length < 2 ? string.Concat(noms) : $"{string.Join(", ", noms[..^1])} et {noms[^1]}";
+        }
+    }
+
+    public CouleursGarage? Couleurs => _garage?.Identite?.Couleurs;
+
+    /// <summary>Image envoyée par l'admin pour cet emplacement, ou null.</summary>
+    public string? Image(string emplacement) => _garage?.Identite?.Images.GetValueOrDefault(emplacement);
+
+    /// <summary>Logo pour fond sombre ; null = écrire le nom. Le logo fourni avec l'appli ne sert qu'à Aoun Auto.</summary>
+    public string? Logo => Image("logo") ?? (_garage?.Identite?.AounAuto == true ? "img/logo/aoun-auto-logo-fond-sombre.svg" : null);
+
+    /// <summary>Variables CSS (app.css) remplacées par les couleurs du garage.</summary>
+    public string? StyleCouleurs
+    {
+        get
+        {
+            if (Couleurs is not { } c)
+                return null;
+            var variables = new (string Nom, string? Valeur)[]
+            {
+                ("nuit", c.Barre), ("primaire", c.BarreClaire), ("action", c.Action), ("action-fonce", c.ActionFonce), ("action-texte", c.ActionTexte),
+            };
+            return ":root{" + string.Concat(variables.Where(v => v.Valeur is not null).Select(v => $"--aa-{v.Nom}:{v.Valeur} !important;")) + "}";
+        }
     }
 
     public bool Actif(string module) => _garage is null || _garage.Modules.Contains(module);

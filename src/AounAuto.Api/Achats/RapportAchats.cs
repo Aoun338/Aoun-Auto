@@ -31,6 +31,7 @@ public sealed record AchatExport(Achat Achat, string? Fournisseur, string? Matri
 /// <summary>Toutes les données d'une période, chargées une fois, pour le tableau de bord, l'Excel et le PDF.</summary>
 public sealed class DonneesRapport
 {
+    public required string NomGarage { get; init; }
     public required DateOnly Du { get; init; }
     public required DateOnly Au { get; init; }
     public required DateTimeOffset GenereLe { get; init; }
@@ -117,6 +118,7 @@ public static class RapportAchats
         var tableau = await CalculerAsync(db, du, au, lignes, produits, reglements, demandes, mouvements, passages, ct);
         return new DonneesRapport
         {
+            NomGarage = await db.Reglages.Select(r => r.Nom).SingleAsync(ct),
             Du = du, Au = au, GenereLe = maintenant, Achats = lignes, Produits = produits, Categories = categories, Reglements = reglements,
             Demandes = demandes, Mouvements = mouvements, Journal = journal, Noms = noms, Employes = employes, Passages = passages, Tableau = tableau,
         };

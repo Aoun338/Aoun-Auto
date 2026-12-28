@@ -8,7 +8,7 @@ const variantes = cva(
   {
     variants: {
       variant: {
-        principal: "bg-rouge text-white hover:bg-[#b00e28]",
+        principal: "bg-rouge text-sur-rouge hover:bg-rouge-fonce",
         contour: "border-[1.5px] border-ligne-2 text-creme hover:bg-carte",
         clair: "bg-creme text-[#141517] hover:bg-white",
         fantome: "text-rouge-clair hover:bg-carte",

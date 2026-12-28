@@ -15,6 +15,10 @@
     --aa-secondaire: #334155;
     --aa-action: #DC2626;
     --aa-action-fonce: #B91C1C;
+    --aa-action-texte: #FFFFFF;
+    /* Alertes et montants négatifs : toujours rouges, même si le garage change sa couleur d'action. */
+    --aa-danger: #DC2626;
+    --aa-danger-fonce: #B91C1C;
     --aa-fond: #F8FAFC;
     --aa-carte: #FFFFFF;
     --aa-texte: #0F172A;
@@ -106,12 +110,12 @@ html, body {
     width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none;
     background: var(--aa-discret); color: var(--aa-primaire);
 }
-.aa-tuile--accent .aa-tuile__icone { background: #FEE2E2; color: var(--aa-action-fonce); }
+.aa-tuile--accent .aa-tuile__icone { background: color-mix(in srgb, var(--aa-action) 14%, #fff); color: var(--aa-action-fonce); }
 .aa-tuile__titre { font-weight: 600; font-size: 1rem; line-height: 1.3; }
 .aa-tuile__texte { color: var(--aa-texte-2); font-size: .8125rem; line-height: 1.4; }
 .aa-tuile__pastille {
     position: absolute; top: 12px; right: 12px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px;
-    background: var(--aa-action); color: #fff; font-size: .8125rem; font-weight: 700; display: grid; place-items: center;
+    background: var(--aa-action); color: var(--aa-action-texte); font-size: .8125rem; font-weight: 700; display: grid; place-items: center;
 }
 .aa-section { font-size: .8125rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--aa-texte-2); margin: 24px 2px 10px; }
 
@@ -269,7 +273,7 @@ html, body {
     background: var(--aa-carte); cursor: pointer; font: inherit; transition: background var(--aa-transition), border-color var(--aa-transition);
 }
 .aa-jauge__cran--plein { background: var(--aa-primaire); border-color: var(--aa-primaire); }
-.aa-jauge__cran:first-of-type.aa-jauge__cran--plein { background: var(--aa-action); border-color: var(--aa-action); }
+.aa-jauge__cran:first-of-type.aa-jauge__cran--plein { background: var(--aa-danger); border-color: var(--aa-danger); }
 .aa-jauge__cran[aria-checked="true"] { box-shadow: 0 0 0 3px rgba(220, 38, 38, .25); }
 .aa-jauge__libelle { position: absolute; left: 0; right: 0; bottom: 6px; font-size: .8125rem; font-weight: 700; color: var(--aa-texte-2); }
 .aa-jauge__cran--plein .aa-jauge__libelle { color: #fff; }
@@ -286,7 +290,7 @@ html, body {
 .aa-schema__zone--choisie { fill: var(--aa-primaire); stroke: var(--aa-primaire); }
 .aa-schema__texte { font-size: 10px; font-weight: 700; letter-spacing: .1em; fill: #64748B; text-anchor: middle; pointer-events: none; }
 .aa-schema__marque { pointer-events: none; }
-.aa-schema__repere { fill: var(--aa-action); stroke: #fff; stroke-width: 2; }
+.aa-schema__repere { fill: var(--aa-danger); stroke: #fff; stroke-width: 2; }
 .aa-schema__nombre { font-size: 12px; font-weight: 700; fill: #fff; text-anchor: middle; }
 
 /* Caisse */
@@ -304,7 +308,7 @@ html, body {
 .aa-caisse__colonne { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); padding: 10px 12px; }
 .aa-caisse__colonne-nom { font-size: .75rem; font-weight: 600; color: var(--aa-texte-2); }
 .aa-caisse__colonne-benef { font-size: 1.125rem; font-weight: 700; color: var(--aa-succes); }
-.aa-caisse__colonne-benef.aa-negatif { color: var(--aa-action); }
+.aa-caisse__colonne-benef.aa-negatif { color: var(--aa-danger); }
 .aa-caisse__colonne-detail { font-size: .75rem; color: var(--aa-texte-2); line-height: 1.5; }
 .aa-ligne { display: flex; align-items: center; gap: 10px; background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin-bottom: 6px; min-height: 56px; }
 .aa-ligne > .flex-grow-1, .aa-ligne__texte { flex: 1; min-width: 0; }
@@ -368,7 +372,7 @@ html, body {
 .aa-matin__bouton:focus-visible, .aa-matin__chiffre:focus-visible, .aa-matin__voiture:focus-visible, .aa-matin__lien:focus-visible {
     outline: 3px solid #93C5FD; outline-offset: 2px;
 }
-.aa-matin__bouton--action { background: var(--aa-action); border: 0; color: #fff; }
+.aa-matin__bouton--action { background: var(--aa-action); border: 0; color: var(--aa-action-texte); }
 .aa-matin__bouton--action:hover { background: var(--aa-action-fonce); }
 .aa-matin__bouton--clair { background: #F1F5F9; border: 0; color: var(--aa-nuit); }
 .aa-matin__bouton--clair:hover { background: #fff; }
@@ -413,7 +417,7 @@ html, body {
 .aa-matin__etape--poste { background: var(--aa-alerte-fond); color: #92400E; }
 .aa-matin__etape--prete { background: var(--aa-succes-fond); color: #166534; }
 .aa-matin__etape--payee { background: transparent; border: 1px solid var(--aa-bordure); color: var(--aa-texte-2); }
-.aa-matin__retard { display: block; margin-top: 4px; font-size: .75rem; font-weight: 700; color: var(--aa-action-fonce); }
+.aa-matin__retard { display: block; margin-top: 4px; font-size: .75rem; font-weight: 700; color: var(--aa-danger-fonce); }
 
 .aa-matin__demande { border-top: 1px solid var(--aa-discret); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
 .aa-matin__carte-haut + .aa-matin__demande { border-top: 0; padding-top: 0; }
@@ -432,7 +436,7 @@ html, body {
 .aa-admin__chiffre--fonce .aa-admin__chiffre-nom, .aa-admin__chiffre--fonce .aa-admin__chiffre-detail { color: #CBD5E1; }
 .aa-admin__chiffre-valeur { font-size: 1.375rem; font-weight: 700; letter-spacing: -.01em; margin: 2px 0; overflow-wrap: anywhere; }
 @media (min-width: 768px) { .aa-admin__chiffre-valeur { font-size: 1.5rem; } }
-.aa-admin__chiffre-valeur.aa-negatif, .aa-admin__service .aa-negatif { color: var(--aa-action); }
+.aa-admin__chiffre-valeur.aa-negatif, .aa-admin__service .aa-negatif { color: var(--aa-danger); }
 .aa-admin__chiffre--fonce .aa-admin__chiffre-valeur.aa-negatif { color: #FCA5A5; }
 .aa-admin__chiffre-detail { font-size: .8125rem; color: var(--aa-texte-2); line-height: 1.4; }
 .aa-admin__colonnes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
@@ -470,7 +474,7 @@ html, body {
 .aa-planning thead th { font-weight: 600; color: var(--aa-texte-2); line-height: 1.2; }
 .aa-planning thead th span { font-size: 1rem; color: var(--aa-texte); }
 .aa-planning tbody th { text-align: left; font-weight: 600; white-space: nowrap; padding-left: 10px; position: sticky; left: 0; z-index: 1; background: var(--aa-carte); }
-.aa-planning__aujourdhui span { color: var(--aa-action) !important; }
+.aa-planning__aujourdhui span { color: var(--aa-action-fonce) !important; }
 .aa-planning__ferme { background: var(--aa-discret); }
 .aa-planning__case { position: relative; width: 100%; min-width: 56px; min-height: 44px; border: 1px dashed var(--aa-bordure); border-radius: 8px;
     background: transparent; color: var(--aa-texte-2); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
@@ -484,7 +488,7 @@ html, body {
 .aa-planning__statut { position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--aa-texte-2); }
 .aa-planning__statut--present { background: var(--aa-succes); }
 .aa-planning__statut--retard { background: var(--aa-alerte); }
-.aa-planning__statut--absent { background: var(--aa-action); }
+.aa-planning__statut--absent { background: var(--aa-danger); }
 .aa-onglets { display: flex; gap: 4px; padding: 4px; background: var(--aa-discret); border-radius: var(--aa-rayon); }
 .aa-onglets__bouton { flex: 1; min-height: 44px; border: 0; border-radius: var(--aa-rayon-petit); background: transparent; color: var(--aa-texte-2);
     font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; transition: background var(--aa-transition); }
@@ -496,7 +500,7 @@ html, body {
 .aa-etiquette--attente { background: var(--aa-alerte-fond); color: var(--aa-alerte); }
 .aa-etiquette--ok { background: var(--aa-succes-fond); color: var(--aa-succes); }
 .aa-etiquette--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
-.aa-etiquette--alerte { background: #FEE2E2; color: var(--aa-action-fonce); }
+.aa-etiquette--alerte { background: #FEE2E2; color: var(--aa-danger-fonce); }
 .aa-achats__filtres { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 .aa-achats__filtres > * { flex: 1 1 140px; }
 .aa-achat__bloc { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); padding: 14px; margin-bottom: 12px; }
@@ -514,7 +518,7 @@ html, body {
     border-radius: var(--aa-rayon-petit); cursor: pointer; font-weight: 600; color: var(--aa-secondaire); }
 .aa-achat__depot:focus-within { outline: 2px solid var(--aa-primaire); outline-offset: 2px; }
 .aa-stock__quantite { font-weight: 700; white-space: nowrap; text-align: right; }
-.aa-stock__quantite.aa-negatif { color: var(--aa-action); }
+.aa-stock__quantite.aa-negatif { color: var(--aa-danger); }
 /* Postes de travail et contrôle qualité (14/12/2026) */
 .aa-puce--neutre { background: var(--aa-discret); color: var(--aa-secondaire); }
 .aa-puce--info { background: var(--aa-info-fond); color: #3730A3; }
@@ -543,11 +547,11 @@ html, body {
 }
 .aa-qc__choix .aa-segments__choix { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .aa-qc__choix .aa-segments__choix[data-r="Conforme"][aria-checked="true"] { background: var(--aa-succes); border-color: var(--aa-succes); }
-.aa-qc__choix .aa-segments__choix[data-r="NonConforme"][aria-checked="true"] { background: var(--aa-action); border-color: var(--aa-action); }
+.aa-qc__choix .aa-segments__choix[data-r="NonConforme"][aria-checked="true"] { background: var(--aa-danger); border-color: var(--aa-danger); }
 .aa-qc__choix .aa-segments__choix[data-r="NonApplicable"][aria-checked="true"] { background: var(--aa-secondaire); border-color: var(--aa-secondaire); }
 .aa-qc__resultat { font-weight: 600; font-size: .875rem; }
 .aa-qc__resultat--Conforme { color: var(--aa-succes); }
-.aa-qc__resultat--NonConforme { color: var(--aa-action); }
+.aa-qc__resultat--NonConforme { color: var(--aa-danger); }
 .aa-qc__resultat--NonApplicable { color: var(--aa-texte-2); }
 a.aa-ligne { color: inherit; text-decoration: none; }
 a.aa-ligne:hover { background: var(--aa-fond); }
@@ -572,3 +576,23 @@ a.aa-ligne:focus-visible { outline: 2px solid var(--aa-action); outline-offset: 
 .aa-repartition__texte b { white-space: nowrap; }
 .aa-repartition__fond { height: 8px; border-radius: 4px; background: var(--aa-discret); }
 .aa-repartition__plein { height: 100%; border-radius: 4px; background: var(--aa-secondaire); }
+
+/* ---- Identité du garage ---- */
+.aa-marque__logo { max-width: 170px; object-fit: contain; }
+.aa-marque__nom { font-size: 1.125rem; font-weight: 700; letter-spacing: -.01em; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
+.aa-identite__couleurs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; }
+.aa-identite__couleur { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); cursor: pointer; }
+.aa-identite__couleur input { flex: none; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+.aa-identite__couleur small { display: block; color: var(--aa-texte-2); font-size: .8125rem; }
+.aa-identite__apercu { margin-top: 16px; border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon-petit); overflow: hidden; }
+.aa-identite__barre { height: 52px; padding: 0 14px; display: flex; align-items: center; }
+.aa-identite__barre img { height: 32px; max-width: 170px; object-fit: contain; }
+.aa-identite__corps { padding: 18px 14px; background: var(--aa-fond); }
+.aa-identite__bouton { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 12px; font-weight: 600; }
+.aa-identite__vignette { flex: none; width: 112px; height: 72px; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--aa-nuit); color: #fff; font-size: .75rem; font-weight: 700; text-align: center; }
+.aa-identite__vignette img { width: 100%; height: 100%; object-fit: cover; }
+.aa-identite__vignette--entiere img { box-sizing: border-box; min-height: 0; min-width: 0; object-fit: contain; padding: 8px; }
+.aa-identite__vignette--claire { background: #fff; color: var(--aa-texte); border: 1px solid var(--aa-bordure); }
+.aa-identite__envoyer { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--aa-primaire); border-radius: 12px; color: var(--aa-primaire); font-weight: 600; font-size: .875rem; cursor: pointer; }
+.aa-identite__envoyer:focus-within { outline: 3px solid #93C5FD; outline-offset: 2px; }
+.aa-identite__envoyer[aria-disabled="true"] { opacity: .5; }

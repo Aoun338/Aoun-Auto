@@ -17,7 +17,7 @@ public class HebergementWebTests(BaseDeTestFixture baseDeTest)
 
         Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
         Assert.Equal("text/html", reponse.Content.Headers.ContentType?.MediaType);
-        Assert.Contains("Aoun Auto", await reponse.Content.ReadAsStringAsync());
+        Assert.Contains("blazor.webassembly.js", await reponse.Content.ReadAsStringAsync());
     }
 
     /// <summary>Un nom de fichier provisoire (#[.{fingerprint}]) n'est pas remplacé à la publication : l'appli resterait sur « chargement… ».</summary>
@@ -45,7 +45,7 @@ public class HebergementWebTests(BaseDeTestFixture baseDeTest)
     {
         using var factory = new ApiFactory(baseDeTest);
 
-        var reponse = await factory.CreateClient().GetAsync("/manifest.webmanifest");
+        var reponse = await factory.CreateClient().GetAsync("/api/garage/manifeste-gestion");
 
         Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
     }

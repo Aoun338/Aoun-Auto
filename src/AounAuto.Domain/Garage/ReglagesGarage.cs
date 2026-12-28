@@ -7,6 +7,12 @@ public class ReglagesGarage
     public string Nom { get; set; } = "";
     public string Adresse { get; set; } = "";
 
+    /// <summary>Couleur sombre du garage (« #1E293B »), null = couleur de départ.</summary>
+    public string? CouleurBarre { get; set; }
+
+    /// <summary>Couleur des boutons principaux, null = couleur de départ.</summary>
+    public string? CouleurAction { get; set; }
+
     /// <summary>Faux tant que le gérant n'a pas remplacé le texte de départ « À compléter ».</summary>
     public bool AdresseRenseignee =>
         !string.IsNullOrWhiteSpace(Adresse) && !Adresse.Trim().Equals("À compléter", StringComparison.OrdinalIgnoreCase);

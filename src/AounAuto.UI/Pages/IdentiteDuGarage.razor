@@ -1,0 +1,199 @@
+@page "/identite"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject EtatGarage Garage
+@inject ISnackbar Snackbar
+
+<TitrePage Texte="Identité du garage" />
+
+<EnTete Sur="Gérer le garage" Titre="Identité du garage"
+        Texte="Le nom, le logo, les couleurs et les photos de l'appli de gestion et du site client." />
+
+@if (_identite is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <h2 class="aa-section">Nom et couleurs</h2>
+    <MudPaper Class="pa-4" Elevation="1">
+        <MudTextField @bind-Value="_nom" Label="Nom du garage" MaxLength="60" Immediate="true" Variant="Variant.Outlined" />
+
+        <div class="aa-identite__couleurs">
+            <label class="aa-identite__couleur">
+                <input type="color" value="@(_barre ?? BarreDepart)" @oninput="@(e => _barre = Couleur(e))" />
+                <span><b>Couleur sombre</b><small>Barre du haut et bandeaux de l'appli de gestion</small></span>
+            </label>
+            <label class="aa-identite__couleur">
+                <input type="color" value="@(_action ?? ActionDepart)" @oninput="@(e => _action = Couleur(e))" />
+                <span><b>Couleur d'action</b><small>Boutons principaux, ici et sur le site client</small></span>
+            </label>
+        </div>
+
+        <div class="aa-identite__apercu" aria-label="Aperçu">
+            <div class="aa-identite__barre" style="background:@(_barre ?? BarreDepart)">
+                @if (ApercuLogo is { } logo)
+                {
+                    <img src="@logo" alt="" />
+                }
+                else
+                {
+                    <span class="aa-marque__nom">@_nom</span>
+                }
+            </div>
+            <div class="aa-identite__corps">
+                <span class="aa-identite__bouton" style="background:@(_action ?? ActionDepart);color:@TexteSur(_action ?? ActionDepart)">Bouton principal</span>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap mt-4" style="gap:10px">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nom))" OnClick="EnregistrerAsync">Enregistrer</MudButton>
+            @if (_barre is not null || _action is not null)
+            {
+                <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => { _barre = null; _action = null; })">Couleurs de départ</MudButton>
+            }
+        </div>
+    </MudPaper>
+
+    @foreach (var groupe in _identite.Images.GroupBy(i => i.Groupe))
+    {
+        <h2 class="aa-section">@groupe.Key</h2>
+        <div class="aa-liste">
+            @foreach (var i in groupe)
+            {
+                <div class="aa-ligne" @key="i.Cle">
+                    <div class="aa-identite__vignette @(i.Cle == "logo-clair" ? "aa-identite__vignette--claire" : "") @(i.Transparente ? "aa-identite__vignette--entiere" : "")">
+                        @if ((i.Url ?? Depart(i.Cle)) is { } url)
+                        {
+                            <img src="@url" alt="@i.Nom" />
+                        }
+                        else
+                        {
+                            <span>@Garage.Nom</span>
+                        }
+                    </div>
+                    <div class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@i.Nom</span>
+                        <span class="aa-ligne__texte">@i.Description</span>
+                        <div class="d-flex flex-wrap mt-2" style="gap:8px">
+                            <label class="aa-identite__envoyer" aria-disabled="@(_enCours ? "true" : "false")">
+                                @(_envoi == i.Cle ? "Envoi…" : i.Url is null ? "Choisir une image" : "Remplacer")
+                                <InputFile OnChange="@(e => EnvoyerAsync(i, e))" accept="image/*" disabled="@_enCours" class="aa-visuellement-cache" aria-label="@($"{i.Nom} : choisir une image")" />
+                            </label>
+                            @if (i.Url is not null)
+                            {
+                                <MudButton Variant="Variant.Text" Disabled="_enCours" OnClick="@(() => RetirerAsync(i))">Image de départ</MudButton>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+}
+
+@code {
+    private const string BarreDepart = "#0F172A";
+    private const string ActionDepart = "#DC2626";
+
+    private IdentiteGarage? _identite;
+    private string _nom = "";
+    private string? _barre;
+    private string? _action;
+    private string? _envoi;
+    private bool _enCours;
+
+    private string? ApercuLogo => _identite!.Images.First(i => i.Cle == "logo").Url ?? (EstAounAuto ? "img/logo/aoun-auto-logo-fond-sombre.svg" : null);
+
+    // Même règle que l'API : les images fournies avec l'appli portent la marque Aoun Auto.
+    private bool EstAounAuto => _nom.Trim().Equals("Aoun Auto", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Image affichée tant que l'admin n'en a pas envoyé ; null = le nom écrit.</summary>
+    private string? Depart(string cle) => cle switch
+    {
+        "gestion-accueil" => "img/vehicules/mercedes-classe-c-960.webp",
+        "gestion-connexion" or "client-accueil" or "client-reservation" => "img/vehicules/bmw-serie-3-960.webp",
+        // Adresse différente à chaque changement : le navigateur garde l'icône 5 minutes.
+        "icone" => $"api/garage/icone?{Uri.EscapeDataString($"{_identite!.Nom} {_identite.CouleurAction}")}",
+        "logo" when EstAounAuto => "img/logo/aoun-auto-logo-fond-sombre.svg",
+        "logo-clair" when EstAounAuto => "img/logo/aoun-auto-logo-fond-clair.svg",
+        _ => null,
+    };
+
+    private static string? Couleur(ChangeEventArgs e) => e.Value?.ToString()?.ToUpperInvariant();
+
+    /// <summary>Aperçu seulement : l'API calcule la vraie couleur du texte.</summary>
+    private static string TexteSur(string couleur)
+    {
+        var c = System.Drawing.ColorTranslator.FromHtml(couleur);
+        return .299 * c.R + .587 * c.G + .114 * c.B > 150 ? BarreDepart : "#FFFFFF";
+    }
+
+    protected override Task OnInitializedAsync() => FaireAsync(ChargerAsync, null);
+
+    private async Task ChargerAsync()
+    {
+        _identite = await Api.IdentiteAsync();
+        (_nom, _barre, _action) = (_identite!.Nom, _identite.CouleurBarre, _identite.CouleurAction);
+    }
+
+    private Task EnregistrerAsync() => FaireAsync(async () =>
+    {
+        await Api.ModifierIdentiteAsync(_nom, _barre, _action);
+        await ChargerAsync();
+        await Garage.RechargerAsync();
+    }, "Identité enregistrée.");
+
+    private Task EnvoyerAsync(EmplacementImage i, InputFileChangeEventArgs e) => FaireAsync(async () =>
+    {
+        _envoi = i.Cle;
+        // Réduite dans le navigateur ; PNG pour garder la transparence d'un logo.
+        var (type, taille) = i.Transparente ? ("image/png", i.Cle == "icone" ? 512 : 900) : ("image/jpeg", 1920);
+        var reduite = await e.File.RequestImageFileAsync(type, taille, taille);
+        using var memoire = new MemoryStream();
+        await using (var flux = reduite.OpenReadStream(4 * 1024 * 1024))
+            await flux.CopyToAsync(memoire);
+        if (memoire.Length == 0)
+            throw new IOException();
+        memoire.Position = 0;
+        await Api.EnvoyerImageGarageAsync(i.Cle, memoire, type);
+        await RelireImagesAsync();
+    }, $"{i.Nom} : image enregistrée.");
+
+    private Task RetirerAsync(EmplacementImage i) => FaireAsync(async () =>
+    {
+        await Api.RetirerImageGarageAsync(i.Cle);
+        await RelireImagesAsync();
+    }, $"{i.Nom} : image de départ remise.");
+
+    /// <summary>Seules les images : un nom ou une couleur en cours de saisie n'est pas perdu.</summary>
+    private async Task RelireImagesAsync()
+    {
+        _identite = await Api.IdentiteAsync();
+        await Garage.RechargerAsync();
+    }
+
+    private async Task FaireAsync(Func<Task> action, string? reussite)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            if (reussite is not null)
+                Snackbar.Add(reussite, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        catch (Exception e) when (e is IOException or Microsoft.JSInterop.JSException)
+        {
+            Snackbar.Add("Cette image ne peut pas être lue ou reste trop lourde. Essayez un PNG ou un JPEG.", Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+            _envoi = null;
+        }
+    }
+}

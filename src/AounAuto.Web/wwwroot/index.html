@@ -4,27 +4,24 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Aoun Auto</title>
+    <title>Garage</title>
     <base href="/" />
-    <meta name="theme-color" content="#0F172A" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Aoun Auto" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
     <!-- ?v= : changer la valeur à chaque modification de app.css pour que le navigateur recharge le style. -->
-    <link rel="stylesheet" href="css/app.css?v=20261210-5" />
-    <link rel="stylesheet" href="css/nouvelle-voiture.css?v=20261211-2" />
-    <link href="manifest.webmanifest" rel="manifest" />
-    <link rel="icon" type="image/png" href="favicon.png" />
-    <link rel="icon" type="image/svg+xml" href="img/logo/aoun-auto-icone.svg" />
-    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <link rel="stylesheet" href="css/app.css?v=20261228-1" />
+    <link rel="stylesheet" href="css/nouvelle-voiture.css?v=20261228-1" />
+    <link href="api/garage/manifeste-gestion" rel="manifest" />
+    <!-- Nom, icône et couleurs viennent de l'API : chaque garage a les siens (page « Identité du garage »). -->
+    <link rel="icon" href="api/garage/icone" />
+    <link rel="apple-touch-icon" href="api/garage/icone" />
 </head>
 
 <body>
     <div id="app">
-        <p class="chargement">Aoun Auto · chargement…</p>
+        <p class="chargement">Chargement…</p>
     </div>
 
     <div id="blazor-error-ui">

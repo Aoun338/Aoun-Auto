@@ -5,7 +5,7 @@
 @inject EtatGarage Garage
 @inject ISnackbar Snackbar
 
-<PageTitle>Accès @Garage.NomPosteMinuscule("Mecanique") · Aoun Auto</PageTitle>
+<TitrePage Texte="@($"Accès {Garage.NomPosteMinuscule("Mecanique")}")" />
 
 <EnTete Sur="Équipe" Titre="@($"Accès au poste {Garage.NomPosteMinuscule("Mecanique")}")"
         Texte="Quand le mécanicien est absent, un lavagiste peut demander à voir et faire avancer les voitures de ce poste. L'accès s'arrête seul à minuit." />

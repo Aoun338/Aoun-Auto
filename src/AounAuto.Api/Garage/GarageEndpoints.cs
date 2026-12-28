@@ -13,7 +13,7 @@ public sealed record PosteGarageDto(TypePoste Cle, string Nom);
 public sealed record GarageDto(
     string Nom, string Adresse, string? LienGoogleMaps, string? Telephone,
     string Ouverture, string Fermeture, string[] JoursFermeture, string? SiteClient = null,
-    string[]? Modules = null, IReadOnlyList<string>? Activites = null, PosteGarageDto[]? Postes = null);
+    string[]? Modules = null, IReadOnlyList<string>? Activites = null, PosteGarageDto[]? Postes = null, IdentiteDto? Identite = null);
 
 public static class GarageEndpoints
 {
@@ -32,7 +32,8 @@ public static class GarageEndpoints
                 configuration["SiteClient:Adresse"],
                 ModulesGarage.Tous.Where(e => modules.Actif(e.Cle)).Select(e => e.Cle).ToArray(),
                 modules.NomsActivites(),
-                modules.Postes.Select(p => new PosteGarageDto(p, modules.NomPoste(p))).ToArray());
+                modules.Postes.Select(p => new PosteGarageDto(p, modules.NomPoste(p))).ToArray(),
+                await IdentiteEndpoints.LireAsync(db, r, ct));
         }).WithTags("Garage");
 
         return app;
