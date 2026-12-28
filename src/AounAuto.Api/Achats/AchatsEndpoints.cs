@@ -213,8 +213,9 @@ public static class AchatsEndpoints
                     id, m.LigneAchatId, "Annulation de l'achat : " + achat.MotifAnnulation, par, maintenant));
 
             // L'argent n'est pas sorti de la caisse pour cet achat : sa dépense du jour disparaît.
-            if (achat.DepenseId is { } depenseId)
-                await db.Depenses.Where(d => d.Id == depenseId).ExecuteDeleteAsync(ct);
+            // Retirée par le même SaveChanges que le reste : si l'annulation est refusée, la caisse ne bouge pas.
+            if (achat.DepenseId is { } depenseId && await db.Depenses.SingleOrDefaultAsync(d => d.Id == depenseId, ct) is { } depense)
+                db.Depenses.Remove(depense);
 
             // Une demande de remboursement encore ouverte est close avec l'achat.
             if (await db.DemandesRemboursement.SingleOrDefaultAsync(d => d.AchatId == id && d.Statut != StatutRemboursement.Refusee, ct) is { } demande)

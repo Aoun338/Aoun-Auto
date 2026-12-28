@@ -149,7 +149,7 @@ Sur l'iPhone : Safari → `https://DOMAINE` → Partager → **Sur l'écran d'ac
 ## 8. Sauvegardes
 
 - **Sur le serveur** : chaque nuit à 3 h (heure de Tunis), et avant chaque déploiement, dans `/srv/aoun-auto/sauvegardes` (14 gardées). Lancer à la main : `/srv/aoun-auto/sauvegarde.sh`.
-- **Photos des inspections** : elles ne sont pas dans la base mais dans le volume Docker `photos`. La même sauvegarde en fait une archive par mois dans `/srv/aoun-auto/sauvegardes/photos` (toutes gardées) ; le script du PC les copie aussi, dans `sauvegardes\photos`. Compter environ 1 à 2 Go par mois pour 20 voitures inspectées par jour.
+- **Photos des inspections et factures d'achat** : elles ne sont pas dans la base mais dans le volume Docker `photos`. La même sauvegarde en fait une archive par mois dans `/srv/aoun-auto/sauvegardes/photos` (toutes gardées) ; le script du PC les copie aussi, dans `sauvegardes\photos`. Compter environ 1 à 2 Go par mois pour 20 voitures inspectées par jour.
 - **Hors du serveur (obligatoire)** : si le VPS est perdu, ses sauvegardes le sont aussi. Le PC les copie avec `docs/scripts/recuperer-sauvegardes.ps1`, par défaut dans OneDrive (donc aussi dans le cloud de Microsoft) :
 
 ```powershell
@@ -158,7 +158,7 @@ powershell -File docs/scripts/recuperer-sauvegardes.ps1 -Serveur aoun@IP_DU_VPS
 
 Pour le faire chaque jour, créer une tâche dans le **Planificateur de tâches** Windows (déclencheur : tous les jours à 9 h ; action : `powershell.exe` avec les arguments `-File "C:\Users\Espace_info\source\repos\aoun-auto\docs\scripts\recuperer-sauvegardes.ps1" -Serveur aoun@IP_DU_VPS`). La clé SSH de l'étape 1 doit alors être chargée dans l'agent SSH de Windows (`ssh-add`), sinon la phrase de passe bloque la tâche.
 
-- **Restaurer** (écrase les données actuelles, demande de taper `oui`) :
+- **Restaurer** (écrase les données actuelles, demande de taper `oui`). La sauvegarde est d'abord remise dans une base neuve ; si elle est abîmée, les données actuelles ne changent pas :
 
 ```bash
 /srv/aoun-auto/restaurer.sh /srv/aoun-auto/sauvegardes/aounauto-AAAA-MM-JJ-HHMM.dump

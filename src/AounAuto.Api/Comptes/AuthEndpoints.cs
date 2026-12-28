@@ -42,12 +42,14 @@ public static class AuthEndpoints
 
     private const string MessageEnvoi = "Un code de connexion vient d'être envoyé sur WhatsApp.";
 
+    private const string MessageCodeDansLaConsole = "Mode test : le code de ce compte s'affiche seulement dans la fenêtre de l'API, sur le PC.";
+
     public static IEndpointRouteBuilder MapAuth(this IEndpointRouteBuilder app, bool simulation)
     {
         var groupe = app.MapGroup("/api/auth").WithTags("Connexion");
 
         groupe.MapPost("/code", async (DemandeCode demande, ServiceConnexion connexion, LimiteurDemandesCode limiteur,
-            LimiteurNouveauxNumeros nouveaux, AounAutoDbContext db, IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
+            LimiteurNouveauxNumeros nouveaux, HttpContext http, AounAutoDbContext db, IEnvoiWhatsApp envoi, ILogger<DemandeCode> journal, CancellationToken ct) =>
         {
             if (!NumeroTelephone.TryNormaliser(demande.Telephone, out var telephone))
                 return Results.BadRequest(new { erreur = "Numéro de téléphone tunisien invalide." });
@@ -75,6 +77,12 @@ public static class AuthEndpoints
                     // Même réponse qu'en cas de succès : l'erreur ne doit pas révéler si le numéro est inscrit.
                     journal.LogError("Code de connexion non envoyé à {Telephone} : {Erreur}", telephone, e.Message);
                 }
+            }
+            // Par un lien public (tunnel), le code d'un compte de l'équipe n'est jamais renvoyé : le numéro suffirait pour entrer comme admin.
+            if (simulation && code is not null && !OrigineLocale.Est(http) && await connexion.EstDeLEquipeAsync(telephone, ct))
+            {
+                journal.LogWarning("Mode test, demande venue d'un lien public : code de connexion de {Telephone} = {Code}", telephone, code);
+                return Results.Ok(new ReponseCode(MessageCodeDansLaConsole, null));
             }
             return Results.Ok(new ReponseCode(MessageEnvoi, simulation ? code : null));
         });

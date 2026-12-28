@@ -43,6 +43,46 @@ public class AuthApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/auth/moi")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("X-Forwarded-Host", "xxxx-5280.euw.devtunnels.ms")]
+    [InlineData("X-Forwarded-Host", "localhost:3000, essai.trycloudflare.com")]
+    [InlineData("X-Forwarded-For", "41.226.10.20, 127.0.0.1")]
+    [InlineData("X-Forwarded-For", "illisible")]
+    [InlineData("CF-Connecting-IP", "41.226.10.20")]
+    [InlineData("Host", "essai.trycloudflare.com")]
+    public async Task Par_un_lien_public_le_code_de_l_equipe_n_est_pas_renvoye(string entete, string valeur)
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var admin = await factory.ClientConnecteAsync(TelephoneGerant);
+        var comptoir = NumeroAuHasard();
+        await CreerComptoirAsync(admin, comptoir);
+
+        var visiteur = factory.CreateClient();
+        visiteur.DefaultRequestHeaders.Add(entete, valeur);
+        foreach (var numero in new[] { TelephoneGerant, comptoir })
+        {
+            var reponse = await DemanderCode(visiteur, numero);
+            Assert.Equal(HttpStatusCode.OK, reponse.StatusCode);
+            Assert.Null((await reponse.Content.ReadFromJsonAsync<ReponseCode>())!.CodeSimulation);
+        }
+        // Un client peut toujours essayer le site avec le lien public.
+        Assert.Matches("^[0-9]{6}$", await CodeRecu(visiteur, NumeroAuHasard()));
+    }
+
+    [Theory]
+    [InlineData("X-Forwarded-Host", "localhost:3000")]
+    [InlineData("X-Forwarded-For", "::1")]
+    [InlineData("X-Forwarded-For", "::ffff:127.0.0.1")]
+    [InlineData("Host", "192.168.1.20:5280")]
+    public async Task Sur_le_PC_ou_le_reseau_local_le_code_reste_affiche(string entete, string valeur)
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add(entete, valeur);
+
+        Assert.Matches("^[0-9]{6}$", await CodeRecu(client, TelephoneGerant));
+    }
+
     [Fact]
     public async Task Code_utilisable_une_seule_fois()
     {

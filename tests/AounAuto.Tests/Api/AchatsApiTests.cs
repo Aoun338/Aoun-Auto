@@ -3,9 +3,12 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using AounAuto.Infrastructure.Donnees;
 using AounAuto.Infrastructure.WhatsApp;
 using AounAuto.Tests.Agent;
 using AounAuto.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 
@@ -177,6 +180,51 @@ public class AchatsApiTests(BaseDeTestFixture baseDeTest)
         caisse = await comptoir.GetFromJsonAsync<JsonElement>($"/api/caisse/{Jour}");
         Assert.DoesNotContain(caisse.GetProperty("depenses").EnumerateArray(), d => d.GetProperty("id").GetGuid() == depenseId);
         Assert.Equal("Annule", (await admin.GetFromJsonAsync<JsonElement>($"/api/achats/{id}")).GetProperty("statut").GetString());
+    }
+
+    [Fact]
+    public async Task Une_annulation_refusee_garde_la_depense_de_la_caisse()
+    {
+        var vente = new StockQuiChange(baseDeTest);
+        using var factory = new ApiFactory(baseDeTest,
+            new FakeTimeProvider(new DateTimeOffset(_jour.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero) + TimeSpan.FromHours(13)))
+        {
+            Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(new EnvoiFactice())
+                .ConfigureDbContext<AounAutoDbContext>(o => o.AddInterceptors(vente)),
+        };
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var filtre = await ProduitAsync(admin, Unique("Filtre"), "Piece", 2);
+        var id = await Id(await AcheterAsync(admin, Achat(null, Unique("T"), [Ligne(filtre, 4, 10m, 0)], mode: "EspecesCaisse")));
+        async Task<int> DepensesAsync() => (await admin.GetFromJsonAsync<JsonElement>($"/api/caisse/{Jour}")).GetProperty("depenses").EnumerateArray()
+            .Count(d => d.GetProperty("achatId").ValueKind == JsonValueKind.String && d.GetProperty("achatId").GetGuid() == id);
+
+        // Le stock du produit change pendant l'annulation : elle est refusée, et rien ne doit avoir bougé.
+        vente.Produit = filtre;
+        Assert.Equal(HttpStatusCode.Conflict, (await admin.PostAsJsonAsync($"/api/achats/{id}/annuler", new { motif = "Erreur" })).StatusCode);
+        Assert.Equal(1, await DepensesAsync());
+        Assert.NotEqual("Annule", (await admin.GetFromJsonAsync<JsonElement>($"/api/achats/{id}")).GetProperty("statut").GetString());
+
+        // Deuxième essai, sans concurrence : tout part ensemble.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.PostAsJsonAsync($"/api/achats/{id}/annuler", new { motif = "Erreur" })).StatusCode);
+        Assert.Equal(0, await DepensesAsync());
+    }
+
+    /// <summary>Sort une unité du produit, par une autre connexion, juste avant le prochain enregistrement.</summary>
+    private sealed class StockQuiChange(BaseDeTestFixture baseDeTest) : SaveChangesInterceptor
+    {
+        public Guid? Produit { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData e, InterceptionResult<int> resultat,
+            CancellationToken ct = default)
+        {
+            if (Produit is { } id)
+            {
+                Produit = null;
+                await using var db = baseDeTest.CreerContexte();
+                await db.Produits.Where(p => p.Id == id).ExecuteUpdateAsync(p => p.SetProperty(x => x.Quantite, x => x.Quantite - 1), ct);
+            }
+            return resultat;
+        }
     }
 
     [Fact]

@@ -75,6 +75,14 @@ public sealed class ServiceConnexion(AounAutoDbContext db, TimeProvider horloge,
     public Task<bool> ACompteAsync(string telephoneE164, CancellationToken ct) =>
         db.Users.AnyAsync(u => u.UserName == telephoneE164, ct);
 
+    /// <summary>Compte de l'équipe (admin, gérant, comptoir, postes…), par opposition à un compte client.</summary>
+    public Task<bool> EstDeLEquipeAsync(string telephoneE164, CancellationToken ct) =>
+        (from u in db.Users
+         join ur in db.UserRoles on u.Id equals ur.UserId
+         join r in db.Roles on ur.RoleId equals r.Id
+         where u.UserName == telephoneE164 && r.Name != Roles.Client
+         select u.Id).AnyAsync(ct);
+
     /// <summary>Premier passage par la connexion : compte client, et fiche client si le garage ne connaît pas encore ce numéro.</summary>
     private async Task<Utilisateur> CreerCompteClientAsync(string telephoneE164, CancellationToken ct)
     {
