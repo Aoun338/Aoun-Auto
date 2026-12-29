@@ -11,7 +11,7 @@
     <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="_content/MudBlazor/MudBlazor.min.css" />
     <!-- ?v= : changer la valeur à chaque modification de app.css pour que le navigateur recharge le style. -->
-    <link rel="stylesheet" href="css/app.css?v=20261228-1" />
+    <link rel="stylesheet" href="css/app.css?v=20261229-1" />
     <link rel="stylesheet" href="css/nouvelle-voiture.css?v=20261228-1" />
     <link href="api/garage/manifeste-gestion" rel="manifest" />
     <!-- Nom, icône et couleurs viennent de l'API : chaque garage a les siens (page « Identité du garage »). -->
@@ -21,7 +21,12 @@
 
 <body>
     <div id="app">
-        <p class="chargement">Chargement…</p>
+        <!-- Écran de démarrage : Blazor le remplace dès que l'appli est prête. -->
+        <div class="aa-demarrage">
+            <div class="aa-demarrage__marque" id="demarrage-marque"></div>
+            <div class="aa-demarrage__barre" role="progressbar" aria-label="Chargement de l'application"><span></span></div>
+            <p class="aa-demarrage__texte" id="demarrage-texte" role="status">Chargement…</p>
+        </div>
     </div>
 
     <div id="blazor-error-ui">
@@ -29,6 +34,7 @@
         <a href="." class="reload">Recharger</a>
         <span class="dismiss">🗙</span>
     </div>
+    <script src="js/demarrage.js?v=20261229-1"></script>
     <!-- Nom simple exprès : publié depuis l'API, .NET 10 ne remplace pas le nom avec empreinte (dotnet/runtime#121993) et l'appli ne démarre pas. -->
     <script src="_framework/blazor.webassembly.js"></script>
     <script src="_content/MudBlazor/MudBlazor.min.js"></script>
