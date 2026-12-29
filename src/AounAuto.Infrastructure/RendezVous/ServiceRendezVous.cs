@@ -7,6 +7,7 @@ using AounAuto.Domain.Garage;
 using AounAuto.Domain.Messagerie;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.Travail;
 using AounAuto.Infrastructure.WhatsApp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -283,6 +284,7 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
     public async Task RelancerAsync(CancellationToken ct)
     {
         var maintenant = horloge.GetUtcNow();
+        await AccepterSansReponseAsync(maintenant, ct);
         var ids = await db.RendezVous.AsNoTracking()
             .Where(r => r.Statut == StatutRdv.EnAttente && r.Debut > maintenant && (r.ProchaineAlerteLe == null || r.ProchaineAlerteLe <= maintenant))
             .Select(r => r.Id).ToListAsync(ct);
@@ -298,6 +300,29 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         }
     }
 
+    /// <summary>
+    /// Pendant une absence de l'admin, s'il l'a choisi : une demande restée sans réponse après le délai de relance est acceptée.
+    /// Son créneau est réservé depuis la demande ; si une voiture a pris le poste entre-temps, elle attend une personne.
+    /// </summary>
+    private async Task AccepterSansReponseAsync(DateTimeOffset maintenant, CancellationToken ct)
+    {
+        if (await Remplacements.EnCoursAsync(db, maintenant, ct) is not { AccepterRendezVous: true })
+            return;
+        var limite = maintenant.AddMinutes(-await db.Reglages.AsNoTracking().Select(r => r.DelaiRelanceMinutes).SingleAsync(ct));
+        foreach (var id in await db.RendezVous.AsNoTracking()
+                     .Where(r => r.Statut == StatutRdv.EnAttente && r.Debut > maintenant && r.CreeLe <= limite).Select(r => r.Id).ToListAsync(ct))
+        {
+            try
+            {
+                await DeciderAsync(id, true, ct);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                journal.LogError(e, "Rendez-vous {Id} non accepté tout seul ; il reste à valider", id);
+            }
+        }
+    }
+
     /// <summary>« mercredi 02/12 à 10:00 », en heure de Tunisie.</summary>
     public static string Format(DateTimeOffset instant)
     {
@@ -307,7 +332,12 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
 
     private async Task AlerterGerantAsync(Guid id, CancellationToken ct)
     {
-        if (!NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var gerant))
+        var numeros = new List<string>();
+        if (NumeroTelephone.TryNormaliser(configuration["Comptes:TelephoneGerant"], out var admin))
+            numeros.Add(admin);
+        if (await Remplacements.EnCoursAsync(db, horloge.GetUtcNow(), ct) is { } remplacant && remplacant.Telephone != admin)
+            numeros.Add(remplacant.Telephone);
+        if (numeros.Count == 0)
         {
             journal.LogWarning("Comptes:TelephoneGerant manquant : demande de rendez-vous {Id} visible seulement dans l'appli", id);
             return;
@@ -315,9 +345,25 @@ public sealed class ServiceRendezVous(AounAutoDbContext db, DbContextOptions<Aou
         var demande = await db.RendezVous.AsNoTracking().Include(r => r.Client).Include(r => r.Service).SingleAsync(r => r.Id == id, ct);
         try
         {
-            await envoi.EnvoyerModeleAvecBoutonsAsync(gerant, ModeleAlerte, "fr",
-                [$"{demande.Client.Nom ?? "Client"} ({demande.Client.Telephone})", DescriptionPourGerant(demande), Format(demande.Debut)],
-                [PrefixeValider + id, PrefixeRefuser + id], ct);
+            // Un seul envoi réussi suffit : la relance ne doit pas écrire deux fois à celui qui a déjà reçu l'alerte.
+            Exception? echec = null;
+            var partis = 0;
+            foreach (var numero in numeros)
+            {
+                try
+                {
+                    await envoi.EnvoyerModeleAvecBoutonsAsync(numero, ModeleAlerte, "fr",
+                        [$"{demande.Client.Nom ?? "Client"} ({demande.Client.Telephone})", DescriptionPourGerant(demande), Format(demande.Debut)],
+                        [PrefixeValider + id, PrefixeRefuser + id], ct);
+                    partis++;
+                }
+                catch (Exception e) when (!ct.IsCancellationRequested)
+                {
+                    echec = e;
+                }
+            }
+            if (partis == 0 && echec is not null)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(echec);
             // Alerte partie : la suivante attend le délai complet réglé par le gérant.
             var delai = await db.Reglages.AsNoTracking().Select(r => r.DelaiRelanceMinutes).SingleAsync(ct);
             var prochaine = horloge.GetUtcNow().AddMinutes(delai);

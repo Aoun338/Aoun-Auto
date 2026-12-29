@@ -32,10 +32,11 @@ public sealed class DroitsConnexion(ClientApi api)
         if (chemin == "/matin") return "matin";
         if (chemin == "/rendez-vous") return "rendez-vous";
         if (chemin == "/messages" || chemin.StartsWith("/messages/")) return "messages";
-        if (chemin == "/atelier" || chemin.StartsWith("/atelier/") || chemin.StartsWith("/vehicules/")) return "atelier";
+        if (chemin == "/atelier" || chemin.StartsWith("/atelier/") || chemin == "/vehicules" || chemin.StartsWith("/vehicules/")) return "atelier";
         if (chemin == "/caisse") return "caisse";
         if (chemin == "/personnel") return "personnel";
-        if (chemin == "/poste") return "postes";
+        if (chemin == "/routines") return "routines";
+        if (chemin == "/poste" || chemin.StartsWith("/poste/")) return "postes";
         if (chemin == "/qualite" || (chemin.StartsWith("/qualite/") && chemin != "/qualite/points")) return "qualite";
         if (chemin == "/acces-mecanique") return "acces-mecanique";
         if (chemin == "/achats/tableau-de-bord") return "achats-tous";

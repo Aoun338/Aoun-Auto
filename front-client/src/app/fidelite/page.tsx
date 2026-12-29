@@ -5,8 +5,9 @@ import { motion } from "framer-motion";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
-import { Alerte, Bloc, BoutonRetour, NavBas, Page } from "@/components/communs";
+import { Alerte, Bloc, NavBas, Page } from "@/components/communs";
 import { BlocNotifications } from "@/components/bloc-notifications";
+import { EnTeteClient } from "@/components/en-tete-client";
 import { CarteMembre } from "@/components/carte-membre";
 import { useClient } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
@@ -45,12 +46,8 @@ export default function Fidelite() {
 
   return (
     <Page>
-      <header className="flex items-center justify-between px-5 pt-4">
-        <BoutonRetour href="/" label="Retour à l'accueil" />
-        <span className="surtitre">Fidélité</span>
-        <span className="w-11" />
-      </header>
-      <h1 className="titre mx-5 mt-5 text-[30px] font-bold leading-tight">Votre carte fidélité</h1>
+      <EnTeteClient />
+      <h1 className="titre mx-5 mt-2 text-[30px] font-bold leading-tight">Votre carte fidélité</h1>
 
       <div className="px-5">
         {(accueil.erreur || membre.erreur) && <div className="mt-4"><Alerte>{accueil.erreur ?? membre.erreur}</Alerte></div>}

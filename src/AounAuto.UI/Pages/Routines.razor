@@ -1,0 +1,120 @@
+@page "/routines"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Ouverture et fermeture · Aoun Auto</PageTitle>
+
+<EnTete Sur="@(_routines is null ? "Le garage" : _routines.Jour.ToString("dddd d MMMM", System.Globalization.CultureInfo.GetCultureInfo("fr-FR")))"
+        Titre="Ouverture et fermeture" Texte="La première personne arrivée ouvre, la dernière ferme. La liste recommence chaque jour." />
+
+@if (_routines is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @if (_routines.Ferme)
+    {
+        <MudAlert Severity="Severity.Info" Class="mb-3">Le garage est fermé aujourd'hui.</MudAlert>
+    }
+    @foreach (var (moment, nom) in Moments)
+    {
+        var taches = _routines.Taches.Where(t => t.Moment == moment && (t.Actif || _edition)).ToList();
+        <section class="aa-inspection__bloc" aria-label="@nom">
+            <h2 class="aa-inspection__titre">@nom <span class="aa-inspection__compte">@taches.Count(t => t.Actif && t.Le is not null)/@taches.Count(t => t.Actif)</span></h2>
+            @foreach (var t in taches)
+            {
+                @if (_edition)
+                {
+                    <div class="d-flex align-center gap-2 @(t.Actif ? "" : "aa-ligne--inactive")">
+                        <MudTextField T="string" Value="t.Libelle" ValueChanged="@(l => ModifierAsync(t with { Libelle = l }))" MaxLength="200" Margin="Margin.Dense" aria-label="Tâche" />
+                        <MudSwitch T="bool" Value="t.Actif" ValueChanged="@(a => ModifierAsync(t with { Actif = a }))" Color="Color.Success"
+                                   aria-label="@(t.Actif ? $"Retirer « {t.Libelle} »" : $"Remettre « {t.Libelle} »")" />
+                    </div>
+                }
+                else
+                {
+                    <div class="aa-etape @(t.Le is null ? "" : "aa-etape--faite")">
+                        <button type="button" class="aa-etape__bouton" role="checkbox" aria-checked="@(t.Le is null ? "false" : "true")" disabled="@_enCours" @onclick="() => CocherAsync(t)">
+                            <span class="aa-etape__case" aria-hidden="true">@if (t.Le is not null) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" /> }</span>
+                            <span class="aa-etape__corps">
+                                <span class="aa-etape__libelle">@t.Libelle</span>
+                                @if (t.Le is { } le) { <span class="aa-etape__consigne">@t.Par à @le.ToOffset(TimeSpan.FromHours(1)).ToString("HH:mm")</span> }
+                            </span>
+                        </button>
+                    </div>
+                }
+            }
+            @if (_edition)
+            {
+                <div class="d-flex align-center gap-2 mt-2">
+                    <MudTextField T="string" Value="@_nouvelles.GetValueOrDefault(moment)" ValueChanged="@(x => _nouvelles[moment] = x)" Immediate="true" Label="Nouvelle tâche" MaxLength="200" Margin="Margin.Dense" />
+                    <MudButton Variant="Variant.Outlined" Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nouvelles.GetValueOrDefault(moment)))" OnClick="@(() => AjouterAsync(moment))">Ajouter</MudButton>
+                </div>
+            }
+        </section>
+    }
+    @if (_admin)
+    {
+        <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.Edit" OnClick="@(() => _edition = !_edition)">@(_edition ? "Terminer la modification" : "Modifier la liste")</MudButton>
+    }
+}
+
+@code {
+    private static readonly (string Cle, string Nom)[] Moments = [("Ouverture", "Ouverture"), ("Fermeture", "Fermeture")];
+
+    [CascadingParameter] private Task<AuthenticationState>? Etat { get; set; }
+    private RoutinesJour? _routines;
+    private bool _admin, _edition, _enCours;
+    private readonly Dictionary<string, string?> _nouvelles = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _admin = Etat is not null && (await Etat).User.IsInRole("admin");
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _routines = await Api.RoutinesAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private Task CocherAsync(TacheJour t) => AgirAsync(() => Api.CocherRoutineAsync(t.Id, t.Le is null));
+
+    private Task ModifierAsync(TacheJour t) => AgirAsync(() => Api.ModifierRoutineAsync(t));
+
+    private Task AjouterAsync(string moment) => AgirAsync(async () =>
+    {
+        await Api.AjouterRoutineAsync(moment, _nouvelles[moment]!);
+        _nouvelles[moment] = null;
+    });
+
+    private async Task AgirAsync(Func<Task> action)
+    {
+        if (_enCours)
+            return;
+        _enCours = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            await ChargerAsync();
+            _enCours = false;
+        }
+    }
+}

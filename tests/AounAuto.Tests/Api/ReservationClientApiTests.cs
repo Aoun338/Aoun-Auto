@@ -55,7 +55,7 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
         var reponse = await Factory().CreateClient().GetFromJsonAsync<JsonElement>("/api/prestations?categorieId=3");
 
         var prestations = reponse.GetProperty("prestations").EnumerateArray().ToList();
-        Assert.Equal(10, prestations.Count);
+        Assert.Equal(11, prestations.Count);
         var polissage = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.Polissage);
         Assert.True(polissage.GetProperty("reservable").GetBoolean());
         var formules = polissage.GetProperty("formules").EnumerateArray().ToList();
@@ -70,6 +70,14 @@ public class ReservationClientApiTests(BaseDeTestFixture baseDeTest) : IAsyncLif
         var phares = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.RenovationPhares);
         Assert.Equal("Rénovation des phares", phares.GetProperty("nom").GetString());
         Assert.False(phares.GetProperty("reservable").GetBoolean());
+        // Vitres teintées (26/12/2026) : sans prix ni durée, donc pas réservable, mais ses étapes se lisent déjà.
+        var vitres = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.VitresTeintees);
+        Assert.False(vitres.GetProperty("reservable").GetBoolean());
+        Assert.InRange(vitres.GetProperty("etapes").GetArrayLength(), 5, 7);
+        // Chaque formule a son propre déroulé : la correction n'existe que dans le polissage complet.
+        static bool Corrige(JsonElement f) => f.GetProperty("etapes").EnumerateArray().Any(e => e.GetProperty("titre").GetString() == "Correction");
+        Assert.True(Corrige(formules.Single(f => f.GetProperty("serviceId").GetInt32() == 7)));
+        Assert.False(Corrige(formules.Single(f => f.GetProperty("serviceId").GetInt32() == 6)));
         Assert.Equal("Lavage Premium", prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.LavageComplet).GetProperty("nom").GetString());
         // « Autres travaux » reste sur devis quelle que soit la taille.
         var autres = prestations.Single(p => p.GetProperty("cle").GetString() == Prestations.MecaniqueRapide)

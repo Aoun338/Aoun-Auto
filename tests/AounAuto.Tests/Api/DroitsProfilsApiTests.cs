@@ -28,9 +28,9 @@ public class DroitsProfilsApiTests(BaseDeTestFixture baseDeTest)
         var droits = await admin.GetFromJsonAsync<JsonElement>("/api/admin/droits");
         var acces = droits.GetProperty("acces");
 
-        Assert.Equal(["achats", "atelier", "caisse", "postes", "stock", "stock-sortir"], acces.GetProperty("employe").EnumerateArray().Select(x => x.GetString()));
+        Assert.Equal(["achats", "atelier", "caisse", "postes", "routines", "stock", "stock-sortir"], acces.GetProperty("employe").EnumerateArray().Select(x => x.GetString()));
         Assert.Equal(["qualite"], acces.GetProperty("qualite").EnumerateArray().Select(x => x.GetString()));
-        Assert.Equal(18, (await admin.GetFromJsonAsync<string[]>("/api/moi/modules"))!.Length);
+        Assert.Equal(19, (await admin.GetFromJsonAsync<string[]>("/api/moi/modules"))!.Length);
     }
 
     [Fact]

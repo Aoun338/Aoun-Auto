@@ -21,6 +21,9 @@ export const mois = (jour: string) =>
 
 export const majuscule = (texte: string) => texte.charAt(0).toUpperCase() + texte.slice(1);
 
+/** « +216 53 106 714 » ; un numéro étranger reste tel quel. */
+export const formatNumero = (e164: string) => e164.replace(/^\+216(\d{2})(\d{3})(\d{3})$/, "+216 $1 $2 $3");
+
 export function duree(minutes: number) {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;

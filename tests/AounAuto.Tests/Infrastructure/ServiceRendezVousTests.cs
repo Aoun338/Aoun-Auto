@@ -295,6 +295,42 @@ public class ServiceRendezVousTests(BaseDeTestFixture baseDeTest) : IAsyncLifeti
         Assert.Equal(2, _envoi.Boutons.Count);
     }
 
+    [Theory]
+    [InlineData(true, StatutRdv.Valide)]
+    [InlineData(false, StatutRdv.EnAttente)]
+    public async Task Absence_de_l_admin_accepte_sans_reponse_seulement_s_il_l_a_choisi(bool accepter, StatutRdv attendu)
+    {
+        var jour = HeureTunisie.Jour(_horloge.GetUtcNow());
+        var remplacant = new AounAuto.Infrastructure.Comptes.Utilisateur { Id = Guid.NewGuid(), UserName = $"+2165{Random.Shared.Next(1000000, 9999999)}", NomAffiche = "Leila" };
+        var absence = AounAuto.Domain.Travail.AbsenceAdmin.Creer(jour, jour.AddDays(1), remplacant.Id, accepter, jour);
+        await using (var db = baseDeTest.CreerContexte())
+        {
+            db.Users.Add(remplacant);
+            db.AbsencesAdmin.Add(absence);
+            await db.SaveChangesAsync();
+        }
+        try
+        {
+            var id = (await Demander(await NouveauClient(), Tunis(2, 10))).Id!.Value;
+            Assert.Contains(_envoi.Boutons, b => b.Telephone == remplacant.UserName);
+
+            _horloge.Advance(TimeSpan.FromMinutes(59));
+            await using (var db = baseDeTest.CreerContexte())
+                await Service(db).RelancerAsync(CancellationToken.None);
+            Assert.Equal(StatutRdv.EnAttente, (await Lire(id)).Statut);
+
+            _horloge.Advance(TimeSpan.FromMinutes(2));
+            await using (var db = baseDeTest.CreerContexte())
+                await Service(db).RelancerAsync(CancellationToken.None);
+            Assert.Equal(attendu, (await Lire(id)).Statut);
+        }
+        finally
+        {
+            await using var db = baseDeTest.CreerContexte();
+            await db.AbsencesAdmin.Where(x => x.Id == absence.Id).ExecuteDeleteAsync();
+        }
+    }
+
     [Fact]
     public async Task Alerte_en_echec_demande_gardee_puis_relancee()
     {

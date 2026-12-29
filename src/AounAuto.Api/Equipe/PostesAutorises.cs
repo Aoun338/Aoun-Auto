@@ -4,6 +4,7 @@ using AounAuto.Domain.Garage;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Infrastructure.Donnees;
+using AounAuto.Infrastructure.Travail;
 using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Equipe;
@@ -23,6 +24,9 @@ public static class PostesAutorises
     public static async Task<DroitsPoste> LireAsync(ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
     {
         if (moi.IsInRole(Roles.Admin) || moi.IsInRole(Roles.Gerant) || moi.IsInRole(Roles.Employe))
+            return new(Tous, true, false);
+        // Le remplaçant de l'admin fait avancer tous les postes pendant l'absence.
+        if ((await Remplacements.EnCoursAsync(db, horloge.GetUtcNow(), ct))?.CompteId.ToString() == moi.FindFirstValue("sub"))
             return new(Tous, true, false);
         if (moi.IsInRole(Roles.Mecanicien))
             return new([TypePoste.Mecanique], true, false);

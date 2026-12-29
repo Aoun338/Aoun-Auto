@@ -20,10 +20,12 @@ export interface VehiculeClient {
   categorie: string | null; silhouette: string | null; photo: string | null;
 }
 
-export interface Formule { serviceId: number; nom: string; dureeMinutes: number; dureeConnue: boolean; statutPrix: StatutTarif; prixTtc: number | null }
+export interface Formule { serviceId: number; nom: string; dureeMinutes: number; dureeConnue: boolean; statutPrix: StatutTarif; prixTtc: number | null; etapes: EtapeClient[] }
+/** Une étape du travail, expliquée au client. */
+export interface EtapeClient { titre: string; detail: string }
 export interface Prestation {
   cle: string; nom: string; description: string; photo: string; poste: string;
-  reservable: boolean; optionsPossibles: boolean; formules: Formule[];
+  reservable: boolean; optionsPossibles: boolean; formules: Formule[]; etapes: EtapeClient[];
 }
 export interface CatalogueReservation { categorieVehiculeId: number | null; prestations: Prestation[]; options: { id: number; nom: string }[] }
 
@@ -40,7 +42,15 @@ export interface Reservation {
 
 export interface Profil { nom: string; telephone: string; dateNaissance: string | null; accepteOffres: boolean }
 
-export interface Garage { nom: string; adresse: string; lienGoogleMaps: string | null; telephone: string; ouverture: string; fermeture: string; joursFermeture: string[] }
+export interface OffrePublique {
+  id: number; nom: string; description: string | null;
+  declencheur: "CumulPassages" | "PremierPassage" | "ApresPassage" | "Anniversaire" | "Campagne";
+  posteDeclencheur: "Lavage" | "Mecanique" | "Detailing" | null; nombrePassages: number | null;
+  cadeau: "PassageOffert" | "Remise"; posteCadeau: "Lavage" | "Mecanique" | "Detailing" | null;
+  quantite: number; pourcentage: number | null; maxClients: number | null; validiteJours: number | null; finLe: string | null;
+}
+
+export interface Garage { nom: string; adresse: string; lienGoogleMaps: string | null; telephone: string | null; ouverture: string; fermeture: string; joursFermeture: string[] }
 
 export interface Profil { nom: string; telephone: string; dateNaissance: string | null; accepteOffres: boolean }
 export interface CarteMembre { numero: string; nom: string; membreDepuis: string; googleWallet: boolean; notificationsActives: boolean }

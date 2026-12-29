@@ -56,6 +56,18 @@ else
         <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">Pas d'état des lieux à la réception : vérifiez les dégâts avec le comptoir.</MudAlert>
     }
 
+    @if (_fiche.Etapes.Count > 0 || _fiche.CompteRendu is not null)
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-travail">
+            <h2 class="aa-inspection__titre" id="titre-travail"><MudIcon Icon="@Icons.Material.Outlined.Checklist" Size="Size.Small" />Travail du poste</h2>
+            <RecapTravail Etapes="_fiche.Etapes" CompteRendu="_fiche.CompteRendu" />
+            @if (_fiche.CocheesTropVite)
+            {
+                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">Les étapes ont été cochées en moins de 2 minutes : vérifiez bien le travail.</MudAlert>
+            }
+        </section>
+    }
+
     var total = _fiche.Points.Count;
     var faits = _fiche.Points.Count(p => p.Resultat is not null);
     var defauts = _fiche.Points.Count(p => p.Resultat == "NonConforme");
@@ -78,11 +90,6 @@ else
                 <h2 class="aa-inspection__titre" id="@id">@bloc.Key
                     <span class="aa-inspection__compte">@bloc.Count(p => p.Resultat is not null)/@bloc.Count()</span>
                 </h2>
-                @if (_fiche.Modifiable && bloc.Any(p => p.Resultat is null))
-                {
-                    <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Success" StartIcon="@Icons.Material.Filled.DoneAll"
-                               OnClick="@(() => ToutConformeAsync(bloc))">Tout conforme</MudButton>
-                }
             </div>
             @foreach (var p in bloc)
             {
@@ -175,13 +182,6 @@ else
     private Task NoterAsync(PointFiche p, string? note)
     {
         p.Note = note;
-        return EnregistrerAsync();
-    }
-
-    private Task ToutConformeAsync(IEnumerable<PointFiche> section)
-    {
-        foreach (var p in section.Where(p => p.Resultat is null))
-            p.Resultat = "Conforme";
         return EnregistrerAsync();
     }
 

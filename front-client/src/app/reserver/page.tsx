@@ -5,17 +5,22 @@ import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Droplets, Gem, Loader2, MessageCircle, Pencil,
-  Lightbulb, ShieldCheck, Sofa, Sparkles, Wind, Wrench,
+  ArrowLeft, ArrowRight, Banknote, Car, Check, ChevronLeft, ChevronRight, Clock, Loader2, MessageCircle, Pencil, ShieldCheck, Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BoutonAide } from "@/components/bouton-aide";
+import { BoutonRetour } from "@/components/communs";
+import { Feuille } from "@/components/feuille";
+import { ChoixListe } from "@/components/reservation/choix-liste";
+import { EtapesPrestation } from "@/components/etapes-prestation";
 import { Silhouette } from "@/components/icones";
+import { iconesPrestations } from "@/components/icones-prestations";
 import { useClient } from "@/components/session";
 import {
-  Champ, Chargement, EnTetePhoto, Etapes, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
+  Champ, Chargement, Etapes, FOND_MOBILE, etatChamp, FondReservation, Interrupteur, MessageErreur, NOMS_ETAPES,
 } from "@/components/reservation/decor";
 import { api, ErreurApi } from "@/lib/api";
-import { duree, heure, jourLong, majuscule, montant, numeroJour, photo, prix } from "@/lib/format";
+import { duree, formatNumero, heure, jourCourt, jourLong, majuscule, montant, numeroJour, photo, prix } from "@/lib/format";
 import {
   annees, COMMENTAIRE_MAXIMUM, erreursClient, erreursVehicule, grilleMois, modeleReconnu, moisDe, nettoyerImmatriculation, simplifier,
   type Erreurs, type SaisieClient, type SaisieVehicule,
@@ -48,12 +53,6 @@ const vide: Etat = {
 };
 const CLE_BROUILLON = "aa_reservation_v2";
 
-/** Icône de chaque prestation du catalogue ; une prestation nouvelle prend l'étincelle. */
-const icones: Record<string, typeof Droplets> = {
-  "lavage-exterieur": Droplets, "lavage-interieur": Sofa, "lavage-complet": Car, "nettoyage-vapeur": Wind,
-  "detailing-interieur": Sofa, "detailing-complet": Sparkles, polissage: Gem, "protection-carrosserie": ShieldCheck, "renovation-phares": Lightbulb, "mecanique-rapide": Wrench,
-};
-
 /** Marques courantes proposées à la saisie (simples suggestions : toute marque est acceptée). */
 const MARQUES_COURANTES = [
   "Audi", "BMW", "Chery", "Citroën", "Dacia", "Fiat", "Ford", "Geely", "Haval", "Honda", "Hyundai", "Isuzu", "Jeep", "Kia", "Land Rover",
@@ -81,11 +80,39 @@ export default function Reserver() {
         sessionStorage.removeItem(CLE_BROUILLON);
       }
     }
-    history.replaceState({ etape: 1 }, "");
     const surRetour = (e: PopStateEvent) => setEtat((x) => ({ ...x, etape: (e.state?.etape ?? 1) as NumeroEtape }));
     window.addEventListener("popstate", surRetour);
     return () => window.removeEventListener("popstate", surRetour);
   }, []);
+  // Historique du navigateur : une entrée par étape, pour que le geste « retour » du téléphone revienne d'une étape.
+  // Seulement une fois connecté : toucher à l'adresse avant annulerait le renvoi vers la connexion.
+  const historiquePret = useRef(false);
+  useEffect(() => {
+    if (!session.client || historiquePret.current) return;
+    historiquePret.current = true;
+    const demande = new URLSearchParams(window.location.search);
+    const cle = demande.get("prestation");
+    const dejaLa = window.history.state?.etape as NumeroEtape | undefined;
+    if (cle) {
+      // Venu d'une fiche prestation : son choix remplace celui du brouillon, le véhicule et les coordonnées restent.
+      // Formule déjà choisie sur la fiche : on passe directement à la voiture.
+      const serviceId = Number(demande.get("formule")) || null;
+      const etape: NumeroEtape = serviceId ? 2 : 1;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setEtat((x) => ({ ...x, etape, cle, serviceId, options: x.cle === cle ? x.options : [], jour: null, debut: null }));
+      history.replaceState({ etape: 1 }, "", window.location.pathname);
+      if (etape === 2) history.pushState({ etape: 2 }, "");
+    } else if (dejaLa) {
+      // Page rechargée : les étapes précédentes sont encore dans l'historique.
+      setEtat((x) => ({ ...x, etape: dejaLa }));
+    } else {
+      // Brouillon repris plus loin que la première étape : on recrée les étapes précédentes.
+      let etape = 1;
+      try { etape = Number(JSON.parse(sessionStorage.getItem(CLE_BROUILLON) ?? "{}").etape) || 1; } catch { /* brouillon illisible */ }
+      history.replaceState({ etape: 1 }, "", window.location.pathname);
+      for (let n = 2; n <= etape; n++) history.pushState({ etape: n }, "");
+    }
+  }, [session.client]);
   useEffect(() => {
     if (!envoyee) sessionStorage.setItem(CLE_BROUILLON, JSON.stringify(etat));
   }, [etat, envoyee]);
@@ -104,7 +131,7 @@ export default function Reserver() {
     setEtat((x) => ({ ...x, etape }));
     setErreurs({});
     if (empiler) history.pushState({ etape }, "");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0 });
     // Le lecteur d'écran annonce la nouvelle étape.
     setTimeout(() => titre.current?.focus({ preventScroll: true }), 50);
   }, []);
@@ -130,6 +157,14 @@ export default function Reserver() {
   const prestation = catalogue.donnees?.prestations.find((p) => p.cle === etat.cle) ?? null;
   const formule = prestation?.formules.find((f) => f.serviceId === etat.serviceId) ?? null;
   const optionsChoisies = catalogue.donnees?.options.filter((o) => etat.options.includes(o.id)).map((o) => o.nom) ?? [];
+
+  // Prestation venue de l'accueil : sa formule unique est choisie d'office ; inconnue ou pas réservable, elle est oubliée.
+  useEffect(() => {
+    if (!catalogue.donnees || !etat.cle || etat.serviceId) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!prestation?.reservable) maj({ cle: null });
+    else if (prestation.formules.length === 1) maj({ serviceId: prestation.formules[0].serviceId });
+  }, [catalogue.donnees, prestation, etat.cle, etat.serviceId, maj]);
 
   // Nom et prénom : repris du compte une fois chargé.
   useEffect(() => {
@@ -158,11 +193,17 @@ export default function Reserver() {
       setErreurs(e);
       // Le premier champ en erreur reçoit le focus.
       const premier = Object.keys(e).find((k) => e[k]);
-      setTimeout(() => (document.getElementById(`champ-${premier}`) as HTMLElement | null)?.focus(), 30);
+      setTimeout(() => {
+        // Marque et modèle ont deux présentations (liste sur téléphone, saisie sur ordinateur) : celle qui est affichée.
+        const champs = [`champ-${premier}`, `champ-${premier}-tel`].map((id) => document.getElementById(id));
+        champs.find((c) => c?.offsetParent)?.focus();
+      }, 30);
       return;
     }
     aller((etat.etape + 1) as NumeroEtape);
   }
+
+  const erreurBarre = erreurs.prestation ?? erreurs.creneau;
 
   if (!session.client) {
     return (
@@ -175,6 +216,8 @@ export default function Reserver() {
 
   const glisse = reduit
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: .15 } }
+    // Dernière étape sans déplacement : sa barre fixe suivrait le mouvement.
+    : etat.etape === 5 ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: .2 } }
     : { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -10 }, transition: { duration: .28, ease: "easeOut" as const } };
 
   const resume = { prestation, formule, optionsChoisies, nomVehicule, vehiculeConnu, categorie, etat };
@@ -182,9 +225,28 @@ export default function Reserver() {
   return (
     <div className="relative min-h-dvh bg-noir text-white">
       <FondReservation />
-      <EnTetePhoto />
-      <div className="relative z-10 mx-auto max-w-6xl px-5 pb-40 pt-[max(16px,env(safe-area-inset-top))] lg:px-10 lg:pb-16">
-        <header className="flex items-center justify-between py-2">
+      {/* Téléphone et tablette : barre compacte qui reste en haut, comme dans une appli. */}
+      <div className="sticky top-0 z-20 border-b border-white/[.07] bg-noir/90 px-5 pb-1.5 pt-[max(8px,env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+        <div className="mx-auto flex max-w-2xl items-center gap-3">
+          {etat.etape > 1 ? <BoutonRetour onClick={() => history.back()} label="Étape précédente" /> : <BoutonRetour href="/" label="Retour à l'accueil" />}
+          <p className="min-w-0 flex-1 text-center">
+            <span className="titre block truncate text-[17px] font-semibold leading-tight">{NOMS_ETAPES[etat.etape - 1]}</span>
+            <span className="text-xs text-metal">Étape {etat.etape} sur 5</span>
+          </p>
+          <BoutonAide />
+        </div>
+        <div className="mx-auto mt-1.5 max-w-2xl"><Etapes etape={etat.etape} onAller={revenir} /></div>
+      </div>
+      {etat.etape === 1 && (
+        <div className="relative z-10 h-[168px] overflow-hidden lg:hidden">
+          <Image src={FOND_MOBILE} alt="" fill priority sizes="(max-width: 1023px) 100vw, 16px" quality={75} className="object-cover object-[72%_35%]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_30%,rgba(8,8,8,.55)_65%,#080808_100%)]" />
+          <span className="absolute right-3 top-3 rounded-full bg-noir/60 px-2 py-0.5 text-[10px] text-[#e6e6e6]">Photo d&apos;illustration</span>
+          <h1 className="titre absolute inset-x-5 bottom-2 mx-auto max-w-2xl text-[26px] font-bold leading-tight tracking-tight">Réservez votre rendez-vous</h1>
+        </div>
+      )}
+      <div className="relative z-10 mx-auto max-w-6xl px-5 pb-32 max-lg:max-w-2xl lg:px-10 lg:pb-16 lg:pt-4">
+        <header className="hidden items-center justify-between py-2 lg:flex">
           <Link href="/" aria-label="Aoun Auto, retour à l'accueil" className="flex min-h-11 items-center">
             <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={132} height={40} priority className="h-9 w-auto lg:h-10" />
           </Link>
@@ -193,24 +255,25 @@ export default function Reserver() {
           </Link>
         </header>
 
-        <section className="mt-[210px] max-w-3xl lg:mt-14">
+        <section className="mt-14 hidden max-w-3xl lg:block">
           <p className="surtitre !text-rouge-vif">Aoun Auto · Lavage · Detailing · Mécanique</p>
-          <h1 className={cn("titre mt-3 font-bold tracking-tight", etat.etape > 1 ? "text-[28px]/[1.1] lg:text-[52px]/[1.05]" : "text-[38px]/[1.05] lg:text-[52px]/[1.05]")}>
+          <h1 className="titre mt-3 text-[52px]/[1.05] font-bold tracking-tight">
             Réservez votre rendez-vous
           </h1>
-          <p className={cn("mt-3 text-base text-[#cfcfcf] lg:text-lg", etat.etape > 1 && "max-lg:hidden")}>Votre véhicule mérite le meilleur soin</p>
+          <p className="mt-3 text-lg text-[#cfcfcf]">Votre véhicule mérite le meilleur soin</p>
         </section>
 
-        <div className="mt-7 lg:mt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
+        <div className="mt-3 lg:mt-10 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
           <div className="min-w-0">
-            <Etapes etape={etat.etape} onAller={revenir} />
-            <div className="verre-fort mt-5 rounded-[28px] p-5 shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)] sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-[.16em] text-metal">Étape {etat.etape} sur 5 · {NOMS_ETAPES[etat.etape - 1]}</p>
+            <div className="hidden lg:block"><Etapes etape={etat.etape} onAller={revenir} /></div>
+            {/* Le cadre en verre est réservé à l'ordinateur : sur téléphone, le contenu prend toute la largeur. */}
+            <div className="lg:verre-fort lg:mt-5 lg:rounded-[28px] lg:p-7 lg:shadow-[0_40px_90px_-30px_rgba(0,0,0,.9)]">
+              <p className="hidden text-xs font-semibold uppercase tracking-[.16em] text-metal lg:block">Étape {etat.etape} sur 5 · {NOMS_ETAPES[etat.etape - 1]}</p>
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={etat.etape} {...glisse}>
                   {etat.etape === 1 && (
                     <EtapePrestation titre={titre} etat={etat} maj={(p) => { maj(p); setErreurs({}); }} catalogue={catalogue.donnees} erreurCatalogue={catalogue.erreur}
-                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage.donnees} />
+                      recharger={catalogue.recharger} categorieConnue={categorie !== null} erreur={erreurs.prestation} garage={garage.donnees} surContinuer={continuer} />
                   )}
                   {etat.etape === 2 && (
                     <EtapeVehicule titre={titre} etat={etat} majVehicule={majVehicule} erreurs={erreurs} vehicules={vehicules.donnees}
@@ -235,10 +298,12 @@ export default function Reserver() {
               </AnimatePresence>
 
               {etat.etape < 5 && (
-                <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/90 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
-                  <div className="mx-auto flex max-w-6xl items-center gap-3">
+                <div className={cn("fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/95 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none",
+                  // Téléphone, rien de choisi : la fiche de la prestation porte son propre bouton.
+                  etat.etape === 1 && !etat.serviceId && "max-sm:hidden")}>
+                  <div className="mx-auto flex max-w-2xl lg:max-w-6xl items-center gap-3">
                     <div className="min-w-0 flex-1 lg:hidden">
-                      <ResumeCourt {...resume} />
+                      {erreurBarre ? <p role="alert" className="text-sm font-semibold text-[#ff7b82]">{erreurBarre}</p> : <ResumeCourt {...resume} />}
                     </div>
                     {etat.etape > 1 && (
                       <Button variant="contour" className="hidden border-white/20 lg:inline-flex" onClick={() => history.back()}>
@@ -286,7 +351,7 @@ function prixAffiche(formule: Formule | null, vehiculeConnu: boolean, categorie:
 }
 
 function ResumeCourt({ prestation, formule, nomVehicule, vehiculeConnu, categorie, etat }: Resume) {
-  const ligne1 = libellePrestation(prestation, formule) ?? "Choisissez une prestation";
+  const ligne1 = (prestation && prestation.formules.length > 1 ? formule?.nom : prestation?.nom) ?? prestation?.nom ?? "Choisissez une prestation";
   const ligne2 = [vehiculeConnu ? nomVehicule : null, etat.debut ? `${majuscule(jourLong(etat.debut))} · ${heure(etat.debut)}` : null,
     prixAffiche(formule, vehiculeConnu, categorie)].filter(Boolean).join(" · ");
   return (
@@ -343,66 +408,94 @@ function ResumeLateral({ prestation, formule, optionsChoisies, nomVehicule, vehi
 
 function TitreEtape({ titre, children, sous }: { titre: React.RefObject<HTMLHeadingElement | null>; children: React.ReactNode; sous?: React.ReactNode }) {
   return (
-    <div className="mb-5 mt-2">
-      <h2 ref={titre} tabIndex={-1} className="titre text-[26px] font-bold leading-tight outline-none sm:text-[30px]">{children}</h2>
+    <div className="mb-4 mt-2 lg:mb-5">
+      <h2 ref={titre} tabIndex={-1} className="titre text-[22px] font-bold leading-tight outline-none lg:text-[30px]">{children}</h2>
       {sous && <p className="mt-1.5 text-sm text-metal">{sous}</p>}
     </div>
   );
 }
 
-function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharger, categorieConnue, erreur, garage }: {
+function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharger, categorieConnue, erreur, garage, surContinuer }: {
   titre: React.RefObject<HTMLHeadingElement | null>; etat: Etat; maj: (p: Partial<Etat>) => void; catalogue: CatalogueReservation | null;
-  erreurCatalogue: string | null; recharger: () => void; categorieConnue: boolean; erreur?: string; garage: Garage | null;
+  erreurCatalogue: string | null; recharger: () => void; categorieConnue: boolean; erreur?: string; garage: Garage | null; surContinuer: () => void;
 }) {
+  const [fiche, setFiche] = useState(false);
   const choisie = catalogue?.prestations.find((p) => p.cle === etat.cle) ?? null;
+  const formule = choisie?.formules.find((f) => f.serviceId === etat.serviceId) ?? null;
   const choisir = (p: Prestation) =>
     maj({ cle: p.cle, serviceId: p.formules.length === 1 ? p.formules[0].serviceId : null, options: [], jour: null, debut: null });
   const whatsapp = lienWhatsApp(garage?.telephone);
+  const reservables = catalogue?.prestations.filter((p) => p.reservable) ?? [];
+  const surDemande = catalogue?.prestations.filter((p) => !p.reservable) ?? [];
 
   return (
     <div>
-      <TitreEtape titre={titre} sous="Les photos sont des illustrations ; durées et prix viennent du catalogue du garage.">Choisissez une prestation</TitreEtape>
+      <TitreEtape titre={titre} sous={<span className="max-sm:hidden">Les photos sont des illustrations ; durées et prix viennent du catalogue du garage.</span>}>Choisissez une prestation</TitreEtape>
       {erreurCatalogue && (
         <MessageErreur action={<Button size="moyen" variant="contour" className="h-10 border-white/20" onClick={recharger}>Réessayer</Button>}>
           {erreurCatalogue}
         </MessageErreur>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Prestations" id="champ-prestation" tabIndex={-1}>
+      {/* Téléphone : ce qui se réserve d'abord ; toucher une carte ouvre sa fiche en bas de l'écran. */}
+      <div className="sm:hidden">
+        <div className="grid grid-cols-2 gap-3">
+          {!catalogue && !erreurCatalogue && Array.from({ length: 4 }, (_, i) => <Chargement key={i} className="h-44" />)}
+          {reservables.map((p, i) => (
+            <CarteTelephone key={p.cle} prestation={p} actif={p.cle === etat.cle && etat.serviceId !== null} categorieConnue={categorieConnue}
+              large={i === reservables.length - 1 && reservables.length % 2 === 1}
+              surChoix={() => { if (p.cle !== etat.cle) choisir(p); setFiche(true); }} />
+          ))}
+        </div>
+        {surDemande.length > 0 && (
+          <>
+            <h3 className="titre mb-1 mt-7 text-lg font-semibold">Pas encore en ligne</h3>
+            <p className="mb-2 text-[13px] text-metal">Demandez-les directement au garage.</p>
+            <ul>
+              {surDemande.map((p) => (
+                <li key={p.cle} className="border-b border-white/[.08] last:border-0">
+                  <Link href={`/prestations/${p.cle}?de=reserver`} className="flex min-h-[72px] items-center gap-3.5 py-2 active:opacity-70">
+                    <span className="relative h-14 w-[72px] shrink-0 overflow-hidden rounded-xl bg-white/5">{p.photo && <Image src={photo(p.photo)!} alt="" fill sizes="72px" className="object-cover" />}</span>
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold">{p.nom}</span>
+                    <ChevronRight className="size-5 text-metal" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <p className="mt-5 text-xs text-metal">Photos d&apos;illustration.</p>
+      </div>
+      <Feuille ouverte={fiche && choisie !== null} surFermeture={() => setFiche(false)} titre={choisie?.nom ?? ""}
+        pied={(
+          <Button className="w-full bg-rouge-vif" disabled={!formule} onClick={() => { setFiche(false); surContinuer(); }}>
+            {formule ? <>Choisir ma voiture <ArrowRight className="size-4" aria-hidden="true" /></> : "Choisissez une formule"}
+          </Button>
+        )}>
+        {choisie && <DetailPrestation prestation={choisie} etat={etat} maj={maj} catalogue={catalogue} categorieConnue={categorieConnue} />}
+      </Feuille>
+
+      {/* Tablette et ordinateur : présentation d'origine. */}
+      <div className="hidden gap-3 sm:grid sm:grid-cols-3" role="radiogroup" aria-label="Prestations" id="champ-prestation" tabIndex={-1}>
         {!catalogue && !erreurCatalogue && Array.from({ length: 6 }, (_, i) => <Chargement key={i} className="h-48" />)}
         {catalogue?.prestations.map((p) => {
           const actif = p.cle === etat.cle;
-          const Icone = icones[p.cle] ?? Sparkles;
-          const src = photo(p.photo);
+          const Icone = iconesPrestations[p.cle] ?? Sparkles;
+          const src = photo(p.photo, 960);
           return (
             <motion.button key={p.cle} type="button" role="radio" aria-checked={actif} disabled={!p.reservable} onClick={() => choisir(p)}
               whileTap={{ scale: .98 }}
               className={cn("group relative overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-[border-color,box-shadow,transform] duration-200",
                 actif ? "halo-rouge border-transparent" : "border-white/10 hover:-translate-y-0.5 hover:border-white/25",
-                !p.reservable && "cursor-not-allowed opacity-50 hover:translate-y-0")}>
-              {/* Téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels Aoun Auto). */}
-              <span className="relative block h-[168px] sm:hidden">
-                {src && <Image src={src} alt="" fill sizes="50vw" className="object-cover" />}
-                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_15%,rgba(8,8,8,.6)_50%,rgba(8,8,8,.96)_100%)]" />
-                <span className="absolute inset-x-3 bottom-3 block">
-                  <Icone className="size-6 text-rouge-vif drop-shadow-[0_0_8px_rgba(229,9,20,.6)]" strokeWidth={1.8} aria-hidden="true" />
-                  <span className="titre mt-1 block pr-9 text-[15px] font-semibold leading-tight">{p.nom}</span>
-                  <span className="mt-1 block truncate text-[11px] text-[#cfcfcf]">{p.reservable ? (categorieConnue ? `${dureesDe(p.formules)} · ${etiquettePrix(p.formules, true)}` : dureesDe(p.formules)) : "Bientôt en ligne"}</span>
-                </span>
-                {p.reservable && <span aria-hidden="true" className={cn("absolute bottom-9 right-3 grid size-8 place-items-center rounded-full shadow-[0_0_16px_rgba(229,9,20,.55)]",
-                  actif ? "bg-white text-rouge-vif" : "bg-rouge-vif text-white")}>
-                  {actif ? <Check className="size-4" strokeWidth={3} /> : <ArrowRight className="size-4" strokeWidth={2.4} />}
-                </span>}
-              </span>
-              {/* Tablette et ordinateur : présentation d'origine. */}
-              <span className="relative hidden h-28 sm:block">
+                !p.reservable && "cursor-not-allowed opacity-75 hover:translate-y-0")}>
+              <span className="relative block h-36">
                 {src && <Image src={src} alt="" fill sizes="220px" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
-                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.1),rgba(8,8,8,.85))]" />
+                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_40%,rgba(8,8,8,.75))]" />
                 <span className={cn("absolute left-2.5 top-2.5 grid size-9 place-items-center rounded-full border backdrop-blur-md",
                   actif ? "border-transparent bg-rouge-vif" : "border-white/20 bg-noir/50")}>
                   {actif ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : <Icone className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />}
                 </span>
               </span>
-              <span className="hidden px-3 pb-3 pt-2 sm:block">
+              <span className="block px-3 pb-3 pt-2">
                 <span className="titre block text-[15px] font-semibold leading-snug">{p.nom}</span>
                 <span className="mt-1 flex items-center gap-1 text-xs text-metal"><Clock className="size-3" aria-hidden="true" />{p.reservable ? dureesDe(p.formules) : "Bientôt en ligne"}</span>
                 <span className="mt-2 inline-block whitespace-nowrap rounded-full bg-white/[.08] px-2 py-0.5 text-[11px] font-semibold text-[#e0e0e0]">
@@ -414,59 +507,111 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
         })}
       </div>
       {catalogue?.prestations.some((p) => !p.reservable) && whatsapp && (
-        <p className="mt-3 text-xs text-metal">
-          Prestation grisée : pas encore réservable en ligne.{" "}
+        <p className="mt-3 text-xs text-metal max-sm:hidden">
+          Prestation grisée : pas encore réservable en ligne (
+          {catalogue.prestations.filter((p) => !p.reservable).map((p, i) => (
+            <span key={p.cle}>{i > 0 && ", "}<Link href={`/prestations/${p.cle}`} className="text-white underline underline-offset-2">{p.nom}</Link></span>
+          ))}
+          ).{" "}
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline underline-offset-2">Demandez sur WhatsApp</a>
         </p>
       )}
 
-      {choisie && (choisie.formules.length > 1 || (choisie.optionsPossibles && (catalogue?.options.length ?? 0) > 0)) && (
-        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 rounded-[20px] border border-white/10 bg-noir/40 p-4 sm:p-5">
-          <p className="text-sm text-[#d0d0d0]">{choisie.description}</p>
-          {choisie.formules.length > 1 && (
-            <>
-              <p className="surtitre mb-2.5 mt-4">Formule</p>
-              <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Formule">
-                {choisie.formules.map((f) => {
-                  const actif = f.serviceId === etat.serviceId;
-                  return (
-                    <button key={f.serviceId} type="button" role="radio" aria-checked={actif}
-                      onClick={() => maj({ serviceId: f.serviceId, jour: null, debut: null })}
-                      className={cn("flex min-h-[60px] items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors",
-                        actif ? "bg-white text-noir" : "border border-white/15 hover:border-white/35")}>
-                      <span className="flex-1">
-                        <b className="block text-[15px]">{f.nom}</b>
-                        <span className={cn("text-xs", actif ? "text-[#555]" : "text-metal")}>{f.dureeConnue ? duree(f.dureeMinutes) : "Durée à confirmer"}</span>
-                      </span>
-                      <span className="text-[13px] font-bold">{etiquettePrix([f], categorieConnue)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
-          {choisie.optionsPossibles && (catalogue?.options.length ?? 0) > 0 && (
-            <>
-              <p className="surtitre mb-2.5 mt-5">Options <span className="font-medium normal-case tracking-normal">· prix confirmé sur place</span></p>
-              <div className="flex flex-wrap gap-2">
-                {catalogue!.options.map((o) => {
-                  const actif = etat.options.includes(o.id);
-                  return (
-                    <button key={o.id} type="button" aria-pressed={actif}
-                      onClick={() => maj({ options: actif ? etat.options.filter((x) => x !== o.id) : [...etat.options, o.id] })}
-                      className={cn("min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors",
-                        actif ? "bg-rouge-vif text-white" : "border border-white/15 hover:border-white/35")}>
-                      {actif && <Check className="-mt-0.5 mr-1 inline size-3.5" strokeWidth={3} aria-hidden="true" />}{o.nom}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          )}
+      {choisie && (
+        <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-6 hidden rounded-[20px] border border-white/10 bg-noir/40 p-5 sm:block">
+          <DetailPrestation prestation={choisie} etat={etat} maj={maj} catalogue={catalogue} categorieConnue={categorieConnue} />
         </motion.section>
       )}
-      {erreur && <p role="alert" className="mt-4 text-sm text-[#ff7b82]">{erreur}</p>}
+      {erreur && <p role="alert" className="mt-4 hidden text-sm lg:block text-[#ff7b82]">{erreur}</p>}
     </div>
+  );
+}
+
+/** Carte de prestation du téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels Aoun Auto). */
+function CarteTelephone({ prestation: p, actif, large, categorieConnue, surChoix }: {
+  prestation: Prestation; actif: boolean; large: boolean; categorieConnue: boolean; surChoix: () => void;
+}) {
+  const Icone = iconesPrestations[p.cle] ?? Sparkles;
+  const src = photo(p.photo, 960);
+  return (
+    <button type="button" onClick={surChoix} aria-haspopup="dialog" aria-label={`${p.nom}, ${dureesDe(p.formules)}${actif ? ", choisie" : ""}`}
+      className={cn("relative h-44 cursor-pointer overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-transform active:scale-[.98]",
+        actif ? "halo-rouge border-transparent" : "border-white/10", large && "col-span-2")}>
+      {src && <Image src={src} alt="" fill sizes={large ? "100vw" : "50vw"} className="object-cover" />}
+      <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_35%,rgba(8,8,8,.55)_62%,rgba(8,8,8,.94)_100%)]" />
+      <span className="absolute inset-x-3 bottom-3 flex items-end gap-2">
+        <span className="min-w-0 flex-1">
+          <Icone className="size-6 text-[#ff3b45]" strokeWidth={1.8} aria-hidden="true" />
+          <span className="titre mt-1 block text-base font-semibold leading-tight">{p.nom}</span>
+          <span className="mt-0.5 block text-xs text-[#dcdcdc]">{dureesDe(p.formules)}</span>
+          {categorieConnue && <span className="block text-xs text-[#dcdcdc]">{etiquettePrix(p.formules, true)}</span>}
+        </span>
+        <span aria-hidden="true" className={cn("grid size-8 shrink-0 place-items-center rounded-full", actif ? "bg-white text-rouge-vif" : "bg-rouge-vif text-white")}>
+          {actif ? <Check className="size-4" strokeWidth={3} /> : <ArrowRight className="size-4" strokeWidth={2.4} />}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** Description, formules, options et déroulé : dans la fiche du téléphone et sous la grille de l'ordinateur. */
+function DetailPrestation({ prestation, etat, maj, catalogue, categorieConnue }: {
+  prestation: Prestation; etat: Etat; maj: (p: Partial<Etat>) => void; catalogue: CatalogueReservation | null; categorieConnue: boolean;
+}) {
+  const etapesChoisies = prestation.formules.find((f) => f.serviceId === etat.serviceId)?.etapes ?? prestation.etapes ?? [];
+  return (
+    <>
+      <p className="text-sm text-[#d0d0d0]">{prestation.description}</p>
+      {prestation.formules.length > 1 && (
+        <>
+          <p className="surtitre mb-2.5 mt-4">Formule</p>
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Formule">
+            {prestation.formules.map((f) => {
+              const actif = f.serviceId === etat.serviceId;
+              return (
+                <button key={f.serviceId} type="button" role="radio" aria-checked={actif}
+                  onClick={() => maj({ serviceId: f.serviceId, jour: null, debut: null })}
+                  className={cn("flex min-h-[60px] items-center gap-3 rounded-2xl px-4 py-2.5 text-left transition-colors",
+                    actif ? "bg-white text-noir" : "border border-white/15 hover:border-white/35")}>
+                  <span className="flex-1">
+                    <b className="block text-[15px]">{f.nom}</b>
+                    <span className={cn("text-xs", actif ? "text-[#555]" : "text-metal")}>{f.dureeConnue ? duree(f.dureeMinutes) : "Durée à confirmer"}</span>
+                  </span>
+                  <span className="text-[13px] font-bold">{etiquettePrix([f], categorieConnue)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {prestation.optionsPossibles && (catalogue?.options.length ?? 0) > 0 && (
+        <>
+          <p className="surtitre mb-2.5 mt-5">Options <span className="font-medium normal-case tracking-normal">· prix confirmé sur place</span></p>
+          <div className="flex flex-wrap gap-2">
+            {catalogue!.options.map((o) => {
+              const actif = etat.options.includes(o.id);
+              return (
+                <button key={o.id} type="button" aria-pressed={actif}
+                  onClick={() => maj({ options: actif ? etat.options.filter((x) => x !== o.id) : [...etat.options, o.id] })}
+                  className={cn("min-h-11 rounded-full px-4 text-[13px] font-semibold transition-colors",
+                    actif ? "bg-rouge-vif text-white" : "border border-white/15 hover:border-white/35")}>
+                  {actif && <Check className="-mt-0.5 mr-1 inline size-3.5" strokeWidth={3} aria-hidden="true" />}{o.nom}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+      {etapesChoisies.length > 0 && (
+        <details key={`${prestation.cle}-${etat.serviceId}`} className="group mt-5 border-t border-white/10 pt-1">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+            Comment on travaille, en {etapesChoisies.length} étapes
+            <ChevronRight className="size-4 text-metal transition-transform group-open:rotate-90" aria-hidden="true" />
+          </summary>
+          <EtapesPrestation etapes={etapesChoisies} className="mt-3" />
+        </details>
+      )}
+    </>
   );
 }
 
@@ -501,11 +646,12 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
   // Vitrine du téléphone : Mercedes Classe C et BMW Série 3, modèles de référence avec photo.
   const raccourcis = modeles.filter((m) => m.photo && ["mercedes-classe-c", "bmw-serie-3"].some((x) => m.photo!.endsWith(x)))
     .sort((a, b) => b.marque.localeCompare(a.marque));
+  const [liste, setListe] = useState<"marque" | "modele" | null>(null);
   const montrerGabarit = v.mode === "enregistre" ? !!v.vehiculeId : !!(v.marque.trim() && v.modele.trim());
 
   return (
     <div>
-      <TitreEtape titre={titre} sous="Le gabarit (catégorie) est déduit du modèle : c'est lui qui fixe le prix.">Votre véhicule</TitreEtape>
+      <TitreEtape titre={titre} sous="La taille de la voiture, donc le prix, est déduite du modèle.">Votre véhicule</TitreEtape>
 
       {(chargementVehicules || aDesVoitures) && (
         <>
@@ -564,13 +710,21 @@ function EtapeVehicule({ titre, etat, majVehicule, erreurs, vehicules, chargemen
       )}
 
       {v.mode === "nouveau" && (
-        <div className={cn("grid gap-4 sm:grid-cols-2", (aDesVoitures || raccourcis.length > 0) && "mt-6 lg:mt-0", aDesVoitures && "lg:mt-6")}>
-          <Champ label="Marque" id="champ-marque" erreur={erreurs.marque}>
+        <div className={cn("grid grid-cols-1 gap-4 sm:grid-cols-2", (aDesVoitures || raccourcis.length > 0) && "mt-6 lg:mt-0", aDesVoitures && "lg:mt-6")}>
+          <div className="grid grid-cols-2 gap-3 sm:hidden">
+            <ChoixListe label="Marque" id="champ-marque-tel" erreur={erreurs.marque} valeur={v.marque} choix={marques} ouvert={liste === "marque"}
+              surOuverture={(o) => setListe(o ? "marque" : null)} exemple="Peugeot"
+              surChoix={(marque) => { majVehicule({ marque, modele: simplifier(marque) === simplifier(v.marque) ? v.modele : "" }); setListe("modele"); }} />
+            <ChoixListe label="Modèle" id="champ-modele-tel" erreur={erreurs.modele} valeur={v.modele} choix={modelesMarque.map((m) => m.modele)} ouvert={liste === "modele"}
+              surOuverture={(o) => setListe(o ? "modele" : null)} exemple="208" sous={v.marque || undefined}
+              surChoix={(modele) => { majVehicule({ modele }); setListe(null); }} />
+          </div>
+          <Champ label="Marque" id="champ-marque" erreur={erreurs.marque} className="max-sm:hidden">
             <input {...etatChamp("champ-marque", erreurs.marque)} className="champ-premium" list="liste-marques" autoComplete="off" maxLength={40}
               placeholder="Ex. : Peugeot" value={v.marque} onChange={(e) => majVehicule({ marque: e.target.value })} />
             <datalist id="liste-marques">{marques.map((m) => <option key={m} value={m} />)}</datalist>
           </Champ>
-          <Champ label="Modèle" id="champ-modele" erreur={erreurs.modele}>
+          <Champ label="Modèle" id="champ-modele" erreur={erreurs.modele} className="max-sm:hidden">
             <input {...etatChamp("champ-modele", erreurs.modele)} className="champ-premium" list="liste-modeles" autoComplete="off" maxLength={60}
               placeholder="Ex. : 208" value={v.modele} onChange={(e) => majVehicule({ modele: e.target.value })} />
             <datalist id="liste-modeles">{modelesMarque.map((m) => <option key={m.id} value={m.modele} />)}</datalist>
@@ -647,7 +801,7 @@ function EtapeCreneau({ titre, etat, maj, formule, erreur }: {
 
   return (
     <div>
-      <TitreEtape titre={titre} sous={formule ? `Durée estimée : ${formule.dureeConnue ? duree(formule.dureeMinutes) : "à confirmer"}. Seuls les créneaux réellement libres sont proposés.` : undefined}>
+      <TitreEtape titre={titre} sous={formule ? <>Durée estimée : {formule.dureeConnue ? duree(formule.dureeMinutes) : "à confirmer"}.<span className="max-lg:hidden"> Seuls les créneaux réellement libres sont proposés.</span></> : undefined}>
         Date et heure
       </TitreEtape>
       {calendrier.erreur && (
@@ -657,8 +811,10 @@ function EtapeCreneau({ titre, etat, maj, formule, erreur }: {
       )}
       {aucunJour && <MessageErreur>Aucun créneau libre dans les 30 prochains jours pour cette prestation. Contactez le garage sur WhatsApp.</MessageErreur>}
 
+      <BandeJours jours={jours} choisi={jour} chargement={calendrier.chargement} surChoix={(j) => maj({ jour: j, debut: null })} />
+
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <section aria-label="Calendrier" className="rounded-[20px] border border-white/10 bg-noir/40 p-4">
+        <section aria-label="Calendrier" className="hidden rounded-[20px] border border-white/10 bg-noir/40 p-4 md:block">
           <div className="mb-3 flex items-center justify-between">
             <button type="button" aria-label="Mois précédent" disabled={indexMois <= 0} onClick={() => setMoisVu(listeMois[indexMois - 1])}
               className="grid size-11 place-items-center rounded-full hover:bg-white/10 disabled:opacity-25"><ChevronLeft className="size-5" aria-hidden="true" /></button>
@@ -712,26 +868,39 @@ function EtapeCreneau({ titre, etat, maj, formule, erreur }: {
           <Creneaux liste={matin} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
           <p className="surtitre mb-2 mt-5">Après-midi</p>
           <Creneaux liste={apresMidi} choisi={etat.debut} chargement={journee.chargement && !!jour} onChoisir={(debut) => maj({ debut })} />
-          {erreur && <p role="alert" className="mt-4 text-sm text-[#ff7b82]">{erreur}</p>}
+          {erreur && <p role="alert" className="mt-4 hidden text-sm text-[#ff7b82] lg:block">{erreur}</p>}
         </section>
       </div>
     </div>
   );
 }
 
-function Creneaux({ liste, choisi, chargement, onChoisir }: { liste: { debut: string; libre: boolean }[]; choisi: string | null; chargement: boolean; onChoisir: (d: string) => void }) {
-  if (chargement) return <Chargement className="h-24" />;
-  if (liste.length === 0) return <p className="text-sm text-metal">Aucun créneau.</p>;
+/** Téléphone : les jours sur une ligne à faire glisser, les heures restent visibles juste dessous. */
+function BandeJours({ jours, choisi, chargement, surChoix }: { jours: Calendrier["jours"]; choisi: string | null; chargement: boolean; surChoix: (jour: string) => void }) {
+  const bande = useRef<HTMLDivElement>(null);
+  const place = useRef(false);
+  useEffect(() => {
+    // Une seule fois : amener le jour choisi à l'écran. Ensuite, la bande reste où le doigt l'a laissée.
+    const actif = bande.current?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (place.current || !actif || !bande.current) return;
+    place.current = true;
+    bande.current.scrollLeft = actif.offsetLeft - 20;
+  }, [choisi, jours]);
+  if (chargement) return <Chargement className="mb-5 h-[84px] md:hidden" />;
   return (
-    <div className="grid grid-cols-4 gap-2" role="radiogroup">
-      {liste.map((c) => {
-        const actif = c.debut === choisi;
+    <div ref={bande} role="group" aria-label="Jours" className="sans-barre relative -mx-5 mb-5 flex snap-x scroll-px-5 gap-2 overflow-x-auto px-5 md:hidden">
+      {jours.map((j) => {
+        const libre = !j.ferme && j.libres > 0;
+        const actif = j.jour === choisi;
+        const etat = j.ferme ? "fermé" : j.libres === 0 ? "complet" : `${j.libres} libre${j.libres > 1 ? "s" : ""}`;
         return (
-          <button key={c.debut} type="button" role="radio" aria-checked={actif} disabled={!c.libre}
-            aria-label={c.libre ? heure(c.debut) : `${heure(c.debut)}, déjà pris`} onClick={() => onChoisir(c.debut)}
-            className={cn("h-12 rounded-[14px] border text-[15px] font-semibold transition-colors",
-              actif ? "border-white bg-white text-noir" : c.libre ? "border-white/15 bg-noir/40 hover:border-white/45" : "pris border-transparent text-white/30 line-through")}>
-            {heure(c.debut)}
+          <button key={j.jour} type="button" disabled={!libre} aria-pressed={actif} onClick={() => surChoix(j.jour)}
+            aria-label={`${majuscule(jourLong(`${j.jour}T12:00:00+01:00`))}, ${etat}`}
+            className={cn("flex h-[84px] w-[62px] shrink-0 snap-start flex-col items-center justify-center rounded-[18px] border transition-colors",
+              actif ? "border-transparent bg-rouge-vif" : libre ? "border-white/15 bg-white/[.04]" : "border-transparent bg-white/[.03] text-white/40")}>
+            <span className="text-xs font-medium">{majuscule(jourCourt(j.jour))}</span>
+            <span className="titre text-[22px] font-bold leading-tight">{numeroJour(j.jour)}</span>
+            <span className={cn("text-[11px]", actif ? "text-white" : libre ? "text-metal" : "")}>{libre ? moisCourt(j.jour) : etat}</span>
           </button>
         );
       })}
@@ -739,9 +908,34 @@ function Creneaux({ liste, choisi, chargement, onChoisir }: { liste: { debut: st
   );
 }
 
-/* ---------- Étape 4 : coordonnées ---------- */
+const moisCourt = (jour: string) => new Intl.DateTimeFormat("fr-FR", { month: "short", timeZone: "UTC" }).format(new Date(`${jour}T12:00:00Z`));
 
-const formatNumero = (e164: string) => e164.replace(/^\+216(\d{2})(\d{3})(\d{3})$/, "+216 $1 $2 $3");
+function Creneaux({ liste, choisi, chargement, onChoisir }: { liste: { debut: string; libre: boolean }[]; choisi: string | null; chargement: boolean; onChoisir: (d: string) => void }) {
+  if (chargement) return <Chargement className="h-24" />;
+  if (liste.length === 0) return <p className="text-sm text-metal">Aucun créneau.</p>;
+  // Téléphone : une demi-journée complète tient sur une ligne, les heures libres remontent.
+  const complet = liste.every((c) => !c.libre);
+  return (
+    <>
+    {complet && <p className="text-sm text-metal md:hidden">Plus de place.</p>}
+    <div className={cn("grid grid-cols-3 gap-2 min-[380px]:grid-cols-4", complet && "max-md:hidden")} role="radiogroup">
+      {liste.map((c) => {
+        const actif = c.debut === choisi;
+        return (
+          <button key={c.debut} type="button" role="radio" aria-checked={actif} disabled={!c.libre}
+            aria-label={c.libre ? heure(c.debut) : `${heure(c.debut)}, déjà pris`} onClick={() => onChoisir(c.debut)}
+            className={cn("h-[52px] rounded-[14px] border text-[15px] lg:h-12 font-semibold transition-colors",
+              actif ? "border-white bg-white text-noir" : c.libre ? "border-white/15 bg-noir/40 hover:border-white/45" : "pris border-transparent text-white/30 line-through")}>
+            {heure(c.debut)}
+          </button>
+        );
+      })}
+    </div>
+    </>
+  );
+}
+
+/* ---------- Étape 4 : coordonnées ---------- */
 
 function EtapeClient({ titre, client, majClient, erreurs, profil }: {
   titre: React.RefObject<HTMLHeadingElement | null>; client: SaisieClient; majClient: (p: Partial<SaisieClient>) => void; erreurs: Erreurs; profil: Profil | null;
@@ -777,7 +971,7 @@ function EtapeClient({ titre, client, majClient, erreurs, profil }: {
         <Champ label="Commentaire (facultatif)" id="champ-commentaire" erreur={erreurs.commentaire} className="sm:col-span-2"
           aide={`${client.commentaire.length} / ${COMMENTAIRE_MAXIMUM} · bruit, rayure à regarder, contrainte d'horaire…`}>
           <textarea {...etatChamp("champ-commentaire", erreurs.commentaire, true)} rows={3} maxLength={COMMENTAIRE_MAXIMUM}
-            className="champ-premium h-auto min-h-[96px] resize-y py-3" placeholder="Ce que le garage doit savoir"
+            className="champ-premium !h-auto min-h-[96px] resize-y !py-3" placeholder="Ce que le garage doit savoir"
             value={client.commentaire} onChange={(e) => majClient({ commentaire: e.target.value })} />
         </Champ>
       </div>
@@ -926,9 +1120,9 @@ function EtapeConfirmation({
         </div>
       )}
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/90 px-5 pb-[max(16px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-white/10 bg-noir/95 px-5 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:static lg:mt-8 lg:border-0 lg:bg-transparent lg:p-0 lg:backdrop-blur-none">
         <div className="mx-auto flex max-w-6xl gap-3">
-          <Button variant="contour" className="border-white/20 px-5" onClick={() => history.back()} disabled={envoi}>
+          <Button variant="contour" className="border-white/20 px-5 max-lg:hidden" onClick={() => history.back()} disabled={envoi}>
             <ArrowLeft className="size-4" aria-hidden="true" /><span className="max-sm:sr-only">Retour</span>
           </Button>
           <Button className="flex-1 bg-rouge-vif shadow-[0_10px_30px_-10px_rgba(229,9,20,.8)] hover:bg-[#c40812] lg:flex-none lg:px-10" onClick={confirmer} disabled={envoi} aria-busy={envoi}>
@@ -949,7 +1143,7 @@ function Envoyee({ reservation, garage }: { reservation: Reservation; garage: Ga
   return (
     <div className="relative min-h-dvh bg-noir text-white">
       <FondReservation />
-      <main className="relative z-10 mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 py-10">
+      <main className="relative z-10 mx-auto flex min-h-dvh max-w-lg flex-col justify-center px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-[max(24px,env(safe-area-inset-top))]">
         <div className="verre-fort rounded-[28px] p-6 text-center sm:p-8">
           <svg width="96" height="96" viewBox="0 0 120 120" fill="none" aria-hidden="true" className="mx-auto">
             <circle cx="60" cy="60" r="56" stroke="rgba(255,255,255,.12)" strokeWidth="2" />

@@ -20,8 +20,8 @@ const messages: Record<number, string> = {
   429: "Trop de tentatives : réessayez dans quelques minutes.",
 };
 
-export async function api<T>(chemin: string, options: { methode?: string; corps?: unknown } = {}): Promise<T> {
-  const entetes: Record<string, string> = { Accept: "application/json" };
+export async function api<T>(chemin: string, options: { methode?: string; corps?: unknown; formulaire?: FormData; entetes?: Record<string, string> } = {}): Promise<T> {
+  const entetes: Record<string, string> = { Accept: "application/json", ...options.entetes };
   const valeur = jeton.lire();
   if (valeur) entetes.Authorization = `Bearer ${valeur}`;
   if (options.corps !== undefined) entetes["Content-Type"] = "application/json";
@@ -31,7 +31,8 @@ export async function api<T>(chemin: string, options: { methode?: string; corps?
     reponse = await fetch(chemin, {
       method: options.methode ?? "GET",
       headers: entetes,
-      body: options.corps === undefined ? undefined : JSON.stringify(options.corps),
+      // Un formulaire (photo) part tel quel : le navigateur ajoute lui-même le type de contenu.
+      body: options.formulaire ?? (options.corps === undefined ? undefined : JSON.stringify(options.corps)),
     });
   } catch {
     throw new ErreurApi(0, "Connexion impossible : vérifiez votre réseau.");

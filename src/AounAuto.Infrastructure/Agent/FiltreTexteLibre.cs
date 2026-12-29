@@ -27,11 +27,32 @@ public static partial class FiltreTexteLibre
         var interdit = Interdits().Match(simple);
         if (interdit.Success)
             return interdit.Value;
+        simple = MotsLatins().Replace(simple, m => Derja.Contains(m.Value) ? " " : m.Value);
         return simple.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.DecimalDigitNumber or UnicodeCategory.OtherNumber
             or UnicodeCategory.LetterNumber or UnicodeCategory.CurrencySymbol)
             ? Chiffres().Match(simple) is { Success: true } nombre ? nombre.Value : "chiffre ou symbole"
             : null;
     }
+
+    /// <summary>
+    /// La derja en lettres latines écrit des sons avec des chiffres (« t7eb », « n3awnek »). Liste fermée de mots courants
+    /// sans rapport avec un prix, une heure ou un rendez-vous : tout autre mot contenant un chiffre reste refusé.
+    /// </summary>
+    private static readonly HashSet<string> Derja =
+    [
+        "3la", "3lik", "3likom", "3lina", "3lech", "3leh", "3al", "3an", "3and", "3andi", "3andek", "3andkom", "3andna", "3andou",
+        "3aslema", "3asslema", "3ayech", "3aychek", "3aychkom", "3ayechkom", "a3tini", "a3tina", "a3tih", "ta3ti", "ta3tini", "ta3tina", "ta3tih",
+        "ta3mel", "ta3mlou", "ta3mlelha", "na3mel", "na3mlou", "na3mlelek", "ya3mel", "3mel", "3melt", "na3ref", "ta3ref", "ta3rfou", "na3rfou",
+        "m3a", "m3ak", "m3akom", "m3ana", "m3aya", "ma3a", "ma3ak", "ma3na", "n3awnek", "n3awnouk", "n3awnkom", "n3awnoukom", "naw3", "nou3",
+        "mta3", "mta3ek", "mta3kom", "mta3na", "mte3", "mte3ek", "mte3kom", "ba3d", "ba3ed", "t3ayech",
+        "7aja", "7ajtek", "7ajtkom", "7keya", "7ata", "7atta", "7asb", "7keyet", "t7eb", "t7ebb", "t7ebou", "t7ebbou", "t7eb'ch", "n7eb", "n7ebou", "y7eb",
+        "mar7be", "mar7ba", "mar7bee", "ra7ba", "sa7a", "sa7bi", "sa7it", "sa7a7", "wa7da", "wa7ed", "nas7ek", "nas7ouk", "bel7a9",
+        "9olli", "9olna", "9oli", "9olou", "t9oli", "t9olli", "t9olna", "t9oul", "n9oul", "n9oullek", "n9olek", "9bal", "9abel", "ta9rib",
+        "5ater", "5atr", "5ouya", "5oya", "o5ti", "5ir", "5edma", "5dma", "5edmet", "o5ra", "o5rin", "bel5ir", "ta5tar", "te5tar", "t5ayer",
+    ];
+
+    [GeneratedRegex(@"[a-z0-9']+")]
+    private static partial Regex MotsLatins();
 
     [GeneratedRegex(@"[ً-ْـ]")]
     private static partial Regex SansVoyellesArabes();

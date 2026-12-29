@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using AounAuto.Domain.Atelier;
+using AounAuto.Api.Travail;
 using AounAuto.Infrastructure.Atelier;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
@@ -18,7 +19,8 @@ public sealed record InspectionDto(
 public sealed record EnregistrementInspection(
     int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto>? Degats, string? ObjetsLaisses, string? Remarque, string? Couleur = null);
 
-public sealed record PassageHistoriqueDto(Guid Id, DateTimeOffset RecueLe, string Travaux, EtapePassage Etape, decimal? MontantTtc, InspectionDto? Inspection);
+public sealed record PassageHistoriqueDto(Guid Id, DateTimeOffset RecueLe, string Travaux, EtapePassage Etape, decimal? MontantTtc, InspectionDto? Inspection,
+    TravailPasseDto Travail, bool AutreProprietaire);
 
 public sealed record HistoriqueVehiculeDto(
     Guid Id, string Immatriculation, string? Modele, string? Client, string Telephone, string? Photo, string? Silhouette,
@@ -160,14 +162,16 @@ public static class InspectionEndpoints
                 .SingleOrDefaultAsync(v => v.Id == id, ct);
             if (vehicule is null)
                 return Results.NotFound();
-            var passages = await db.Passages.AsNoTracking().Where(p => p.VehiculeId == id)
-                .OrderByDescending(p => p.RecueLe).ToListAsync(ct);
-            var ids = passages.Select(p => p.Id).ToList();
+            // L'histoire suit la voiture : les passages de la même plaque chez un ancien propriétaire en font partie.
+            var travaux = await FichesTravail.HistoriqueAsync(db, vehicule.Immatriculation, ct);
+            var ids = travaux.Select(t => t.PassageId).ToList();
+            var parId = travaux.ToDictionary(t => t.PassageId);
+            var passages = await db.Passages.AsNoTracking().Where(p => ids.Contains(p.Id)).OrderByDescending(p => p.RecueLe).ToListAsync(ct);
             var inspections = await Requete(db).Where(i => ids.Contains(i.PassageId)).ToDictionaryAsync(i => i.PassageId, ct);
             return Results.Ok(new HistoriqueVehiculeDto(vehicule.Id, vehicule.Immatriculation, vehicule.Modele, vehicule.Client.Nom,
                 vehicule.Client.Telephone, vehicule.ModeleReference?.Photo, vehicule.Categorie?.Silhouette,
                 passages.Select(p => new PassageHistoriqueDto(p.Id, p.RecueLe, p.Travaux, p.Etape, p.MontantTtc,
-                    inspections.TryGetValue(p.Id, out var i) ? Dto(i, p.Etape) : null)).ToList()));
+                    inspections.TryGetValue(p.Id, out var i) ? Dto(i, p.Etape) : null, parId[p.Id], p.ClientId != vehicule.ClientId)).ToList()));
         });
 
         return app;

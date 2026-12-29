@@ -48,7 +48,7 @@
                         }
                         @if (_modules.Contains("messages") && !AvecMatin)
                         {
-                            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp" Pastille="_aTraiter"
+                            <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages" Pastille="_aTraiter"
                                    Texte="@(_aTraiter > 0 ? $"{_aTraiter} conversation(s) à traiter" : "L'agent répond, rien à traiter")" />
                         }
                         @if (_modules.Contains("atelier") && !AvecMatin)
@@ -71,6 +71,14 @@
                         {
                             <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Pastille="_accesEnAttente"
                                    Texte="@(_accesEnAttente > 0 ? $"{_accesEnAttente} demande(s) d'un lavagiste" : "Ouvrir la mécanique à un lavagiste")" />
+                        }
+                        @if (_modules.Contains("routines"))
+                        {
+                            <Tuile Href="/routines" Icone="@Icons.Material.Outlined.Checklist" Titre="Ouverture et fermeture" Texte="Les tâches à cocher chaque jour" />
+                        }
+                        @if (_modules.Contains("atelier"))
+                        {
+                            <Tuile Href="/vehicules" Icone="@Icons.Material.Outlined.History" Titre="Historique des voitures" Texte="Retrouver une voiture par sa plaque" />
                         }
                         @if (_modules.Contains("personnel") && !AvecMatin)
                         {
@@ -117,7 +125,8 @@
         _modules = await Droits.ModulesAsync();
         // Chaque compteur est facultatif : l'accueil reste utilisable s'il ne se charge pas.
         await Compter(async () => _aControler = (await Api.VoituresQualiteAsync())?.Count(v => v.Statut == "AControler") ?? 0, "qualite");
-        await Compter(async () => _aTraiter = (await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0, "messages");
+        await Compter(async () => _aTraiter = ((await Api.ConversationsAsync())?.Count(c => c.Statut == "ATraiter") ?? 0)
+            + ((await Api.DiscussionsSiteAsync())?.Count(d => d.AttendReponse) ?? 0), "messages");
         await Compter(async () => _rdvAValider = (await Api.RendezVousAsync())?.Count(r => r.Statut == "EnAttente") ?? 0, "rendez-vous");
         await Compter(async () =>
         {

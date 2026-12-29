@@ -16,7 +16,7 @@ public static class DroitsEndpoints
     public static IEndpointRouteBuilder MapDroits(this IEndpointRouteBuilder app)
     {
         app.MapGet("/api/moi/modules", async (ClaimsPrincipal moi, ServiceDroits droits, CancellationToken ct) =>
-            (await droits.ModulesAsync(moi.FindAll("role").Select(c => c.Value), ct)).Order().ToList())
+            (await droits.ModulesAsync(moi, ct)).Order().ToList())
             .RequireAuthorization().WithTags("Comptes");
 
         var admin = app.MapGroup("/api/admin/droits").RequireAuthorization("Admin").WithTags("Comptes");

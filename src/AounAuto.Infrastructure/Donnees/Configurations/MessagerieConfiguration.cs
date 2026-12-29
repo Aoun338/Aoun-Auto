@@ -42,6 +42,35 @@ internal sealed class MessageWhatsAppConfiguration : IEntityTypeConfiguration<Me
     }
 }
 
+internal sealed class DiscussionSiteConfiguration : IEntityTypeConfiguration<DiscussionSite>
+{
+    public void Configure(EntityTypeBuilder<DiscussionSite> builder)
+    {
+        builder.Property(d => d.JetonHache).HasMaxLength(64);
+        builder.HasIndex(d => d.JetonHache).IsUnique();
+        builder.Property(d => d.Statut).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.RaisonATraiter).HasMaxLength(Conversation.LongueurRaisonMax);
+        builder.Property(d => d.Nom).HasMaxLength(DiscussionSite.NomMaximum);
+        builder.Property(d => d.Telephone).HasMaxLength(20);
+        builder.Property(d => d.Voiture).HasMaxLength(DiscussionSite.VoitureMaximum);
+        builder.HasIndex(d => new { d.AttendReponse, d.DernierMessageLe });
+    }
+}
+
+internal sealed class MessageSiteConfiguration : IEntityTypeConfiguration<MessageSite>
+{
+    public void Configure(EntityTypeBuilder<MessageSite> builder)
+    {
+        builder.Property(m => m.Numero).UseIdentityAlwaysColumn();
+        builder.Property(m => m.Auteur).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.Action).HasConversion<string>().HasMaxLength(20);
+        builder.Property(m => m.PhotoFichier).HasMaxLength(100);
+        builder.Property(m => m.PhotoType).HasMaxLength(50);
+        builder.HasIndex(m => new { m.DiscussionId, m.Numero });
+        builder.HasOne<DiscussionSite>().WithMany().HasForeignKey(m => m.DiscussionId);
+    }
+}
+
 internal sealed class JournalAgentConfiguration : IEntityTypeConfiguration<JournalAgent>
 {
     public void Configure(EntityTypeBuilder<JournalAgent> builder)
@@ -59,6 +88,8 @@ internal sealed class FonctionActivableConfiguration : IEntityTypeConfiguration<
         builder.ToTable("FeatureFlags");
         builder.HasKey(f => f.Cle);
         builder.Property(f => f.Cle).HasMaxLength(100);
-        builder.HasData(new FonctionActivable { Cle = FonctionActivable.AgentWhatsApp, Active = true });
+        builder.HasData(
+            new FonctionActivable { Cle = FonctionActivable.AgentWhatsApp, Active = true },
+            new FonctionActivable { Cle = FonctionActivable.AssistantSite, Active = true });
     }
 }

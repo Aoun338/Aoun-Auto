@@ -3,14 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Alerte, MentionPhoto } from "@/components/communs";
+import { BoutonAide } from "@/components/bouton-aide";
 import { IconeWhatsApp } from "@/components/icones";
 import { BlocNotifications } from "@/components/bloc-notifications";
 import { useSession } from "@/components/session";
 import { api, ErreurApi } from "@/lib/api";
 import { signalerAppareil, telephoneMemorise } from "@/lib/appareil";
+import { retourSur } from "@/lib/navigation";
 import { etatNotifications } from "@/lib/notifications";
 import type { Profil, ReponseCode, ReponseConnexion } from "@/lib/types";
 
@@ -43,8 +46,8 @@ export default function Connexion() {
     setDepuisQr(new URLSearchParams(window.location.search).get("depuis") === "qr");
   }, []);
 
-  /** Fin du parcours : la carte fidélité pour qui arrive au garage, l'accueil sinon. */
-  const terminer = () => router.replace(depuisQr ? "/fidelite" : "/");
+  /** Fin du parcours : la carte fidélité pour qui arrive au garage, sinon la page demandée avant la connexion. */
+  const terminer = () => router.replace(depuisQr ? "/fidelite" : retourSur(new URLSearchParams(window.location.search).get("retour")));
 
   /** Après le profil : proposer les notifications, sauf si elles sont déjà actives ou impossibles. */
   async function apresProfil() {
@@ -71,10 +74,10 @@ export default function Connexion() {
     setEtape("code");
   });
 
-  const verifier = () => executer(async () => {
+  const verifier = (saisi = code) => executer(async () => {
     let r: ReponseConnexion;
     try {
-      r = await api<ReponseConnexion>("/api/auth/connexion", { methode: "POST", corps: { telephone, code } });
+      r = await api<ReponseConnexion>("/api/auth/connexion", { methode: "POST", corps: { telephone, code: saisi } });
     } catch (e) {
       if (e instanceof ErreurApi && e.statut === 401) throw new ErreurApi(401, "Code incorrect ou expiré.");
       throw e;
@@ -109,16 +112,20 @@ export default function Connexion() {
 
   return (
     <main className="relative mx-auto flex min-h-dvh max-w-md flex-col">
-      <div className="relative h-[42dvh] min-h-72 overflow-hidden">
+      <div className="relative h-[34dvh] min-h-56 overflow-hidden">
         <Image src="/img/vehicules/bmw-serie-3-960.webp" alt="" fill priority sizes="(max-width: 448px) 100vw, 448px"
           className="object-cover object-[55%_50%]" />
         <div className="absolute inset-0 bg-gradient-to-b from-nuit/50 via-transparent to-nuit" />
-        <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={156} height={48} priority unoptimized
-          className="absolute left-5 top-5 h-12 w-auto" />
-        <MentionPhoto className="absolute right-5 top-6" />
+        <div className="absolute inset-x-5 top-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
+          <Link href="/" aria-label="Aoun Auto, accueil" className="flex min-h-11 items-center">
+            <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="" width={130} height={40} priority unoptimized className="h-10 w-auto" />
+          </Link>
+          <BoutonAide />
+        </div>
+        <MentionPhoto className="absolute right-5 top-[calc(68px+env(safe-area-inset-top))]" />
       </div>
 
-      <div className="-mt-10 flex flex-1 flex-col px-5 pb-10">
+      <div className="-mt-10 flex flex-1 flex-col px-5 pb-[max(24px,env(safe-area-inset-bottom))]">
         <AnimatePresence mode="wait">
           <motion.form key={etape} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
             transition={{ duration: .25 }} className="relative flex flex-col gap-4"
@@ -149,8 +156,13 @@ export default function Connexion() {
                 <p className="text-[15px] text-gris">Envoyé au {telephone}. <button type="button" className="font-semibold text-rouge-clair underline-offset-2 hover:underline" onClick={() => { setEtape("numero"); setCode(""); }}>Changer de numéro</button></p>
                 {simulation && <p className="rounded-xl bg-carte px-3 py-2 text-sm text-gris-2">Mode test : le code est <b>{simulation}</b></p>}
                 <label className="flex flex-col gap-2 text-sm text-gris">Code à 6 chiffres
-                  <input className={`${champ} tracking-[.4em]`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
-                    pattern="[0-9]{6}" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} autoFocus />
+                  <input className={`${champ} text-center text-2xl tracking-[.4em]`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
+                    pattern="[0-9]{6}" value={code} onChange={(e) => {
+                      const saisi = e.target.value.replace(/\D/g, "");
+                      setCode(saisi);
+                      // Code complet (tapé ou proposé par le clavier) : on se connecte sans un appui de plus.
+                      if (saisi.length === 6 && saisi !== code && !envoi) verifier(saisi);
+                    }} autoFocus />
                 </label>
               </>
             )}

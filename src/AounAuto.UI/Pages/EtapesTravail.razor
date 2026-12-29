@@ -1,0 +1,149 @@
+@page "/etapes"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Étapes de travail · Aoun Auto</PageTitle>
+
+<EnTete Sur="Régler le garage" Titre="Étapes de travail"
+        Texte="La méthode que le technicien coche, prestation par prestation. Une voiture déjà commencée garde la liste de son départ." />
+
+@if (_methodes is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <MudSelect T="Methode" Value="_choisie" ValueChanged="@(m => { _choisie = m; _edition = null; _nouvelle = new(); })" ToStringFunc="Nom" Label="Prestation" Variant="Variant.Outlined" Class="mb-3">
+        @foreach (var m in _methodes)
+        {
+            <MudSelectItem T="Methode" Value="m">@Nom(m)</MudSelectItem>
+        }
+    </MudSelect>
+
+    @if (_choisie is { } c)
+    {
+        @if (c.Etapes.All(e => !e.Actif))
+        {
+            <MudAlert Severity="Severity.Info" Class="mb-3">
+                @(c.ServiceId is null ? "Aucune étape : rien n'est à cocher pour ces voitures." : $"Pas d'étapes propres : ces voitures suivent la méthode générale ({PageMonPoste.NomPoste(c.Poste)}).")
+            </MudAlert>
+        }
+        @foreach (var bloc in c.Etapes.GroupBy(e => e.Section))
+        {
+            <h2 class="aa-section">@bloc.Key</h2>
+            <div class="aa-liste">
+                @foreach (var e in bloc)
+                {
+                    <div class="aa-ligne @(e.Actif ? "" : "aa-ligne--inactive")">
+                        <div class="aa-ligne__corps">
+                            @if (_edition?.Id == e.Id)
+                            {
+                                <MudTextField @bind-Value="_edition.Section" Label="Section" MaxLength="60" Margin="Margin.Dense" />
+                                <MudTextField @bind-Value="_edition.Libelle" Label="Étape" MaxLength="200" Margin="Margin.Dense" />
+                                <MudTextField @bind-Value="_edition.Consigne" Label="Consigne (facultatif)" Lines="2" MaxLength="400" Margin="Margin.Dense" />
+                                <MudNumericField T="int" @bind-Value="_edition.Ordre" Label="Ordre" Margin="Margin.Dense" />
+                                <MudCheckBox T="bool" @bind-Value="_edition.Securite" Label="Étape de sécurité (jamais « non concerné »)" />
+                                <div class="d-flex gap-2">
+                                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(_edition))">Enregistrer</MudButton>
+                                    <MudButton Variant="Variant.Text" OnClick="@(() => _edition = null)">Annuler</MudButton>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="aa-ligne__titre" style="font-weight:500">@e.Libelle @if (e.Securite) { <span class="aa-puce aa-puce--alerte">Sécurité</span> }</span>
+                                <span class="aa-ligne__texte">@e.Consigne</span>
+                            }
+                        </div>
+                        @if (_edition?.Id != e.Id)
+                        {
+                            <MudIconButton Icon="@Icons.Material.Outlined.Edit" aria-label="@($"Modifier « {e.Libelle} »")" OnClick="@(() => _edition = Copie(e))" />
+                            <MudSwitch T="bool" Value="e.Actif" ValueChanged="@(a => ChangerActifAsync(e, a))" Color="Color.Success" Disabled="_enCours"
+                                       aria-label="@(e.Actif ? $"Retirer « {e.Libelle} »" : $"Remettre « {e.Libelle} »")" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+
+        <MudPaper Class="pa-3 mt-4" Elevation="1">
+            <MudText Typo="Typo.subtitle1"><b>Nouvelle étape</b></MudText>
+            <MudAutocomplete T="string" @bind-Value="_nouvelle.Section" Label="Section" CoerceValue="true" MaxLength="60"
+                             SearchFunc="@((texte, _) => Task.FromResult(c.Etapes.Select(e => e.Section).Distinct().Where(s => string.IsNullOrWhiteSpace(texte) || s.Contains(texte, StringComparison.OrdinalIgnoreCase))))" />
+            <MudTextField @bind-Value="_nouvelle.Libelle" Immediate="true" Label="Étape" MaxLength="200" />
+            <MudTextField @bind-Value="_nouvelle.Consigne" Label="Consigne (facultatif)" Lines="2" MaxLength="400" />
+            <MudCheckBox T="bool" @bind-Value="_nouvelle.Securite" Label="Étape de sécurité" />
+            <MudButton Variant="Variant.Outlined" FullWidth="true" OnClick="AjouterAsync"
+                       Disabled="@(_enCours || string.IsNullOrWhiteSpace(_nouvelle.Section) || string.IsNullOrWhiteSpace(_nouvelle.Libelle))">Ajouter à la fin</MudButton>
+        </MudPaper>
+    }
+}
+
+@code {
+    private List<Methode>? _methodes;
+    private Methode? _choisie;
+    private EtapeMethode? _edition;
+    private EtapeMethode _nouvelle = new();
+    private bool _enCours;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _methodes = await Api.MethodesAsync() ?? [];
+            _choisie = _methodes.FirstOrDefault(m => _choisie is not null && m.ServiceId == _choisie.ServiceId && m.Poste == _choisie.Poste) ?? _methodes.FirstOrDefault();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private static string Nom(Methode? m) => m is null ? "" : m.ServiceId is null ? $"Autres travaux ({PageMonPoste.NomPoste(m.Poste)})" : m.Nom;
+
+    private static EtapeMethode Copie(EtapeMethode e) => new()
+    {
+        Id = e.Id, ServiceId = e.ServiceId, Poste = e.Poste, Section = e.Section, Libelle = e.Libelle, Consigne = e.Consigne, Securite = e.Securite, Ordre = e.Ordre, Actif = e.Actif,
+    };
+
+    private Task AjouterAsync() => AgirAsync(async () =>
+    {
+        (_nouvelle.ServiceId, _nouvelle.Poste) = (_choisie!.ServiceId, _choisie.Poste);
+        await Api.AjouterEtapeMethodeAsync(_nouvelle);
+        _nouvelle = new() { Section = _nouvelle.Section };
+    }, "Étape ajoutée.");
+
+    private Task EnregistrerAsync(EtapeMethode e) => AgirAsync(async () =>
+    {
+        await Api.ModifierEtapeMethodeAsync(e);
+        _edition = null;
+    }, "Étape modifiée.");
+
+    private Task ChangerActifAsync(EtapeMethode e, bool actif)
+    {
+        var copie = Copie(e);
+        copie.Actif = actif;
+        return AgirAsync(() => Api.ModifierEtapeMethodeAsync(copie), actif ? "Étape remise dans la liste." : "Étape retirée de la liste.");
+    }
+
+    private async Task AgirAsync(Func<Task> action, string succes)
+    {
+        _enCours = true;
+        try
+        {
+            await action();
+            Snackbar.Add(succes, Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+}

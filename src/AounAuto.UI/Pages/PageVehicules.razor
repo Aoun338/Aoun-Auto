@@ -1,0 +1,59 @@
+@page "/vehicules"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Historique des voitures · Aoun Auto</PageTitle>
+
+<EnTete Sur="Atelier" Titre="Historique des voitures" Texte="Chaque passage reste gardé : travaux, pièces, kilométrage, qui a fait quoi." />
+
+<MudTextField T="string" Value="_recherche" ValueChanged="ChercherAsync" Immediate="true" DebounceInterval="300" Label="Plaque, modèle, client ou téléphone"
+              Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Clearable="true" Class="mb-3" />
+
+@if (_vehicules is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else if (_vehicules.Count == 0)
+{
+    <p class="aa-vide">@(string.IsNullOrWhiteSpace(_recherche) ? "Aucune voiture n'est encore passée au garage." : "Aucune voiture trouvée.")</p>
+}
+else
+{
+    <div class="aa-liste">
+        @foreach (var v in _vehicules)
+        {
+            <a class="aa-ligne aa-ligne--lien" href="@($"/vehicules/{v.Id}")">
+                <span class="aa-ligne__corps">
+                    <span class="aa-ligne__titre">@v.Immatriculation @v.Modele</span>
+                    <span class="aa-ligne__texte">@(v.Client ?? "Client") · @v.Passages passage(s), le dernier le @v.DernierPassage?.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy")</span>
+                </span>
+                <MudIcon Icon="@Icons.Material.Filled.ChevronRight" />
+            </a>
+        }
+    </div>
+}
+
+@code {
+    private string? _recherche;
+    private List<VehiculeTrouve>? _vehicules;
+
+    protected override Task OnInitializedAsync() => ChercherAsync(null);
+
+    private async Task ChercherAsync(string? texte)
+    {
+        _recherche = texte;
+        try
+        {
+            var trouves = await Api.ChercherVehiculesAsync(texte);
+            if (_recherche == texte)
+                _vehicules = trouves; // une réponse en retard n'écrase pas la dernière recherche
+        }
+        catch (ErreurApi e)
+        {
+            _vehicules ??= [];
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+}

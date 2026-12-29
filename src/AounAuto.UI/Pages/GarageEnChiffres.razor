@@ -155,6 +155,15 @@ else
                             </a>
                         </li>
                     }
+                    @if (t.AValider.DiscussionsSiteEnAttente > 0)
+                    {
+                        <li>
+                            <a href="/messages" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette">Site</span>
+                                <span>@t.AValider.DiscussionsSiteEnAttente visiteur(s) du site attend(ent) une réponse</span>
+                            </a>
+                        </li>
+                    }
                     @if (t.AValider.RemboursementsAValider > 0)
                     {
                         <li>
@@ -205,9 +214,12 @@ else
     <Tuile Href="/achats" Icone="@Icons.Material.Outlined.ReceiptLong" Titre="Achats et stock" Texte="Factures fournisseurs, stock, fournisseurs" />
     <Tuile Href="/rendez-vous" Icone="@Icons.Material.Outlined.EventAvailable" Titre="Rendez-vous"
            Pastille="@(_tableau?.AValider.RendezVousEnAttente ?? 0)" Texte="Demandes WhatsApp et appli" />
-    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages WhatsApp"
-           Pastille="@(_tableau?.AValider.ConversationsATraiter ?? 0)" Texte="Conversations passées à un humain" />
+    <Tuile Href="/messages" Icone="@Icons.Material.Outlined.Forum" Titre="Messages"
+           Pastille="@((_tableau?.AValider.ConversationsATraiter ?? 0) + (_tableau?.AValider.DiscussionsSiteEnAttente ?? 0))" Texte="Conversations passées à un humain" />
     <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
+    <Tuile Href="/autonomie" Icone="@Icons.Material.Outlined.Visibility" Titre="Le garage sans moi" Texte="Ce qui bloque, remplaçant, règles de l'atelier" />
+    <Tuile Href="/vehicules" Icone="@Icons.Material.Outlined.History" Titre="Historique des voitures" Texte="Retrouver une voiture par sa plaque" />
+    <Tuile Href="/routines" Icone="@Icons.Material.Outlined.Checklist" Titre="Ouverture et fermeture" Texte="Les tâches à cocher chaque jour" />
     <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="Accès mécanique" Texte="Lavagistes qui demandent la mécanique" />
 </nav>
 
@@ -216,6 +228,7 @@ else
     <Tuile Href="/tarifs" Icone="@Icons.Material.Outlined.RequestQuote" Titre="Tarifs" Accent="true"
            Texte="Prix par prestation et taille de véhicule" />
     <Tuile Href="/catalogue" Icone="@Icons.Material.Outlined.LocalCarWash" Titre="Catalogue" Texte="Prestations, durées, options" />
+    <Tuile Href="/etapes" Icone="@Icons.Material.Outlined.FormatListNumbered" Titre="Étapes de travail" Texte="La méthode à suivre pour chaque prestation" />
     <Tuile Href="/offres" Icone="@Icons.Material.Outlined.CardGiftcard" Titre="Offres et fidélité" Texte="Carte fidélité, bons, promos WhatsApp" />
     <Tuile Href="/personnel" Icone="@Icons.Material.Outlined.Groups" Titre="Personnel" Texte="Équipe, planning, présences, bilan du mois" />
     <Tuile Href="/comptes" Icone="@Icons.Material.Outlined.Badge" Titre="Comptes et rôles" Texte="Gérant, comptoir, lavagistes, mécaniciens, contrôle" />
@@ -299,7 +312,7 @@ else
     private static string Signe(decimal v) => v > 0 ? "+" : "";
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
-        && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
+        && a.ConversationsATraiter == 0 && a.DiscussionsSiteEnAttente == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
         && a.FacturesAPayer == 0;
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>

@@ -1,0 +1,69 @@
+@* Ce que l'atelier a fait pendant un passage : compte rendu, étapes et qui les a cochées, contrôle, produits, blocages. *@
+@{
+    var compteRendu = Travail?.CompteRendu ?? CompteRendu;
+    var etapes = Travail?.Etapes ?? Etapes;
+}
+@if (compteRendu is { } c)
+{
+    <dl class="aa-inspection__resume" style="margin-top:0">
+        <dt>Kilométrage</dt><dd>@Km(c.Kilometrage)</dd>
+        @if (c.Constat is not null) { <dt>Constat</dt><dd class="aa-texte-libre">@c.Constat</dd> }
+        <dt>Travaux faits</dt><dd class="aa-texte-libre">@c.TravauxFaits</dd>
+        @if (c.Pieces is not null) { <dt>Pièces</dt><dd class="aa-texte-libre">@c.Pieces</dd> }
+        @if (c.AFairePlusTard is not null) { <dt>Plus tard</dt><dd class="aa-texte-libre">@c.AFairePlusTard</dd> }
+        @if (c.ProchainKilometrage is not null || c.ProchaineDate is not null) { <dt>Prochain</dt><dd>@Prochain(c)</dd> }
+        <dt>Mécanicien</dt><dd>@(c.Par ?? "non noté")</dd>
+    </dl>
+}
+@if (Travail is { } t)
+{
+    <dl class="aa-inspection__resume">
+        @if (t.Produits.Count > 0) { <dt>Produits</dt><dd>@string.Join(", ", t.Produits)</dd> }
+        @if (t.Controle is { } q)
+        {
+            <dt>Contrôle</dt>
+            <dd>
+                @(q.Statut switch { "Valide" => $"réussi{(q.Par is null ? "" : $" par {q.Par}")}", "ARetoucher" => "en retouche", _ => "en attente" })@(q.Tour > 1 ? $" (passage n° {q.Tour})" : "")
+                @if (q.Remarque is not null) { <span>: « @q.Remarque »</span> }
+            </dd>
+        }
+        @if (t.Exception is not null) { <dt>Exception</dt><dd>@t.Exception</dd> }
+        @foreach (var s in t.Signalements)
+        {
+            <dt>Blocage</dt><dd>@s.Texte@(s.Reponse is null ? " (sans réponse)" : $" → {s.Reponse} ({s.ReponduPar})")</dd>
+        }
+    </dl>
+}
+@if (etapes.Count > 0)
+{
+    <details class="aa-details">
+        <summary>@etapes.Count(e => e.Statut != "AFaire") / @etapes.Count étapes@(Personnes(etapes) is { Length: > 0 } p ? $" · {p}" : "")</summary>
+        <ul>
+            @foreach (var e in etapes)
+            {
+                <li>
+                    @(e.Statut switch { "Faite" => "✓", "NonConcerne" => "–", _ => "○" }) @e.Libelle
+                    <span class="aa-inspection__note">@(e.Le is { } le ? $"{e.Par} {le.ToOffset(TimeSpan.FromHours(1)):HH:mm}" : "")@(e.Note is null ? "" : $" · {e.Note}")</span>
+                </li>
+            }
+        </ul>
+    </details>
+}
+
+@code {
+    /// <summary>Un passage complet (historique), ou seulement <see cref="Etapes"/> et <see cref="CompteRendu"/> (contrôle qualité).</summary>
+    [Parameter] public TravailPasse? Travail { get; set; }
+    [Parameter] public List<LigneTravail> Etapes { get; set; } = [];
+    [Parameter] public CompteRendu? CompteRendu { get; set; }
+
+    private static readonly System.Globalization.CultureInfo Fr = System.Globalization.CultureInfo.GetCultureInfo("fr-FR");
+
+    public static string Km(int km) => km.ToString("N0", Fr) + " km";
+
+    public static string Prochain(CompteRendu c) => string.Join(" ou ", new[]
+    {
+        c.ProchainKilometrage is { } km ? Km(km) : null, c.ProchaineDate is { } d ? $"le {d:dd/MM/yyyy}" : null,
+    }.Where(x => x is not null));
+
+    private static string Personnes(IEnumerable<LigneTravail> etapes) => string.Join(", ", etapes.Select(e => e.Par).Where(p => p is not null).Distinct());
+}

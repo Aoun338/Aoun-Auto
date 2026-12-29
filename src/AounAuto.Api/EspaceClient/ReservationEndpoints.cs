@@ -9,9 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.EspaceClient;
 
-public sealed record FormuleDto(int ServiceId, string Nom, int DureeMinutes, bool DureeConnue, StatutTarif StatutPrix, decimal? PrixTtc);
+public sealed record FormuleDto(int ServiceId, string Nom, int DureeMinutes, bool DureeConnue, StatutTarif StatutPrix, decimal? PrixTtc,
+    IReadOnlyList<EtapeClient> Etapes);
+/// <summary>Étapes = le déroulé montré avant le choix d'une formule ; chaque formule porte ensuite le sien.</summary>
 public sealed record PrestationDto(string Cle, string Nom, string Description, string Photo, string Poste, bool Reservable, bool OptionsPossibles,
-    List<FormuleDto> Formules);
+    List<FormuleDto> Formules, IReadOnlyList<EtapeClient> Etapes);
 /// <summary>Option du catalogue ; son prix n'est pas affiché dans l'appli, il est confirmé sur place.</summary>
 public sealed record OptionReservationDto(int Id, string Nom);
 public sealed record CatalogueReservationDto(int? CategorieVehiculeId, List<PrestationDto> Prestations, List<OptionReservationDto> Options);
@@ -252,11 +254,13 @@ public static class ReservationEndpoints
             var formules = services.Where(s => s.PrestationCle == p.Cle).Select(s =>
             {
                 var prix = GrilleTarifaire.Calculer(s, categorie, tarifs);
-                return new FormuleDto(s.Id, s.Nom, (int)ServiceRendezVous.DureeDe(s).TotalMinutes, s.DureeMinutes is not null, prix.Statut, prix.PrixTtc);
+                return new FormuleDto(s.Id, s.Nom, (int)ServiceRendezVous.DureeDe(s).TotalMinutes, s.DureeMinutes is not null, prix.Statut, prix.PrixTtc,
+                    EtapesClient.Pour(p.Cle, s.Id));
             }).ToList();
             var famille = services.FirstOrDefault(s => s.PrestationCle == p.Cle);
             return new PrestationDto(p.Cle, p.Nom, p.Description, p.Photo, famille is null ? "" : famille.Categorie.ToString(),
-                formules.Count > 0, famille is not null && PermetOptions(famille), formules);
+                formules.Count > 0, famille is not null && PermetOptions(famille), formules,
+                EtapesClient.Pour(p.Cle));
         }).ToList();
         var options = await db.Options.AsNoTracking().Where(o => o.Actif && o.PourcentageSupplement == null).OrderBy(o => o.Ordre)
             .Select(o => new OptionReservationDto(o.Id, o.Nom)).ToListAsync(ct);

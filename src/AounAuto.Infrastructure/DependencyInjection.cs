@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<ServiceConnexion>();
         services.AddMemoryCache();
         services.AddScoped<ServiceDroits>();
+        services.AddScoped<Travail.AlerteResponsables>();
         services.AddSingleton<EmetteurJeton>();
 
         // WhatsApp : envoi réel seulement si la simulation est coupée et les jetons présents.
@@ -58,6 +59,8 @@ public static class DependencyInjection
                 : sp.GetRequiredService<ModeleOllama>());
         services.AddScoped<OutilsAgent>();
         services.AddScoped<AgentWhatsApp>();
+        services.AddSingleton<QuotaAssistantSite>();
+        services.AddScoped<AssistantSite>();
         services.AddHostedService<TraitementConversations>();
         services.AddScoped<IEnvoiWhatsApp>(sp =>
             sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel

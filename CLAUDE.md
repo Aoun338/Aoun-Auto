@@ -81,6 +81,7 @@ Conception : `docs/superpowers/specs/2026-12-09-refonte-visuelle-design.md` ; é
 - **Prix = prestation × catégorie de véhicule**, calculé par le serveur (`GrilleTarifaire`). La grille démarre **vide** : l'appli affiche « Prix à confirmer ». Aucun prix inventé, même en exemple. Les prix uniques du catalogue restent pour l'agent WhatsApp (décision d'Oussama).
 - **Catégories configurables** en base (6 au départ), modèles de référence Golf 8 (Compacte), Série 3 et Classe C (Berline).
 - **Photos** : Wikimedia Commons (BMW et Mercedes en CC BY-SA 4.0, Golf en CC0), plaques floutées (règle de la marque), marquées « Photo d'illustration », crédits sur `/credits-photos`. Sans photo : silhouette SVG de la catégorie.
+- **Photos des prestations** (29/12/2026, site client) : une photo par prestation qui montre le geste (Unsplash, licence gratuite), dans `front-client/public/img/prestations/{cle}-480.webp` et `-960.webp`, format 3:2, sujet lisible au centre même en carré, crédits sur `/credits`.
 - **Réservation dans l'appli** (phase 2, après `espace-client`) : crée une demande de rendez-vous que le gérant valide, comme celles de WhatsApp.
 
 ## Décisions du 09/12/2026 (espace client et offres)
@@ -133,7 +134,7 @@ Audit et proposition : document « Achats, stock, factures et remboursements (au
 
 - **Nouveaux profils** créés par l'admin (page Comptes) : `lavagiste` (lavage + detailing), `mecanicien` (mécanique), `apprenti` (voit tous les postes, ne change rien), `qualite` (contrôle qualité). Page `/poste` : voitures du poste, sans nom, téléphone ni montant du client.
 - **Accès mécanique** : un lavagiste demande au gérant l'accès à la mécanique pour la journée (mécanicien absent) ; le gérant accepte, refuse ou reprend l'accès (page `/acces-mecanique`, alerte WhatsApp `demande_acces_mecanique` à faire valider chez Meta). L'accès s'arrête seul à minuit (heure de Tunis).
-- **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (désactivé au départ) : s'il est actif, « prête » est refusé sans contrôle réussi.
+- **Contrôle qualité** : le poste envoie la voiture « au contrôle » ; le contrôleur suit la liste sur tablette ou téléphone (OK / Défaut / N/A, note sur chaque défaut, rappel de l'état des lieux), valide ou renvoie en retouche. Liste en base (34 points de départ : remise au client, extérieur, intérieur, detailing, mécanique), modifiable par l'admin (`/qualite/points`). Réglage `ControleQualiteObligatoire` (actif au départ depuis le 23/12/2026) : s'il est actif, « prête » est refusé sans contrôle réussi.
 
 - **Accès des profils** (demande d'Oussama : « gérer les accès pour chaque profil ») : l'admin ouvre ou ferme chaque module à chaque profil (page `/acces-profils`, table `DroitsProfils`). Modules : matin (page du matin), rendez-vous, messages, atelier, caisse, personnel, postes (mon poste), qualite, acces-mecanique (`Domain/Comptes/Modules.cs`). Accès de départ = ce que faisait l'appli avant. Une politique d'API par module (`AccesModuleHandler.Politique(module)`, compte actif exigé) remplace les anciennes `Gerant`, `Atelier`, `Poste`, `Qualite`. Le gérant arrive sur sa page du matin si le module « matin » lui est ouvert, avec dessous ses autres modules. Restent à l'admin seul : tarifs, catalogue, offres, comptes, réglages, corrections de caisse, salaires et bilan du mois, annulation d'un paiement. Côté appli, `MiseEnPage` bloque la page d'un module fermé et l'accueil de l'équipe montre une tuile par module ouvert (`/api/moi/modules`).
 
@@ -155,6 +156,50 @@ Détails : `docs/reservation-premium.md`.
 - La demande garde en plus l'année du véhicule, l'immatriculation, un numéro à appeler (si différent du WhatsApp du compte) et un commentaire ; visibles sur la page Rendez-vous du gérant.
 - La catégorie reste déduite du modèle (pas choisie par le client). Rien n'est affiché comme confirmé avant la validation du gérant.
 - Prestations renommées (Lavage Premium, Nettoyage intérieur, Protection céramique) et Rénovation des phares ajoutée, masquée jusqu'à ce que l'admin l'active. Sur téléphone : en-tête avec la photo du studio d'Oussama, cartes au style de ses visuels, vitrine Mercedes Classe C / BMW Série 3.
+
+## Décisions du 23/12/2026 (le garage sans le gérant)
+
+Détails et sources : `docs/autonomie-atelier.md`.
+
+- **Étapes par prestation** (`EtapesTravail`, page `/etapes` de l'admin), recopiées sur la voiture au départ (`LignesTravail`) et cochées sur `/poste/{id}`, avec nom et heure. Exception, après le retour d'Oussama (« pas pratique pour le lavagiste ») : au lavage et au detailing, un moment entier (avant, extérieur, intérieur) se confirme d'un bouton à la pause, sauf les étapes de sécurité (réglage `ValiderParBloc`). L'appli aide l'employé, elle ne le ralentit pas : ni chronomètre ni classement. N/A avec raison, jamais pour une étape de sécurité.
+- **Listes de niveau pro** pour chaque prestation (demande d'Oussama) : `DonneesTravail.cs`, insérées une fois par migration, pas par `HasData` ; sources et choix dans `docs/autonomie-atelier.md`. Sièges chauffants ou à airbag : jamais trempés ni passés à la vapeur.
+- **Contrôle qualité point par point** : bouton « Tout conforme » retiré ; un point peut être exclu de certaines prestations (`SaufServices`).
+- Réglages `EtapesObligatoires` et `ControleQualiteObligatoire` **actifs au départ**. « Prête » sans contrôle : seulement un responsable, avec un motif (`ExceptionsAtelier`).
+- **Mécanique** : compte rendu obligatoire (kilométrage, travaux faits), gardé dans l'historique de la **plaque**, même après un changement de propriétaire. Recherche `/vehicules`.
+- **« Je suis bloqué »** (`Signalements`, modèle WhatsApp `blocage_atelier` à faire valider chez Meta), **ouverture et fermeture** (`/routines`, module `routines`), **remplaçant pendant une absence** (`AbsencesAdmin`, 60 jours au plus ; accès du gérant, jamais l'argent ni les règles) et suivi à distance (`/autonomie`).
+- Une prestation se retrouve par sa `PrestationCle`, pas par son numéro : les prestations ajoutées par migration n'ont pas d'`Id` fixe.
+
+## Décisions du 26/12/2026 (vitres teintées, étapes montrées au client)
+
+Détails : `docs/vitres-teintees-et-etapes-client.md`.
+
+- **Étapes montrées au client** : 5 à 7 par prestation (`Domain/Catalogue/EtapesClient.cs`), résumé de la fiche d'atelier `EtapesTravail`, à relire quand une fiche change. Visibles sans connexion sur `/prestations/{cle}` et dans `/reserver`.
+- **Vitres teintées** (`vitres-teintees`, arrière seulement) : masquées jusqu'à ce que l'admin confirme la règle tunisienne, saisisse durée et prix, puis les active. Aucun pourcentage légal ni prix affiché.
+
+## Décisions du 26/12/2026 (page d'accueil publique)
+
+- `/` du site client est visible **sans connexion** : Réserver et Services en haut, offres juste dessous, prestations, déroulement, questions, contact. Inspiration demandée par Oussama : customdetailing.pl et pure-detail.com (mise en page seulement, aucun texte ni photo repris). Un client connecté garde son espace client sur la même adresse.
+- Une offre y paraît seulement si l'admin l'a activée, qu'elle est en cours et qu'il reste des places (`/api/offres`, public). Une prestation y paraît si elle est réservable. Aucun prix, avis ou chiffre inventé.
+- Bandeau **Porsche 911 rouge** (demande d'Oussama du 27/12/2026) au-dessus du déroulement : photo Unsplash libre de droits, créditée sur `/credits`, pas celle de Pitstop.
+- La connexion ramène à la page demandée (`/connexion?retour=…`), avec la prestation déjà cochée.
+
+## Décisions du 26/12/2026 (chat du site client)
+
+- **Fenêtre de chat** en bas à droite du site (demande d'Oussama, modèle : pitstop-tunisie.com) : accueil en derja, boutons RDV et Devis, photo, image, message. Nom de l'assistante : « Aya » (à confirmer), logo du garage, toujours présentée comme automatique.
+- Même agent que WhatsApp (`BoucleAgent`, outils, filtre du texte libre). Les boutons répondent depuis la base **sans IA** ; seules les questions écrites appellent l'IA, avec un plafond par jour.
+- **Prix du chat = grille par taille de véhicule**, comme le reste du site (« prix à confirmer » tant qu'elle est vide), pas les prix uniques de l'agent WhatsApp.
+- **Rendez-vous** : le chat renvoie vers `/reserver`. **Devis** : besoin, voiture, prénom, téléphone, photos (6 au plus) ; le garage répond dans le chat, par téléphone ou WhatsApp. L'IA ne regarde pas les photos et ne donne jamais de prix de devis.
+- Visiteur anonyme reconnu par un jeton du navigateur ; un client connecté peut aussi demander l'état de sa voiture et de ses rendez-vous.
+- Côté garage : page Messages → « Chat du site » (module `messages`), alerte WhatsApp `message_site` (à faire valider chez Meta) seulement si le visiteur est joignable.
+
+## Décisions du 29/12/2026 (version téléphone du site client)
+
+Demande d'Oussama : le téléphone est l'usage principal des clients, le site doit s'y comporter comme une application. Détails : `docs/version-telephone.md`.
+
+- **Barre du bas** pour tous, visiteurs compris : Réserver au milieu, le chat dans « Aide ». Sur téléphone, le bouton rond du chat ne flotte plus au-dessus des pages (il cachait des boutons) ; une page sans barre du bas porte `BoutonAide` dans son en-tête et s'ajoute à `AIDE_INTEGREE` (`fenetre-chat.tsx`).
+- **Choix dans une feuille** qui monte du bas (`components/feuille.tsx`) : fiche d'une prestation, marque, modèle, compte. Pas de `datalist` sur téléphone.
+- **Présentation de l'ordinateur inchangée** pour l'accueil public et la réservation (demande du 19/12).
+- Tout élément collé en haut ou en bas tient compte de `env(safe-area-inset-*)` : l'appli installée sur iPhone passe sous l'heure et la barre d'accueil.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
