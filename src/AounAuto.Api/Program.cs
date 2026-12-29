@@ -38,6 +38,8 @@ builder.Services.AddOpenApi();
 var simulation = builder.Configuration.GetValue<bool?>("Connexion:Simulation") ?? builder.Environment.IsDevelopment();
 builder.Services.AddSingleton<LimiteurDemandesCode>();
 builder.Services.AddSingleton<LimiteurNouveauxNumeros>();
+builder.Services.AddSingleton<LimiteurChat>();
+builder.Services.AddScoped<AlerteChatSite>();
 builder.Services.AddScoped<EnvoiPromo>();
 builder.Services.AddScoped<AnniversairesDuJour>();
 
@@ -127,6 +129,7 @@ app.MapTarifs();
 app.MapGarage();
 app.MapGerant();
 app.MapConversations();
+app.MapDiscussionsSite();
 app.MapAtelier();
 app.MapInspection();
 app.MapComptes();
@@ -139,6 +142,8 @@ app.MapEspaceClient();
 app.MapAppareilsClient();
 app.MapReservation();
 app.MapOffresPubliques();
+
+app.MapChatSite();
 app.MapAvantages();
 app.MapOffres();
 app.MapTableauDeBord();

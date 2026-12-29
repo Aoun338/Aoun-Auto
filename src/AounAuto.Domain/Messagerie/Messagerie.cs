@@ -30,7 +30,7 @@ public enum StatutConversation
 }
 
 /// <summary>Une conversation WhatsApp par client.</summary>
-public class Conversation
+public class Conversation : IEchangeAgent
 {
     public Guid Id { get; set; }
     public Guid ClientId { get; set; }

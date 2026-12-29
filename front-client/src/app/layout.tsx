@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { DM_Sans, Outfit } from "next/font/google";
+import { FenetreChat } from "@/components/chat/fenetre-chat";
 import { Session } from "@/components/session";
 import "./globals.css";
 
@@ -23,7 +24,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <script dangerouslySetInnerHTML={{ __html: `try{if(localStorage.getItem("aa_jeton"))document.documentElement.dataset.session="1"}catch{}` }} />
       </head>
       <body className="min-h-dvh antialiased">
-        <Session>{children}</Session>
+        <Session>
+          {children}
+          <FenetreChat />
+        </Session>
       </body>
     </html>
   );

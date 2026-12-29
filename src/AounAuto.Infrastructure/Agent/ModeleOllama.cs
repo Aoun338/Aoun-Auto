@@ -12,6 +12,12 @@ public sealed class OptionsAgent
     public string Modele { get; set; } = "ollama";
     public string ModeleClaude { get; set; } = "claude-haiku-5-5";
     public string ModeleOllama { get; set; } = "llama3.1";
+
+    /// <summary>Attente maximum d'une réponse dans le chat du site ; au-delà, le visiteur est invité à laisser son numéro.</summary>
+    public int DelaiSiteSecondes { get; set; } = 25;
+
+    /// <summary>Plafond de réponses de l'IA par jour dans le chat du site (tous visiteurs confondus) : borne le coût.</summary>
+    public int ReponsesSiteParJour { get; set; } = 500;
     public string UrlOllama { get; set; } = "http://localhost:11434";
 }
 

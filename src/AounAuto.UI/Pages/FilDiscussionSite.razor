@@ -1,0 +1,151 @@
+@page "/messages/site/{Id:guid}"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@implements IDisposable
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Chat du site · Aoun Auto</PageTitle>
+
+<MudButton Href="/messages" StartIcon="@Icons.Material.Filled.ArrowBack" Variant="Variant.Text" Class="mt-2">Messages</MudButton>
+
+@if (_detail is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    var d = _detail.Discussion;
+    <div class="d-flex align-center my-2">
+        <div class="flex-grow-1">
+            <MudText Typo="Typo.h6">@(d.Nom ?? "Visiteur du site")</MudText>
+            <MudText Typo="Typo.caption">@(d.Voiture ?? "Voiture non précisée")</MudText>
+        </div>
+        <PuceStatut Statut="@(d.AttendReponse ? "ATraiter" : d.Statut)" />
+    </div>
+    @if (d.Telephone is not null)
+    {
+        <div class="d-flex flex-wrap gap-2 mb-2">
+            <MudButton Href="@($"tel:{d.Telephone}")" Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Call">@d.Telephone</MudButton>
+            <MudButton Href="@($"https://wa.me/{d.Telephone.TrimStart('+')}")" Target="_blank" rel="noopener" Variant="Variant.Outlined"
+                       StartIcon="@Icons.Material.Outlined.Forum">WhatsApp</MudButton>
+        </div>
+        <MudText Typo="Typo.caption" Class="mud-text-secondary">
+            @(d.TelephoneVerifie ? "Client connecté : numéro vérifié." : "Numéro saisi par le visiteur, non vérifié.")
+        </MudText>
+    }
+    @if (d.AttendReponse && d.Raison is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Dense="true" Class="my-2">@d.Raison</MudAlert>
+    }
+
+    <MudPaper Class="pa-3 my-3" Elevation="0" Style="background: var(--mud-palette-background-gray)">
+        @foreach (var m in _detail.Messages)
+        {
+            var visiteur = m.Auteur == "Client";
+            <div class="d-flex @(visiteur ? "justify-start" : "justify-end") mb-2">
+                <MudPaper Class="pa-2" Elevation="1" Style="@($"max-width: 80%; background: {(visiteur ? "#ffffff" : "#d8ecf2")}")">
+                    @if (m.Photo)
+                    {
+                        @if (_photos.TryGetValue(m.Id, out var source))
+                        {
+                            <img src="@source" alt="Photo envoyée par le visiteur" style="max-width: 100%; border-radius: 10px; display: block" />
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2">Photo en cours de chargement</MudText>
+                        }
+                    }
+                    else
+                    {
+                        <MudText Typo="Typo.body2" Style="white-space: pre-wrap; overflow-wrap: anywhere">@m.Texte</MudText>
+                    }
+                    <MudText Typo="Typo.caption" Class="mud-text-secondary">
+                        @(m.Auteur switch { "Agent" => "Assistant · ", "Gerant" => "Vous · ", _ => "" })@m.Le.ToLocalTime().ToString("dd/MM HH:mm")
+                    </MudText>
+                </MudPaper>
+            </div>
+        }
+    </MudPaper>
+
+    <MudTextField @bind-Value="_reponse" Label="Votre réponse" Lines="3" MaxLength="1000" Variant="Variant.Outlined" Immediate="true"
+                  HelperText="@(d.Telephone is null ? "Le visiteur la lit dans la fenêtre du site, s'il y est encore." : "Le visiteur la lit dans la fenêtre du site. S'il est parti, appelez-le ou écrivez-lui sur WhatsApp.")" />
+    <MudButton Class="mt-2" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+               Disabled="@(_envoi || string.IsNullOrWhiteSpace(_reponse))" OnClick="RepondreAsync">
+        Envoyer (l'assistant se met en pause)
+    </MudButton>
+    @if (d.Statut != "Agent")
+    {
+        <MudButton Class="mt-2" Variant="Variant.Outlined" Color="Color.Success" FullWidth="true" OnClick="TraiteeAsync">
+            Demande réglée, l'assistant reprend
+        </MudButton>
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+
+    private DiscussionDetail? _detail;
+    private readonly Dictionary<Guid, string> _photos = [];
+    private string? _reponse;
+    private bool _envoi;
+    private Timer? _minuterie;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+        _minuterie = new Timer(_ => InvokeAsync(ChargerAsync), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _detail = await Api.DiscussionSiteAsync(Id);
+            StateHasChanged();
+            foreach (var m in _detail?.Messages.Where(m => m.Photo && !_photos.ContainsKey(m.Id)).ToList() ?? [])
+                if (await Api.PhotoDiscussionAsync(m.Id) is { } source)
+                    _photos[m.Id] = source;
+            StateHasChanged();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private async Task RepondreAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.RepondreDiscussionAsync(Id, _reponse!);
+            _reponse = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+
+    private async Task TraiteeAsync()
+    {
+        try
+        {
+            await Api.DiscussionTraiteeAsync(Id);
+            Snackbar.Add("C'est noté, l'assistant reprend la discussion.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    public void Dispose() => _minuterie?.Dispose();
+}
