@@ -44,11 +44,25 @@ html, body {
     -webkit-font-smoothing: antialiased;
 }
 
-.chargement {
-    margin: 40vh auto 0;
-    text-align: center;
-    color: var(--aa-texte-2);
+/* ---- Écran de démarrage (index.html, avant Blazor) ---- */
+.aa-demarrage {
+    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; background: var(--aa-nuit); color: #F8FAFC;
 }
+.aa-demarrage__marque { display: flex; align-items: center; justify-content: center; height: 72px; margin-bottom: 28px; font-size: 1.75rem; font-weight: 700; letter-spacing: -.02em; text-align: center; }
+.aa-demarrage__marque img { display: block; height: 72px; max-width: min(300px, 80vw); object-fit: contain; }
+.aa-demarrage__barre { position: relative; width: min(240px, 70vw); height: 4px; border-radius: 999px; overflow: hidden; background: rgba(248, 250, 252, .16); }
+/* Blazor met à jour --blazor-load-percentage pendant le téléchargement. */
+.aa-demarrage__barre span { position: absolute; inset: 0 auto 0 0; width: var(--blazor-load-percentage, 0%); border-radius: inherit; background: var(--aa-action); transition: width 200ms ease-out; }
+/* Reflet animé par transform : il continue de bouger pendant que Blazor démarre et occupe le navigateur. */
+.aa-demarrage__barre::after {
+    content: ""; position: absolute; inset: 0; will-change: transform;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+    animation: aa-demarrage 1.4s ease-in-out infinite;
+}
+.aa-demarrage__texte { margin: 14px 0 0; color: #CBD5E1; font-size: .875rem; }
+@keyframes aa-demarrage { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .aa-demarrage__barre::after { animation: none; opacity: 0; } }
 
 /* Focus visible pour le clavier (accessibilité, priorité 1). */
 :focus-visible {
