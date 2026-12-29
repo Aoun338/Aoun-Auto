@@ -81,6 +81,7 @@ Conception : `docs/superpowers/specs/2026-12-09-refonte-visuelle-design.md` ; é
 - **Prix = prestation × catégorie de véhicule**, calculé par le serveur (`GrilleTarifaire`). La grille démarre **vide** : l'appli affiche « Prix à confirmer ». Aucun prix inventé, même en exemple. Les prix uniques du catalogue restent pour l'agent WhatsApp (décision d'Oussama).
 - **Catégories configurables** en base (6 au départ), modèles de référence Golf 8 (Compacte), Série 3 et Classe C (Berline).
 - **Photos** : Wikimedia Commons (BMW et Mercedes en CC BY-SA 4.0, Golf en CC0), plaques floutées (règle de la marque), marquées « Photo d'illustration », crédits sur `/credits-photos`. Sans photo : silhouette SVG de la catégorie.
+- **Photos des prestations** (29/12/2026, site client) : une photo par prestation qui montre le geste (Unsplash, licence gratuite), dans `front-client/public/img/prestations/{cle}-480.webp` et `-960.webp`, format 3:2, sujet lisible au centre même en carré, crédits sur `/credits`.
 - **Réservation dans l'appli** (phase 2, après `espace-client`) : crée une demande de rendez-vous que le gérant valide, comme celles de WhatsApp.
 
 ## Décisions du 09/12/2026 (espace client et offres)
