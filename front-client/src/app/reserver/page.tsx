@@ -379,13 +379,13 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
         {catalogue?.prestations.map((p) => {
           const actif = p.cle === etat.cle;
           const Icone = icones[p.cle] ?? Sparkles;
-          const src = photo(p.photo);
+          const src = photo(p.photo, 960);
           return (
             <motion.button key={p.cle} type="button" role="radio" aria-checked={actif} disabled={!p.reservable} onClick={() => choisir(p)}
               whileTap={{ scale: .98 }}
               className={cn("group relative overflow-hidden rounded-[20px] border bg-noir/50 text-left transition-[border-color,box-shadow,transform] duration-200",
                 actif ? "halo-rouge border-transparent" : "border-white/10 hover:-translate-y-0.5 hover:border-white/25",
-                !p.reservable && "cursor-not-allowed opacity-50 hover:translate-y-0")}>
+                !p.reservable && "cursor-not-allowed opacity-75 hover:translate-y-0")}>
               {/* Téléphone : titre posé sur la photo, icône rouge et flèche ronde (style des visuels Aoun Auto). */}
               <span className="relative block h-[168px] sm:hidden">
                 {src && <Image src={src} alt="" fill sizes="50vw" className="object-cover" />}
@@ -401,9 +401,9 @@ function EtapePrestation({ titre, etat, maj, catalogue, erreurCatalogue, recharg
                 </span>}
               </span>
               {/* Tablette et ordinateur : présentation d'origine. */}
-              <span className="relative hidden h-28 sm:block">
+              <span className="relative hidden h-36 sm:block">
                 {src && <Image src={src} alt="" fill sizes="220px" className="object-cover transition-transform duration-500 group-hover:scale-105" />}
-                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.1),rgba(8,8,8,.85))]" />
+                <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_40%,rgba(8,8,8,.75))]" />
                 <span className={cn("absolute left-2.5 top-2.5 grid size-9 place-items-center rounded-full border backdrop-blur-md",
                   actif ? "border-transparent bg-rouge-vif" : "border-white/20 bg-noir/50")}>
                   {actif ? <Check className="size-4" strokeWidth={3} aria-hidden="true" /> : <Icone className="size-[18px]" strokeWidth={1.7} aria-hidden="true" />}
