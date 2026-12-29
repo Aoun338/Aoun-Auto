@@ -6,12 +6,13 @@ import { motion } from "framer-motion";
 import { ArrowRight, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alerte, Bloc, MentionPhoto, NavBas, Page } from "@/components/communs";
-import { IconeWhatsApp } from "@/components/icones";
+import { EnTeteClient } from "@/components/en-tete-client";
+import { InstallerAppli } from "@/components/installer-appli";
 import { useSession } from "@/components/session";
 import { etapes, rangEtape } from "@/components/suivi-etapes";
 import { heure, jourLong, majuscule, photo } from "@/lib/format";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
-import type { AccueilClient, CatalogueReservation, Garage, Reservation } from "@/lib/types";
+import { useApi, useSuivreEnDirect } from "@/lib/use-api";
+import type { AccueilClient, CatalogueReservation, Reservation } from "@/lib/types";
 
 const apparition = { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 } };
 
@@ -21,8 +22,9 @@ export function AccueilClientConnecte() {
   const pret = session.client;
   const accueil = useApi<AccueilClient>("/api/client/accueil", pret);
   const rdv = useApi<Reservation[]>("/api/client/reservations", pret);
-  const garage = useApi<Garage>("/api/garage");
   const catalogue = useApi<CatalogueReservation>("/api/prestations");
+
+  useSuivreEnDirect(accueil.recharger, pret && (accueil.donnees?.enCours.length ?? 0) > 0);
 
   const prenom = accueil.donnees?.nom || session.nom;
   const enCours = accueil.donnees?.enCours[0];
@@ -32,38 +34,27 @@ export function AccueilClientConnecte() {
 
   return (
     <Page>
-      <section className="relative h-[540px] overflow-hidden">
+      <section className="relative h-[300px] overflow-hidden">
         <Image src="/img/vehicules/bmw-serie-3-960.webp" alt="BMW Série 3 noire, photo d'illustration" fill priority
-          sizes="(max-width: 448px) 100vw, 448px" className="object-cover object-[55%_50%]" />
+          sizes="(max-width: 448px) 100vw, 448px" className="object-cover object-[55%_60%]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.55)_0%,rgba(11,12,14,0)_28%,rgba(11,12,14,.35)_55%,#0b0c0e_100%)]" />
-        <header className="absolute inset-x-0 top-0 flex items-center justify-between px-5 py-4">
-          <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={130} height={40} priority unoptimized className="h-10 w-auto" />
-          <button type="button" onClick={session.deconnecter} aria-label="Se déconnecter"
-            className="grid size-10 place-items-center rounded-full border border-creme/30 bg-nuit/40 font-semibold">
-            {(prenom || "?").charAt(0).toUpperCase()}
-          </button>
-        </header>
-        <MentionPhoto className="absolute right-5 top-[70px]" />
-        <motion.div {...apparition} transition={{ duration: .5 }} className="absolute inset-x-0 bottom-0 px-5 pb-6">
-          <p className="surtitre mb-2.5">Lavage · Detailing · Mécanique</p>
-          <h1 className="titre text-[34px] font-bold leading-[1.08] tracking-tight">
-            {prenom ? `Bonjour ${prenom}.` : "Bonjour."}<br />Votre voiture mérite le meilleur.
-          </h1>
-          <div className="mt-5 flex gap-2.5">
-            <Button asChild className="flex-1"><Link href="/reserver">Réserver un créneau <ArrowRight className="size-[18px]" aria-hidden="true" /></Link></Button>
-            {garage.donnees && (
-              <a href={lienWhatsApp(garage.donnees.telephone)} target="_blank" rel="noopener" aria-label="Écrire au garage sur WhatsApp"
-                className="grid size-14 place-items-center rounded-2xl border border-creme/25 bg-carte/70 hover:bg-carte">
-                <IconeWhatsApp />
-              </a>
-            )}
-          </div>
+        <EnTeteClient className="absolute inset-x-0 top-0" />
+        <MentionPhoto className="absolute right-5 top-[calc(64px+env(safe-area-inset-top))]" />
+        <motion.div {...apparition} transition={{ duration: .4 }} className="absolute inset-x-0 bottom-0 px-5 pb-4">
+          <h1 className="titre text-[30px] font-bold leading-[1.08] tracking-tight">{prenom ? `Bonjour ${prenom}` : "Bonjour"}</h1>
+          <p className="mt-1.5 text-[15px] text-gris-2">
+            {enCours ? (enCours.etape === "Prete" ? "Votre voiture vous attend au garage." : "On s'occupe de votre voiture.") : "Votre voiture mérite le meilleur."}
+          </p>
         </motion.div>
       </section>
 
       <div className="flex flex-col gap-3.5 px-5 pt-2">
         {accueil.erreur && <Alerte>{accueil.erreur}</Alerte>}
         {accueil.chargement && <><Bloc className="h-32" /><Bloc className="h-24" /></>}
+
+        {accueil.donnees && !enCours && !prochain && (
+          <Button asChild className="w-full"><Link href="/reserver">Réserver un créneau <ArrowRight className="size-[18px]" aria-hidden="true" /></Link></Button>
+        )}
 
         {enCours && (
           <motion.div {...apparition} transition={{ delay: .1 }}>
@@ -116,14 +107,13 @@ export function AccueilClientConnecte() {
           </motion.div>
         )}
 
-        <div className="mt-3 flex items-baseline justify-between">
-          <h2 className="titre text-xl font-bold">Nos prestations</h2>
-          <Link href="/reserver" className="text-[13px] font-semibold text-rouge-clair">Réserver</Link>
-        </div>
-        <div className="-mr-5 flex snap-x gap-3 overflow-x-auto pb-1 pr-5 [scrollbar-width:none]">
+        <InstallerAppli masquable />
+
+        <h2 className="titre mt-3 text-xl font-bold">Nos prestations</h2>
+        <div className="sans-barre -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-1">
           {catalogue.chargement && <><Bloc className="h-44 w-[200px] shrink-0" /><Bloc className="h-44 w-[200px] shrink-0" /></>}
           {vitrine.map((p) => (
-            <Link key={p.cle} href="/reserver" className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte">
+            <Link key={p.cle} href={`/prestations/${p.cle}`} className="w-[200px] shrink-0 snap-start overflow-hidden rounded-[18px] border border-ligne bg-carte">
               <Image src={photo(p.photo)!} alt="" width={480} height={270} className="h-[120px] w-full object-cover" />
               <div className="px-3.5 pb-3.5 pt-3">
                 <p className="titre font-semibold">{p.nom}</p>

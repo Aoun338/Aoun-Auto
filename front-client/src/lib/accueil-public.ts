@@ -49,6 +49,19 @@ export function horaires(g: Pick<Garage, "ouverture" | "fermeture" | "joursFerme
   };
 }
 
+const minutesDe = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+/** Ouvert ou fermé à cet instant, à l'heure de Tunis. */
+export function etatOuverture(g: Pick<Garage, "ouverture" | "fermeture" | "joursFermeture">, maintenant: Date) {
+  const morceaux = Object.fromEntries(new Intl.DateTimeFormat("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Africa/Tunis" })
+    .formatToParts(maintenant).map((p) => [p.type, p.value]));
+  const minutes = Number(morceaux.hour) * 60 + Number(morceaux.minute);
+  const jourFerme = g.joursFermeture.some((j) => j.toLowerCase() === morceaux.weekday.toLowerCase());
+  if (!jourFerme && minutes >= minutesDe(g.ouverture) && minutes < minutesDe(g.fermeture)) return { ouvert: true, texte: `Ouvert · ferme à ${heureCourte(g.fermeture)}` };
+  if (!jourFerme && minutes < minutesDe(g.ouverture)) return { ouvert: false, texte: `Fermé · ouvre à ${heureCourte(g.ouverture)}` };
+  return { ouvert: false, texte: jourFerme ? "Fermé aujourd'hui" : "Fermé pour ce soir" };
+}
+
 /** L'adresse de départ de la base est « À compléter » : on ne l'affiche pas à un visiteur. */
 export const adresseConnue = (adresse: string | null | undefined) =>
   adresse && !/^à compléter/i.test(adresse.trim()) ? adresse.trim() : null;

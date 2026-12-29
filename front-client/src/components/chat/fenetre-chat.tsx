@@ -7,19 +7,24 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, CalendarCheck, Camera, ChevronDown, FileText, ImageIcon, MessageCircle } from "lucide-react";
 import { FormulaireCoordonnees } from "@/components/chat/formulaire-coordonnees";
+import { useZoneVisible } from "@/components/feuille";
 import { useSession } from "@/components/session";
 import { ErreurApi } from "@/lib/api";
 import {
   ACCUEIL, ASSISTANT, envoyerCoordonnees, envoyerMessage, envoyerPhoto, lireDiscussion, lirePhoto, souvenir, type Discussion, type Raccourci,
 } from "@/lib/chat";
 import { formulaireOuvert, morceaux, type MessageChat } from "@/lib/chat-outils";
+import { messagesNonLus, surOuvertureChat } from "@/lib/chat-ouverture";
 import { cn } from "@/lib/utils";
 
 /** Pages sans chat : l'affiche à imprimer et le devis reçu par lien. */
 const SANS_CHAT = ["/affiche", "/devis"];
 
-/** Écrans avec une barre fixe en bas : le bouton du chat se place au-dessus. */
-const AVEC_BARRE = ["/", "/reserver", "/suivi", "/fidelite"];
+/**
+ * Écrans qui ont leur propre bouton « Aide » sur téléphone (barre du bas ou en-tête) : le bouton flottant n'y paraît
+ * que sur grand écran, car il cachait les boutons et le texte de la page.
+ */
+const AIDE_INTEGREE = ["/", "/reserver", "/suivi", "/fidelite", "/connexion", "/prestations"];
 
 const outil = "grid size-11 cursor-pointer place-items-center rounded-xl text-gris-2 hover:bg-ligne hover:text-creme disabled:opacity-45";
 const raccourciBas = "flex h-11 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-[15px] font-semibold text-rouge-clair hover:bg-ligne disabled:opacity-45";
@@ -31,10 +36,10 @@ export function FenetreChat() {
   const session = useSession();
   if (!session.pret || SANS_CHAT.some((p) => chemin === p || chemin.startsWith(`${p}/`))) return null;
   // Connexion ou déconnexion : la fenêtre repart de zéro et décide si l'ancienne discussion est encore à cette personne.
-  return <Chat key={session.client ? "client" : "visiteur"} connecte={session.client} barre={AVEC_BARRE.includes(chemin)} />;
+  return <Chat key={session.client ? "client" : "visiteur"} connecte={session.client} integree={AIDE_INTEGREE.some((p) => chemin === p || (p !== "/" && chemin.startsWith(`${p}/`)))} />;
 }
 
-function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
+function Chat({ connecte, integree }: { connecte: boolean; integree: boolean }) {
   const [ouvert, setOuvert] = useState(false);
   const [discussion, setDiscussion] = useState<Discussion | null>(null);
   const [vus, setVus] = useState(0);
@@ -53,6 +58,10 @@ function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
   const envoi = envoiTexte !== null;
   const nonLus = ouvert ? 0 : Math.max(0, recus(messages) - vus);
   const suivre = discussion?.suivre ?? false;
+  const zone = useZoneVisible();
+
+  useEffect(() => surOuvertureChat(() => setOuvert(true)), []);
+  useEffect(() => messagesNonLus.ecrire(nonLus), [nonLus]);
 
   const rafraichir = useCallback(async () => {
     if (!jeton.current || occupe.current || document.hidden) return;
@@ -106,7 +115,7 @@ function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
   const fermer = useCallback(() => {
     setVus(nombreRecus);
     setOuvert(false);
-    requestAnimationFrame(() => lanceur.current?.focus());
+    requestAnimationFrame(() => lanceur.current?.focus({ preventScroll: true }));
   }, [nombreRecus]);
 
   useEffect(() => {
@@ -155,8 +164,8 @@ function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
       {!ouvert && (
         <button ref={lanceur} type="button" onClick={() => setOuvert(true)}
           aria-label={nonLus ? `Ouvrir le chat, ${nonLus} message${nonLus > 1 ? "s" : ""} non lu${nonLus > 1 ? "s" : ""}` : "Ouvrir le chat du garage"}
-          className={cn("fixed right-4 z-40 grid size-14 cursor-pointer place-items-center rounded-full bg-rouge text-white shadow-[0_10px_30px_-8px_rgba(0,0,0,.8)] hover:bg-[#b00e28] sm:right-6",
-            barre ? "bottom-[calc(96px+env(safe-area-inset-bottom))]" : "bottom-[calc(20px+env(safe-area-inset-bottom))]")}>
+          className={cn("fixed right-4 z-40 size-14 cursor-pointer place-items-center rounded-full bg-rouge text-white shadow-[0_10px_30px_-8px_rgba(0,0,0,.8)] hover:bg-[#b00e28] sm:right-6",
+            integree ? "hidden bottom-6 lg:grid" : "grid bottom-[calc(20px+env(safe-area-inset-bottom))]")}>
           <MessageCircle className="size-6" strokeWidth={1.9} aria-hidden="true" />
           {nonLus > 0 && (
             <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-creme text-[11px] font-bold text-rouge">{nonLus}</span>
@@ -166,16 +175,16 @@ function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
 
       <AnimatePresence>
         {ouvert && (
-          <motion.section role="dialog" aria-label={`Chat avec ${ASSISTANT.garage}`}
+          <motion.section role="dialog" data-chat-ouvert style={zone ? { "--hauteur": `${zone.hauteur}px`, "--haut": `${zone.haut}px` } as React.CSSProperties : undefined} aria-label={`Chat avec ${ASSISTANT.garage}`}
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 24 }} transition={{ duration: .2 }}
-            className="fixed inset-x-2 bottom-2 z-50 flex h-[min(620px,calc(100dvh-72px))] flex-col overflow-hidden rounded-3xl border border-ligne-2 bg-nuit shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[392px]">
-            <header className="flex items-center gap-3 border-b border-ligne bg-carte px-4 py-3">
+            className="fixed inset-x-0 top-[var(--haut,0px)] z-50 flex h-[var(--hauteur,100dvh)] flex-col overflow-hidden bg-nuit sm:inset-x-auto sm:top-auto sm:h-[min(620px,calc(100dvh-72px))] sm:rounded-3xl sm:border sm:border-ligne-2 sm:shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] sm:bottom-6 sm:right-6 sm:w-[392px]">
+            <header className="flex items-center gap-3 border-b border-ligne bg-carte px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))]">
               <Image src="/logo/aoun-auto-icone.svg" alt="" width={40} height={40} unoptimized className="size-10 rounded-full bg-nuit object-contain p-1" />
               <div className="min-w-0 flex-1">
                 <h2 className="titre font-semibold leading-tight">{ASSISTANT.nom} · {ASSISTANT.garage}</h2>
                 <p className="text-xs text-gris">Assistante automatique du garage</p>
               </div>
-              <button type="button" onClick={fermer} aria-label="Réduire le chat" className={outil}>
+              <button type="button" onClick={fermer} aria-label="Fermer le chat" className={outil}>
                 <ChevronDown className="size-5" aria-hidden="true" />
               </button>
             </header>
@@ -222,7 +231,7 @@ function Chat({ connecte, barre }: { connecte: boolean; barre: boolean }) {
               <div ref={fin} />
             </div>
 
-            <div className="border-t border-ligne bg-carte px-3 pb-3 pt-1.5">
+            <div className="border-t border-ligne bg-carte px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-1.5">
               <div className="flex items-center">
                 <button type="button" disabled={envoi} onClick={() => raccourci("Rdv", "Je veux un rendez-vous")} aria-label="Prendre rendez-vous" className={raccourciBas}>
                   <CalendarCheck className="size-[18px]" aria-hidden="true" /> RDV

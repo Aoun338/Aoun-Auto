@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { jeton } from "@/lib/api";
 import { lienConnexion } from "@/lib/navigation";
 import { signalerAppareil } from "@/lib/appareil";
+import { oublierReponses } from "@/lib/use-api";
 import { enregistrerServiceWorker } from "@/lib/notifications";
 
 interface EtatSession {
@@ -57,10 +58,12 @@ export function Session({ children }: { children: React.ReactNode }) {
 
   const connecter = useCallback((valeur: string) => {
     jeton.ecrire(valeur);
+    oublierReponses();
     setCharge(lire(valeur));
   }, []);
   const deconnecter = useCallback(() => {
     jeton.effacer();
+    oublierReponses();
     setCharge(null);
   }, []);
 

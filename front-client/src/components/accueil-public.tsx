@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Clock, MapPin, Plus, Sparkles, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MentionPhoto } from "@/components/communs";
+import { MentionPhoto, NavBas } from "@/components/communs";
 import { IconeWhatsApp } from "@/components/icones";
 import { iconesPrestations } from "@/components/icones-prestations";
 import { Chargement, FOND_MOBILE, MessageErreur } from "@/components/reservation/decor";
-import { adresseConnue, conditionsOffre, gainOffre, horaires, nomDitLeGain } from "@/lib/accueil-public";
+import { adresseConnue, conditionsOffre, etatOuverture, gainOffre, horaires, nomDitLeGain } from "@/lib/accueil-public";
 import { photo } from "@/lib/format";
 import { lienConnexion } from "@/lib/navigation";
 import type { CatalogueReservation, Garage, OffrePublique, Prestation } from "@/lib/types";
@@ -40,7 +40,7 @@ export function AccueilPublic({ attente }: { attente: boolean }) {
       <a href="#contenu" className="sr-only z-50 rounded-full bg-white px-4 py-3 font-semibold text-noir focus:not-sr-only focus:fixed focus:left-4 focus:top-4">
         Aller au contenu
       </a>
-      <EnTete ancres={sansOffre ? ancres.filter((a) => a.href !== "#offres") : ancres} />
+      <EnTete garage={garage.donnees} ancres={sansOffre ? ancres.filter((a) => a.href !== "#offres") : ancres} />
       <main id="contenu">
         <Ouverture garage={garage.donnees} />
         {!sansOffre && <Offres offres={offres.donnees} />}
@@ -50,14 +50,15 @@ export function AccueilPublic({ attente }: { attente: boolean }) {
         <Contact garage={garage.donnees} whatsapp={whatsapp} />
       </main>
       <PiedDePage />
+      <NavBas visiteur className="lg:hidden" />
     </div>
   );
 }
 
-function EnTete({ ancres }: { ancres: { href: string; nom: string }[] }) {
+function EnTete({ ancres, garage }: { garage: Garage | null; ancres: { href: string; nom: string }[] }) {
   return (
     <header className="fixed inset-x-0 top-0 z-40 border-b border-white/[.07] bg-noir/70 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-      <div className={cn(largeur, "flex h-16 items-center gap-3 lg:h-20")}>
+      <div className={cn(largeur, "flex h-14 items-center gap-3 lg:h-20")}>
         <a href="#contenu" className="mr-auto flex min-h-11 items-center">
           <Image src="/logo/aoun-auto-logo-fond-sombre.svg" alt="Aoun Auto" width={132} height={40} priority unoptimized className="h-9 w-auto lg:h-11" />
         </a>
@@ -68,13 +69,31 @@ function EnTete({ ancres }: { ancres: { href: string; nom: string }[] }) {
             ))}
           </ul>
         </nav>
-        <Link href="/connexion" className="flex size-11 items-center justify-center gap-2 rounded-full border border-white/20 text-[15px] font-medium hover:border-white/50 sm:w-auto sm:px-4">
+        <Ouverte garage={garage} />
+        <Link href="/connexion" className="hidden h-11 items-center justify-center gap-2 rounded-full border border-white/20 px-4 text-[15px] font-medium hover:border-white/50 lg:flex">
           <UserRound className="size-[18px]" strokeWidth={1.8} aria-hidden="true" />
-          <span className="max-sm:sr-only">Espace client</span>
+          Espace client
         </Link>
-        <Button asChild className={cn(rouge, "h-11 px-5 text-[15px]")}><Link href="/reserver">Réserver</Link></Button>
+        <Button asChild className={cn(rouge, "h-11 px-5 text-[15px] max-lg:hidden")}><Link href="/reserver">Réserver</Link></Button>
       </div>
     </header>
+  );
+}
+
+const chaqueMinute = (rappel: () => void) => {
+  const minuterie = window.setInterval(rappel, 60_000);
+  return () => window.clearInterval(minuterie);
+};
+
+/** « Ouvert · ferme à 18 h », calculé avec les horaires du garage et l'heure de Tunis. */
+function Ouverte({ garage }: { garage: Garage | null }) {
+  const minute = useSyncExternalStore(chaqueMinute, () => Math.floor(Date.now() / 60_000), () => 0);
+  if (!garage || !minute) return null;
+  const { ouvert, texte } = etatOuverture(garage, new Date(minute * 60_000));
+  return (
+    <p className="flex items-center gap-2 text-[13px] font-medium text-[#d6d6d6] lg:hidden">
+      <span aria-hidden="true" className={cn("size-2 rounded-full", ouvert ? "bg-[#3ccf7e]" : "bg-[#e0a33a]")} />{texte}
+    </p>
   );
 }
 
@@ -82,29 +101,29 @@ function Ouverture({ garage }: { garage: Garage | null }) {
   const h = garage && horaires(garage);
   const adresse = adresseConnue(garage?.adresse);
   return (
-    <section className="relative isolate flex min-h-[min(100svh,860px)] flex-col justify-end overflow-hidden">
+    <section className="relative isolate flex min-h-[min(calc(100svh-68px),680px)] lg:min-h-[min(100svh,860px)] flex-col justify-end overflow-hidden">
       <div className="absolute inset-x-0 top-0 -z-10 h-[62%] lg:left-auto lg:h-full lg:w-[72%]">
         <Image src={FOND_MOBILE} alt="Polissage du capot d'une voiture noire" fill priority sizes="(min-width: 1024px) 72vw, 100vw" quality={75}
           className="object-cover object-[70%_40%] lg:object-[60%_45%]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,.5)_0%,rgba(8,8,8,0)_30%,rgba(8,8,8,.25)_60%,#080808_100%)]" />
         <div className="absolute inset-0 hidden bg-[linear-gradient(90deg,#080808_0%,rgba(8,8,8,.82)_24%,rgba(8,8,8,.1)_62%,rgba(8,8,8,.25)_100%)] lg:block" />
       </div>
-      <MentionPhoto className="absolute right-5 top-[calc(76px+env(safe-area-inset-top))] lg:right-10 lg:top-24" />
-      <div className={cn(largeur, "pb-10 pt-[46svh] lg:pb-16 lg:pt-40")}>
+      <MentionPhoto className="absolute right-5 top-[calc(68px+env(safe-area-inset-top))] lg:right-10 lg:top-24" />
+      <div className={cn(largeur, "pb-7 pt-[38svh] lg:pb-16 lg:pt-40")}>
         <h1 className="titre max-w-[13ch] text-[clamp(2.25rem,1.35rem+4vw,4.5rem)] font-bold leading-[1.02] tracking-[-.02em]">
           Lavage, detailing, mécanique. <span className="block whitespace-nowrap text-[#ff3b45]">Un seul garage.</span>
         </h1>
-        <p className="mt-5 max-w-[46ch] text-[17px] leading-relaxed text-[#d6d6d6] lg:text-xl lg:leading-relaxed">
+        <p className="mt-4 max-w-[46ch] text-base leading-relaxed text-[#d6d6d6] lg:text-xl lg:leading-relaxed">
           Choisissez votre prestation et votre créneau en ligne. Un message WhatsApp vous prévient quand la voiture est prête.
         </p>
-        <div className="mt-7 flex gap-3">
+        <div className="mt-6 flex gap-3">
           <Button asChild className={cn(rouge, "max-sm:flex-1 sm:px-8")}>
             <Link href="/reserver">Réserver <ArrowRight className="size-[18px]" aria-hidden="true" /></Link>
           </Button>
           <Button asChild variant="contour" className={cn(verre, "max-sm:flex-1 sm:px-8")}><a href="#services">Services</a></Button>
         </div>
         {/* Hauteur réservée : la page ne saute pas quand les horaires arrivent. */}
-        <ul className="mt-8 flex min-h-6 flex-wrap gap-x-7 gap-y-2 text-[15px] text-[#d0d0d0]">
+        <ul className="mt-5 flex min-h-6 flex-wrap max-lg:text-sm gap-x-7 gap-y-2 text-[15px] text-[#d0d0d0]">
           {h && <li className="flex items-center gap-2"><Clock className="size-4 text-metal" aria-hidden="true" />{h.heures}, {h.fermeture.toLowerCase()}</li>}
           {adresse && <li className="flex items-center gap-2"><MapPin className="size-4 text-metal" aria-hidden="true" />{adresse}</li>}
         </ul>
@@ -124,10 +143,10 @@ function TitreSection({ children, sous }: { children: React.ReactNode; sous?: Re
 
 function Offres({ offres }: { offres: OffrePublique[] | null }) {
   return (
-    <section id="offres" className="scroll-mt-20 border-y border-white/[.07] bg-[#101012] py-14 lg:py-20">
+    <section id="offres" className="scroll-mt-20 border-y border-white/[.07] bg-[#101012] py-9 lg:py-20">
       <div className={largeur}>
         <TitreSection>Offres du moment</TitreSection>
-        <div className={cn("mt-7 grid gap-4 lg:mt-10", (offres?.length ?? 0) > 1 && "md:grid-cols-2")}>
+        <div className={cn("mt-5 grid gap-4 lg:mt-10", (offres?.length ?? 0) > 1 && "md:grid-cols-2")}>
           {!offres && <Chargement className="h-56" />}
           {offres?.map((o) => <CarteOffre key={o.id} offre={o} seule={offres.length === 1} />)}
         </div>
@@ -141,7 +160,7 @@ function CarteOffre({ offre, seule }: { offre: OffrePublique; seule: boolean }) 
   const conditions = conditionsOffre(offre);
   const nomSeul = nomDitLeGain(offre);
   return (
-    <article className={cn("flex flex-col gap-6 rounded-[24px] border border-[#e50914]/35 bg-[linear-gradient(120deg,#2a090c_0%,#160a0b_55%,#121214_100%)] p-6 sm:p-8",
+    <article className={cn("flex flex-col gap-6 rounded-[24px] border border-[#e50914]/35 bg-[linear-gradient(120deg,#2a090c_0%,#160a0b_55%,#121214_100%)] p-5 sm:p-8",
       seule && "lg:flex-row lg:items-center lg:justify-between lg:gap-12 lg:p-10")}>
       <div className="min-w-0">
         <h3>
@@ -184,9 +203,9 @@ function Services({ catalogue, erreur, recharger, whatsapp }: {
   const utiles = familles.filter((f) => !f.cle || reservables.some((p) => p.poste === f.cle));
 
   return (
-    <section id="services" className="scroll-mt-16 py-16 lg:scroll-mt-20 lg:py-24">
+    <section id="services" className="scroll-mt-14 py-10 lg:scroll-mt-20 lg:py-24">
       <div className={largeur}>
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <TitreSection sous="Le prix dépend de la taille de votre voiture. Il s'affiche pendant la réservation, ou le garage vous le confirme.">
             De quoi votre voiture a-t-elle besoin ?
           </TitreSection>
@@ -203,7 +222,7 @@ function Services({ catalogue, erreur, recharger, whatsapp }: {
           )}
         </div>
 
-        <div className="mt-8 lg:mt-10">
+        <div className="mt-5 lg:mt-10">
           {erreur && (
             <MessageErreur action={<Button size="moyen" variant="contour" className="h-11 border-white/20" onClick={recharger}>Réessayer</Button>}>
               {erreur}{whatsapp && <> Vous pouvez aussi <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="font-semibold text-white underline">écrire au garage sur WhatsApp</a>.</>}
@@ -228,8 +247,8 @@ function CarteService({ prestation, rang, total }: { prestation: Prestation; ran
   const src = photo(prestation.photo, 960);
   return (
     <li className={cn(seule ? "col-span-2 lg:col-span-12" : large ? "lg:col-span-7" : "lg:col-span-5")}>
-      <Link href={`/reserver?prestation=${encodeURIComponent(prestation.cle)}`}
-        className="group relative flex h-56 flex-col justify-end overflow-hidden rounded-[22px] border border-white/10 bg-[#121214] p-4 transition-colors hover:border-white/30 lg:h-[340px] lg:p-7">
+      <Link href={`/prestations/${encodeURIComponent(prestation.cle)}`}
+        className="group relative flex h-44 flex-col justify-end overflow-hidden rounded-[22px] border border-white/10 bg-[#121214] p-4 transition-[border-color,transform] active:scale-[.98] hover:border-white/30 lg:h-[340px] lg:p-7">
         {src && <Image src={src} alt="" fill sizes={seule ? "100vw" : "(min-width: 1024px) 58vw, 50vw"} className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]" />}
         <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_10%,rgba(8,8,8,.62)_55%,rgba(8,8,8,.96)_100%)]" />
         <span className="relative flex items-end justify-between gap-3">
@@ -259,22 +278,22 @@ const etapes = [
 
 function Deroulement() {
   return (
-    <section id="deroulement" className="scroll-mt-16 border-t border-white/[.07] pb-16 lg:scroll-mt-20 lg:pb-24">
+    <section id="deroulement" className="scroll-mt-16 border-t border-white/[.07] pb-8 lg:scroll-mt-20 lg:pb-24">
       {/* Bandeau : la voiture sur toute la largeur, le titre posé en bas sur le dégradé. */}
-      <div className="relative isolate flex h-[280px] flex-col justify-end overflow-hidden sm:h-[480px] lg:h-[680px]">
+      <div className="relative isolate flex h-[230px] flex-col justify-end overflow-hidden sm:h-[480px] lg:h-[680px]">
         <Image src={PHOTO_BANDEAU} alt="Porsche 911 rouge, phares allumés dans le noir" fill sizes="100vw" quality={75} className="-z-10 object-cover object-[62%_40%]" />
         <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_22%,rgba(8,8,8,.1)_55%,#080808_100%)]" />
         <MentionPhoto className="absolute right-5 top-5 lg:right-10 lg:top-8" />
         <div className={cn(largeur, "pb-3")}><TitreSection>Comment ça se passe</TitreSection></div>
       </div>
       <div className={largeur}>
-        <ol className="mt-8 grid gap-x-8 lg:mt-12 lg:grid-cols-4">
+        <ol className="mt-4 grid gap-x-8 lg:mt-12 lg:grid-cols-4">
           {etapes.map(([titre, texte], i) => (
-            <li key={titre} className="flex gap-5 border-t border-white/15 py-6 lg:block lg:pb-0">
+            <li key={titre} className="flex gap-4 border-t border-white/15 py-4 lg:block lg:pb-0">
               <span aria-hidden="true" className="titre w-8 shrink-0 text-[28px] font-bold leading-none text-[#ff3b45]">{i + 1}</span>
               <div className="lg:mt-6">
-                <h3 className="titre text-xl font-semibold">{titre}</h3>
-                <p className="mt-1.5 text-base leading-relaxed text-[#bdbdbd]">{texte}</p>
+                <h3 className="titre text-lg font-semibold lg:text-xl">{titre}</h3>
+                <p className="mt-0.5 text-[15px] leading-relaxed lg:mt-1.5 lg:text-base text-[#bdbdbd]">{texte}</p>
               </div>
             </li>
           ))}
@@ -294,13 +313,13 @@ const questions = [
 
 function Questions() {
   return (
-    <section className="border-t border-white/[.07] py-16 lg:py-24">
-      <div className={cn(largeur, "grid gap-8 lg:grid-cols-[5fr_7fr] lg:gap-16")}>
+    <section className="border-t border-white/[.07] py-10 lg:py-24">
+      <div className={cn(largeur, "grid gap-5 lg:grid-cols-[5fr_7fr] lg:gap-16")}>
         <TitreSection>Questions fréquentes</TitreSection>
         <div className="border-b border-white/15">
           {questions.map(([question, reponse]) => (
             <details key={question} className="group border-t border-white/15">
-              <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-5 py-4 text-[17px] font-semibold lg:text-xl [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-5 py-3 text-base font-semibold lg:text-xl [&::-webkit-details-marker]:hidden">
                 {question}
                 <Plus className="size-5 shrink-0 text-[#ff3b45] transition-transform group-open:rotate-45" aria-hidden="true" />
               </summary>
@@ -317,8 +336,8 @@ function Contact({ garage, whatsapp }: { garage: Garage | null; whatsapp?: strin
   const h = garage && horaires(garage);
   const adresse = adresseConnue(garage?.adresse);
   return (
-    <section id="contact" className="scroll-mt-20 border-t border-white/[.07] bg-[#101012] py-16 lg:py-24">
-      <div className={cn(largeur, "flex flex-col gap-10 lg:flex-row lg:items-end lg:justify-between")}>
+    <section id="contact" className="scroll-mt-20 border-t border-white/[.07] bg-[#101012] py-10 lg:py-24">
+      <div className={cn(largeur, "flex flex-col gap-7 lg:flex-row lg:items-end lg:justify-between")}>
         <div>
           <TitreSection>Prenez rendez-vous</TitreSection>
           <dl className="mt-6 grid gap-5 text-base sm:grid-cols-2 sm:gap-x-14">
@@ -347,7 +366,7 @@ function Contact({ garage, whatsapp }: { garage: Garage | null; whatsapp?: strin
 
 function PiedDePage() {
   return (
-    <footer className="border-t border-white/[.07] pb-[max(24px,env(safe-area-inset-bottom))] pt-6 text-sm text-metal">
+    <footer className="border-t border-white/[.07] pb-[calc(88px+env(safe-area-inset-bottom))] pt-4 lg:pb-6 lg:pt-6 text-sm text-metal">
       <div className={cn(largeur, "flex flex-wrap items-center justify-between gap-x-6")}>
         <p>Aoun Auto · Lavage, detailing et mécanique rapide</p>
         <div className="flex gap-6">

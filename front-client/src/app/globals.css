@@ -30,6 +30,13 @@ body { background: var(--color-nuit); color: var(--color-creme); font-family: va
 html[data-session] [data-attente="true"] { visibility: hidden; }
 html:has([data-page-publique]) { scroll-behavior: smooth; }
 
+/* Comportement d'appli sur téléphone : pas de double-tap qui zoome, page figée derrière une feuille ou le chat ouvert. */
+a, button, summary, label, input, select { touch-action: manipulation; }
+html:has(dialog[open]) { overflow: hidden; }
+@media (max-width: 639px) { html:has([data-chat-ouvert]) { overflow: hidden; } }
+.sans-barre { scrollbar-width: none; }
+.sans-barre::-webkit-scrollbar { display: none; }
+
 :focus-visible { outline: 2px solid var(--color-rouge-clair); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

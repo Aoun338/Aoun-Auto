@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowRight, Clock } from "lucide-react";
 import { Alerte, BarreAction, Bloc, BoutonRetour, MentionPhoto, Page } from "@/components/communs";
+import { BoutonAide } from "@/components/bouton-aide";
 import { EtapesPrestation } from "@/components/etapes-prestation";
 import { Button } from "@/components/ui/button";
 import { duree, photo } from "@/lib/format";
@@ -13,11 +14,15 @@ import { lienWhatsApp, useApi } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
 import type { CatalogueReservation, Garage } from "@/lib/types";
 
+const sansAbonnement = () => () => {};
+
 /** Fiche publique d'une prestation : contenu, durée et étapes du travail. Aucune connexion demandée. */
 export default function FichePrestation() {
   const { cle } = useParams<{ cle: string }>();
   const catalogue = useApi<CatalogueReservation>("/api/prestations");
   const garage = useApi<Garage>("/api/garage");
+  // Ouverte depuis la réservation (/prestations/cle?de=reserver) : la flèche y ramène.
+  const depuisReservation = useSyncExternalStore(sansAbonnement, () => window.location.search.includes("de=reserver"), () => false);
   const [choix, setChoix] = useState<number | null>(null);
 
   const prestation = catalogue.donnees?.prestations.find((p) => p.cle === cle);
@@ -28,11 +33,14 @@ export default function FichePrestation() {
 
   return (
     <Page>
-      <section className="relative h-[300px] overflow-hidden">
+      <section className="relative h-[270px] overflow-hidden">
         {prestation && <Image src={photo(prestation.photo, 960)!} alt="" fill priority sizes="(max-width: 448px) 100vw, 448px" className="object-cover" />}
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.45)_0%,rgba(11,12,14,.1)_40%,#0b0c0e_100%)]" />
-        <div className="absolute left-5 top-4"><BoutonRetour href="/" label="Retour à l'accueil" /></div>
-        {prestation && <MentionPhoto className="absolute right-5 top-4" />}
+        <div className="absolute inset-x-5 top-[max(12px,env(safe-area-inset-top))] flex items-center justify-between">
+          <BoutonRetour href={depuisReservation ? "/reserver" : "/#services"} label={depuisReservation ? "Retour à la réservation" : "Retour aux prestations"} />
+          <BoutonAide />
+        </div>
+        {prestation && <MentionPhoto className="absolute right-5 top-[calc(68px+env(safe-area-inset-top))]" />}
       </section>
 
       <div className="relative -mt-16 px-5">

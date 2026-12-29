@@ -3,22 +3,27 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Check } from "lucide-react";
+import { CalendarClock, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Alerte, Bloc, BoutonRetour, MentionPhoto, NavBas, Page } from "@/components/communs";
+import { Alerte, Bloc, MentionPhoto, NavBas, Page } from "@/components/communs";
+import { EnTeteClient } from "@/components/en-tete-client";
 import { IconeWhatsApp } from "@/components/icones";
 import { useClient } from "@/components/session";
 import { etapes, rangEtape } from "@/components/suivi-etapes";
-import { heure, montant, photo } from "@/lib/format";
-import { lienWhatsApp, useApi } from "@/lib/use-api";
+import { heure, jourLong, majuscule, montant, photo } from "@/lib/format";
+import { lienWhatsApp, useApi, useSuivreEnDirect } from "@/lib/use-api";
 import { cn } from "@/lib/utils";
-import type { AccueilClient, Garage, VehiculeClient } from "@/lib/types";
+import type { AccueilClient, Garage, Reservation, VehiculeClient } from "@/lib/types";
 
 export default function Suivi() {
   const session = useClient();
   const accueil = useApi<AccueilClient>("/api/client/accueil", session.client);
   const vehicules = useApi<VehiculeClient[]>("/api/client/vehicules", session.client);
   const garage = useApi<Garage>("/api/garage");
+  const rdv = useApi<Reservation[]>("/api/client/reservations", session.client);
+  useSuivreEnDirect(accueil.recharger, session.client);
+  const whatsapp = lienWhatsApp(garage.donnees?.telephone);
+  const prochain = rdv.donnees?.filter((r) => new Date(r.fin) > new Date()).sort((a, b) => a.debut.localeCompare(b.debut))[0];
   const voiture = accueil.donnees?.enCours[0];
   const vehicule = vehicules.donnees?.find((v) => v.immatriculation === voiture?.immatriculation);
   const src = photo(vehicule?.photo, 960) ?? "/img/vehicules/vw-golf-8-960.webp";
@@ -26,13 +31,11 @@ export default function Suivi() {
 
   return (
     <Page>
-      <section className="relative h-[330px] overflow-hidden">
+      <section className="relative h-[290px] overflow-hidden">
         <Image src={src} alt="" fill priority sizes="448px" className="object-cover" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,12,14,.6)_0%,rgba(11,12,14,.05)_35%,#0b0c0e_100%)]" />
-        <div className="absolute inset-x-5 top-4 flex items-center justify-between">
-          <BoutonRetour href="/" label="Retour à l'accueil" />
-          <MentionPhoto />
-        </div>
+        <EnTeteClient className="absolute inset-x-0 top-0" />
+        <MentionPhoto className="absolute right-5 top-[calc(64px+env(safe-area-inset-top))]" />
         <div className="absolute inset-x-5 bottom-4">
           {voiture ? (
             <span className="inline-flex items-center gap-2 rounded-full bg-rouge/20 px-3 py-1 text-xs font-semibold text-rose">
@@ -52,7 +55,15 @@ export default function Suivi() {
           <div className="rounded-[20px] border border-ligne bg-carte p-5">
             <p className="titre text-lg font-semibold">Aucune voiture au garage</p>
             <p className="mt-1 text-sm text-gris">Quand le garage reçoit votre voiture, vous suivez ici chaque étape, jusqu&apos;au moment de la récupérer.</p>
-            <Button asChild className="mt-4 w-full"><Link href="/reserver">Réserver un créneau</Link></Button>
+            {prochain ? (
+              <div className="mt-4 flex items-center gap-3.5 border-t border-ligne pt-4">
+                <CalendarClock className="size-7 shrink-0 text-rouge-clair" strokeWidth={1.6} aria-hidden="true" />
+                <div>
+                  <p className="font-semibold">{prochain.service}</p>
+                  <p className="text-[13px] text-gris">{majuscule(jourLong(prochain.debut))} à {heure(prochain.debut)} · {prochain.statut === "Valide" ? "confirmé" : "en attente du garage"}</p>
+                </div>
+              </div>
+            ) : <Button asChild className="mt-4 w-full"><Link href="/reserver">Réserver un créneau</Link></Button>}
           </div>
         )}
         {voiture && (
@@ -94,9 +105,9 @@ export default function Suivi() {
             </ol>
           </>
         )}
-        {garage.donnees && (
+        {whatsapp && (
           <Button asChild variant="contour" className="mt-7 w-full">
-            <a href={lienWhatsApp(garage.donnees.telephone)} target="_blank" rel="noopener"><IconeWhatsApp /> Une question ? Écrire au garage</a>
+            <a href={whatsapp} target="_blank" rel="noopener"><IconeWhatsApp /> Une question ? Écrire au garage</a>
           </Button>
         )}
       </div>
