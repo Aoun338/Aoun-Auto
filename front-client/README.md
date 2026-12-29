@@ -41,4 +41,5 @@ npm run build
 - `/reserver?prestation=cle` coche la prestation ; `/connexion?retour=/page` ramène à la page demandée (chemins du site seulement).
 - Accueil au garage : le QR code du comptoir ouvre `/arrivee` ; l'affiche à imprimer est sur `/affiche` (l'ouvrir depuis l'adresse publique du site).
 - Notifications : `public/sw.js` affiche les notifications envoyées par l'API (Web Push). Sur iPhone, seulement depuis l'appli ajoutée à l'écran d'accueil.
-- Chat : `src/components/chat` et `src/lib/chat.ts`, présent sur toutes les pages sauf `/affiche` et `/devis`. Une page avec une barre fixe en bas s'ajoute à `AVEC_BARRE`.
+- Chat : `src/components/chat` et `src/lib/chat.ts`, présent sur toutes les pages sauf `/affiche` et `/devis`. Une page qui porte son propre bouton « Aide » (barre du bas ou `BoutonAide`) s'ajoute à `AIDE_INTEGREE`.
+- Téléphone d'abord : voir `docs/version-telephone.md` à la racine du dépôt.

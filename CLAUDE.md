@@ -81,6 +81,7 @@ Conception : `docs/superpowers/specs/2026-12-09-refonte-visuelle-design.md` ; é
 - **Prix = prestation × catégorie de véhicule**, calculé par le serveur (`GrilleTarifaire`). La grille démarre **vide** : l'appli affiche « Prix à confirmer ». Aucun prix inventé, même en exemple. Les prix uniques du catalogue restent pour l'agent WhatsApp (décision d'Oussama).
 - **Catégories configurables** en base (6 au départ), modèles de référence Golf 8 (Compacte), Série 3 et Classe C (Berline).
 - **Photos** : Wikimedia Commons (BMW et Mercedes en CC BY-SA 4.0, Golf en CC0), plaques floutées (règle de la marque), marquées « Photo d'illustration », crédits sur `/credits-photos`. Sans photo : silhouette SVG de la catégorie.
+- **Photos des prestations** (29/12/2026, site client) : une photo par prestation qui montre le geste (Unsplash, licence gratuite), dans `front-client/public/img/prestations/{cle}-480.webp` et `-960.webp`, format 3:2, sujet lisible au centre même en carré, crédits sur `/credits`.
 - **Réservation dans l'appli** (phase 2, après `espace-client`) : crée une demande de rendez-vous que le gérant valide, comme celles de WhatsApp.
 
 ## Décisions du 09/12/2026 (espace client et offres)
@@ -190,6 +191,15 @@ Détails : `docs/vitres-teintees-et-etapes-client.md`.
 - **Rendez-vous** : le chat renvoie vers `/reserver`. **Devis** : besoin, voiture, prénom, téléphone, photos (6 au plus) ; le garage répond dans le chat, par téléphone ou WhatsApp. L'IA ne regarde pas les photos et ne donne jamais de prix de devis.
 - Visiteur anonyme reconnu par un jeton du navigateur ; un client connecté peut aussi demander l'état de sa voiture et de ses rendez-vous.
 - Côté garage : page Messages → « Chat du site » (module `messages`), alerte WhatsApp `message_site` (à faire valider chez Meta) seulement si le visiteur est joignable.
+
+## Décisions du 29/12/2026 (version téléphone du site client)
+
+Demande d'Oussama : le téléphone est l'usage principal des clients, le site doit s'y comporter comme une application. Détails : `docs/version-telephone.md`.
+
+- **Barre du bas** pour tous, visiteurs compris : Réserver au milieu, le chat dans « Aide ». Sur téléphone, le bouton rond du chat ne flotte plus au-dessus des pages (il cachait des boutons) ; une page sans barre du bas porte `BoutonAide` dans son en-tête et s'ajoute à `AIDE_INTEGREE` (`fenetre-chat.tsx`).
+- **Choix dans une feuille** qui monte du bas (`components/feuille.tsx`) : fiche d'une prestation, marque, modèle, compte. Pas de `datalist` sur téléphone.
+- **Présentation de l'ordinateur inchangée** pour l'accueil public et la réservation (demande du 19/12).
+- Tout élément collé en haut ou en bas tient compte de `env(safe-area-inset-*)` : l'appli installée sur iPhone passe sous l'heure et la barre d'accueil.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

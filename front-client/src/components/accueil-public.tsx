@@ -250,7 +250,7 @@ function CarteService({ prestation, rang, total }: { prestation: Prestation; ran
       <Link href={`/prestations/${encodeURIComponent(prestation.cle)}`}
         className="group relative flex h-44 flex-col justify-end overflow-hidden rounded-[22px] border border-white/10 bg-[#121214] p-4 transition-[border-color,transform] active:scale-[.98] hover:border-white/30 lg:h-[340px] lg:p-7">
         {src && <Image src={src} alt="" fill sizes={seule ? "100vw" : "(min-width: 1024px) 58vw, 50vw"} className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]" />}
-        <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_10%,rgba(8,8,8,.62)_55%,rgba(8,8,8,.96)_100%)]" />
+        <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,8,8,0)_30%,rgba(8,8,8,.55)_62%,rgba(8,8,8,.94)_100%)]" />
         <span className="relative flex items-end justify-between gap-3">
           <span className="min-w-0">
             <Icone className="size-6 text-[#ff3b45] lg:size-7" strokeWidth={1.8} aria-hidden="true" />

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adresseConnue, conditionsOffre, gainOffre, horaires, nomDitLeGain } from "./accueil-public.ts";
+import { adresseConnue, conditionsOffre, etatOuverture, gainOffre, horaires, nomDitLeGain } from "./accueil-public.ts";
 import { lienConnexion, retourSur } from "./navigation.ts";
 import type { OffrePublique } from "./types.ts";
 
@@ -39,4 +39,13 @@ test("retour après connexion : seulement une page du site", () => {
     assert.equal(retourSur(mauvais), "/");
   assert.equal(lienConnexion("/reserver?prestation=polissage"), "/connexion?retour=%2Freserver%3Fprestation%3Dpolissage");
   assert.equal(lienConnexion("/"), "/connexion");
+});
+
+test("ouvert ou fermé, à l'heure de Tunis (UTC+1)", () => {
+  const g = { ouverture: "08:00", fermeture: "18:00", joursFermeture: ["Dimanche"] };
+  // Le 29/12/2026 est un mardi, le 27 un dimanche.
+  assert.deepEqual(etatOuverture(g, new Date("2026-12-29T07:00:00Z")), { ouvert: true, texte: "Ouvert · ferme à 18 h" });
+  assert.deepEqual(etatOuverture(g, new Date("2026-12-29T06:59:00Z")), { ouvert: false, texte: "Fermé · ouvre à 8 h" });
+  assert.deepEqual(etatOuverture(g, new Date("2026-12-29T17:00:00Z")), { ouvert: false, texte: "Fermé pour ce soir" });
+  assert.deepEqual(etatOuverture(g, new Date("2026-12-27T10:00:00Z")), { ouvert: false, texte: "Fermé aujourd'hui" });
 });

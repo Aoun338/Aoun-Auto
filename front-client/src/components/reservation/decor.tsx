@@ -19,7 +19,7 @@ export function FondReservation() {
   return (
     <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-noir">
       {photoOk && (
-        // Sur téléphone, l'en-tête photo (EnTetePhoto) remplace ce fond : « sizes » n'y charge qu'une vignette minuscule.
+        // Sur téléphone, l'en-tête photo de la page remplace ce fond : « sizes » n'y charge qu'une vignette minuscule.
         <Image src={FOND_RESERVATION} alt="" fill priority sizes="(min-width: 1024px) 100vw, 16px" quality={70} onError={() => setPhotoOk(false)}
           className="hidden object-cover lg:block lg:object-[70%_50%]" />
       )}
@@ -30,20 +30,6 @@ export function FondReservation() {
       <div className="absolute -top-40 left-1/2 h-80 w-[120%] -translate-x-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgba(229,9,20,.22),transparent)]" />
       <div className="absolute inset-x-[8%] top-0 h-16 bg-[radial-gradient(50%_100%_at_50%_0%,rgba(229,9,20,.28),transparent)]" />
       <div className="absolute inset-x-0 bottom-0 h-px bg-[linear-gradient(90deg,transparent,rgba(229,9,20,.45),transparent)]" />
-    </div>
-  );
-}
-
-/** En-tête photo du téléphone : grande image du studio qui se fond dans le noir sous le titre. */
-export function EnTetePhoto() {
-  const [photoOk, setPhotoOk] = useState(true);
-  if (!photoOk) return null;
-  return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-[64px] h-[300px] overflow-hidden lg:hidden">
-      <Image src={FOND_MOBILE} alt="" fill priority sizes="(max-width: 1023px) 100vw, 16px" quality={75} onError={() => setPhotoOk(false)}
-        className="object-cover object-[72%_35%]" />
-      <div className="absolute inset-0 bg-[linear-gradient(180deg,#080808_0%,rgba(8,8,8,0)_14%,rgba(8,8,8,.2)_55%,#080808_100%)]" />
-      <span className="absolute right-3 top-3 rounded-full bg-noir/60 px-2 py-0.5 text-[10px] text-[#e6e6e6]">Photo d&apos;illustration</span>
     </div>
   );
 }
