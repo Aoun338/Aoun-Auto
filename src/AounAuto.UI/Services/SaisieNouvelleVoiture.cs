@@ -30,7 +30,7 @@ public sealed class SaisieNouvelleVoiture
     public const string ChampTelephone = "nv-telephone", ChampNom = "nv-nom", ChampImmatriculation = "nv-immatriculation",
         ChampMarque = "nv-marque", ChampModele = "nv-modele", ChampModeleLibre = "nv-modele-libre",
         ChampPrestation = "nv-prestation", ChampTravaux = "nv-travaux", ChampPoste = "nv-poste",
-        ChampDuree = "nv-duree", ChampMontant = "nv-montant";
+        ChampDuree = "nv-duree", ChampMontant = "nv-montant", ChampMoteur = "nv-moteur";
 
     public static readonly string[] Postes = ["Lavage", "Detailing", "Mecanique"];
 
@@ -49,6 +49,8 @@ public sealed class SaisieNouvelleVoiture
 
     // Prestations
     public int? ServiceId { get; set; }
+    /// <summary>Moteur et filtres d'une vidange ; envoyé seulement si la prestation en est une.</summary>
+    public ChoixVidange Vidange { get; } = new();
     public string? TravauxLibres { get; set; }
     public string? Precision { get; set; }
     public string? Poste { get; set; }
@@ -117,6 +119,9 @@ public sealed class SaisieNouvelleVoiture
         return null;
     }
 
+    /// <summary>La prestation choisie est une vidange : il faut le moteur.</summary>
+    public bool EstVidange(IEnumerable<ServiceCatalogue> services) => ServiceId is > 0 && services.Any(s => s.Id == ServiceId && s.Vidange);
+
     /// <summary>Texte des travaux : la prestation (et sa précision), ou les travaux écrits à la main.</summary>
     public string? Travaux(IEnumerable<ServiceCatalogue> services)
     {
@@ -181,6 +186,9 @@ public sealed class SaisieNouvelleVoiture
         else if (Travaux(services)?.Length > TravauxMax)
             Ajouter(ServiceId == Autre ? ChampTravaux : ChampPrestation, SectionVoiture.Prestations, "Travaux", $"{TravauxMax} caractères au maximum.");
 
+        if (EstVidange(services) && !Vidange.Complet)
+            Ajouter(ChampMoteur, SectionVoiture.Prestations, "Moteur", "Choisissez le moteur, ou « Pas dans la liste » et écrivez-le.");
+
         if (Poste is null || !Postes.Contains(Poste))
             Ajouter(ChampPoste, SectionVoiture.Prestations, "Poste", "Choisissez le poste : lavage, detailing ou mécanique.");
         if (DureeMinutes is null)
@@ -222,6 +230,7 @@ public sealed class SaisieNouvelleVoiture
         CategorieVehiculeId = CategorieVehiculeId,
         Couleur = Couleur,
         ServiceId = ServiceId is > 0 ? ServiceId : null,
+        Vidange = EstVidange(services) ? Vidange : null,
     };
 
     /// <summary>« 1 h 30 », « 45 min »…</summary>

@@ -625,3 +625,39 @@ a.aa-ligne--lien, .aa-poste__lien { color: inherit; text-decoration: none; }
 .aa-moment__second:disabled { opacity: .55; }
 .aa-reussites { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; color: var(--aa-succes); }
 .aa-reussites span { color: var(--aa-texte); }
+
+/* Vidange guidée : les chiffres se lisent à bout de bras, une étape à la fois. */
+.aa-moteur { background: var(--aa-carte); border: 1px solid var(--aa-bordure); border-radius: var(--aa-rayon); box-shadow: var(--aa-ombre); padding: 14px 16px; margin: 0 0 14px; }
+.aa-moteur__tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.aa-moteur__titre { font-size: 1.0625rem; font-weight: 700; margin: 0; line-height: 1.3; }
+.aa-moteur__chiffres { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 12px 0 8px; }
+.aa-moteur__chiffres > div { background: var(--aa-discret); border-radius: var(--aa-rayon-petit); padding: 10px 12px; }
+.aa-moteur__chiffres dt { font-size: .8125rem; color: var(--aa-texte-2); }
+.aa-moteur__chiffres dd { margin: 0; font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.aa-moteur__chiffres dd.aa-moteur__petit { font-size: .8125rem; font-weight: 500; color: var(--aa-texte-2); overflow-wrap: anywhere; }
+.aa-moteur__lignes { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 8px 0 0; font-size: .9375rem; }
+.aa-moteur__lignes dt { color: var(--aa-texte-2); }
+.aa-moteur__lignes dd { margin: 0; font-weight: 600; }
+.aa-moteur__note { font-size: .875rem; color: var(--aa-texte-2); margin: 8px 0 0; }
+.aa-moteur__attention { display: flex; gap: 8px; background: var(--aa-alerte-fond); border-radius: var(--aa-rayon-petit); padding: 10px 12px; margin: 10px 0 0; font-size: .9375rem; }
+.aa-moteur__attention .mud-icon-root { color: var(--aa-alerte); flex: none; }
+.aa-moteur__sous-titre { font-size: .9375rem; font-weight: 700; margin: 12px 0 4px; }
+.aa-moteur__outils { margin: 0; padding-left: 20px; font-size: .9375rem; }
+.aa-moteur__pose { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--aa-bordure); }
+.aa-moteur__changer { align-self: flex-start; min-height: 44px; background: none; border: 0; padding: 0; color: var(--aa-primaire); font: inherit; font-size: .9375rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.aa-moteur__erreur { color: var(--aa-action-fonce); font-size: .8125rem; margin: 6px 0 0; }
+.aa-choix-moteur { display: flex; flex-direction: column; gap: 12px; }
+.aa-choix-moteur .aa-moteur { margin-bottom: 0; }
+.aa-choix-moteur__deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.aa-segments--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.aa-segments__choix:disabled[aria-checked="false"] { opacity: .4; }
+.aa-choix-moteur__moteurs { display: grid; gap: 8px; }
+.aa-choix-moteur__moteurs .aa-segments__choix { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; text-align: left; }
+.aa-choix-moteur__moteurs span { font-size: .8125rem; }
+.aa-pas__titre { font-size: 1.5rem; font-weight: 700; line-height: 1.25; margin: 10px 0 0; }
+.aa-pas__consigne { font-size: 1.0625rem; line-height: 1.45; margin: 10px 0 18px; }
+.aa-pas__fait { color: var(--aa-succes); font-weight: 600; }
+.aa-fiche-moteur { background: var(--aa-fond); border-bottom: 1px solid var(--aa-bordure); padding: 14px; }
+.aa-moteur--compact { padding: 0; }
+.aa-moteur--compact > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 56px; padding: 10px 14px; cursor: pointer; font-size: .9375rem; list-style: none; }
+.aa-moteur--compact > .aa-moteur { border: 0; border-top: 1px solid var(--aa-bordure); border-radius: 0; box-shadow: none; margin: 0; }

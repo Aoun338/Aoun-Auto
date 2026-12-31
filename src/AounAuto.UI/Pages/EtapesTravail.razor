@@ -66,6 +66,14 @@ else
             </div>
         }
 
+        @if (c.Etapes.Any(e => e.Libelle.Contains('{') || e.Consigne?.Contains('{') == true))
+        {
+            <MudAlert Severity="Severity.Info" Class="mt-3">
+                Les mots entre accolades prennent la valeur du moteur de la voiture : {huile}, {litres}, {filtre-huile}, {bouchon}, {couple-bouchon}, {joint}, {couvercle}, {filtre-visse},
+                {couple-filtre}, {outils}, {filtre-air}, {filtre-habitacle}, {filtre-carburant}. Une étape qui cite un filtre non demandé n'est pas montrée.
+            </MudAlert>
+        }
+
         <MudPaper Class="pa-3 mt-4" Elevation="1">
             <MudText Typo="Typo.subtitle1"><b>Nouvelle étape</b></MudText>
             <MudAutocomplete T="string" @bind-Value="_nouvelle.Section" Label="Section" CoerceValue="true" MaxLength="60"

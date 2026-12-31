@@ -187,6 +187,6 @@ public class PostesQualiteApiTests(BaseDeTestFixture baseDeTest)
         (await admin.PutAsJsonAsync($"/api/qualite/points/{id}", new { actif = false })).EnsureSuccessStatusCode();
         var points = await admin.GetFromJsonAsync<JsonElement>("/api/qualite/points");
         Assert.False(points.EnumerateArray().Single(p => p.GetProperty("id").GetInt32() == id).GetProperty("actif").GetBoolean());
-        Assert.Equal(34, points.EnumerateArray().Count(p => p.GetProperty("id").GetInt32() < 1000));
+        Assert.Equal(44, points.EnumerateArray().Count(p => p.GetProperty("id").GetInt32() < 1000));
     }
 }

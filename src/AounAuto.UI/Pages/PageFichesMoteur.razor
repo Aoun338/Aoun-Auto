@@ -1,0 +1,175 @@
+@page "/fiches-moteur"
+@attribute [Authorize(Roles = "admin")]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+
+<PageTitle>Fiches de vidange · Aoun Auto</PageTitle>
+
+<EnTete Sur="Régler le garage" Titre="Fiches de vidange"
+        Texte="Huile, litres, filtres et outils de chaque moteur. Une fiche trouvée sur internet reste « à vérifier » : comparez-la au carnet de la voiture, puis confirmez-la." />
+
+@if (_donnees is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="d-flex flex-wrap align-center gap-2 mb-3">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _edition = new())">Ajouter un moteur</MudButton>
+        <MudButton Variant="Variant.Text" Href="https://misfat.com.tn/catalogue/index.php?cat=1-2-3-4" Target="_blank" StartIcon="@Icons.Material.Outlined.OpenInNew">Catalogue MISFAT</MudButton>
+    </div>
+    @if (_edition is { Id: 0 })
+    {
+        @Formulaire(_edition)
+    }
+
+    @if (_donnees.SansFiche.Count > 0)
+    {
+        <h2 class="aa-section">Vidangés ici, sans fiche</h2>
+        <div class="aa-liste">
+            @foreach (var m in _donnees.SansFiche)
+            {
+                <div class="aa-ligne">
+                    <span class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@m.Moteur</span>
+                        <span class="aa-ligne__texte">@m.Carburant · @m.Voitures voiture(s)@(m.Litres is { } l ? $" · {ValeursVidange.Nombre(l)} L de {m.Huile}" : "")</span>
+                    </span>
+                    <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => Reprendre(m))">Créer la fiche</MudButton>
+                </div>
+            }
+        </div>
+    }
+
+    <MudTextField T="string" @bind-Value="_recherche" Immediate="true" Label="Chercher une voiture ou un moteur" Variant="Variant.Outlined" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" Class="mt-3" />
+    <MudText Typo="Typo.body2" Class="mt-1" Style="color:var(--aa-texte-2)">@_donnees.Fiches.Count(f => f.Actif && !f.Verifiee) fiche(s) à vérifier sur @_donnees.Fiches.Count(f => f.Actif)</MudText>
+
+    @foreach (var marque in _donnees.Fiches.Where(Trouvee).GroupBy(f => f.Marque))
+    {
+        <h2 class="aa-section">@marque.Key</h2>
+        <div class="aa-liste">
+            @foreach (var f in marque)
+            {
+                <div class="aa-ligne @(f.Actif ? "" : "aa-ligne--inactive")">
+                    <span class="aa-ligne__corps">
+                        <span class="aa-ligne__titre">@f.Modele @f.Moteur <span class="aa-puce @(f.Verifiee ? "aa-puce--succes" : "aa-puce--alerte")">@(f.Verifiee ? "Vérifiée" : "À vérifier")</span></span>
+                        <span class="aa-ligne__texte">@f.Annees@(f.CodeMoteur is null ? "" : $" · {f.CodeMoteur}") · @(f.Valeurs.Huile ?? "huile à compléter") · @(f.Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L" : "litres à compléter") · @(f.Valeurs.FiltreHuile is { } r ? $"MISFAT {r}" : "filtre à compléter")</span>
+                        @if (f.LitresVerses is { Count: > 0 } verses)
+                        {
+                            <span class="aa-ligne__texte"><b>Versé ici :</b> @string.Join(", ", verses.Select(ValeursVidange.Nombre)) L</span>
+                        }
+                    </span>
+                    <MudIconButton Icon="@(_edition?.Id == f.Id ? Icons.Material.Filled.ExpandLess : Icons.Material.Outlined.Edit)" aria-label="@($"Ouvrir la fiche {f.Marque} {f.Modele} {f.Moteur}")"
+                                   OnClick="@(() => _edition = _edition?.Id == f.Id ? null : Copie(f))" />
+                </div>
+                @if (_edition?.Id == f.Id)
+                {
+                    @Formulaire(_edition)
+                }
+            }
+        </div>
+    }
+}
+
+@code {
+    private FichesMoteur? _donnees;
+    private FicheMoteur? _edition;
+    private string? _recherche;
+    private bool _enCours;
+
+    private RenderFragment Formulaire(FicheMoteur f) =>
+        @<div class="aa-fiche-moteur">
+            <div class="aa-choix-moteur__deux">
+                <MudTextField @bind-Value="f.Marque" Label="Marque" MaxLength="60" />
+                <MudTextField @bind-Value="f.Modele" Label="Modèle" MaxLength="80" />
+                <MudTextField @bind-Value="f.Moteur" Label="Moteur" MaxLength="80" />
+                <MudTextField @bind-Value="f.CodeMoteur" Label="Code moteur" MaxLength="60" />
+                <MudSelect T="string" @bind-Value="f.Carburant" Label="Carburant">
+                    <MudSelectItem T="string" Value="@("Essence")">Essence</MudSelectItem>
+                    <MudSelectItem T="string" Value="@("Diesel")">Diesel</MudSelectItem>
+                </MudSelect>
+                <div class="aa-choix-moteur__deux">
+                    <MudNumericField T="int?" @bind-Value="f.AnneeDebut" Label="De" HideSpinButtons="true" />
+                    <MudNumericField T="int?" @bind-Value="f.AnneeFin" Label="À" HideSpinButtons="true" />
+                </div>
+                <MudTextField @bind-Value="f.Valeurs.Viscosite" Label="Viscosité" Placeholder="5W-30" MaxLength="60" />
+                <MudTextField @bind-Value="f.Valeurs.Norme" Label="Norme du constructeur" MaxLength="120" />
+                <MudNumericField T="decimal?" @bind-Value="f.Valeurs.Litres" Label="Litres, filtre compris" Format="0.##" HideSpinButtons="true" />
+                <MudTextField @bind-Value="f.Valeurs.NoteLitres" Label="Note sur la quantité" MaxLength="300" />
+                <MudTextField @bind-Value="f.Valeurs.FiltreHuile" Label="Filtre à huile MISFAT" MaxLength="60" />
+                <MudTextField @bind-Value="f.Valeurs.FiltreAir" Label="Filtre à air MISFAT" MaxLength="60" />
+                <MudTextField @bind-Value="f.Valeurs.FiltreHabitacle" Label="Filtre d'habitacle MISFAT" MaxLength="60" />
+                <MudTextField @bind-Value="f.Valeurs.FiltreCarburant" Label="Filtre à carburant MISFAT" MaxLength="60" />
+                <MudSelect T="string" @bind-Value="f.Valeurs.TypeFiltre" Label="Type de filtre à huile" ToStringFunc="NomType">
+                    @foreach (var t in new[] { "Inconnu", "Cartouche", "Visse" }) { <MudSelectItem T="string" Value="@t">@NomType(t)</MudSelectItem> }
+                </MudSelect>
+                <MudTextField @bind-Value="f.Valeurs.OutilFiltre" Label="Outil du filtre ou du couvercle" MaxLength="120" />
+                <MudNumericField T="decimal?" @bind-Value="f.Valeurs.CoupleFiltre" Label="Serrage du filtre (N·m)" HideSpinButtons="true" />
+                <MudTextField @bind-Value="f.Valeurs.OutilBouchon" Label="Outil du bouchon" MaxLength="120" />
+                <MudNumericField T="decimal?" @bind-Value="f.Valeurs.CoupleBouchon" Label="Serrage du bouchon (N·m)" HideSpinButtons="true" />
+                <MudTextField @bind-Value="f.Valeurs.JointBouchon" Label="Joint du bouchon" MaxLength="120" />
+            </div>
+            <MudTextField @bind-Value="f.Valeurs.AutresOutils" Label="Autres outils, séparés par des virgules" MaxLength="300" />
+            <MudTextField @bind-Value="f.Valeurs.Attention" Label="Le piège de ce moteur" Lines="2" MaxLength="500" />
+            <MudTextField @bind-Value="f.Sources" Label="Sources" Lines="2" MaxLength="1000" />
+            <div class="d-flex flex-wrap align-center gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(f, false))">Enregistrer</MudButton>
+                @if (f.Id != 0 && !f.Verifiee)
+                {
+                    <MudButton Variant="Variant.Outlined" Color="Color.Success" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(f, true))">J'ai comparé au carnet, c'est juste</MudButton>
+                }
+                <MudButton Variant="Variant.Text" OnClick="@(() => _edition = null)">Fermer</MudButton>
+                @if (f.Id != 0) { <MudSwitch T="bool" @bind-Value="f.Actif" Color="Color.Success" Label="@(f.Actif ? "Proposée" : "Masquée")" /> }
+            </div>
+            @if (f.VerifieeLe is { } le) { <p class="aa-moteur__note">Vérifiée par @f.VerifieePar le @le.ToOffset(TimeSpan.FromHours(1)).ToString("dd/MM/yyyy"). Changer une valeur la remet « à vérifier ».</p> }
+        </div>;
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _donnees = await Api.ToutesLesFichesMoteurAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private bool Trouvee(FicheMoteur f) => (_recherche ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        .All(mot => $"{f.Marque} {f.Modele} {f.Moteur} {f.CodeMoteur}".Contains(mot, StringComparison.OrdinalIgnoreCase));
+
+    private void Reprendre(MoteurSansFiche m) => _edition = new()
+    {
+        Marque = m.Moteur.Split(' ')[0], Modele = string.Join(' ', m.Moteur.Split(' ').Skip(1).Take(1)), Moteur = string.Join(' ', m.Moteur.Split(' ').Skip(2)), Carburant = m.Carburant,
+        Valeurs = new() { Litres = m.Litres }, Sources = m.Huile is null ? null : $"Vidange faite au garage : {m.Huile}, {m.Filtres}",
+    };
+
+    private async Task EnregistrerAsync(FicheMoteur f, bool verifier)
+    {
+        _enCours = true;
+        try
+        {
+            await Api.EnregistrerFicheMoteurAsync(f);
+            if (verifier)
+                await Api.VerifierFicheMoteurAsync(f.Id);
+            Snackbar.Add(verifier ? "Fiche vérifiée." : "Fiche enregistrée.", Severity.Success);
+            _edition = null;
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    /// <summary>La liste ne change qu'après l'enregistrement.</summary>
+    private static FicheMoteur Copie(FicheMoteur f) => System.Text.Json.JsonSerializer.Deserialize<FicheMoteur>(System.Text.Json.JsonSerializer.Serialize(f))!;
+
+    private static string NomType(string? t) => t switch { "Cartouche" => "Papier, sous couvercle", "Visse" => "À visser", _ => "Pas encore connu" };
+}

@@ -17,6 +17,7 @@ public sealed class ServiceGerant
     public bool Actif { get; set; }
     public int Ordre { get; set; }
     public bool EstForfait { get; set; }
+    public bool Vidange { get; set; }
 }
 
 public sealed class OptionGerant
@@ -89,6 +90,9 @@ public sealed class NouveauPassage
 
     /// <summary>Service du catalogue choisi (null pour « Autre ») : sa fiche de consommation sort les produits du stock.</summary>
     public int? ServiceId { get; set; }
+
+    /// <summary>Moteur et filtres demandés, pour une vidange.</summary>
+    public ChoixVidange? Vidange { get; set; }
 }
 
 /// <summary>Couleurs proposées (mêmes clés que l'API) ; la vue 3D de l'inspection prend la teinte.</summary>
@@ -164,7 +168,7 @@ public sealed record CategorieVehicule(int Id, string Nom, string Silhouette, in
 public sealed record ModeleVehicule(int Id, string Marque, string Modele, int CategorieVehiculeId, string? Photo);
 
 /// <summary>Prestation du catalogue ; Categorie = Lavage, Detailing ou Mecanique (c'est aussi le poste).</summary>
-public sealed record ServiceCatalogue(int Id, string Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis);
+public sealed record ServiceCatalogue(int Id, string Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis, bool Vidange = false);
 
 public sealed record PrixTarif(string Statut, decimal? PrixTtc);
 
@@ -449,7 +453,7 @@ public sealed record DefautControle(string Section, string Libelle, string? Note
 public sealed record VoiturePoste(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     string FinPrevue, bool EnRetard, string? Controle, int Tour, string? RemarqueControle, List<DefautControle> Defauts,
-    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages, string? Moteur = null, bool AControlerParMoi = false);
 
 public sealed record AccesMecanique(Guid Id, string Nom, string? Motif, DateOnly Jour, string Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -468,12 +472,14 @@ public sealed class PointFiche
     public string Libelle { get; set; } = "";
     public string? Resultat { get; set; }
     public string? Note { get; set; }
+    /// <summary>Point vital : « N/A » n'est pas proposé.</summary>
+    public bool Vital { get; set; }
 }
 
 public sealed record RappelReception(int? Kilometrage, string? Carburant, string? ObjetsLaisses, int Degats, int Photos);
 
 public sealed record FicheControle(VoitureQualite Voiture, string? Remarque, bool Modifiable, List<PointFiche> Points, RappelReception? Reception,
-    List<LigneTravail> Etapes, bool CocheesTropVite, CompteRendu? CompteRendu);
+    List<LigneTravail> Etapes, bool CocheesTropVite, CompteRendu? CompteRendu, Vidange? Vidange = null, string? Refus = null);
 
 public sealed class PointControleEdition
 {
@@ -484,6 +490,8 @@ public sealed class PointControleEdition
     public int Ordre { get; set; }
     public bool Actif { get; set; } = true;
     public int[] SaufServices { get; set; } = [];
+    public bool VidangeSeulement { get; set; }
+    public bool Vital { get; set; }
 }
 
 public sealed record ReglageQualite(bool Obligatoire);
@@ -548,7 +556,97 @@ public sealed record TravailPasse(Guid PassageId, DateTimeOffset RecueLe, string
 public sealed record FicheTravail(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     bool PeutAgir, bool Commencee, string? Controle, string? RemarqueControle, List<DefautControle> Defauts, List<LigneTravail> Etapes,
     CompteRendu? CompteRendu, int? KilometrageReception, List<SignalementAtelier> Signalements, RappelReception? Reception, List<TravailPasse> Historique,
-    bool ParBloc, List<string> SouventRepris);
+    bool ParBloc, List<string> SouventRepris, bool EstVidange = false, Vidange? Vidange = null);
+
+// Vidange guidée
+
+/// <summary>Valeurs techniques d'un moteur ; un champ vide = pas trouvé, à lire dans le carnet.</summary>
+public sealed class ValeursVidange
+{
+    public string? Viscosite { get; set; }
+    public string? Norme { get; set; }
+    public decimal? Litres { get; set; }
+    public string? NoteLitres { get; set; }
+    public string? FiltreHuile { get; set; }
+    public string? FiltreAir { get; set; }
+    public string? FiltreHabitacle { get; set; }
+    public string? FiltreCarburant { get; set; }
+    /// <summary>Inconnu, Cartouche ou Visse.</summary>
+    public string TypeFiltre { get; set; } = "Inconnu";
+    public string? OutilFiltre { get; set; }
+    public decimal? CoupleFiltre { get; set; }
+    public string? OutilBouchon { get; set; }
+    public decimal? CoupleBouchon { get; set; }
+    public string? JointBouchon { get; set; }
+    public string? AutresOutils { get; set; }
+    public string? Attention { get; set; }
+
+    public string? Huile => Viscosite is null && Norme is null ? null : $"{Viscosite} {Norme}".Trim();
+    public static string Nombre(decimal v) => v.ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("fr-FR"));
+}
+
+public sealed class FicheMoteur
+{
+    public int Id { get; set; }
+    public string Marque { get; set; } = "";
+    public string Modele { get; set; } = "";
+    public string Moteur { get; set; } = "";
+    public string? CodeMoteur { get; set; }
+    /// <summary>Essence ou Diesel.</summary>
+    public string Carburant { get; set; } = "Diesel";
+    public int? AnneeDebut { get; set; }
+    public int? AnneeFin { get; set; }
+    public ValeursVidange Valeurs { get; set; } = new();
+    public bool Verifiee { get; set; }
+    public string? VerifieePar { get; set; }
+    public DateTimeOffset? VerifieeLe { get; set; }
+    public string? Sources { get; set; }
+    public bool Actif { get; set; } = true;
+    /// <summary>Quantités notées par les techniciens, la plus récente d'abord.</summary>
+    public List<decimal>? LitresVerses { get; set; }
+
+    public string Annees => (AnneeDebut, AnneeFin) switch
+    {
+        ({ } a, { } b) => $"{a} à {b}",
+        ({ } a, null) => $"depuis {a}",
+        (null, { } b) => $"jusqu'à {b}",
+        _ => "",
+    };
+}
+
+public sealed record MoteurSansFiche(string Moteur, string Carburant, int Voitures, decimal? Litres, string? Huile, string? Filtres);
+
+public sealed record FichesMoteur(List<FicheMoteur> Fiches, List<MoteurSansFiche> SansFiche);
+
+public sealed record DerniereVidange(int FicheId);
+
+public sealed class ChoixVidange
+{
+    public int? FicheId { get; set; }
+    public string? MoteurLibre { get; set; }
+    public string? Carburant { get; set; }
+    public bool FiltreAir { get; set; }
+    public bool FiltreHabitacle { get; set; }
+    public bool FiltreCarburant { get; set; }
+
+    public bool Complet => FicheId is not null || (!string.IsNullOrWhiteSpace(MoteurLibre) && Carburant is not null);
+}
+
+public sealed record Vidange(int? FicheId, string Moteur, string Carburant, bool FicheVerifiee, ValeursVidange Valeurs, List<string> Outils, bool AvecFiltreAir,
+    bool AvecFiltreHabitacle, bool AvecFiltreCarburant, decimal? LitresVerses, string? HuileUtilisee, string? FiltresPoses, string? Par, DateTimeOffset? Le);
+
+public sealed class SaisieVidange
+{
+    public decimal? Litres { get; set; }
+    public string? Huile { get; set; }
+    public string? Filtres { get; set; }
+    public int? Kilometrage { get; set; }
+    public int? ProchainKilometrage { get; set; }
+    public DateOnly? ProchaineDate { get; set; }
+    public string? AFairePlusTard { get; set; }
+    public bool ConfirmerLitres { get; set; }
+    public bool ConfirmerKilometrage { get; set; }
+}
 
 public sealed record VehiculeTrouve(Guid Id, string Immatriculation, string? Modele, string? Client, int Passages, DateTimeOffset? DernierPassage);
 

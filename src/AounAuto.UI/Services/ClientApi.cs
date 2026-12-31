@@ -35,7 +35,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<List<ServiceGerant>?> ServicesAsync() => GetAsync<List<ServiceGerant>>("api/gerant/catalogue/services");
 
     public Task ModifierServiceAsync(ServiceGerant s) => PutAsync($"api/gerant/catalogue/services/{s.Id}",
-        new { s.Nom, s.DureeMinutes, s.PrixTtc, s.Actif, s.Ordre });
+        new { s.Nom, s.DureeMinutes, s.PrixTtc, s.Actif, s.Ordre, s.Vidange });
 
     public Task<List<OptionGerant>?> OptionsAsync() => GetAsync<List<OptionGerant>>("api/gerant/catalogue/options");
 
@@ -491,6 +491,26 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<CompteRendu?> EnregistrerCompteRenduAsync(Guid passageId, SaisieCompteRendu s) =>
         EnvoyerLireAsync<CompteRendu>(HttpMethod.Put, $"api/poste/voitures/{passageId}/compte-rendu", s);
 
+    // Vidange guidée
+    public Task<List<FicheMoteur>?> FichesMoteurAsync() => GetAsync<List<FicheMoteur>>("api/vidanges/fiches");
+
+    /// <summary>Moteur de la dernière vidange de cette plaque ; null si elle n'est jamais venue.</summary>
+    public Task<DerniereVidange?> DerniereVidangeAsync(string immatriculation) =>
+        GetAsync<DerniereVidange>($"api/vidanges/voiture?immatriculation={Uri.EscapeDataString(immatriculation)}");
+
+    public Task<FicheTravail?> ChoisirMoteurAsync(Guid passageId, ChoixVidange choix) =>
+        EnvoyerLireAsync<FicheTravail>(HttpMethod.Put, $"api/poste/voitures/{passageId}/vidange", choix);
+
+    public Task<FicheTravail?> NoterVidangeAsync(Guid passageId, SaisieVidange s) =>
+        EnvoyerLireAsync<FicheTravail>(HttpMethod.Put, $"api/poste/voitures/{passageId}/vidange/pose", s);
+
+    public Task<FichesMoteur?> ToutesLesFichesMoteurAsync() => GetAsync<FichesMoteur>("api/admin/fiches-moteur");
+
+    public Task EnregistrerFicheMoteurAsync(FicheMoteur f) =>
+        f.Id == 0 ? EnvoyerAsync(HttpMethod.Post, "api/admin/fiches-moteur", f) : PutAsync($"api/admin/fiches-moteur/{f.Id}", f);
+
+    public Task VerifierFicheMoteurAsync(int id) => EnvoyerAsync(HttpMethod.Post, $"api/admin/fiches-moteur/{id}/verifier", new { });
+
     public Task SignalerAsync(Guid passageId, string type, string? texte) =>
         EnvoyerAsync(HttpMethod.Post, $"api/poste/voitures/{passageId}/signalements", new { type, texte });
 
@@ -573,7 +593,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
         using var requete = await RequeteAsync(HttpMethod.Get, url);
         var reponse = await http.SendAsync(requete);
         await VerifierAsync(reponse);
-        return await reponse.Content.ReadFromJsonAsync<T>(Json);
+        return reponse.StatusCode == HttpStatusCode.NoContent ? default : await reponse.Content.ReadFromJsonAsync<T>(Json);
     }
 
     private Task PutAsync(string url, object corps) => EnvoyerAsync(HttpMethod.Put, url, corps);

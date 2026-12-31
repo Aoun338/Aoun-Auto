@@ -2,6 +2,7 @@ using AounAuto.Domain.Atelier;
 using AounAuto.Domain.Garage;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.Travail;
+using AounAuto.Domain.Vidanges;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,8 +36,30 @@ public static class FichesTravail
         db.LignesTravail.AddRange((await MethodeAsync(db, passage, ct)).Select(e => LigneTravail.Copier(passage.Id, e)));
     }
 
-    public static async Task<List<EtapeTravail>> MethodeAsync(AounAutoDbContext db, Passage passage, CancellationToken ct) =>
-        EtapeTravail.PourVoiture(await db.EtapesTravail.AsNoTracking().Where(e => e.Actif).ToListAsync(ct), passage.ServiceId, passage.Poste);
+    public static async Task<List<EtapeTravail>> MethodeAsync(AounAutoDbContext db, Passage passage, CancellationToken ct)
+    {
+        var etapes = await db.EtapesTravail.AsNoTracking().Where(e => e.Actif).ToListAsync(ct);
+        if (!await EstVidangeAsync(db, passage, ct))
+            return EtapeTravail.PourVoiture(etapes, passage.ServiceId, passage.Poste);
+        // Une vidange ajoutée au catalogue sans étapes propres suit celles de la première vidange qui en a.
+        var service = passage.ServiceId;
+        if (etapes.All(e => e.ServiceId != service))
+        {
+            var vidanges = await db.Services.Where(s => s.Vidange).OrderBy(s => s.Id).Select(s => s.Id).ToListAsync(ct);
+            service = vidanges.Cast<int?>().FirstOrDefault(id => etapes.Any(e => e.ServiceId == id)) ?? service;
+        }
+        var vidange = db.Vidanges.Local.FirstOrDefault(v => v.PassageId == passage.Id)
+            ?? await db.Vidanges.AsNoTracking().SingleOrDefaultAsync(v => v.PassageId == passage.Id, ct);
+        return EtapesVidange.Personnaliser(EtapeTravail.PourVoiture(etapes, service, passage.Poste), vidange);
+    }
+
+    public static Task<bool> EstVidangeAsync(AounAutoDbContext db, Passage passage, CancellationToken ct) =>
+        db.Services.AnyAsync(s => s.Id == passage.ServiceId && s.Vidange, ct);
+
+    /// <summary>Le contrôle d'une vidange se fait par quelqu'un qui n'a pas touché à la voiture.</summary>
+    public static async Task<bool> AParticipeAsync(AounAutoDbContext db, Guid passageId, Guid compteId, CancellationToken ct) =>
+        await db.LignesTravail.AnyAsync(l => l.PassageId == passageId && l.ParId == compteId, ct)
+        || await db.Vidanges.AnyAsync(v => v.PassageId == passageId && v.ParId == compteId, ct);
 
     /// <summary>Ce qui manque avant le contrôle qualité ; null si tout est fait ou si l'admin a rendu les étapes facultatives.</summary>
     public static async Task<string?> ManqueAsync(AounAutoDbContext db, Passage passage, CancellationToken ct)
@@ -46,6 +69,13 @@ public static class FichesTravail
         var lignes = await db.LignesTravail.AsNoTracking().Where(l => l.PassageId == passage.Id).OrderBy(l => l.Ordre).ToListAsync(ct);
         if (lignes.Count == 0 && (await MethodeAsync(db, passage, ct)).Count > 0)
             return "Commencez la voiture et cochez ses étapes une par une.";
+        if (await EstVidangeAsync(db, passage, ct) && !await db.Vidanges.AnyAsync(v => v.PassageId == passage.Id && v.LitresVerses != null, ct))
+        {
+            if (!await db.Vidanges.AnyAsync(v => v.PassageId == passage.Id, ct))
+                return "Choisissez le moteur de la voiture.";
+            if (lignes.All(l => l.Statut != StatutLigne.AFaire))
+                return "Notez les litres d'huile versés et le filtre posé.";
+        }
         var reste = lignes.Where(l => l.Statut == StatutLigne.AFaire).ToList();
         if (reste.Count > 0)
             return $"Il reste {reste.Count} étape(s) à cocher : « {reste[0].Libelle} »" + (reste.Count > 1 ? "…" : ".");

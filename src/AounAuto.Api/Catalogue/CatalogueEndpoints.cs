@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AounAuto.Api.Catalogue;
 
-public sealed record ServiceDto(int Id, Categorie Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis);
+public sealed record ServiceDto(int Id, Categorie Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis, bool Vidange = false);
 
 public sealed record OptionDto(int Id, string Nom, decimal? PrixFixe, decimal? PourcentageSupplement, bool SurDevis);
 
@@ -23,7 +23,7 @@ public static class CatalogueEndpoints
             // Tri en mémoire : la catégorie est stockée en texte, on suit l'ordre de l'énumération.
             return services
                 .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
-                .Select(s => new ServiceDto(s.Id, s.Categorie, s.Nom, s.DureeMinutes, s.PrixTtc, s.EstSurDevis))
+                .Select(s => new ServiceDto(s.Id, s.Categorie, s.Nom, s.DureeMinutes, s.PrixTtc, s.EstSurDevis, s.Vidange))
                 .ToList();
         });
 

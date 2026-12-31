@@ -21,19 +21,27 @@ public class PointControle
     /// <summary>Services qui n'ont pas ce point (pas de contrôle de l'intérieur pour un lavage extérieur).</summary>
     public int[] SaufServices { get; private set; } = [];
 
+    /// <summary>Point réservé aux vidanges (niveau d'huile, bouchon de carter, joint).</summary>
+    public bool VidangeSeulement { get; private set; }
+
+    /// <summary>Point vital : le contrôleur ne peut pas répondre « non applicable ».</summary>
+    public bool Vital { get; private set; }
+
     public int Ordre { get; private set; }
     public bool Actif { get; private set; } = true;
 
     private PointControle() { }
 
-    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, IEnumerable<int>? saufServices = null)
+    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, IEnumerable<int>? saufServices = null,
+        bool vidangeSeulement = false, bool vital = false)
     {
         var point = new PointControle();
-        point.Modifier(section, libelle, postes, ordre, true, saufServices);
+        point.Modifier(section, libelle, postes, ordre, true, saufServices, vidangeSeulement, vital);
         return point;
     }
 
-    public void Modifier(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, bool actif, IEnumerable<int>? saufServices = null)
+    public void Modifier(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, bool actif, IEnumerable<int>? saufServices = null,
+        bool vidangeSeulement = false, bool vital = false)
     {
         if (string.IsNullOrWhiteSpace(section) || section.Trim().Length > SectionMaximum)
             throw new ArgumentException($"Indiquez la section ({SectionMaximum} caractères au maximum).");
@@ -46,6 +54,8 @@ public class PointControle
         Libelle = libelle.Trim();
         Postes = liste;
         SaufServices = (saufServices ?? []).Distinct().Order().ToArray();
+        VidangeSeulement = vidangeSeulement;
+        Vital = vital;
         Ordre = ordre;
         Actif = actif;
     }
@@ -53,8 +63,9 @@ public class PointControle
     public bool Concerne(TypePoste poste) => Postes.Length == 0 || Postes.Contains(poste);
 
     /// <summary>Les points actifs à vérifier pour une voiture de ce poste et de ce service, dans l'ordre d'affichage.</summary>
-    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste, int? serviceId = null) =>
-        points.Where(p => p.Actif && p.Concerne(poste) && !(serviceId is { } s && p.SaufServices.Contains(s))).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
+    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste, int? serviceId = null, bool vidange = false) =>
+        points.Where(p => p.Actif && p.Concerne(poste) && !(serviceId is { } s && p.SaufServices.Contains(s))
+            && (vidange || !p.VidangeSeulement)).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
 }
 
 public enum StatutControle
@@ -153,6 +164,8 @@ public class ControleQualite
                 throw new ArgumentException("Ce point ne fait pas partie de la liste de cette voiture.");
             if (!Enum.IsDefined(s.Resultat))
                 throw new ArgumentException("Réponse inconnue.");
+            if (point.Vital && s.Resultat == ResultatPoint.NonApplicable)
+                throw new ArgumentException($"« {point.Libelle} » se vérifie toujours : répondez OK ou Défaut.");
             var note = string.IsNullOrWhiteSpace(s.Note) ? null : s.Note.Trim();
             if (note?.Length > ReponseControle.NoteMaximum)
                 throw new ArgumentException($"Une note fait {ReponseControle.NoteMaximum} caractères au maximum.");

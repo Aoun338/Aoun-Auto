@@ -57,7 +57,7 @@ else
                         }
                         else
                         {
-                            <span class="aa-ligne__titre" style="font-weight:500">@p.Libelle</span>
+                            <span class="aa-ligne__titre" style="font-weight:500">@p.Libelle @if (p.VidangeSeulement) { <span class="aa-puce aa-puce--info">Vidange</span> } @if (p.Vital) { <span class="aa-puce aa-puce--alerte">Vital</span> }</span>
                             <span class="aa-ligne__texte">@(p.Postes.Length == 0 ? "Toutes les voitures" : string.Join(", ", p.Postes.Select(PageMonPoste.NomPoste)))@(p.SaufServices.Length == 0 ? "" : $" · sauf {string.Join(", ", p.SaufServices.Select(NomService))}")</span>
                         }
                     </div>

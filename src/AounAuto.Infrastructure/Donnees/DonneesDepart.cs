@@ -234,10 +234,26 @@ internal static class DonneesDepart
         Point(32, "Mécanique", "Prochaine vidange notée (étiquette ou carnet)", [TypePoste.Mecanique]),
         Point(33, "Mécanique", "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)", [TypePoste.Mecanique]),
         Point(34, "Mécanique", "Outils, chiffons et bouchons retirés du véhicule", [TypePoste.Mecanique]),
+        PointVidange(60, "Vidange : avant de démarrer", "Sous la voiture : bouchon de carter en place et serré, trait de peinture visible", 0),
+        PointVidange(61, "Vidange : avant de démarrer", "Joint du bouchon neuf : le technicien montre l'ancien joint", 1),
+        PointVidange(62, "Vidange : avant de démarrer", "Filtre à huile serré, bonne référence, aucun joint qui dépasse", 2),
+        PointVidange(63, "Vidange : avant de démarrer", "Bidon regardé : viscosité et norme identiques à la fiche", 3),
+        PointVidange(64, "Vidange : avant de démarrer", "Jauge lue par vous : l'huile est là, entre le mini et le maxi", 4),
+        PointVidange(65, "Vidange : avant de démarrer", "Bouchon de remplissage et jauge bien remis", 5),
+        PointVidange(66, "Vidange : moteur démarré par vous", "Voyant d'huile éteint en quelques secondes, sinon moteur coupé tout de suite", 6),
+        PointVidange(67, "Vidange : moteur démarré par vous", "Moteur tournant : aucune goutte au bouchon ni au filtre", 7),
+        PointVidange(68, "Vidange : moteur démarré par vous", "Moteur arrêté 5 minutes : niveau remis entre le mini et le maxi", 8),
+        PointVidange(69, "Mécanique", "Compteur d'entretien remis à zéro", 325, vital: false),
     ];
 
     private static object Point(int id, string section, string libelle, TypePoste[] postes, int[]? sauf = null) =>
-        new { Id = id, Section = section, Libelle = libelle, Postes = postes, SaufServices = sauf ?? [], Ordre = id * 10, Actif = true };
+        new { Id = id, Section = section, Libelle = libelle, Postes = postes, SaufServices = sauf ?? [], Ordre = id * 10, Actif = true,
+            VidangeSeulement = false, Vital = false };
+
+    /// <summary>Points d'une vidange (numéros 60 et plus). Le contrôle passe avant le premier démarrage : un moteur sans huile casse en quelques secondes.</summary>
+    private static object PointVidange(int id, string section, string libelle, int ordre, bool vital = true) =>
+        new { Id = id, Section = section, Libelle = libelle, Postes = new[] { TypePoste.Mecanique }, SaufServices = Array.Empty<int>(), Ordre = ordre, Actif = true,
+            VidangeSeulement = true, Vital = vital };
 
     private static readonly DateTimeOffset Depart = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
 
@@ -269,7 +285,7 @@ internal static class DonneesDepart
     private static object Service(int id, Categorie categorie, string nom, int? duree, decimal? prix, int ordre, string prestation,
         bool estForfait = true, bool actif = true) =>
         new { Id = id, Categorie = categorie, Nom = nom, DureeMinutes = duree, PrixTtc = prix, EstForfait = estForfait, Actif = actif, Ordre = ordre,
-            PrestationCle = (string?)prestation };
+            PrestationCle = (string?)prestation, Vidange = id == 9 };
 
     private static object CategorieVehicule(int id, string nom, string silhouette) =>
         new { Id = id, Nom = nom, Silhouette = silhouette, Ordre = id, Actif = true };

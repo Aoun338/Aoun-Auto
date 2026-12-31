@@ -49,6 +49,18 @@ public class EtapeTravail
         Actif = actif;
     }
 
+    /// <summary>Copie de l'étape avec un texte propre à une voiture ; coupé s'il dépasse la place prévue.</summary>
+    public EtapeTravail Avec(string libelle, string? consigne, bool securite)
+    {
+        var copie = (EtapeTravail)MemberwiseClone();
+        copie.Libelle = Couper(libelle, LibelleMaximum);
+        copie.Consigne = consigne is null ? null : Couper(consigne, ConsigneMaximum);
+        copie.Securite = securite;
+        return copie;
+    }
+
+    private static string Couper(string texte, int maximum) => texte.Length <= maximum ? texte : texte[..(maximum - 1)] + "…";
+
     /// <summary>La méthode à suivre pour une voiture : celle de son service, sinon la méthode générale de son poste.</summary>
     public static List<EtapeTravail> PourVoiture(IEnumerable<EtapeTravail> etapes, int? serviceId, TypePoste poste)
     {

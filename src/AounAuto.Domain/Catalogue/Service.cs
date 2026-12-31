@@ -22,5 +22,10 @@ public class Service
     /// <summary>Prestation de l'appli à laquelle ce service appartient (<see cref="Prestations"/>) ; null = non réservable en ligne.</summary>
     public string? PrestationCle { get; set; }
 
+    /// <summary>
+    /// Vidange : la réception choisit le moteur, le technicien est guidé par sa fiche technique et un autre technicien contrôle.
+    /// </summary>
+    public bool Vidange { get; set; }
+
     public bool EstSurDevis => PrixTtc is null;
 }

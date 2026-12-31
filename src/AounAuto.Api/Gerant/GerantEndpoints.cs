@@ -7,9 +7,9 @@ namespace AounAuto.Api.Gerant;
 
 public sealed record ServiceGerantDto(
     int Id, Categorie Categorie, string Nom, int? DureeMinutes, decimal? PrixTtc, bool SurDevis,
-    bool Actif, int Ordre, bool EstForfait);
+    bool Actif, int Ordre, bool EstForfait, bool Vidange);
 
-public sealed record ModificationService(string? Nom, int? DureeMinutes, decimal? PrixTtc, bool Actif, int Ordre);
+public sealed record ModificationService(string? Nom, int? DureeMinutes, decimal? PrixTtc, bool Actif, int Ordre, bool? Vidange = null);
 
 public sealed record CreationService(Categorie Categorie, string? Nom, int? DureeMinutes, decimal? PrixTtc, int Ordre);
 
@@ -33,7 +33,7 @@ public static class GerantEndpoints
         gerant.MapGet("/catalogue/services", async (AounAutoDbContext db, CancellationToken ct) =>
             (await db.Services.AsNoTracking().ToListAsync(ct))
                 .OrderBy(s => s.Categorie).ThenBy(s => s.Ordre)
-                .Select(s => new ServiceGerantDto(s.Id, s.Categorie, s.Nom, s.DureeMinutes, s.PrixTtc, s.EstSurDevis, s.Actif, s.Ordre, s.EstForfait))
+                .Select(s => new ServiceGerantDto(s.Id, s.Categorie, s.Nom, s.DureeMinutes, s.PrixTtc, s.EstSurDevis, s.Actif, s.Ordre, s.EstForfait, s.Vidange))
                 .ToList());
 
         gerant.MapPut("/catalogue/services/{id:int}", async (int id, ModificationService m, AounAutoDbContext db, CancellationToken ct) =>
@@ -49,6 +49,7 @@ public static class GerantEndpoints
             service.PrixTtc = m.PrixTtc;
             service.Actif = m.Actif;
             service.Ordre = m.Ordre;
+            service.Vidange = (m.Vidange ?? service.Vidange) && service.Categorie is not (Categorie.Lavage or Categorie.Detailing);
             await db.SaveChangesAsync(ct);
             return Results.NoContent();
         });
