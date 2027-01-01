@@ -14,7 +14,7 @@ namespace AounAuto.Tests.Api;
 [Collection("Base")]
 public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
 {
-    private const int ServiceVidange = 9, ServiceLavage = 1;
+    private const int ServiceVidange = 9, ServiceFreins = 10, ServiceLavage = 1;
     private readonly EnvoiFactice _envoi = new();
 
     private ApiFactory Factory() => new(baseDeTest) { Remplacements = s => s.AddSingleton<IEnvoiWhatsApp>(_envoi) };
@@ -251,7 +251,7 @@ public class AutonomieApiTests(BaseDeTestFixture baseDeTest)
         var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
         var (mecanicien, _, _) = await CompteAsync(factory, admin, "mecanicien", "Karim");
         var plaque = PlaqueAuHasard();
-        var premier = await PassageAsync(admin, "Mecanique", ServiceVidange, plaque);
+        var premier = await PassageAsync(admin, "Mecanique", ServiceFreins, plaque);
 
         await AvecReglesAsync(admin, async () =>
         {

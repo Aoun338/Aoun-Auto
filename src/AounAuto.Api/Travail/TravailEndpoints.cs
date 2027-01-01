@@ -17,7 +17,7 @@ public sealed record FicheTravailDto(Guid PassageId, string Immatriculation, str
     EtapePassage Etape, bool PeutAgir, bool Commencee, StatutControle? Controle, string? RemarqueControle, List<DefautDto> Defauts,
     List<LigneTravailDto> Etapes, CompteRenduDto? CompteRendu, int? KilometrageReception, List<SignalementDto> Signalements,
     RappelReceptionDto? Reception, List<TravailPasseDto> Historique,
-    bool ParBloc, List<string> SouventRepris);
+    bool ParBloc, List<string> SouventRepris, bool EstVidange, VidangeDto? Vidange, bool ControleParUnAutre = false);
 
 public sealed record SaisieEtape(StatutLigne Statut, string? Note);
 
@@ -263,7 +263,7 @@ public static class TravailEndpoints
         return app;
     }
 
-    private static async Task<FicheTravailDto> FicheAsync(Passage p, bool peutAgir, AounAutoDbContext db, DateTimeOffset maintenant, CancellationToken ct)
+    internal static async Task<FicheTravailDto> FicheAsync(Passage p, bool peutAgir, AounAutoDbContext db, DateTimeOffset maintenant, CancellationToken ct)
     {
         var historique = await FichesTravail.HistoriqueAsync(db, p.Vehicule.Immatriculation, ct);
         var actuel = historique.Single(h => h.PassageId == p.Id);
@@ -284,14 +284,16 @@ public static class TravailEndpoints
             actuel.Etapes.Count > 0 || (etapes.Count == 0 && p.Etape != EtapePassage.Recue), controle?.Statut, retouche ? controle!.Remarque : null,
             retouche ? controle!.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
             etapes, actuel.CompteRendu, reception?.Kilometrage, actuel.Signalements, reception,
-            historique.Where(h => h.PassageId != p.Id && h.RecueLe <= p.RecueLe).ToList(), await ParBlocAsync(db, p, ct), souvent);
+            historique.Where(h => h.PassageId != p.Id && h.RecueLe <= p.RecueLe).ToList(), await ParBlocAsync(db, p, ct), souvent,
+            await FichesTravail.EstVidangeAsync(db, p, ct), await VidangeEndpoints.LireAsync(db, p.Id, ct),
+            await db.Reglages.Select(r => r.VidangeControleeParUnAutre).SingleAsync(ct));
     }
 
     private static async Task<bool> ParBlocAsync(AounAutoDbContext db, Passage p, CancellationToken ct) =>
         p.Poste != TypePoste.Mecanique && await db.Reglages.Select(r => r.ValiderParBloc).SingleAsync(ct);
 
     /// <summary>Voiture du poste de la personne, encore à l'atelier, qu'elle a le droit de faire avancer.</summary>
-    private static async Task<(Passage?, IResult?)> OuvrirAsync(Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
+    internal static async Task<(Passage?, IResult?)> OuvrirAsync(Guid id, ClaimsPrincipal moi, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct)
     {
         var droits = await PostesAutorises.LireAsync(moi, db, horloge, ct);
         if (!droits.PeutAgir)

@@ -168,6 +168,25 @@ Détails et sources : `docs/autonomie-atelier.md`.
 - **« Je suis bloqué »** (`Signalements`, modèle WhatsApp `blocage_atelier` à faire valider chez Meta), **ouverture et fermeture** (`/routines`, module `routines`), **remplaçant pendant une absence** (`AbsencesAdmin`, 60 jours au plus ; accès du gérant, jamais l'argent ni les règles) et suivi à distance (`/autonomie`).
 - Une prestation se retrouve par sa `PrestationCle`, pas par son numéro : les prestations ajoutées par migration n'ont pas d'`Id` fixe.
 
+## Décisions du 31/12/2026 (vidange guidée)
+
+Détails, sources et valeurs à confirmer : `docs/vidange-guidee.md`.
+
+- **Fiches moteur** (`FichesMoteur`, page `/fiches-moteur` de l'admin) : par voiture et moteur, huile (viscosité et norme), litres, filtres **MISFAT**, outils, couples, piège du moteur. 30 voitures au départ (Peugeot, Citroën, Renault, Dacia, Volkswagen, Hyundai, Kia), **toutes « à vérifier »** : valeurs trouvées sur internet. Sources en désaccord = champ vide et note. Changer une valeur remet la fiche « à vérifier ». Aucune valeur inventée.
+- **Réception** : pour une prestation cochée « Vidange guidée » dans le catalogue (`Service.Vidange`), marque, modèle, essence ou diesel, moteur (ou écrit à la main) et filtres demandés. Une plaque déjà vidangée ici retrouve son moteur.
+- **Technicien** : une étape à la fois (`VidangeGuidee.razor`). Les étapes contiennent des repères (`{litres}`, `{couple-bouchon}`…) remplacés par les valeurs du moteur ; une étape qui cite un filtre non demandé, ou l'autre type de filtre à huile, n'est pas montrée. Litres versés obligatoires, relecture demandée au-delà de 0,5 L d'écart.
+- **Contrôle par un autre technicien** (demande d'Oussama) : qui a coché une étape ne peut pas contrôler la vidange (refus de l'API). Un mécanicien peut contrôler la vidange d'un collègue sans avoir le module « qualite ». Le contrôle passe **avant le premier démarrage** ; ses points vitaux (`PointControle.Vital`) n'ont pas de « N/A ». Seul un responsable passe outre, avec un motif.
+
+### Suite du 01/01/2027 (sources, 202 fiches, recherche automatique)
+
+- **Contrôle par un autre technicien** : décidé, mais pour plus tard (technicien pas encore recruté). Réglage `VidangeControleeParUnAutre`, **éteint au départ**, sur `/autonomie`. Éteint, le mécanicien contrôle sa propre vidange avec la même liste.
+- **Chaque quantité d'huile a une source avec son lien** (`SourcesFiches`) et un niveau : constructeur, même moteur, non officiel (demande d'Oussama : « c'est des données sensibles »). Toute nouvelle fiche suit cette règle ; en cas de désaccord, case vide et note.
+- **202 fiches** (`DonneesFichesSourcees.cs`), dont Golf 5 à 7, Polo, Série 3 et Classe C.
+- **Recherche automatique** d'une fiche absente (Claude Haiku 5.5, recherche web) : le code n'accepte qu'une source officielle ou deux sites d'accord.
+
+- **Deuxième relevé** (`DonneesFichesConfirmees.cs`) : quantités officielles BMW pour toute la Série 3, 12 cases vides remplies (8 restent vides), couples de serrage avec leur source, sens de serrage dans les étapes. Deux sites d'accord ne deviennent jamais « constructeur ».
+- **Filtres MISFAT** (`DonneesFiltresMisfat.cs`) : lus dans le catalogue officiel MISFAT, voiture par voiture, avec le lien. 176 fiches sur 202 ont leur filtre à huile ; une référence trouvée pour le même moteur dans une autre voiture est marquée « même moteur ». Absent du catalogue = case vide.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

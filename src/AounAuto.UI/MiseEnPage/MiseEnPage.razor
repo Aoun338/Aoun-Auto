@@ -68,7 +68,7 @@
             if (chemin == "/demandes") return "/caisse";
             if (chemin.StartsWith("/achats/")) return "/achats";
             if (chemin.StartsWith("/stock/") || chemin == "/fournisseurs") return "/stock";
-            if (chemin.StartsWith("/qualite/")) return "/qualite";
+            if (chemin.StartsWith("/qualite/")) return _modules?.Contains("qualite") == false ? "/poste" : "/qualite";
             return "/";
         }
     }
@@ -92,7 +92,7 @@
                 return null;
             if (!_connecte)
                 return true; // la page elle-même renvoie vers la connexion
-            return _modules?.Contains(module);
+            return _modules is null ? null : module.Split('|').Any(_modules.Contains);
         }
     }
 

@@ -1,0 +1,263 @@
+@* Marque, modèle, essence ou diesel, moteur, puis les filtres demandés. Sert à la réception et au technicien. *@
+@inject ClientApi Api
+@implements IDisposable
+@if (_fiches is null)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    <div class="aa-choix-moteur">
+        @if (!_libre)
+        {
+            <div class="aa-choix-moteur__deux">
+                <MudSelect T="string" Label="Marque" Value="_marque" ValueChanged="ChoisirMarqueAsync" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var m in _fiches.Select(f => f.Marque).Distinct()) { <MudSelectItem T="string" Value="@m">@m</MudSelectItem> }
+                </MudSelect>
+                <MudSelect T="string" Label="Modèle" Value="_modele" ValueChanged="ChoisirModeleAsync" Disabled="@(_marque is null)" Variant="Variant.Outlined" AnchorOrigin="Origin.BottomCenter">
+                    @foreach (var m in _fiches.Where(f => f.Marque == _marque).Select(f => f.Modele).Distinct()) { <MudSelectItem T="string" Value="@m">@m</MudSelectItem> }
+                </MudSelect>
+            </div>
+        }
+        else
+        {
+            <p class="aa-moteur__note">Écrivez ce qui est sur la carte grise et sous le capot.</p>
+            <div class="aa-choix-moteur__deux">
+                <MudTextField T="string" Label="Marque" Value="_l.Marque" ValueChanged="@(v => EcrireAsync(_l with { Marque = v }))" Immediate="true" Variant="Variant.Outlined" MaxLength="60" Placeholder="Fiat" />
+                <MudTextField T="string" Label="Modèle" Value="_l.Modele" ValueChanged="@(v => EcrireAsync(_l with { Modele = v }))" Immediate="true" Variant="Variant.Outlined" MaxLength="80" Placeholder="Doblo" />
+                <MudTextField T="string" Label="Moteur" Value="_l.Moteur" ValueChanged="@(v => EcrireAsync(_l with { Moteur = v }))" Immediate="true" Variant="Variant.Outlined" MaxLength="58" Placeholder="1.3 Multijet 95" />
+                <MudNumericField T="int?" Label="Année" Value="_l.Annee" ValueChanged="@(v => EcrireAsync(_l with { Annee = v }))" HideSpinButtons="true" Variant="Variant.Outlined" Placeholder="2014" />
+            </div>
+        }
+        @if (_libre || _modele is not null)
+        {
+            <div class="aa-segments aa-segments--deux" role="radiogroup" aria-label="Carburant">
+                @foreach (var c in new[] { "Essence", "Diesel" })
+                {
+                    <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_carburant == c ? "true" : "false")"
+                            disabled="@(!_libre && !DuModele.Any(f => f.Carburant == c))" @onclick="() => ChoisirCarburantAsync(c)">@c</button>
+                }
+            </div>
+        }
+        @if (!_libre && _modele is not null && _carburant is not null)
+        {
+            <div class="aa-choix-moteur__moteurs" role="radiogroup" aria-label="Moteur">
+                @foreach (var f in DuModele.Where(f => f.Carburant == _carburant))
+                {
+                    <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(Choix.FicheId == f.Id ? "true" : "false")" @onclick="() => ChoisirFicheAsync(f)">
+                        <b>@f.Moteur</b> <span>@f.Annees@(f.CodeMoteur is null ? "" : $" · {f.CodeMoteur}")</span>
+                    </button>
+                }
+            </div>
+        }
+        @if (_libre && _recherchePossible)
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Primary" FullWidth="true" StartIcon="@Icons.Material.Filled.TravelExplore" Disabled="@(_cherche || !PretAChercher)" OnClick="ChercherAsync">
+                @(_cherche ? "Recherche en cours, une à deux minutes…" : "Chercher la fiche sur internet")
+            </MudButton>
+            @if (_cherche) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+        }
+        @if (_resultat is not null) { <MudAlert Severity="@(_trouvee ? Severity.Success : Severity.Warning)" Dense="true">@_resultat</MudAlert> }
+        <button type="button" class="aa-moteur__changer" disabled="@_cherche" @onclick="BasculerAsync">@(_libre ? "Choisir dans la liste" : "Le moteur n'est pas dans la liste")</button>
+
+        <div role="group" aria-label="Filtres à changer">
+            <div class="aa-nv__label">Filtres à changer <span class="aa-nv__facultatif">le filtre à huile l'est toujours</span></div>
+            <div class="d-flex flex-wrap">
+                <MudCheckBox T="bool" Value="Choix.FiltreAir" ValueChanged="@(v => { Choix.FiltreAir = v; return Change.InvokeAsync(); })" Label="Air" />
+                <MudCheckBox T="bool" Value="Choix.FiltreHabitacle" ValueChanged="@(v => { Choix.FiltreHabitacle = v; return Change.InvokeAsync(); })" Label="Habitacle" />
+                <MudCheckBox T="bool" Value="Choix.FiltreCarburant" ValueChanged="@(v => { Choix.FiltreCarburant = v; return Change.InvokeAsync(); })" Label="Carburant" />
+            </div>
+        </div>
+
+        @if (_fiches.FirstOrDefault(f => f.Id == Choix.FicheId) is { } choisie)
+        {
+            <RecapMoteur Titre="@($"{choisie.Marque} {choisie.Modele} {choisie.Moteur}")" Valeurs="choisie.Valeurs" Verifiee="choisie.Verifiee" Sources="choisie.SourcesLues"
+                         Air="Choix.FiltreAir" Habitacle="Choix.FiltreHabitacle" FiltreCarburant="Choix.FiltreCarburant" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ChoixVidange Choix { get; set; } = new();
+    [Parameter] public EventCallback Change { get; set; }
+    /// <summary>Plaque : une voiture déjà vidangée ici retrouve son moteur.</summary>
+    [Parameter] public string? Immatriculation { get; set; }
+    /// <summary>Voiture déjà saisie (« Dacia Dokker ») : marque et modèle se remplissent.</summary>
+    [Parameter] public string? Modele { get; set; }
+
+    private List<FicheMoteur>? _fiches;
+    private string? _marque, _modele, _carburant, _plaqueCherchee, _modeleVu;
+    private bool _libre, _recherchePossible, _cherche, _trouvee, _ferme;
+    private string? _resultat;
+    private SaisieRecherche _l = new(null, null, null, null, null);
+
+    private bool PretAChercher => _carburant is not null && new[] { _l.Marque, _l.Modele, _l.Moteur }.All(t => !string.IsNullOrWhiteSpace(t));
+
+    private IEnumerable<FicheMoteur> DuModele => _fiches!.Where(f => f.Marque == _marque && f.Modele == _modele);
+
+    protected override async Task OnInitializedAsync()
+    {
+        List<FicheMoteur> fiches;
+        try
+        {
+            fiches = await Api.FichesMoteurAsync() ?? [];
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            fiches = []; // le moteur s'écrit à la main
+        }
+        try
+        {
+            _recherchePossible = await Api.RechercheFicheDisponibleAsync();
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            // pas de bouton : le moteur s'écrit à la main
+        }
+        _fiches = fiches;
+        _libre = fiches.Count == 0 || Choix.MoteurLibre is not null;
+        if (fiches.FirstOrDefault(f => f.Id == Choix.FicheId) is { } fiche)
+            Montrer(fiche);
+        _carburant ??= Choix.Carburant;
+        if (Choix.MoteurLibre?.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries) is { Length: > 0 } mots)
+            _l = _l with { Marque = mots[0], Modele = mots.ElementAtOrDefault(1), Moteur = mots.ElementAtOrDefault(2) };
+        await ProposerAsync();
+    }
+
+    protected override Task OnParametersSetAsync() => _fiches is null ? Task.CompletedTask : ProposerAsync();
+
+    /// <summary>Remplit ce qu'on sait déjà, sans jamais remplacer un choix fait à la main.</summary>
+    private async Task ProposerAsync()
+    {
+        if (Choix.FicheId is not null || _libre)
+            return;
+        if (Immatriculation is { Length: >= 6 } plaque && plaque != _plaqueCherchee)
+        {
+            _plaqueCherchee = plaque;
+            try
+            {
+                if (await Api.DerniereVidangeAsync(plaque) is { } derniere && Choix.FicheId is null && _fiches!.FirstOrDefault(f => f.Id == derniere.FicheId) is { } connue)
+                {
+                    Montrer(connue);
+                    await ChoisirFicheAsync(connue);
+                    return;
+                }
+            }
+            catch (Exception e) when (e is ErreurApi or HttpRequestException)
+            {
+                // sans réponse, la personne choisit elle-même
+            }
+        }
+        if (string.IsNullOrWhiteSpace(Modele) || Modele == _modeleVu)
+            return;
+        _modeleVu = Modele;
+        if (_fiches!.FirstOrDefault(f => Modele.StartsWith(f.Marque, StringComparison.OrdinalIgnoreCase)) is not { } deLaMarque)
+            return;
+        _marque = deLaMarque.Marque;
+        // « Clio » ne dit pas laquelle : le modèle se remplit seulement s'il n'y en a qu'un.
+        var nom = Modele[_marque.Length..].Trim();
+        var modeles = _fiches!.Where(f => f.Marque == _marque && nom.Length > 0 && f.Modele.Contains(nom, StringComparison.OrdinalIgnoreCase)).Select(f => f.Modele).Distinct().ToList();
+        if (modeles.Count == 1)
+            await ChoisirModeleAsync(modeles[0]);
+    }
+
+    private void Montrer(FicheMoteur f) => (_marque, _modele, _carburant) = (f.Marque, f.Modele, f.Carburant);
+
+    private Task ChoisirMarqueAsync(string? marque)
+    {
+        if (marque == _marque)
+            return Task.CompletedTask;
+        (_marque, _modele, _carburant) = (marque, null, null);
+        return OublierAsync();
+    }
+
+    private Task ChoisirModeleAsync(string? modele)
+    {
+        if (modele == _modele)
+            return Task.CompletedTask;
+        (_modele, _carburant) = (modele, null);
+        var carburants = DuModele.Select(f => f.Carburant).Distinct().ToList();
+        return carburants.Count == 1 ? ChoisirCarburantAsync(carburants[0]) : OublierAsync();
+    }
+
+    private Task ChoisirCarburantAsync(string carburant)
+    {
+        _carburant = carburant;
+        if (_libre)
+        {
+            Choix.Carburant = carburant;
+            return Change.InvokeAsync();
+        }
+        var moteurs = DuModele.Where(f => f.Carburant == carburant).ToList();
+        return moteurs.Count == 1 ? ChoisirFicheAsync(moteurs[0]) : OublierAsync();
+    }
+
+    private Task ChoisirFicheAsync(FicheMoteur f)
+    {
+        (Choix.FicheId, Choix.Carburant, Choix.MoteurLibre) = (f.Id, f.Carburant, null);
+        return Change.InvokeAsync();
+    }
+
+    private Task EcrireAsync(SaisieRecherche saisie)
+    {
+        _l = saisie;
+        var texte = string.Join(' ', new[] { _l.Marque, _l.Modele, _l.Moteur }.Where(t => !string.IsNullOrWhiteSpace(t)));
+        Choix.MoteurLibre = texte.Length == 0 ? null : texte;
+        return Change.InvokeAsync();
+    }
+
+    /// <summary>La fiche trouvée est choisie toute seule ; elle reste dans la liste pour la prochaine voiture.</summary>
+    private async Task ChercherAsync()
+    {
+        (_cherche, _resultat, _trouvee) = (true, null, false);
+        try
+        {
+            var r = await Api.ChercherFicheAsync(_l with { Carburant = _carburant });
+            while (r is { Etat: "EnCours" } && !_ferme)
+            {
+                await Task.Delay(3000);
+                if (!_ferme)
+                    r = await Api.SuivreRechercheAsync(r.Id);
+                StateHasChanged();
+            }
+            if (_ferme)
+                return;
+            if (r?.Fiche is { } fiche)
+            {
+                _fiches!.Add(fiche);
+                _libre = false;
+                Montrer(fiche);
+                (_trouvee, _resultat) = (true, "Fiche préparée. Comparez-la au carnet avant de verser l'huile.");
+                await ChoisirFicheAsync(fiche);
+                return;
+            }
+            _resultat = r?.Etat == "RienTrouve" ? "Aucune valeur assez sûre sur internet. Lisez le carnet de la voiture et remplissez à la jauge."
+                : "La recherche n'a pas abouti. Réessayez, ou lisez le carnet de la voiture.";
+        }
+        catch (Exception e) when (e is ErreurApi or HttpRequestException)
+        {
+            _resultat = e is ErreurApi ? e.Message : "Connexion perdue. La fiche sera dans la liste si elle a été trouvée.";
+        }
+        finally
+        {
+            _cherche = false;
+        }
+    }
+
+    public void Dispose() => _ferme = true;
+
+    private Task OublierAsync()
+    {
+        (Choix.FicheId, Choix.Carburant) = (null, null);
+        return Change.InvokeAsync();
+    }
+
+    private Task BasculerAsync()
+    {
+        _libre = !_libre;
+        (_marque, _modele, _carburant) = (null, null, null);
+        Choix.MoteurLibre = null;
+        (_l, _resultat) = (new(null, null, null, null, null), null);
+        return OublierAsync();
+    }
+}

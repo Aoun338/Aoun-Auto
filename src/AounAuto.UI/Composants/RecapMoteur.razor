@@ -1,0 +1,82 @@
+@* Les valeurs du moteur, lisibles à bout de bras : huile, litres, filtres, serrages. Un champ vide est dit, jamais deviné. *@
+@if (Compact)
+{
+    <details class="aa-moteur aa-moteur--compact">
+        <summary>
+            <span><b>@Titre</b><br />@(Valeurs.Huile ?? "Huile : voir carnet") · @(Valeurs.Litres is { } litres ? $"{(Verifiee ? "" : "environ ")}{ValeursVidange.Nombre(litres)} L" : "litres : voir carnet") · @Ref(Valeurs.FiltreHuile)</span>
+            <span class="aa-puce @(Verifiee ? "aa-puce--succes" : "aa-puce--alerte")">@(!Fiche ? "Pas de fiche" : Verifiee ? "Vérifiée" : "À vérifier")</span>
+        </summary>
+        @Detail
+    </details>
+}
+else
+{
+    @Detail
+}
+
+@code {
+    /// <summary>Pendant le travail : une ligne, le reste s'ouvre d'un doigt, pour laisser la place à l'étape.</summary>
+    [Parameter] public bool Compact { get; set; }
+
+    private RenderFragment Detail =>
+        @<section class="aa-moteur" aria-label="Fiche du moteur">
+    <div class="aa-moteur__tete">
+        <h2 class="aa-moteur__titre">@Titre</h2>
+        @if (!Fiche)
+        {
+            <span class="aa-puce aa-puce--alerte">Pas de fiche</span>
+        }
+        else
+        {
+            <span class="aa-puce @(Verifiee ? "aa-puce--succes" : "aa-puce--alerte")">@(Verifiee ? "Vérifiée" : "À vérifier")</span>
+        }
+    </div>
+    <dl class="aa-moteur__chiffres">
+        <div><dt>Huile</dt><dd>@(Valeurs.Viscosite ?? "Voir carnet")</dd><dd class="aa-moteur__petit">@Valeurs.Norme</dd></div>
+        <div><dt>Quantité</dt><dd>@(Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L" : "Voir carnet")</dd><dd class="aa-moteur__petit">filtre compris</dd>
+            @if (Valeurs.Litres is not null && !Verifiee) { <dd class="aa-moteur__petit"><span class="aa-puce @(Valeurs.NiveauLitres == "Constructeur" ? "aa-puce--succes" : "aa-puce--alerte")">@SourcesFiche.Niveau(Valeurs.NiveauLitres)</span></dd> }</div>
+    </dl>
+    @if (Valeurs.NoteLitres is not null) { <p class="aa-moteur__note">@Valeurs.NoteLitres</p> }
+    <dl class="aa-moteur__lignes">
+        <dt>Filtre à huile</dt><dd>@Ref(Valeurs.FiltreHuile)@(Valeurs.TypeFiltre switch { "Cartouche" => " (papier, sous couvercle)", "Visse" => " (à visser)", _ => "" })</dd>
+        @if (Air) { <dt>Filtre à air</dt><dd>@Ref(Valeurs.FiltreAir)</dd> }
+        @if (Habitacle) { <dt>Habitacle</dt><dd>@Ref(Valeurs.FiltreHabitacle)</dd> }
+        @if (FiltreCarburant) { <dt>Carburant</dt><dd>@Ref(Valeurs.FiltreCarburant)</dd> }
+        <dt>Bouchon</dt><dd>@Joindre(Valeurs.OutilBouchon, Valeurs.CoupleBouchon)</dd>
+        <dt>@(Valeurs.TypeFiltre == "Cartouche" ? "Couvercle" : "Outil du filtre")</dt><dd>@Joindre(Valeurs.OutilFiltre, Valeurs.CoupleFiltre)</dd>
+    </dl>
+    @if (Valeurs.Attention is not null)
+    {
+        <p class="aa-moteur__attention"><MudIcon Icon="@Icons.Material.Filled.Warning" Size="Size.Small" /> <span>@Valeurs.Attention</span></p>
+    }
+    @if (Outils is not null)
+    {
+        <h3 class="aa-moteur__sous-titre">Outils à préparer</h3>
+        <ul class="aa-moteur__outils">
+            @foreach (var o in Outils) { <li>@o</li> }
+        </ul>
+    }
+    @if (!Verifiee)
+    {
+        <p class="aa-moteur__note">@(Fiche ? "Personne n'a encore comparé cette fiche au carnet : comparez avec le carnet ou l'étiquette sous le capot. La jauge décide." : "Ce moteur n'a pas encore de fiche : lisez l'huile et la quantité dans le carnet.")</p>
+    }
+    @if (Sources is { Count: > 0 }) { <details class="aa-moteur__sources"><summary>D'où viennent ces valeurs ?</summary><SourcesFiche Sources="Sources" /></details> }
+    @ChildContent
+</section>;
+
+    [Parameter, EditorRequired] public string Titre { get; set; } = "";
+    [Parameter, EditorRequired] public ValeursVidange Valeurs { get; set; } = new();
+    [Parameter] public bool Verifiee { get; set; }
+    /// <summary>Faux : moteur écrit à la main, sans fiche.</summary>
+    [Parameter] public bool Fiche { get; set; } = true;
+    [Parameter] public bool Air { get; set; }
+    [Parameter] public bool Habitacle { get; set; }
+    [Parameter] public bool FiltreCarburant { get; set; }
+    [Parameter] public List<SourceFiche>? Sources { get; set; }
+    [Parameter] public List<string>? Outils { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private static string Ref(string? r) => r is null ? "référence à chercher" : $"MISFAT {r}";
+    private static string Joindre(string? outil, decimal? couple) =>
+        (outil, couple) switch { (null, null) => "à lire sur la voiture", (_, null) => outil!, (null, { } c) => $"{ValeursVidange.Nombre(c)} N·m", (_, { } c) => $"{outil}, {ValeursVidange.Nombre(c)} N·m" };
+}

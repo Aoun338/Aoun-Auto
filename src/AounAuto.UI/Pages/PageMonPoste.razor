@@ -40,7 +40,7 @@ else
             <div class="d-flex align-center gap-2">
                 <div class="flex-grow-1" style="min-width:0">
                     <a class="aa-poste__plaque aa-poste__lien" href="@($"/poste/{v.Id}")">@v.Immatriculation</a>
-                    <MudText Typo="Typo.body2">@(v.Modele ?? "Modèle non noté")@(v.Couleur is { } c ? $" · {CouleursVehicule.Nom(c)}" : "")</MudText>
+                    <MudText Typo="Typo.body2">@(v.Moteur ?? v.Modele ?? "Modèle non noté")@(v.Couleur is { } c ? $" · {CouleursVehicule.Nom(c)}" : "")</MudText>
                 </div>
                 <span class="aa-puce aa-puce--@Ton(v)">@EtatVoiture(v)</span>
             </div>
@@ -88,6 +88,11 @@ else
                 }
                 else
                 {
+                    @if (v.AControlerParMoi)
+                    {
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" Class="mb-2" StartIcon="@Icons.Material.Filled.FactCheck"
+                                   Href="@($"/qualite/{v.Id}")">Contrôler cette vidange</MudButton>
+                    }
                     var aFaire = _poste.PeutAgir && (v.Controle is null || v.Controle == "ARetoucher");
                     <MudButton Variant="@(aFaire ? Variant.Filled : Variant.Outlined)" Color="@(aFaire ? Color.Primary : Color.Default)" FullWidth="true" Size="Size.Large"
                                Href="@($"/poste/{v.Id}")">@(!aFaire ? "Voir la fiche" : v.Controle == "ARetoucher" ? "Reprendre" : "Continuer")</MudButton>
@@ -198,11 +203,11 @@ else
     }
 
     /// <summary>Ce qui attend la personne d'abord : retouches, voiture en cours, à commencer ; en dernier, ce qui est au contrôle.</summary>
-    private static int Rang(VoiturePoste v) => v.Controle switch { "ARetoucher" => 0, null => v.Etape == "Recue" ? 2 : 1, _ => 3 };
+    private static int Rang(VoiturePoste v) => v.AControlerParMoi ? 0 : v.Controle switch { "ARetoucher" => 0, null => v.Etape == "Recue" ? 2 : 1, _ => 3 };
 
     private static string EtatVoiture(VoiturePoste v) => v.Controle switch
     {
-        "AControler" => "Au contrôle",
+        "AControler" => v.AControlerParMoi ? "À contrôler par vous" : "Au contrôle",
         "ARetoucher" => "À retoucher",
         "Valide" => "Contrôle OK",
         _ => v.Etape == "Recue" ? "À commencer" : "En cours",
@@ -212,7 +217,7 @@ else
     {
         "ARetoucher" => "alerte",
         "Valide" => "succes",
-        "AControler" => "info",
+        "AControler" => v.AControlerParMoi ? "alerte" : "info",
         _ => "neutre",
     };
 

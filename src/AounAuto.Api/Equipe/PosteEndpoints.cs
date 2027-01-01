@@ -20,7 +20,7 @@ public sealed record DefautDto(string Section, string Libelle, string? Note);
 public sealed record VoiturePosteDto(
     Guid Id, string Immatriculation, string? Modele, string? Couleur, string Travaux, TypePoste Poste, EtapePassage Etape,
     string FinPrevue, bool EnRetard, StatutControle? Controle, int Tour, string? RemarqueControle, List<DefautDto> Defauts,
-    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages);
+    string? ObjetsLaisses, int Degats, int EtapesFaites, int EtapesTotal, int Blocages, string? Moteur = null, bool AControlerParMoi = false);
 
 public sealed record AccesMecaniqueDto(Guid Id, string Nom, string? Motif, DateOnly Jour, StatutAcces Statut, DateTimeOffset DemandeeLe,
     string? DecideePar, DateTimeOffset? DecideeLe);
@@ -66,6 +66,13 @@ public static class PosteEndpoints
             var blocages = (await db.Signalements.AsNoTracking().Where(s => ids.Contains(s.PassageId) && s.ReponduLe == null).Select(s => s.PassageId)
                 .ToListAsync(ct)).ToLookup(x => x);
 
+            // Vidange finie : à contrôler par un autre technicien si le garage le demande, sinon par le technicien lui-même.
+            var autre = await db.Reglages.Select(r => r.VidangeControleeParUnAutre).SingleAsync(ct);
+            var moteurs = await db.Vidanges.AsNoTracking().Where(v => ids.Contains(v.PassageId)).ToDictionaryAsync(v => v.PassageId, ct);
+            var vidanges = (await db.Services.Where(s => s.Vidange).Select(s => (int?)s.Id).ToListAsync(ct)).ToHashSet();
+            var moiId = CompteDe(moi);
+            var touchees = (await db.LignesTravail.Where(l => ids.Contains(l.PassageId) && l.ParId == moiId).Select(l => l.PassageId).Distinct().ToListAsync(ct)).ToHashSet();
+
             var voitures = passages.Select(p =>
             {
                 var c = controles.GetValueOrDefault(p.Id);
@@ -75,7 +82,9 @@ public static class PosteEndpoints
                     c?.Statut == StatutControle.ARetoucher ? c.Remarque : null,
                     c?.Statut == StatutControle.ARetoucher ? c.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
                     i?.ObjetsLaisses, i?.Degats ?? 0,
-                    etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count());
+                    etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count(),
+                    moteurs.GetValueOrDefault(p.Id)?.Moteur, droits.PeutAgir && c?.Statut == StatutControle.AControler && vidanges.Contains(p.ServiceId)
+                        && !(autre && (touchees.Contains(p.Id) || moteurs.GetValueOrDefault(p.Id)?.ParId == moiId)));
             }).ToList();
 
             var lavagiste = moi.IsInRole(Roles.Lavagiste);

@@ -1,0 +1,33 @@
+@* Ce que chaque source donne, et si elle vient du constructeur. *@
+<ul class="aa-moteur__outils">
+    @foreach (var s in Sources)
+    {
+        <li>
+            <b>@Nom(s.Donnee) : @s.Valeur</b> ·
+            @if (s.Lien is null) { @s.Nom } else { <a href="@s.Lien" target="_blank" rel="noopener noreferrer">@s.Nom</a> }
+            <span class="aa-puce @(s.Niveau == "Constructeur" ? "aa-puce--succes" : "aa-puce--alerte")">@(s.Niveau == "Constructeur" && EstFiltre(s) ? "Catalogue MISFAT" : Niveau(s.Niveau))</span>
+        </li>
+    }
+</ul>
+@if (Sources.Any(s => s.Niveau == "MemeMoteur" && !EstFiltre(s)))
+{
+    <p class="aa-moteur__note">« Même moteur » : notice d'une autre voiture. Le carter peut être un peu différent, la jauge décide.</p>
+}
+@if (Sources.Any(s => s.Niveau == "MemeMoteur" && EstFiltre(s)))
+{
+    <p class="aa-moteur__note">Filtre trouvé pour le même moteur dans une autre voiture : comparez-le avec l'ancien avant de le poser.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<SourceFiche> Sources { get; set; } = [];
+
+    public static string Niveau(string? niveau) => niveau switch { "Constructeur" => "Constructeur", "MemeMoteur" => "Même moteur", _ => "Non officiel" };
+
+    private static bool EstFiltre(SourceFiche s) => s.Donnee.StartsWith("Filtre");
+
+    private static string Nom(string donnee) => donnee switch
+    {
+        "Litres" => "Quantité", "Viscosite" => "Viscosité", "FiltreHuile" => "Filtre à huile", "CoupleBouchon" => "Serrage du bouchon", "CoupleFiltre" => "Serrage du filtre",
+        "FiltreAir" => "Filtre à air", "FiltreHabitacle" => "Filtre d'habitacle", "FiltreCarburant" => "Filtre à carburant", _ => donnee,
+    };
+}

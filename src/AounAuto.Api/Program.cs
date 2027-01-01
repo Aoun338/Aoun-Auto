@@ -85,6 +85,10 @@ var autorisations = builder.Services.AddAuthorizationBuilder()
 foreach (var module in Modules.Tous)
     autorisations.AddPolicy(AccesModuleHandler.Politique(module.Cle),
         policy => policy.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement(), new AccesModuleRequirement(module.Cle)));
+autorisations.AddPolicy(AccesModuleHandler.AtelierOuPostes,
+    policy => policy.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement(), new AccesModuleRequirement(Modules.Atelier, Modules.Postes)));
+autorisations.AddPolicy(AccesModuleHandler.QualiteOuPostes,
+    policy => policy.RequireAuthenticatedUser().AddRequirements(new CompteActifRequirement(), new AccesModuleRequirement(Modules.Qualite, Modules.Postes)));
 
 var app = builder.Build();
 
@@ -145,6 +149,7 @@ app.MapPersonnel();
 app.MapPoste();
 app.MapQualite();
 app.MapTravail();
+app.MapVidanges();
 app.MapAutonomie();
 app.MapDroits();
 app.MapAchats();

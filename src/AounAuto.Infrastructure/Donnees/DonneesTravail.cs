@@ -252,6 +252,9 @@ internal static class DonneesTravail
         .. FinMecanique,
     ];
 
+    /// <summary>Remplacées par la vidange guidée (<see cref="DonneesVidange"/>).</summary>
+    public static IEnumerable<string> LibellesVidange => Vidange.Select(e => e.Libelle);
+
     private static readonly E[] Plaquettes =
     [
         .. DebutMecanique,

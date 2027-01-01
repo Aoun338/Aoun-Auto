@@ -29,7 +29,7 @@ public sealed record PassageDto(
     int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementDto>? Blocages = null);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
-    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
+    TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null, ChoixVidange? Vidange = null);
 
 /// <summary>Nouvelle durée restante, à partir de maintenant.</summary>
 public sealed record NouvelleDuree(int DureeMinutes);
@@ -151,6 +151,13 @@ public static class AtelierEndpoints
                 FinPrevueLe = maintenant.AddMinutes(n.DureeMinutes.Value),
             };
             db.Passages.Add(passage);
+            // Vidange : le moteur choisi à la réception ; s'il manque, le technicien le choisit avant de commencer.
+            if (n.Vidange is { } choix && await FichesTravail.EstVidangeAsync(db, passage, ct))
+            {
+                passage.Id = Guid.NewGuid();
+                if (await VidangeEndpoints.ChoisirAsync(db, passage, vehicule, choix, ct) is { } refus)
+                    return Results.BadRequest(new { erreur = refus });
+            }
             await db.SaveChangesAsync(ct);
             return Results.Created($"/api/gerant/passages/{passage.Id}", new { passage.Id });
         });

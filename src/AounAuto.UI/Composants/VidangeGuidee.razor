@@ -1,0 +1,155 @@
+@* Vidange pas à pas : une seule étape à l'écran, avec la valeur de ce moteur, puis ce qui a été mis, puis le contrôle (par un collègue si le garage le demande). *@
+@inject IJSRuntime Js
+@{
+    var total = Etapes.Count;
+    var faites = Etapes.Count(e => e.Statut != "AFaire");
+    var rang = _rang ?? Etapes.FindIndex(e => e.Statut == "AFaire");
+    if (rang >= total) rang = -1;
+}
+<div class="aa-qc__progres" aria-live="polite">
+    <div class="aa-qc__progres-texte"><span>@(rang < 0 ? "Toutes les étapes sont faites" : $"Étape {rang + 1} sur {total}")</span><span>@(rang < 0 ? "" : Etapes[rang].Section)</span></div>
+    <div class="aa-qc__barre" role="progressbar" aria-valuemin="0" aria-valuemax="@total" aria-valuenow="@faites" aria-label="Étapes faites"><span style="width:@(faites * 100 / total)%"></span></div>
+</div>
+
+@if (rang >= 0)
+{
+    var e = Etapes[rang];
+    <section class="aa-moment aa-pas" aria-label="@e.Section">
+        @if (e.Securite) { <span class="aa-puce aa-puce--alerte">À ne jamais sauter</span> }
+        <h2 class="aa-pas__titre">@e.Libelle</h2>
+        @if (e.Consigne is not null) { <p class="aa-pas__consigne">@e.Consigne</p> }
+        @if (e.Statut != "AFaire")
+        {
+            <p class="aa-pas__fait">@(e.Statut == "Faite" ? "✓ Fait" : $"Pas concerné : {e.Note}") · @e.Par</p>
+            <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" @onclick="() => Aller(rang + 1)">Continuer</button>
+            <div class="aa-moment__actions">
+                @if (rang > 0) { <button type="button" class="aa-moment__second" @onclick="() => Aller(rang - 1)">Précédente</button> }
+                <button type="button" class="aa-moment__second" disabled="@Occupe" @onclick="@(() => Repondre(e, "AFaire", null))">Pas encore fait</button>
+            </div>
+        }
+        else if (_ecarter)
+        {
+            <MudTextField T="string" @bind-Value="_note" Immediate="true" Label="Pourquoi cette étape ne concerne pas la voiture ?" MaxLength="300" Variant="Variant.Outlined" />
+            <div class="aa-moment__actions">
+                <button type="button" class="aa-moment__second" @onclick="() => _ecarter = false">Annuler</button>
+                <button type="button" class="aa-moment__second" disabled="@(Occupe || string.IsNullOrWhiteSpace(_note))" @onclick="@(() => FaireAsync(e, "NonConcerne", _note))">Enregistrer</button>
+            </div>
+        }
+        else
+        {
+            <button type="button" class="aa-moment__bouton" disabled="@(Occupe || _patienter)" @onclick="@(() => FaireAsync(e, "Faite", null))">✓ C'est fait</button>
+            <div class="aa-moment__actions">
+                @if (rang > 0) { <button type="button" class="aa-moment__second" @onclick="() => Aller(rang - 1)">Précédente</button> }
+                @if (!e.Securite) { <button type="button" class="aa-moment__second" @onclick="() => (_ecarter, _note) = (true, null)">Pas concerné</button> }
+                <button type="button" class="aa-moment__second" @onclick="OnProbleme">Un problème</button>
+            </div>
+        }
+    </section>
+}
+else if (Vidange.LitresVerses is null || _modifier)
+{
+    <section class="aa-moment" aria-label="Ce que vous avez mis">
+        <h2 class="aa-moment__titre">Ce que vous avez mis</h2>
+        <p class="aa-pas__consigne">Le contrôle et le prochain mécanicien liront ces chiffres.</p>
+        <MudNumericField T="decimal?" @bind-Value="_s.Litres" Immediate="true" Label="Litres d'huile versés" Format="0.##" Step="0.1m" Min="0" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="L"
+                         Variant="Variant.Outlined" HelperText="@(Vidange.Valeurs.Litres is { } prevus ? $"La fiche prévoit {ValeursVidange.Nombre(prevus)} L." : null)" />
+        <MudTextField T="string" @bind-Value="_s.Huile" Immediate="true" Label="Huile versée : marque et viscosité" MaxLength="120" Variant="Variant.Outlined" Class="mt-3"
+                      HelperText="@(Vidange.Valeurs.Huile is { } h ? $"Demandée : {h}" : null)" />
+        <MudTextField T="string" @bind-Value="_s.Filtres" Immediate="true" Label="Filtres posés, avec leur référence" MaxLength="300" Variant="Variant.Outlined" Class="mt-3" />
+        <MudNumericField T="int?" @bind-Value="_s.Kilometrage" Immediate="true" Label="Kilométrage au compteur" Min="1" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="km" Variant="Variant.Outlined" Class="mt-3" />
+        <MudNumericField T="int?" @bind-Value="_s.ProchainKilometrage" Label="Prochaine vidange à (facultatif)" Min="1" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="km" Variant="Variant.Outlined" Class="mt-3" />
+        <MudTextField T="DateOnly?" @bind-Value="_s.ProchaineDate" InputType="InputType.Date" Format="yyyy-MM-dd" Label="Ou avant le (facultatif)" ShrinkLabel="true" Variant="Variant.Outlined" Class="mt-3" />
+        <MudTextField T="string" @bind-Value="_s.AFairePlusTard" Label="À faire plus tard (facultatif)" MaxLength="1000" Variant="Variant.Outlined" Class="mt-3" />
+        @if (_question is not null)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mt-3">@_question</MudAlert>
+            @if (_question.StartsWith("La fiche prévoit")) { <MudCheckBox T="bool" @bind-Value="_s.ConfirmerLitres" Label="La quantité est juste" /> }
+            @if (_question.StartsWith("Le dernier passage")) { <MudCheckBox T="bool" @bind-Value="_s.ConfirmerKilometrage" Label="Le kilométrage est juste" /> }
+        }
+        <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi mt-4" disabled="@(Occupe || _s.Litres is null || string.IsNullOrWhiteSpace(_s.Huile) || string.IsNullOrWhiteSpace(_s.Filtres) || _s.Kilometrage is null)"
+                @onclick="NoterAsync">Enregistrer</button>
+        <div class="aa-moment__actions"><button type="button" class="aa-moment__second" @onclick="() => Aller(total - 1)">Revoir les étapes</button></div>
+    </section>
+}
+else
+{
+    <section class="aa-moment" aria-label="Contrôle">
+        <h2 class="aa-moment__titre">@(Retouche ? "Points repris ?" : ParUnAutre ? "Appelez un collègue" : "Passez au contrôle")</h2>
+        @if (ParUnAutre)
+        {
+            <p class="aa-pas__consigne">Un autre technicien regarde le bouchon, le joint, le filtre et la jauge, puis il démarre le moteur. <b>Ne démarrez pas vous-même.</b></p>
+        }
+        else
+        {
+            <p class="aa-pas__consigne">Retournez sous la voiture et vérifiez le bouchon, le joint, le filtre, puis la jauge. <b>Ne démarrez pas avant la fin de la première liste.</b></p>
+        }
+        <p class="aa-pas__consigne"><b>@ValeursVidange.Nombre(Vidange.LitresVerses.Value) L</b> de @Vidange.HuileUtilisee · @Vidange.FiltresPoses</p>
+        <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" disabled="@(Occupe || _patienter)" @onclick="OnTerminer">@(ParUnAutre ? "Envoyer au contrôle" : "Faire le contrôle")</button>
+        <div class="aa-moment__actions">
+            <button type="button" class="aa-moment__second" @onclick="() => _modifier = true">Corriger</button>
+            <button type="button" class="aa-moment__second" @onclick="() => Aller(total - 1)">Revoir les étapes</button>
+            <button type="button" class="aa-moment__second" @onclick="OnProbleme">Un problème</button>
+        </div>
+    </section>
+}
+
+@ChildContent
+
+@code {
+    [Parameter, EditorRequired] public List<LigneTravail> Etapes { get; set; } = [];
+    [Parameter, EditorRequired] public Vidange Vidange { get; set; } = null!;
+    [Parameter] public CompteRendu? CompteRendu { get; set; }
+    [Parameter] public int? Kilometrage { get; set; }
+    [Parameter] public bool Occupe { get; set; }
+    [Parameter] public bool Retouche { get; set; }
+    /// <summary>Le garage demande un deuxième technicien pour le contrôle.</summary>
+    [Parameter] public bool ParUnAutre { get; set; }
+    [Parameter, EditorRequired] public Func<LigneTravail, string, string?, Task<bool>> Repondre { get; set; } = null!;
+    /// <summary>Enregistre ce qui a été mis ; renvoie la question ou l'erreur du serveur, null si tout va bien.</summary>
+    [Parameter, EditorRequired] public Func<SaisieVidange, Task<string?>> Noter { get; set; } = null!;
+    [Parameter] public EventCallback OnTerminer { get; set; }
+    [Parameter] public EventCallback OnProbleme { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Étape montrée ; null = la première à faire.</summary>
+    private int? _rang;
+    private bool _ecarter, _patienter, _modifier;
+    private string? _note, _question;
+    private SaisieVidange _s = new();
+
+    protected override void OnInitialized() => _s = new()
+    {
+        Litres = Vidange.LitresVerses, Huile = Vidange.HuileUtilisee, Filtres = Vidange.FiltresPoses ?? FiltresPrevus(), Kilometrage = CompteRendu?.Kilometrage ?? Kilometrage,
+        ProchainKilometrage = CompteRendu?.ProchainKilometrage, ProchaineDate = CompteRendu?.ProchaineDate, AFairePlusTard = CompteRendu?.AFairePlusTard,
+    };
+
+    /// <summary>Les références de la fiche, à corriger si un autre filtre a été posé. La quantité, elle, n'est jamais pré-remplie.</summary>
+    private string? FiltresPrevus()
+    {
+        var v = Vidange.Valeurs;
+        var liste = new[] { v.FiltreHuile, Vidange.AvecFiltreAir ? v.FiltreAir : null, Vidange.AvecFiltreHabitacle ? v.FiltreHabitacle : null, Vidange.AvecFiltreCarburant ? v.FiltreCarburant : null }
+            .Where(r => r is not null).Select(r => $"MISFAT {r}").ToList();
+        return liste.Count == 0 ? null : string.Join(", ", liste);
+    }
+
+    private void Aller(int rang) => (_rang, _ecarter) = (rang >= Etapes.Count ? null : rang, false);
+
+    private async Task FaireAsync(LigneTravail e, string statut, string? note)
+    {
+        if (!await Repondre(e, statut, note))
+            return;
+        (_rang, _ecarter, _patienter) = (null, false, true);
+        StateHasChanged();
+        await Js.InvokeVoidAsync("scrollTo", 0, 0);
+        // Un doigt ganté appuie souvent deux fois : le second appui ne doit pas valider l'étape suivante.
+        await Task.Delay(700);
+        _patienter = false;
+    }
+
+    private async Task NoterAsync()
+    {
+        _question = await Noter(_s);
+        if (_question is null)
+            (_modifier, _s.ConfirmerLitres, _s.ConfirmerKilometrage) = (false, false, false);
+    }
+}

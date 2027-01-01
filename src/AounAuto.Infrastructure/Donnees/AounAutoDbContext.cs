@@ -12,6 +12,7 @@ using AounAuto.Domain.Qualite;
 using AounAuto.Domain.Reglages;
 using AounAuto.Domain.RendezVous;
 using AounAuto.Domain.Travail;
+using AounAuto.Domain.Vidanges;
 using AounAuto.Infrastructure.Comptes;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -65,6 +66,10 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<EtapeTravail> EtapesTravail => Set<EtapeTravail>();
     public DbSet<LigneTravail> LignesTravail => Set<LigneTravail>();
     public DbSet<CompteRenduMecanique> ComptesRendusMecanique => Set<CompteRenduMecanique>();
+    public DbSet<FicheMoteur> FichesMoteur => Set<FicheMoteur>();
+    public DbSet<SourceFiche> SourcesFiches => Set<SourceFiche>();
+    public DbSet<RechercheFiche> RecherchesFiches => Set<RechercheFiche>();
+    public DbSet<VidangePassage> Vidanges => Set<VidangePassage>();
     public DbSet<Signalement> Signalements => Set<Signalement>();
     public DbSet<TacheRoutine> TachesRoutine => Set<TacheRoutine>();
     public DbSet<RoutineFaite> RoutinesFaites => Set<RoutineFaite>();

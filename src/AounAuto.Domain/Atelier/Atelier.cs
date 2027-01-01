@@ -20,6 +20,9 @@ public class Vehicule
     public int? ModeleVehiculeId { get; set; }
     public Catalogue.ModeleVehicule? ModeleReference { get; set; }
 
+    /// <summary>Moteur choisi à la dernière vidange : proposé d'office à la suivante.</summary>
+    public int? FicheMoteurId { get; set; }
+
     /// <summary>Couleur de carrosserie, une clé de <see cref="CouleursVehicule"/> ; null = pas encore notée.</summary>
     public string? Couleur { get; set; }
 }

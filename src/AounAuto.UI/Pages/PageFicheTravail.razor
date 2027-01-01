@@ -28,6 +28,10 @@ else
     var modifiable = f.PeutAgir && f.Commencee && (f.Controle is null || f.Controle == "ARetoucher");
     // Lavage et detailing : mains mouillées, on confirme à la pause. La mécanique garde la liste complète avec le compte rendu.
     var simple = modifiable && f.Poste != "Mecanique" && f.Etapes.Count > 0;
+    // Vidange : le moteur d'abord, puis une étape à la fois avec ses vraies valeurs.
+    var guidee = modifiable && f.EstVidange && f.Vidange is not null && f.Etapes.Count > 0;
+    var court = simple || guidee;
+    var moteurModifiable = f.EstVidange && f.PeutAgir && (f.Controle is null || f.Controle == "ARetoucher");
 
     @if (f.Controle == "ARetoucher")
     {
@@ -75,6 +79,28 @@ else
         </div>
     }
 
+    @if (moteurModifiable && (f.Vidange is null || _changerMoteur))
+    {
+        <section class="aa-inspection__bloc" aria-labelledby="titre-moteur">
+            <h2 class="aa-inspection__titre" id="titre-moteur"><MudIcon Icon="@Icons.Material.Outlined.OilBarrel" Size="Size.Small" />Quel moteur ?</h2>
+            <ChoixMoteur Choix="_choixMoteur" Change="StateHasChanged" Immatriculation="@f.Immatriculation" Modele="@f.Modele" />
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Size="Size.Large" Disabled="@(_enCours || !_choixMoteur.Complet)" OnClick="ChoisirMoteurAsync">C'est ce moteur</MudButton>
+                @if (_changerMoteur) { <MudButton Variant="Variant.Text" OnClick="@(() => _changerMoteur = false)">Annuler</MudButton> }
+            </div>
+        </section>
+    }
+    else if (f.Vidange is { } vidange)
+    {
+        <RecapMoteur Titre="@vidange.Moteur" Valeurs="vidange.Valeurs" Verifiee="vidange.FicheVerifiee" Fiche="@(vidange.FicheId is not null)" Outils="vidange.Outils" Compact="guidee"
+                     Air="vidange.AvecFiltreAir" Habitacle="vidange.AvecFiltreHabitacle" FiltreCarburant="vidange.AvecFiltreCarburant">
+            @if (moteurModifiable)
+            {
+                <button type="button" class="aa-moteur__changer" @onclick="ChangerMoteur">Changer le moteur ou les filtres</button>
+            }
+        </RecapMoteur>
+    }
+
     var total = f.Etapes.Count;
     var faites = f.Etapes.Count(e => e.Statut != "AFaire");
     @if (simple)
@@ -88,7 +114,17 @@ else
             }
         </EtapesParMoment>
     }
-    else if (total > 0)
+    else if (guidee && !_changerMoteur)
+    {
+        <VidangeGuidee ParUnAutre="f.ControleParUnAutre" Etapes="f.Etapes" Vidange="f.Vidange!" CompteRendu="f.CompteRendu" Kilometrage="f.KilometrageReception" Occupe="@(_enCours || _ligneEnCours is not null)"
+                       Retouche="@(f.Controle == "ARetoucher")" Repondre="EnvoyerEtapeAsync" Noter="NoterVidangeAsync" OnTerminer="TerminerAsync" OnProbleme="@(() => _signaler = true)">
+            @if (_signaler)
+            {
+                @Blocage()
+            }
+        </VidangeGuidee>
+    }
+    else if (total > 0 && !court)
     {
         <div class="aa-qc__progres" aria-live="polite">
             <div class="aa-qc__progres-texte"><span>@faites / @total étapes</span><span style="color:var(--aa-succes)">@(faites == total ? "Tout est fait" : "")</span></div>
@@ -97,13 +133,13 @@ else
             </div>
         </div>
     }
-    @if (!f.Commencee && f.PeutAgir)
+    @if (!f.Commencee && f.PeutAgir && !(f.EstVidange && f.Vidange is null) && !_changerMoteur)
     {
         <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Size="Size.Large" StartIcon="@Icons.Material.Filled.PlayArrow" Class="mb-3"
                    Disabled="_enCours" OnClick="CommencerAsync">Commencer cette voiture</MudButton>
     }
 
-    @foreach (var bloc in simple ? [] : f.Etapes.GroupBy(e => e.Section))
+    @foreach (var bloc in court || (f.EstVidange && f.Vidange is null) ? [] : f.Etapes.GroupBy(e => e.Section))
     {
         <section class="aa-inspection__bloc" aria-label="@bloc.Key">
             <h2 class="aa-inspection__titre">@bloc.Key <span class="aa-inspection__compte">@bloc.Count(e => e.Statut != "AFaire")/@bloc.Count()</span></h2>
@@ -148,7 +184,7 @@ else
         </section>
     }
 
-    @if (f.Poste == "Mecanique")
+    @if (f.Poste == "Mecanique" && !guidee && (!f.EstVidange || f.CompteRendu is not null))
     {
         <section class="aa-inspection__bloc" aria-labelledby="titre-cr">
             <h2 class="aa-inspection__titre" id="titre-cr"><MudIcon Icon="@Icons.Material.Outlined.Description" Size="Size.Small" />Compte rendu
@@ -186,16 +222,16 @@ else
         </section>
     }
 
-    @if (!simple && f.PeutAgir && f.Controle != "Valide")
+    @if (!court && f.PeutAgir && f.Controle != "Valide")
     {
         @Blocage()
     }
 
-    @if (!simple || f.Historique.Count > 0)
+    @if (!court || f.Historique.Count > 0)
     {
         <h2 class="aa-section">Déjà fait sur cette voiture</h2>
     }
-    @if (!simple && f.Historique.Count == 0)
+    @if (!court && f.Historique.Count == 0)
     {
         <p class="aa-vide">Première visite au garage.</p>
     }
@@ -208,7 +244,7 @@ else
         </article>
     }
 
-    @if (modifiable && !simple)
+    @if (modifiable && !court)
     {
         <div class="aa-inspection__actions aa-qc__actions">
             @if (total - faites > 0)
@@ -260,7 +296,8 @@ else
     private FicheTravail? _fiche;
     private string? _erreur, _note, _texte, _confirmerKm;
     private string _type = "PieceManquante";
-    private bool _enCours, _signaler, _modifierCr;
+    private bool _enCours, _signaler, _modifierCr, _changerMoteur;
+    private ChoixVidange _choixMoteur = new();
     private Guid? _ligneEnCours, _nonConcerne;
     private SaisieCompteRendu _cr = new();
     private System.Threading.Timer? _minuterie;
@@ -373,6 +410,52 @@ else
         }
     }
 
+    private void ChangerMoteur()
+    {
+        var v = _fiche!.Vidange!;
+        _choixMoteur = new() { FicheId = v.FicheId, MoteurLibre = v.FicheId is null ? v.Moteur : null, Carburant = v.Carburant, FiltreAir = v.AvecFiltreAir,
+            FiltreHabitacle = v.AvecFiltreHabitacle, FiltreCarburant = v.AvecFiltreCarburant };
+        _changerMoteur = true;
+    }
+
+    private async Task ChoisirMoteurAsync()
+    {
+        _enCours = true;
+        try
+        {
+            _fiche = await Api.ChoisirMoteurAsync(PassageId, _choixMoteur) ?? _fiche;
+            _changerMoteur = false;
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _enCours = false;
+        }
+    }
+
+    /// <summary>Renvoie la question du serveur (quantité ou compteur inattendus), ou null si c'est enregistré.</summary>
+    private async Task<string?> NoterVidangeAsync(SaisieVidange s)
+    {
+        _enCours = true;
+        try
+        {
+            _fiche = await Api.NoterVidangeAsync(PassageId, s) ?? _fiche;
+            return null;
+        }
+        catch (ErreurApi e)
+        {
+            return e.Message;
+        }
+        finally
+        {
+            _enCours = false;
+            StateHasChanged();
+        }
+    }
+
     private Task SignalerAsync() => AgirAsync(async () =>
     {
         await Api.SignalerAsync(PassageId, _type, _texte);
@@ -382,7 +465,8 @@ else
     private Task TerminerAsync() => AgirAsync(async () =>
     {
         await Api.EnvoyerAuControleAsync(PassageId);
-        Navigation.NavigateTo("/poste");
+        // Vidange sans deuxième technicien : il fait la vérification tout de suite, moteur encore arrêté.
+        Navigation.NavigateTo(_fiche is { EstVidange: true, ControleParUnAutre: false } ? $"/qualite/{PassageId}" : "/poste");
     }, "La voiture part au contrôle qualité.");
 
     private async Task AgirAsync(Func<Task> action, string succes)

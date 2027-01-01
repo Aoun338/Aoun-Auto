@@ -26,7 +26,7 @@ public sealed class DroitsConnexion(ClientApi api)
         }
     }
 
-    /// <summary>Module dont dépend une page, d'après son adresse ; null = page sans module (accueil, pages de l'admin…).</summary>
+    /// <summary>Module dont dépend une page, d'après son adresse (« a|b » : l'un des deux suffit) ; null = page sans module (accueil, pages de l'admin…).</summary>
     public static string? ModuleDe(string chemin)
     {
         if (chemin == "/matin") return "matin";
@@ -37,7 +37,9 @@ public sealed class DroitsConnexion(ClientApi api)
         if (chemin == "/personnel") return "personnel";
         if (chemin == "/routines") return "routines";
         if (chemin == "/poste" || chemin.StartsWith("/poste/")) return "postes";
-        if (chemin == "/qualite" || (chemin.StartsWith("/qualite/") && chemin != "/qualite/points")) return "qualite";
+        if (chemin == "/qualite") return "qualite";
+        // Un technicien contrôle la vidange d'un collègue ; l'API vérifie voiture par voiture.
+        if (chemin.StartsWith("/qualite/") && chemin != "/qualite/points") return "qualite|postes";
         if (chemin == "/acces-mecanique") return "acces-mecanique";
         if (chemin == "/achats/tableau-de-bord") return "achats-tous";
         if (chemin == "/achats" || chemin.StartsWith("/achats/")) return "achats";

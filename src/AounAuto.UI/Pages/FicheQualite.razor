@@ -4,6 +4,7 @@
 @inject ClientApi Api
 @inject ISnackbar Snackbar
 @inject NavigationManager Navigation
+@inject DroitsConnexion Droits
 
 <PageTitle>Contrôle qualité · Aoun Auto</PageTitle>
 
@@ -37,6 +38,26 @@ else
         <MudText Typo="Typo.body2" Class="mb-2" Style="color:var(--aa-texte-2)">
             Finie par @(v.DemandePar ?? "le poste") à @Heure(v.DemandeLe)@(v.Tour > 1 ? $" · contrôle n° {v.Tour} : revoyez surtout les points en défaut" : "").
         </MudText>
+    }
+
+    @if (_fiche.Refus is not null)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3">@_fiche.Refus</MudAlert>
+    }
+
+    @if (_fiche.Vidange is { } vidange)
+    {
+        <RecapMoteur Titre="@vidange.Moteur" Valeurs="vidange.Valeurs" Verifiee="vidange.FicheVerifiee" Fiche="@(vidange.FicheId is not null)"
+                     Air="vidange.AvecFiltreAir" Habitacle="vidange.AvecFiltreHabitacle" FiltreCarburant="vidange.AvecFiltreCarburant">
+            @if (vidange.LitresVerses is { } litres)
+            {
+                <p class="aa-moteur__pose"><b>Mis par @vidange.Par :</b> @ValeursVidange.Nombre(litres) L de @vidange.HuileUtilisee · @vidange.FiltresPoses</p>
+            }
+        </RecapMoteur>
+        @if (_fiche.Modifiable && _fiche.Refus is null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3"><b>Moteur arrêté tant que la première liste n'est pas finie.</b> Vous le démarrez vous-même ensuite.</MudAlert>
+        }
     }
 
     @if (_fiche.Reception is { } r)
@@ -96,10 +117,10 @@ else
                 var groupe = $"point-{p.Id}";
                 <div class="aa-qc__point">
                     <div class="aa-qc__libelle" id="@groupe">@p.Libelle</div>
-                    @if (_fiche.Modifiable)
+                    @if (_fiche.Modifiable && _fiche.Refus is null)
                     {
                         <div class="aa-segments aa-qc__choix" role="radiogroup" aria-labelledby="@groupe">
-                            @foreach (var (cle, nom, icone) in Choix)
+                            @foreach (var (cle, nom, icone) in Choix.Where(c => !p.Vital || c.Cle != "NonApplicable"))
                             {
                                 <button type="button" role="radio" class="aa-segments__choix" data-r="@cle" aria-checked="@(p.Resultat == cle ? "true" : "false")"
                                         @onclick="() => RepondreAsync(p, cle)">
@@ -127,7 +148,7 @@ else
         </section>
     }
 
-    @if (_fiche.Modifiable)
+    @if (_fiche.Modifiable && _fiche.Refus is null)
     {
         <div class="aa-inspection__actions aa-qc__actions">
             <MudTextField @bind-Value="_remarque" Label="Remarque (facultatif)" Placeholder="Pour le poste ou le comptoir" MaxLength="1000"
@@ -213,7 +234,7 @@ else
         {
             await action();
             Snackbar.Add(succes, Severity.Success);
-            Navigation.NavigateTo("/qualite");
+            Navigation.NavigateTo((await Droits.ModulesAsync()).Contains("qualite") ? "/qualite" : "/poste");
         }
         catch (ErreurApi e)
         {

@@ -231,6 +231,14 @@
                         <MudSelectItem T="int?" Value="@SaisieNouvelleVoiture.Autre">Autre (préciser)</MudSelectItem>
                     </MudSelect>
                 </div>
+                @if (S.EstVidange(_services))
+                {
+                    <div class="aa-nv__champ aa-nv__champ--large" id="@SaisieNouvelleVoiture.ChampMoteur">
+                        <div class="aa-nv__label">Moteur à vidanger <span class="aa-nv__requis" aria-hidden="true">*</span></div>
+                        <ChoixMoteur Choix="S.Vidange" Change="Modifie" Immatriculation="@S.Immatriculation" Modele="@S.Modele(_modeles)" />
+                        @if (Erreur(SaisieNouvelleVoiture.ChampMoteur) is { } erreurMoteur) { <p class="aa-moteur__erreur">@erreurMoteur</p> }
+                    </div>
+                }
                 @if (S.ServiceId == SaisieNouvelleVoiture.Autre)
                 {
                     <div class="aa-nv__champ aa-nv__champ--large" id="@SaisieNouvelleVoiture.ChampTravaux">
