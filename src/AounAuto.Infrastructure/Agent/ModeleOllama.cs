@@ -13,6 +13,8 @@ public sealed class OptionsAgent
     public string ModeleClaude { get; set; } = "claude-haiku-5-5";
     public string ModeleOllama { get; set; } = "llama3.1";
     public string UrlOllama { get; set; } = "http://localhost:11434";
+    /// <summary>Recherches automatiques de fiches moteur par jour (chacune coûte quelques centimes).</summary>
+    public int RecherchesFichesParJour { get; set; } = 20;
 }
 
 /// <summary>Modèle local Ollama (API /api/chat avec outils).</summary>

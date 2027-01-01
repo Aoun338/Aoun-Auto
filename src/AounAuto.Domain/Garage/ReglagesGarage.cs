@@ -59,6 +59,12 @@ public class ReglagesGarage
     /// </summary>
     public bool ValiderParBloc { get; set; } = true;
 
+    /// <summary>
+    /// Vrai : une vidange est contrôlée par quelqu'un qui n'y a pas touché. Faux au départ : le garage n'a qu'un technicien,
+    /// il fait lui-même les mêmes vérifications. À activer quand un deuxième technicien est là.
+    /// </summary>
+    public bool VidangeControleeParUnAutre { get; set; }
+
     /// <summary>Quand une voiture passe à « prête », les produits de la fiche de consommation de son service sortent du stock.</summary>
     public bool ConsommationAutomatique { get; set; } = true;
 }

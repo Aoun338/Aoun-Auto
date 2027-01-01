@@ -56,8 +56,11 @@ public static class FichesTravail
     public static Task<bool> EstVidangeAsync(AounAutoDbContext db, Passage passage, CancellationToken ct) =>
         db.Services.AnyAsync(s => s.Id == passage.ServiceId && s.Vidange, ct);
 
-    /// <summary>Le contrôle d'une vidange se fait par quelqu'un qui n'a pas touché à la voiture.</summary>
-    public static async Task<bool> AParticipeAsync(AounAutoDbContext db, Guid passageId, Guid compteId, CancellationToken ct) =>
+    /// <summary>Vrai si cette personne ne peut pas contrôler la vidange : elle y a travaillé, et le garage demande un deuxième technicien.</summary>
+    public static async Task<bool> AutreControleurAsync(AounAutoDbContext db, Guid passageId, Guid compteId, CancellationToken ct) =>
+        await db.Reglages.Select(r => r.VidangeControleeParUnAutre).SingleAsync(ct) && await AParticipeAsync(db, passageId, compteId, ct);
+
+    private static async Task<bool> AParticipeAsync(AounAutoDbContext db, Guid passageId, Guid compteId, CancellationToken ct) =>
         await db.LignesTravail.AnyAsync(l => l.PassageId == passageId && l.ParId == compteId, ct)
         || await db.Vidanges.AnyAsync(v => v.PassageId == passageId && v.ParId == compteId, ct);
 

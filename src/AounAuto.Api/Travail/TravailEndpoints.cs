@@ -17,7 +17,7 @@ public sealed record FicheTravailDto(Guid PassageId, string Immatriculation, str
     EtapePassage Etape, bool PeutAgir, bool Commencee, StatutControle? Controle, string? RemarqueControle, List<DefautDto> Defauts,
     List<LigneTravailDto> Etapes, CompteRenduDto? CompteRendu, int? KilometrageReception, List<SignalementDto> Signalements,
     RappelReceptionDto? Reception, List<TravailPasseDto> Historique,
-    bool ParBloc, List<string> SouventRepris, bool EstVidange, VidangeDto? Vidange);
+    bool ParBloc, List<string> SouventRepris, bool EstVidange, VidangeDto? Vidange, bool ControleParUnAutre = false);
 
 public sealed record SaisieEtape(StatutLigne Statut, string? Note);
 
@@ -285,7 +285,8 @@ public static class TravailEndpoints
             retouche ? controle!.Defauts.Select(d => new DefautDto(d.Section, d.Libelle, d.Note)).ToList() : [],
             etapes, actuel.CompteRendu, reception?.Kilometrage, actuel.Signalements, reception,
             historique.Where(h => h.PassageId != p.Id && h.RecueLe <= p.RecueLe).ToList(), await ParBlocAsync(db, p, ct), souvent,
-            await FichesTravail.EstVidangeAsync(db, p, ct), await VidangeEndpoints.LireAsync(db, p.Id, ct));
+            await FichesTravail.EstVidangeAsync(db, p, ct), await VidangeEndpoints.LireAsync(db, p.Id, ct),
+            await db.Reglages.Select(r => r.VidangeControleeParUnAutre).SingleAsync(ct));
     }
 
     private static async Task<bool> ParBlocAsync(AounAutoDbContext db, Passage p, CancellationToken ct) =>

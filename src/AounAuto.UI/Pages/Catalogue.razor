@@ -52,7 +52,7 @@ else
                         </MudGrid>
                         @if (service.Categorie is not ("Lavage" or "Detailing"))
                         {
-                            <MudSwitch @bind-Value="service.Vidange" Color="Color.Success" Label="Vidange guidée : moteur choisi à la réception, contrôle par un autre technicien" />
+                            <MudSwitch @bind-Value="service.Vidange" Color="Color.Success" Label="Vidange guidée : moteur choisi à la réception, contrôle avant de démarrer" />
                         }
                         <div class="d-flex align-center mt-2">
                             <MudSwitch @bind-Value="service.Actif" Color="Color.Success" Label="@(service.Actif ? "Proposé" : "Masqué")" />

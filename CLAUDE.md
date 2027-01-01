@@ -177,6 +177,13 @@ Détails, sources et valeurs à confirmer : `docs/vidange-guidee.md`.
 - **Technicien** : une étape à la fois (`VidangeGuidee.razor`). Les étapes contiennent des repères (`{litres}`, `{couple-bouchon}`…) remplacés par les valeurs du moteur ; une étape qui cite un filtre non demandé, ou l'autre type de filtre à huile, n'est pas montrée. Litres versés obligatoires, relecture demandée au-delà de 0,5 L d'écart.
 - **Contrôle par un autre technicien** (demande d'Oussama) : qui a coché une étape ne peut pas contrôler la vidange (refus de l'API). Un mécanicien peut contrôler la vidange d'un collègue sans avoir le module « qualite ». Le contrôle passe **avant le premier démarrage** ; ses points vitaux (`PointControle.Vital`) n'ont pas de « N/A ». Seul un responsable passe outre, avec un motif.
 
+### Suite du 01/01/2027 (sources, 202 fiches, recherche automatique)
+
+- **Contrôle par un autre technicien** : décidé, mais pour plus tard (technicien pas encore recruté). Réglage `VidangeControleeParUnAutre`, **éteint au départ**, sur `/autonomie`. Éteint, le mécanicien contrôle sa propre vidange avec la même liste.
+- **Chaque quantité d'huile a une source avec son lien** (`SourcesFiches`) et un niveau : constructeur, même moteur, non officiel (demande d'Oussama : « c'est des données sensibles »). Toute nouvelle fiche suit cette règle ; en cas de désaccord, case vide et note.
+- **202 fiches** (`DonneesFichesSourcees.cs`), dont Golf 5 à 7, Polo, Série 3 et Classe C.
+- **Recherche automatique** d'une fiche absente (Claude Haiku 5.5, recherche web) : le code n'accepte qu'une source officielle ou deux sites d'accord.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

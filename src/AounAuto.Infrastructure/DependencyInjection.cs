@@ -60,6 +60,9 @@ public static class DependencyInjection
         services.AddScoped<OutilsAgent>();
         services.AddScoped<AgentWhatsApp>();
         services.AddHostedService<TraitementConversations>();
+        services.AddSingleton<IRechercheFiche, RechercheFicheClaude>();
+        services.AddSingleton<FileRecherches>();
+        services.AddHostedService<TraitementRecherches>();
         services.AddScoped<IEnvoiWhatsApp>(sp =>
             sp.GetRequiredService<IOptions<OptionsWhatsApp>>().Value.EnvoiReel
                 ? sp.GetRequiredService<EnvoiWhatsAppMeta>()

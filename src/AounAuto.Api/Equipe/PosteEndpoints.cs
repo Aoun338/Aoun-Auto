@@ -66,7 +66,8 @@ public static class PosteEndpoints
             var blocages = (await db.Signalements.AsNoTracking().Where(s => ids.Contains(s.PassageId) && s.ReponduLe == null).Select(s => s.PassageId)
                 .ToListAsync(ct)).ToLookup(x => x);
 
-            // Vidange finie par un collègue : la personne qui n'y a pas touché peut la contrôler.
+            // Vidange finie : à contrôler par un autre technicien si le garage le demande, sinon par le technicien lui-même.
+            var autre = await db.Reglages.Select(r => r.VidangeControleeParUnAutre).SingleAsync(ct);
             var moteurs = await db.Vidanges.AsNoTracking().Where(v => ids.Contains(v.PassageId)).ToDictionaryAsync(v => v.PassageId, ct);
             var vidanges = (await db.Services.Where(s => s.Vidange).Select(s => (int?)s.Id).ToListAsync(ct)).ToHashSet();
             var moiId = CompteDe(moi);
@@ -83,7 +84,7 @@ public static class PosteEndpoints
                     i?.ObjetsLaisses, i?.Degats ?? 0,
                     etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, etapes.GetValueOrDefault(p.Id)?.Total ?? 0, blocages[p.Id].Count(),
                     moteurs.GetValueOrDefault(p.Id)?.Moteur, droits.PeutAgir && c?.Statut == StatutControle.AControler && vidanges.Contains(p.ServiceId)
-                        && !touchees.Contains(p.Id) && moteurs.GetValueOrDefault(p.Id)?.ParId != moiId);
+                        && !(autre && (touchees.Contains(p.Id) || moteurs.GetValueOrDefault(p.Id)?.ParId == moiId)));
             }).ToList();
 
             var lavagiste = moi.IsInRole(Roles.Lavagiste);

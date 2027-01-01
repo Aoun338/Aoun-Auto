@@ -498,6 +498,12 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<DerniereVidange?> DerniereVidangeAsync(string immatriculation) =>
         GetAsync<DerniereVidange>($"api/vidanges/voiture?immatriculation={Uri.EscapeDataString(immatriculation)}");
 
+    public async Task<bool> RechercheFicheDisponibleAsync() => (await GetAsync<DisponibiliteRecherche>("api/vidanges/recherche"))?.Disponible == true;
+
+    public Task<RechercheFiche?> ChercherFicheAsync(SaisieRecherche s) => EnvoyerLireAsync<RechercheFiche>(HttpMethod.Post, "api/vidanges/recherche", s);
+
+    public Task<RechercheFiche?> SuivreRechercheAsync(int id) => GetAsync<RechercheFiche>($"api/vidanges/recherche/{id}");
+
     public Task<FicheTravail?> ChoisirMoteurAsync(Guid passageId, ChoixVidange choix) =>
         EnvoyerLireAsync<FicheTravail>(HttpMethod.Put, $"api/poste/voitures/{passageId}/vidange", choix);
 

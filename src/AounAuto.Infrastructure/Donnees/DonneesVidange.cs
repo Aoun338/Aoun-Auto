@@ -11,10 +11,10 @@ namespace AounAuto.Infrastructure.Donnees;
 internal static class DonneesVidange
 {
     /// <summary>Moteur : les valeurs communes à toutes les voitures qui l'ont.</summary>
-    private sealed record M(string Code, bool Diesel, string? Viscosite, string? Norme, decimal? Litres, string? NoteLitres, string? FiltreHuile, string TypeFiltre,
+    internal sealed record M(string Code, bool Diesel, string? Viscosite, string? Norme, decimal? Litres, string? NoteLitres, string? FiltreHuile, string TypeFiltre,
         string? OutilFiltre, decimal? CoupleFiltre, string? OutilBouchon, decimal? CoupleBouchon, string? Joint, string? AutresOutils, string? Attention, string Sources);
 
-    private sealed record V(string Marque, string Modele, string Moteur, int? Debut, int? Fin, M M, string? Air = null, string? Habitacle = null, string? Carburant = null);
+    internal sealed record V(string Marque, string Modele, string Moteur, int? Debut, int? Fin, M M, string? Air = null, string? Habitacle = null, string? Carburant = null);
 
     private const string Cloche = "cloche ou sangle pour filtre Ø 78 mm", Visse = "Visse", Cartouche = "Cartouche";
     private const string CarreRenault = "carré mâle de 8 mm";
@@ -87,7 +87,7 @@ internal static class DonneesVidange
     private static readonly M Kappa = new("Kappa 1.0 MPI", false, "5W-30", "ACEA A5/B5", 3m, null, "Z452", Visse, "cloche ou sangle pour filtre Ø 69 mm", 14, "clé de 17 mm", 39,
         "neuf à chaque vidange", null, "Bouchon : 34 à 44 N·m. Filtre : 12 à 16 N·m.", "Manuel Hyundai i10, kpicanto.com (couples), Oscaro (filtre)");
 
-    private static readonly V[] Voitures =
+    internal static readonly V[] Voitures =
     [
         new("Dacia", "Dokker", "1.5 dCi 75/90", 2012, 2018, K9kDci, "P528", "HB284"),
         new("Dacia", "Dokker", "1.5 Blue dCi 95", 2018, 2021, K9kBlue, null, "HB284", "F140"),
@@ -158,22 +158,25 @@ internal static class DonneesVidange
     {
         var sql = new StringBuilder();
         foreach (var v in Voitures)
-        {
-            var m = v.M;
-            string[] valeurs =
-            [
-                T(v.Marque), T(v.Modele), T(v.Moteur), T(m.Code), T(m.Diesel ? "Diesel" : "Essence"), N(v.Debut), N(v.Fin), T(m.Sources), "true",
-                T(m.Viscosite), T(m.Norme), N(m.Litres), T(m.NoteLitres), T(m.FiltreHuile), T(v.Air), T(v.Habitacle), T(v.Carburant), T(m.TypeFiltre), T(m.OutilFiltre),
-                N(m.CoupleFiltre), T(m.OutilBouchon), N(m.CoupleBouchon), T(m.Joint), T(m.AutresOutils), T(m.Attention),
-            ];
-            sql.AppendLine($"""
-                INSERT INTO "FichesMoteur" ("Marque", "Modele", "Moteur", "CodeMoteur", "Carburant", "AnneeDebut", "AnneeFin", "Sources", "Actif",
-                    "Valeurs_Viscosite", "Valeurs_Norme", "Valeurs_Litres", "Valeurs_NoteLitres", "Valeurs_FiltreHuile", "Valeurs_FiltreAir", "Valeurs_FiltreHabitacle",
-                    "Valeurs_FiltreCarburant", "Valeurs_TypeFiltre", "Valeurs_OutilFiltre", "Valeurs_CoupleFiltre", "Valeurs_OutilBouchon", "Valeurs_CoupleBouchon",
-                    "Valeurs_JointBouchon", "Valeurs_AutresOutils", "Valeurs_Attention") VALUES ({string.Join(", ", valeurs)});
-                """);
-        }
+            sql.AppendLine(InsertionFiche(v));
         return sql.ToString();
+    }
+
+    internal static string InsertionFiche(V v)
+    {
+        var m = v.M;
+        string[] valeurs =
+        [
+            T(v.Marque), T(v.Modele), T(v.Moteur), T(m.Code), T(m.Diesel ? "Diesel" : "Essence"), N(v.Debut), N(v.Fin), T(m.Sources), "true",
+            T(m.Viscosite), T(m.Norme), N(m.Litres), T(m.NoteLitres), T(m.FiltreHuile), T(v.Air), T(v.Habitacle), T(v.Carburant), T(m.TypeFiltre), T(m.OutilFiltre),
+            N(m.CoupleFiltre), T(m.OutilBouchon), N(m.CoupleBouchon), T(m.Joint), T(m.AutresOutils), T(m.Attention),
+        ];
+        return $"""
+            INSERT INTO "FichesMoteur" ("Marque", "Modele", "Moteur", "CodeMoteur", "Carburant", "AnneeDebut", "AnneeFin", "Sources", "Actif",
+                "Valeurs_Viscosite", "Valeurs_Norme", "Valeurs_Litres", "Valeurs_NoteLitres", "Valeurs_FiltreHuile", "Valeurs_FiltreAir", "Valeurs_FiltreHabitacle",
+                "Valeurs_FiltreCarburant", "Valeurs_TypeFiltre", "Valeurs_OutilFiltre", "Valeurs_CoupleFiltre", "Valeurs_OutilBouchon", "Valeurs_CoupleBouchon",
+                "Valeurs_JointBouchon", "Valeurs_AutresOutils", "Valeurs_Attention") VALUES ({string.Join(", ", valeurs)});
+            """;
     }
 
     /// <summary>Remplace les étapes de départ de la vidange ; celles que l'admin a ajoutées ou réécrites restent.</summary>
@@ -194,6 +197,6 @@ internal static class DonneesVidange
         return sql.ToString();
     }
 
-    private static string T(string? valeur) => valeur is null ? "NULL" : $"'{valeur.Replace("'", "''")}'";
-    private static string N(decimal? valeur) => valeur?.ToString(CultureInfo.InvariantCulture) ?? "NULL";
+    internal static string T(string? valeur) => valeur is null ? "NULL" : $"'{valeur.Replace("'", "''")}'";
+    internal static string N(decimal? valeur) => valeur?.ToString(CultureInfo.InvariantCulture) ?? "NULL";
 }

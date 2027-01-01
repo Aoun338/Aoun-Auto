@@ -5,7 +5,8 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace AounAuto.Infrastructure.Donnees.Configurations;
 
-internal sealed class VidangeConfiguration : IEntityTypeConfiguration<FicheMoteur>, IEntityTypeConfiguration<VidangePassage>, IEntityTypeConfiguration<Vehicule>
+internal sealed class VidangeConfiguration : IEntityTypeConfiguration<FicheMoteur>, IEntityTypeConfiguration<VidangePassage>, IEntityTypeConfiguration<Vehicule>,
+    IEntityTypeConfiguration<SourceFiche>, IEntityTypeConfiguration<RechercheFiche>
 {
     public void Configure(EntityTypeBuilder<FicheMoteur> builder)
     {
@@ -20,6 +21,31 @@ internal sealed class VidangeConfiguration : IEntityTypeConfiguration<FicheMoteu
         builder.Property(f => f.VerifieePar).HasMaxLength(100);
         builder.HasIndex(f => new { f.Marque, f.Modele });
         builder.ComplexProperty(f => f.Valeurs, Valeurs);
+        builder.HasMany(f => f.SourcesLues).WithOne().HasForeignKey(s => s.FicheMoteurId).OnDelete(DeleteBehavior.Cascade);
+    }
+
+    public void Configure(EntityTypeBuilder<SourceFiche> builder)
+    {
+        builder.ToTable("SourcesFiches");
+        builder.Property(s => s.Donnee).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.Niveau).HasConversion<string>().HasMaxLength(20);
+        builder.Property(s => s.Valeur).HasMaxLength(120);
+        builder.Property(s => s.Nom).HasMaxLength(160);
+        builder.Property(s => s.Lien).HasMaxLength(600);
+    }
+
+    public void Configure(EntityTypeBuilder<RechercheFiche> builder)
+    {
+        builder.ToTable("RecherchesFiches");
+        builder.Property(r => r.Marque).HasMaxLength(60);
+        builder.Property(r => r.Modele).HasMaxLength(80);
+        builder.Property(r => r.Moteur).HasMaxLength(80);
+        builder.Property(r => r.Carburant).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Etat).HasConversion<string>().HasMaxLength(20);
+        builder.Property(r => r.Par).HasMaxLength(100);
+        builder.Ignore(r => r.Voiture);
+        builder.HasIndex(r => r.Le);
+        builder.HasOne<FicheMoteur>().WithMany().HasForeignKey(r => r.FicheMoteurId).OnDelete(DeleteBehavior.SetNull);
     }
 
     public void Configure(EntityTypeBuilder<VidangePassage> builder)
@@ -50,6 +76,7 @@ internal sealed class VidangeConfiguration : IEntityTypeConfiguration<FicheMoteu
         v.Property(x => x.NoteLitres).HasMaxLength(ValeursVidange.TexteMaximum);
         v.Property(x => x.AutresOutils).HasMaxLength(ValeursVidange.TexteMaximum);
         v.Property(x => x.Attention).HasMaxLength(500);
+        v.Property(x => x.NiveauLitres).HasConversion<string>().HasMaxLength(20);
         v.Property(x => x.TypeFiltre).HasConversion<string>().HasMaxLength(20);
         v.Property(x => x.Litres).HasPrecision(4, 2);
         v.Property(x => x.CoupleFiltre).HasPrecision(5, 1);

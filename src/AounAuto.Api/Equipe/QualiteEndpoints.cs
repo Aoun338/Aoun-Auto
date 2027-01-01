@@ -215,9 +215,9 @@ public static class QualiteEndpoints
         return (passage, controle, null);
     }
 
-    /// <summary>Une vidange se contrôle à quatre yeux : bouchon, joint et huile ne sont pas vérifiés par celui qui les a posés.</summary>
+    /// <summary>Si le réglage est actif, une vidange se contrôle à quatre yeux : bouchon, joint et huile ne sont pas vérifiés par celui qui les a posés.</summary>
     private static async Task<string?> RefusAsync(Passage passage, ClaimsPrincipal moi, AounAutoDbContext db, CancellationToken ct) =>
-        await FichesTravail.EstVidangeAsync(db, passage, ct) && await FichesTravail.AParticipeAsync(db, passage.Id, TravailEndpoints.IdDe(moi), ct)
+        await FichesTravail.EstVidangeAsync(db, passage, ct) && await FichesTravail.AutreControleurAsync(db, passage.Id, TravailEndpoints.IdDe(moi), ct)
             ? "Vous avez travaillé sur cette vidange : un autre technicien doit la contrôler."
             : null;
 

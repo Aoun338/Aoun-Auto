@@ -2726,6 +2726,9 @@ namespace AounAuto.Infrastructure.Migrations
                     b.Property<bool>("ValiderParBloc")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("VidangeControleeParUnAutre")
+                        .HasColumnType("boolean");
+
                     b.HasKey("Id");
 
                     b.ToTable("Reglages", (string)null);
@@ -2751,7 +2754,8 @@ namespace AounAuto.Infrastructure.Migrations
                             PostesMecanique = 1,
                             TauxMainOeuvreHoraire = 35.000m,
                             TauxTva = 19m,
-                            ValiderParBloc = true
+                            ValiderParBloc = true,
+                            VidangeControleeParUnAutre = false
                         });
                 });
 
@@ -4581,6 +4585,10 @@ namespace AounAuto.Infrastructure.Migrations
                                 .HasPrecision(4, 2)
                                 .HasColumnType("numeric(4,2)");
 
+                            b1.Property<string>("NiveauLitres")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
+
                             b1.Property<string>("Norme")
                                 .HasMaxLength(120)
                                 .HasColumnType("character varying(120)");
@@ -4612,6 +4620,103 @@ namespace AounAuto.Infrastructure.Migrations
                     b.HasIndex("Marque", "Modele");
 
                     b.ToTable("FichesMoteur", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Vidanges.RechercheFiche", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("Annee")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Carburant")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Etat")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("FicheMoteurId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("Le")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Marque")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Modele")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Moteur")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Par")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FicheMoteurId");
+
+                    b.HasIndex("Le");
+
+                    b.ToTable("RecherchesFiches", (string)null);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Vidanges.SourceFiche", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Donnee")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("FicheMoteurId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Lien")
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<string>("Niveau")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Nom")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Valeur")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FicheMoteurId");
+
+                    b.ToTable("SourcesFiches", (string)null);
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Vidanges.VidangePassage", b =>
@@ -4709,6 +4814,10 @@ namespace AounAuto.Infrastructure.Migrations
                             b1.Property<decimal?>("Litres")
                                 .HasPrecision(4, 2)
                                 .HasColumnType("numeric(4,2)");
+
+                            b1.Property<string>("NiveauLitres")
+                                .HasMaxLength(20)
+                                .HasColumnType("character varying(20)");
 
                             b1.Property<string>("Norme")
                                 .HasMaxLength(120)
@@ -5419,6 +5528,23 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("AounAuto.Domain.Vidanges.RechercheFiche", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Vidanges.FicheMoteur", null)
+                        .WithMany()
+                        .HasForeignKey("FicheMoteurId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Vidanges.SourceFiche", b =>
+                {
+                    b.HasOne("AounAuto.Domain.Vidanges.FicheMoteur", null)
+                        .WithMany("SourcesLues")
+                        .HasForeignKey("FicheMoteurId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("AounAuto.Domain.Vidanges.VidangePassage", b =>
                 {
                     b.HasOne("AounAuto.Domain.Vidanges.FicheMoteur", null)
@@ -5492,6 +5618,11 @@ namespace AounAuto.Infrastructure.Migrations
             modelBuilder.Entity("AounAuto.Domain.Atelier.Inspection", b =>
                 {
                     b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("AounAuto.Domain.Vidanges.FicheMoteur", b =>
+                {
+                    b.Navigation("SourcesLues");
                 });
 #pragma warning restore 612, 618
         }

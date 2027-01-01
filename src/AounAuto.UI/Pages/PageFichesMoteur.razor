@@ -6,7 +6,7 @@
 <PageTitle>Fiches de vidange · Aoun Auto</PageTitle>
 
 <EnTete Sur="Régler le garage" Titre="Fiches de vidange"
-        Texte="Huile, litres, filtres et outils de chaque moteur. Une fiche trouvée sur internet reste « à vérifier » : comparez-la au carnet de la voiture, puis confirmez-la." />
+        Texte="Huile, litres, filtres et outils de chaque moteur. Une fiche reste « à vérifier » tant que vous ne l'avez pas comparée au carnet de la voiture." />
 
 @if (_donnees is null)
 {
@@ -52,7 +52,7 @@ else
                 <div class="aa-ligne @(f.Actif ? "" : "aa-ligne--inactive")">
                     <span class="aa-ligne__corps">
                         <span class="aa-ligne__titre">@f.Modele @f.Moteur <span class="aa-puce @(f.Verifiee ? "aa-puce--succes" : "aa-puce--alerte")">@(f.Verifiee ? "Vérifiée" : "À vérifier")</span></span>
-                        <span class="aa-ligne__texte">@f.Annees@(f.CodeMoteur is null ? "" : $" · {f.CodeMoteur}") · @(f.Valeurs.Huile ?? "huile à compléter") · @(f.Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L" : "litres à compléter") · @(f.Valeurs.FiltreHuile is { } r ? $"MISFAT {r}" : "filtre à compléter")</span>
+                        <span class="aa-ligne__texte">@f.Annees@(f.CodeMoteur is null ? "" : $" · {f.CodeMoteur}") · @(f.Valeurs.Huile ?? "huile à compléter") · @(f.Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L ({SourcesFiche.Niveau(f.Valeurs.NiveauLitres).ToLowerInvariant()})" : "litres à compléter") · @(f.Valeurs.FiltreHuile is { } r ? $"MISFAT {r}" : "filtre à compléter")</span>
                         @if (f.LitresVerses is { Count: > 0 } verses)
                         {
                             <span class="aa-ligne__texte"><b>Versé ici :</b> @string.Join(", ", verses.Select(ValeursVidange.Nombre)) L</span>
@@ -94,6 +94,9 @@ else
                 <MudTextField @bind-Value="f.Valeurs.Viscosite" Label="Viscosité" Placeholder="5W-30" MaxLength="60" />
                 <MudTextField @bind-Value="f.Valeurs.Norme" Label="Norme du constructeur" MaxLength="120" />
                 <MudNumericField T="decimal?" @bind-Value="f.Valeurs.Litres" Label="Litres, filtre compris" Format="0.##" HideSpinButtons="true" />
+                <MudSelect T="string" @bind-Value="f.Valeurs.NiveauLitres" Label="D'où vient la quantité" ToStringFunc="SourcesFiche.Niveau">
+                    @foreach (var n in new[] { "Constructeur", "MemeMoteur", "NonOfficiel" }) { <MudSelectItem T="string" Value="@n">@SourcesFiche.Niveau(n)</MudSelectItem> }
+                </MudSelect>
                 <MudTextField @bind-Value="f.Valeurs.NoteLitres" Label="Note sur la quantité" MaxLength="300" />
                 <MudTextField @bind-Value="f.Valeurs.FiltreHuile" Label="Filtre à huile MISFAT" MaxLength="60" />
                 <MudTextField @bind-Value="f.Valeurs.FiltreAir" Label="Filtre à air MISFAT" MaxLength="60" />
@@ -110,6 +113,10 @@ else
             </div>
             <MudTextField @bind-Value="f.Valeurs.AutresOutils" Label="Autres outils, séparés par des virgules" MaxLength="300" />
             <MudTextField @bind-Value="f.Valeurs.Attention" Label="Le piège de ce moteur" Lines="2" MaxLength="500" />
+            @if (f.SourcesLues is { Count: > 0 })
+            {
+                <div class="aa-moteur__note"><b>Ce que disent les sources</b><SourcesFiche Sources="f.SourcesLues" /></div>
+            }
             <MudTextField @bind-Value="f.Sources" Label="Sources" Lines="2" MaxLength="1000" />
             <div class="d-flex flex-wrap align-center gap-2 mt-3">
                 <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="_enCours" OnClick="@(() => EnregistrerAsync(f, false))">Enregistrer</MudButton>

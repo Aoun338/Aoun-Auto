@@ -67,6 +67,8 @@ public class AounAutoDbContext(DbContextOptions<AounAutoDbContext> options)
     public DbSet<LigneTravail> LignesTravail => Set<LigneTravail>();
     public DbSet<CompteRenduMecanique> ComptesRendusMecanique => Set<CompteRenduMecanique>();
     public DbSet<FicheMoteur> FichesMoteur => Set<FicheMoteur>();
+    public DbSet<SourceFiche> SourcesFiches => Set<SourceFiche>();
+    public DbSet<RechercheFiche> RecherchesFiches => Set<RechercheFiche>();
     public DbSet<VidangePassage> Vidanges => Set<VidangePassage>();
     public DbSet<Signalement> Signalements => Set<Signalement>();
     public DbSet<TacheRoutine> TachesRoutine => Set<TacheRoutine>();

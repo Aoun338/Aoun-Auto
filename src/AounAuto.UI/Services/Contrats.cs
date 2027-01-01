@@ -556,7 +556,8 @@ public sealed record TravailPasse(Guid PassageId, DateTimeOffset RecueLe, string
 public sealed record FicheTravail(Guid PassageId, string Immatriculation, string? Modele, string? Couleur, string Travaux, string Poste, string Etape,
     bool PeutAgir, bool Commencee, string? Controle, string? RemarqueControle, List<DefautControle> Defauts, List<LigneTravail> Etapes,
     CompteRendu? CompteRendu, int? KilometrageReception, List<SignalementAtelier> Signalements, RappelReception? Reception, List<TravailPasse> Historique,
-    bool ParBloc, List<string> SouventRepris, bool EstVidange = false, Vidange? Vidange = null);
+    bool ParBloc, List<string> SouventRepris, bool EstVidange = false, Vidange? Vidange = null,
+    bool ControleParUnAutre = false);
 
 // Vidange guidée
 
@@ -571,6 +572,8 @@ public sealed class ValeursVidange
     public string? FiltreAir { get; set; }
     public string? FiltreHabitacle { get; set; }
     public string? FiltreCarburant { get; set; }
+    /// <summary>Constructeur, MemeMoteur ou NonOfficiel ; null sans quantité.</summary>
+    public string? NiveauLitres { get; set; }
     /// <summary>Inconnu, Cartouche ou Visse.</summary>
     public string TypeFiltre { get; set; } = "Inconnu";
     public string? OutilFiltre { get; set; }
@@ -604,6 +607,7 @@ public sealed class FicheMoteur
     public bool Actif { get; set; } = true;
     /// <summary>Quantités notées par les techniciens, la plus récente d'abord.</summary>
     public List<decimal>? LitresVerses { get; set; }
+    public List<SourceFiche>? SourcesLues { get; set; }
 
     public string Annees => (AnneeDebut, AnneeFin) switch
     {
@@ -619,6 +623,16 @@ public sealed record MoteurSansFiche(string Moteur, string Carburant, int Voitur
 public sealed record FichesMoteur(List<FicheMoteur> Fiches, List<MoteurSansFiche> SansFiche);
 
 public sealed record DerniereVidange(int FicheId);
+
+/// <summary>Une valeur lue dans une source. Niveau : Constructeur, MemeMoteur ou NonOfficiel.</summary>
+public sealed record SourceFiche(string Donnee, string Valeur, string Nom, string? Lien, string Niveau);
+
+public sealed record SaisieRecherche(string? Marque, string? Modele, string? Moteur, string? Carburant, int? Annee);
+
+public sealed record DisponibiliteRecherche(bool Disponible);
+
+/// <summary>Etat : EnCours, Trouvee, RienTrouve ou Echec.</summary>
+public sealed record RechercheFiche(int Id, string Etat, FicheMoteur? Fiche);
 
 public sealed class ChoixVidange
 {
@@ -672,7 +686,7 @@ public sealed record RoutinesJour(DateOnly Jour, bool Ferme, List<TacheJour> Tac
 
 public sealed record AbsencePrevue(Guid Id, DateOnly Du, DateOnly Au, string Remplacant, bool AccepterRendezVous, bool EnCours);
 
-public sealed record ReglesAutonomie(bool EtapesObligatoires, bool ControleObligatoire, bool ValiderParBloc);
+public sealed record ReglesAutonomie(bool EtapesObligatoires, bool ControleObligatoire, bool ValiderParBloc, bool VidangeParUnAutre = false);
 
 public sealed record PointSuivi(string Titre, string Texte, string Lien, bool Urgent);
 

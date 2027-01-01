@@ -6,26 +6,39 @@ Demande d'Oussama (décembre 2026) : à la réception, saisir la marque, le mod�
 
 1. **Réception** : la prestation « Vidange » ouvre le choix du moteur et des filtres à changer.
 2. **Technicien** (`/poste/{id}`) : fiche du moteur et outils, puis une étape à l'écran. Il finit en notant les litres versés, l'huile, les filtres et le kilométrage. Le compte rendu de l'historique s'écrit tout seul.
-3. **Collègue** (`/qualite/{id}`) : bouchon, ancien joint, filtre, bidon, jauge. Ensuite seulement il démarre le moteur : voyant, fuites, niveau final.
+3. **Contrôle** (`/qualite/{id}`) : bouchon, ancien joint, filtre, bidon, jauge. Ensuite seulement il démarre le moteur : voyant, fuites, niveau final.
+
+Le garage n'a qu'un technicien pour l'instant (1er janvier 2027) : il fait lui-même le contrôle, avec la même liste. Quand un deuxième technicien arrive, l'admin active « Vidange contrôlée par un deuxième technicien » sur `/autonomie` : celui qui a coché une étape ne peut alors plus contrôler.
 
 Le moteur ne démarre qu'au contrôle, parce qu'un moteur sans huile s'abîme en quelques secondes : un contrôle après le démarrage arriverait trop tard.
 
-## Fiches de départ
+## Fiches et sources
 
-Dans `DonneesVidange.cs`, insérées une seule fois par la migration `VidangeGuidee`. Elles viennent de catalogues, manuels et guides publics, lus en décembre 2026, et ces sources se contredisent parfois. **Chaque fiche doit être comparée au carnet de la voiture** avant d'être marquée « vérifiée ». La page admin montre aussi les quantités vraiment versées au garage.
+202 fiches, toutes « à vérifier » tant qu'un responsable ne les a pas comparées au carnet. 30 viennent de la migration `VidangeGuidee` (`DonneesVidange.cs`), 172 de la migration `SourcesDesFiches` (`DonneesFichesSourcees.cs`), qui ajoute aussi les sources des 30 premières et corrige leurs litres. Une fiche vérifiée ou dont la quantité a été changée au garage n'est pas touchée.
 
-| Voitures | Reste à compléter |
-|---|---|
-| Dokker et Kangoo III Blue dCi, Clio IV et V essence, Sandero 1.0 | Litres (écart de 0,6 à 1,4 L entre sources) |
-| Berlingo, Partner, Rifter K9 (1.5 BlueHDi) | Litres : deux carters (3,95 L ou 5,3 L). Nouvelle norme FPW9.55535/03 lue dans une source secondaire |
-| Ancien Berlingo 1.9 D | Type d'huile |
-| Caddy V, Golf 7 TDI, Sandero 1.0 | Référence du filtre à huile (Caddy V : presque tout) |
-| Picanto III | Référence du filtre à huile (Z452 sur la génération d'avant) |
-| 1.6 HDi | Serrage du bouchon : 25 ou 34 N·m selon les sources |
+Chaque quantité d'huile a au moins une source (`SourcesFiches`, lien cliquable dans l'appli) et un niveau :
 
-Une référence de filtre à air, d'habitacle ou de carburant non trouvée est écrite « référence à chercher ».
+| Niveau | Sens | Fiches |
+|---|---|---|
+| Constructeur | Notice ou document du constructeur pour cette voiture | 80 |
+| Même moteur | Notice d'une autre voiture avec ce moteur : le carter peut différer | 72 |
+| Non officiel | Vendeur de pièces, blog, forum | 30 |
+| Vide | Les sources se contredisent, ou aucune n'est sûre ; la note le dit | 20 |
 
-Sources principales : pages véhicule d'Oscaro (équivalences MISFAT), manuels Kia et Hyundai, bulletin MAHLE OX 787D (boîtier VW), rclio.com (serrages Renault), aidetechniqueauto.fr (Clio V TCe), plan d'entretien Peugeot BlueHDi 100, club auto-doc, mqb.pl, forums Peugeot et Citroën. Le catalogue officiel MISFAT (https://misfat.com.tn/catalogue/index.php?cat=1-2-3-4) fait foi ; il n'a pas pu être lu automatiquement.
+- Une notice passe avant les autres sites. Deux notices proches : la quantité la plus basse, à compléter à la jauge.
+- Tant qu'une fiche n'est pas vérifiée, le technicien lit « environ X L, à confirmer à la jauge ».
+- « relevée par findservicehistory.fr » : la valeur a été lue sur ce site, qui cite la notice, pas dans la notice elle-même.
+- Volkswagen ne publie pas les litres : les valeurs viennent des notices Skoda et Seat. Mercedes publie les normes, pas les litres.
+- Filtre MISFAT trouvé pour 42 fiches (pages véhicule d'Oscaro). Le catalogue officiel MISFAT (https://misfat.com.tn/catalogue/index.php?cat=1-2-3-4) fait foi ; il n'a pas pu être lu automatiquement.
+
+Liste détaillée, portails des constructeurs et prix : https://claude.ai/artifact/4HS3mbbHATxUP4mXkvvSuK.
+
+## Voiture sans fiche : recherche automatique
+
+« Le moteur n'est pas dans la liste », puis marque, modèle, moteur, carburant, et « Chercher la fiche sur internet » (`RechercheFicheMoteur.cs`). Claude Haiku 5.5 cherche et lit les pages ; le code décide ensuite (`AssemblageFiche`) : une source officielle suffit, sinon deux sites doivent donner la même valeur, sinon la case reste vide. Un lien que l'IA n'a pas vraiment lu est écarté. La fiche créée reste « à vérifier » et sert aux voitures suivantes.
+
+- Coût estimé : environ 0,05 $ par voiture, une seule fois. Pas encore mesuré avec une vraie clé.
+- Demande la clé `Anthropic:CleApi` ; sans elle, le bouton est caché. Limite : 20 recherches par jour (`RecherchesFichesParJour`).
 
 ## Ajouter une marque
 
@@ -37,7 +50,7 @@ Page **Étapes de travail**, prestation vidange : `{huile}`, `{litres}`, `{filtr
 
 ## Choix à confirmer par Oussama
 
-- Le contrôleur démarre le moteur, pas le technicien.
+- Le moteur démarre au contrôle, pas avant.
 - Écart de litres qui fait relire : 0,5 L.
 - Seul l'admin modifie et vérifie les fiches.
 - Aucun intervalle de prochaine vidange n'est proposé : le technicien l'écrit s'il le connaît.

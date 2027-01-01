@@ -116,7 +116,7 @@ else
     }
     else if (guidee && !_changerMoteur)
     {
-        <VidangeGuidee Etapes="f.Etapes" Vidange="f.Vidange!" CompteRendu="f.CompteRendu" Kilometrage="f.KilometrageReception" Occupe="@(_enCours || _ligneEnCours is not null)"
+        <VidangeGuidee ParUnAutre="f.ControleParUnAutre" Etapes="f.Etapes" Vidange="f.Vidange!" CompteRendu="f.CompteRendu" Kilometrage="f.KilometrageReception" Occupe="@(_enCours || _ligneEnCours is not null)"
                        Retouche="@(f.Controle == "ARetoucher")" Repondre="EnvoyerEtapeAsync" Noter="NoterVidangeAsync" OnTerminer="TerminerAsync" OnProbleme="@(() => _signaler = true)">
             @if (_signaler)
             {
@@ -465,7 +465,8 @@ else
     private Task TerminerAsync() => AgirAsync(async () =>
     {
         await Api.EnvoyerAuControleAsync(PassageId);
-        Navigation.NavigateTo("/poste");
+        // Vidange sans deuxième technicien : il fait la vérification tout de suite, moteur encore arrêté.
+        Navigation.NavigateTo(_fiche is { EstVidange: true, ControleParUnAutre: false } ? $"/qualite/{PassageId}" : "/poste");
     }, "La voiture part au contrôle qualité.");
 
     private async Task AgirAsync(Func<Task> action, string succes)

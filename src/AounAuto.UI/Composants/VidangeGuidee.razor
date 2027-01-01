@@ -1,4 +1,4 @@
-@* Vidange pas à pas : une seule étape à l'écran, avec la valeur de ce moteur, puis ce qui a été mis, puis l'appel au collègue. *@
+@* Vidange pas à pas : une seule étape à l'écran, avec la valeur de ce moteur, puis ce qui a été mis, puis le contrôle (par un collègue si le garage le demande). *@
 @inject IJSRuntime Js
 @{
     var total = Etapes.Count;
@@ -50,7 +50,7 @@ else if (Vidange.LitresVerses is null || _modifier)
 {
     <section class="aa-moment" aria-label="Ce que vous avez mis">
         <h2 class="aa-moment__titre">Ce que vous avez mis</h2>
-        <p class="aa-pas__consigne">Votre collègue et le prochain mécanicien liront ces chiffres.</p>
+        <p class="aa-pas__consigne">Le contrôle et le prochain mécanicien liront ces chiffres.</p>
         <MudNumericField T="decimal?" @bind-Value="_s.Litres" Immediate="true" Label="Litres d'huile versés" Format="0.##" Step="0.1m" Min="0" HideSpinButtons="true" Adornment="Adornment.End" AdornmentText="L"
                          Variant="Variant.Outlined" HelperText="@(Vidange.Valeurs.Litres is { } prevus ? $"La fiche prévoit {ValeursVidange.Nombre(prevus)} L." : null)" />
         <MudTextField T="string" @bind-Value="_s.Huile" Immediate="true" Label="Huile versée : marque et viscosité" MaxLength="120" Variant="Variant.Outlined" Class="mt-3"
@@ -73,11 +73,18 @@ else if (Vidange.LitresVerses is null || _modifier)
 }
 else
 {
-    <section class="aa-moment" aria-label="Contrôle par un collègue">
-        <h2 class="aa-moment__titre">@(Retouche ? "Points repris ?" : "Appelez un collègue")</h2>
-        <p class="aa-pas__consigne">Un autre technicien regarde le bouchon, le joint, le filtre et la jauge, puis il démarre le moteur. <b>Ne démarrez pas vous-même.</b></p>
+    <section class="aa-moment" aria-label="Contrôle">
+        <h2 class="aa-moment__titre">@(Retouche ? "Points repris ?" : ParUnAutre ? "Appelez un collègue" : "Passez au contrôle")</h2>
+        @if (ParUnAutre)
+        {
+            <p class="aa-pas__consigne">Un autre technicien regarde le bouchon, le joint, le filtre et la jauge, puis il démarre le moteur. <b>Ne démarrez pas vous-même.</b></p>
+        }
+        else
+        {
+            <p class="aa-pas__consigne">Retournez sous la voiture et vérifiez le bouchon, le joint, le filtre, puis la jauge. <b>Ne démarrez pas avant la fin de la première liste.</b></p>
+        }
         <p class="aa-pas__consigne"><b>@ValeursVidange.Nombre(Vidange.LitresVerses.Value) L</b> de @Vidange.HuileUtilisee · @Vidange.FiltresPoses</p>
-        <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" disabled="@(Occupe || _patienter)" @onclick="OnTerminer">Envoyer au contrôle</button>
+        <button type="button" class="aa-moment__bouton aa-moment__bouton--envoi" disabled="@(Occupe || _patienter)" @onclick="OnTerminer">@(ParUnAutre ? "Envoyer au contrôle" : "Faire le contrôle")</button>
         <div class="aa-moment__actions">
             <button type="button" class="aa-moment__second" @onclick="() => _modifier = true">Corriger</button>
             <button type="button" class="aa-moment__second" @onclick="() => Aller(total - 1)">Revoir les étapes</button>
@@ -95,6 +102,8 @@ else
     [Parameter] public int? Kilometrage { get; set; }
     [Parameter] public bool Occupe { get; set; }
     [Parameter] public bool Retouche { get; set; }
+    /// <summary>Le garage demande un deuxième technicien pour le contrôle.</summary>
+    [Parameter] public bool ParUnAutre { get; set; }
     [Parameter, EditorRequired] public Func<LigneTravail, string, string?, Task<bool>> Repondre { get; set; } = null!;
     /// <summary>Enregistre ce qui a été mis ; renvoie la question ou l'erreur du serveur, null si tout va bien.</summary>
     [Parameter, EditorRequired] public Func<SaisieVidange, Task<string?>> Noter { get; set; } = null!;

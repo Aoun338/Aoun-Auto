@@ -129,7 +129,13 @@ public static partial class EtapesVidange
         return Repere().Replace(texte, m => m.Value switch
         {
             "{huile}" => Huile(v) ?? "huile du carnet constructeur",
-            "{litres}" => v.Litres is { } l ? $"{VidangePassage.Nombre(l)} L" : "la quantité du carnet",
+            "{litres}" => v.Litres switch
+            {
+                null => "la quantité du carnet, à la jauge",
+                { } l when passage!.FicheVerifiee => $"{VidangePassage.Nombre(l)} L",
+                // Tant que personne n'a comparé au carnet, ce n'est pas un ordre : la jauge décide.
+                { } l => $"environ {VidangePassage.Nombre(l)} L, à confirmer à la jauge",
+            },
             "{filtre-huile}" => Reference(v.FiltreHuile),
             "{filtre-air}" => Reference(v.FiltreAir),
             "{filtre-habitacle}" => Reference(v.FiltreHabitacle),

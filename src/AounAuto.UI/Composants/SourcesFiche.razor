@@ -1,0 +1,26 @@
+@* Ce que chaque source donne, et si elle vient du constructeur. *@
+<ul class="aa-moteur__outils">
+    @foreach (var s in Sources)
+    {
+        <li>
+            <b>@Nom(s.Donnee) : @s.Valeur</b> ·
+            @if (s.Lien is null) { @s.Nom } else { <a href="@s.Lien" target="_blank" rel="noopener noreferrer">@s.Nom</a> }
+            <span class="aa-puce @(s.Niveau == "Constructeur" ? "aa-puce--succes" : "aa-puce--alerte")">@Niveau(s.Niveau)</span>
+        </li>
+    }
+</ul>
+@if (Sources.Any(s => s.Niveau == "MemeMoteur"))
+{
+    <p class="aa-moteur__note">« Même moteur » : notice d'une autre voiture. Le carter peut être un peu différent, la jauge décide.</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<SourceFiche> Sources { get; set; } = [];
+
+    public static string Niveau(string? niveau) => niveau switch { "Constructeur" => "Constructeur", "MemeMoteur" => "Même moteur", _ => "Non officiel" };
+
+    private static string Nom(string donnee) => donnee switch
+    {
+        "Litres" => "Quantité", "Viscosite" => "Viscosité", "FiltreHuile" => "Filtre à huile", "CoupleBouchon" => "Serrage du bouchon", _ => donnee,
+    };
+}

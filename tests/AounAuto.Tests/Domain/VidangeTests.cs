@@ -26,8 +26,14 @@ public class VidangeTests
     public void Les_etapes_prennent_les_valeurs_du_moteur()
     {
         var etapes = EtapesVidange.Personnaliser([Etape("Versée : {litres} de {huile}", "{outils}"), Etape("Bouchon : {couple-bouchon}"), Etape("Couvercle : {couvercle}")], Vidange(Valeurs()));
-        Assert.Equal(["Versée : 4,5 L de 5W-30 RN17", "Bouchon : 20 N·m", "Couvercle : douille de 27 mm"], etapes.Select(e => e.Libelle));
+        // Pas encore comparé au carnet : la quantité n'est pas un ordre.
+        Assert.Equal(["Versée : environ 4,5 L, à confirmer à la jauge de 5W-30 RN17", "Bouchon : 20 N·m", "Couvercle : douille de 27 mm"], etapes.Select(e => e.Libelle));
         Assert.Contains("seringue", etapes[0].Consigne);
+        var verifiee = Fiche(Valeurs());
+        verifiee.Verifier("Admin", DateTimeOffset.UtcNow);
+        var sure = VidangePassage.Creer(Guid.NewGuid());
+        sure.Choisir(verifiee, null, null, false, false, false);
+        Assert.Equal("Versée : 4,5 L", EtapesVidange.Personnaliser([Etape("Versée : {litres}")], sure).Single().Libelle);
     }
 
     [Fact]
@@ -35,7 +41,7 @@ public class VidangeTests
     {
         var vidange = VidangePassage.Creer(Guid.NewGuid());
         vidange.Choisir(null, "Fiat Doblo 1.3", TypeCarburant.Diesel, false, false, false);
-        Assert.Equal("Versée : la quantité du carnet", EtapesVidange.Personnaliser([Etape("Versée : {litres}")], vidange).Single().Libelle);
+        Assert.Equal("Versée : la quantité du carnet, à la jauge", EtapesVidange.Personnaliser([Etape("Versée : {litres}")], vidange).Single().Libelle);
         Assert.Throws<ArgumentException>(() => vidange.Choisir(null, "Fiat Doblo", null, false, false, false));
         Assert.Throws<ArgumentException>(() => vidange.Choisir(null, " ", TypeCarburant.Diesel, false, false, false));
     }

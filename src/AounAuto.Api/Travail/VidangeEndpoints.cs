@@ -5,18 +5,22 @@ using AounAuto.Domain.Comptes;
 using AounAuto.Domain.Qualite;
 using AounAuto.Domain.Travail;
 using AounAuto.Domain.Vidanges;
+using AounAuto.Infrastructure.Agent;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace AounAuto.Api.Travail;
 
 public sealed record ValeursVidangeDto(string? Viscosite, string? Norme, decimal? Litres, string? NoteLitres, string? FiltreHuile, string? FiltreAir,
     string? FiltreHabitacle, string? FiltreCarburant, TypeFiltreHuile TypeFiltre, string? OutilFiltre, decimal? CoupleFiltre, string? OutilBouchon,
-    decimal? CoupleBouchon, string? JointBouchon, string? AutresOutils, string? Attention);
+    decimal? CoupleBouchon, string? JointBouchon, string? AutresOutils, string? Attention, NiveauSource? NiveauLitres = null);
+
+public sealed record SourceFicheDto(DonneeFiche Donnee, string Valeur, string Nom, string? Lien, NiveauSource Niveau);
 
 public sealed record FicheMoteurDto(int Id, string Marque, string Modele, string Moteur, string? CodeMoteur, TypeCarburant Carburant, int? AnneeDebut,
     int? AnneeFin, ValeursVidangeDto Valeurs, bool Verifiee, string? VerifieePar = null, DateTimeOffset? VerifieeLe = null, string? Sources = null, bool Actif = true,
-    List<decimal>? LitresVerses = null);
+    List<decimal>? LitresVerses = null, List<SourceFicheDto>? SourcesLues = null);
 
 public sealed record VidangeDto(int? FicheId, string Moteur, TypeCarburant Carburant, bool FicheVerifiee, ValeursVidangeDto Valeurs, List<string> Outils,
     bool AvecFiltreAir, bool AvecFiltreHabitacle, bool AvecFiltreCarburant, decimal? LitresVerses, string? HuileUtilisee, string? FiltresPoses, string? Par,
@@ -38,6 +42,10 @@ public sealed record FichesMoteurDto(List<FicheMoteurDto> Fiches, List<MoteurSan
 
 public sealed record DerniereVidangeDto(int FicheId);
 
+public sealed record SaisieRecherche(string? Marque, string? Modele, string? Moteur, TypeCarburant? Carburant, int? Annee);
+
+public sealed record RechercheFicheDto(int Id, EtatRecherche Etat, FicheMoteurDto? Fiche = null);
+
 /// <summary>
 /// Vidange guidée : fiches techniques des moteurs, choix du moteur à la réception, quantité versée notée par le technicien.
 /// </summary>
@@ -48,7 +56,7 @@ public static class VidangeEndpoints
         var lecture = app.MapGroup("/api/vidanges").RequireAuthorization(AccesModuleHandler.AtelierOuPostes).WithTags("Vidange");
 
         lecture.MapGet("/fiches", async (AounAutoDbContext db, CancellationToken ct) =>
-            (await db.FichesMoteur.AsNoTracking().Where(f => f.Actif).OrderBy(f => f.Marque).ThenBy(f => f.Modele).ThenBy(f => f.AnneeDebut).ThenBy(f => f.Moteur)
+            (await db.FichesMoteur.AsNoTracking().Include(f => f.SourcesLues).Where(f => f.Actif).OrderBy(f => f.Marque).ThenBy(f => f.Modele).ThenBy(f => f.Moteur).ThenBy(f => f.AnneeDebut)
                 .ToListAsync(ct)).Select(f => Dto(f)).ToList());
 
         // Voiture déjà vidangée ici : son moteur est connu, la réception n'a plus rien à chercher.
@@ -60,6 +68,48 @@ public static class VidangeEndpoints
                 .Where(x => x.FicheMoteurId != null && x.Immatriculation.Replace(" ", "") == plaque && db.FichesMoteur.Any(f => f.Id == x.FicheMoteurId && f.Actif))
                 .OrderByDescending(x => x.RecueLe).Select(x => x.FicheMoteurId).FirstOrDefaultAsync(ct);
             return fiche is { } id ? Results.Ok(new DerniereVidangeDto(id)) : Results.NoContent();
+        });
+
+        // Moteur absent de la liste : l'IA cherche sur internet et prépare une fiche « à vérifier », gardée pour les prochaines voitures.
+        lecture.MapGet("/recherche", (IRechercheFiche recherche) => new { recherche.Disponible });
+
+        lecture.MapPost("/recherche", async (SaisieRecherche s, ClaimsPrincipal moi, AounAutoDbContext db, IRechercheFiche service, FileRecherches file,
+            IOptions<OptionsAgent> options, TimeProvider horloge, CancellationToken ct) =>
+        {
+            VoitureRecherchee voiture;
+            try
+            {
+                voiture = VoitureRecherchee.Creer(s.Marque, s.Modele, s.Moteur, s.Carburant, s.Annee);
+            }
+            catch (ArgumentException e)
+            {
+                return TravailEndpoints.Erreur(e.Message);
+            }
+            if (!service.Disponible)
+                return TravailEndpoints.Erreur("La recherche automatique n'est pas encore branchée : la clé de l'IA manque.");
+            var maintenant = horloge.GetUtcNow();
+            var limite = options.Value.RecherchesFichesParJour;
+            if (await db.RecherchesFiches.CountAsync(r => r.Le > maintenant.AddDays(-1), ct) >= limite)
+                return TravailEndpoints.Erreur($"Déjà {limite} recherches en 24 heures. Lisez le carnet de la voiture, ou réessayez demain.");
+            // Deux appuis, ou deux techniciens devant la même voiture : une seule recherche payée.
+            var depuis = maintenant - RechercheFiche.DureeMaximum;
+            var recherche = await db.RecherchesFiches.Where(r => r.Le > depuis && r.Etat == EtatRecherche.EnCours && r.Carburant == voiture.Carburant
+                && EF.Functions.ILike(r.Marque, voiture.Marque) && EF.Functions.ILike(r.Modele, voiture.Modele) && EF.Functions.ILike(r.Moteur, voiture.Moteur)).FirstOrDefaultAsync(ct);
+            if (recherche is null)
+            {
+                db.RecherchesFiches.Add(recherche = RechercheFiche.Demarrer(voiture, moi.FindFirstValue("name"), maintenant));
+                await db.SaveChangesAsync(ct);
+                file.Ajouter(recherche.Id);
+            }
+            return Results.Accepted($"/api/vidanges/recherche/{recherche.Id}", new RechercheFicheDto(recherche.Id, recherche.Etat));
+        });
+
+        lecture.MapGet("/recherche/{id:int}", async (int id, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
+        {
+            if (await db.RecherchesFiches.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct) is not { } recherche)
+                return Results.NotFound();
+            var fiche = recherche.FicheMoteurId is { } f ? await db.FichesMoteur.AsNoTracking().Include(x => x.SourcesLues).SingleOrDefaultAsync(x => x.Id == f, ct) : null;
+            return Results.Ok(new RechercheFicheDto(id, recherche.EtatA(horloge.GetUtcNow()), fiche is null ? null : Dto(fiche)));
         });
 
         var poste = app.MapGroup("/api/poste/voitures/{id:guid}/vidange").RequireAuthorization(AccesModuleHandler.Politique(Modules.Postes)).WithTags("Vidange");
@@ -127,7 +177,7 @@ public static class VidangeEndpoints
 
         admin.MapGet("", async (AounAutoDbContext db, CancellationToken ct) =>
         {
-            var fiches = await db.FichesMoteur.AsNoTracking().OrderBy(f => f.Marque).ThenBy(f => f.Modele).ThenBy(f => f.AnneeDebut).ThenBy(f => f.Moteur).ToListAsync(ct);
+            var fiches = await db.FichesMoteur.AsNoTracking().Include(f => f.SourcesLues).OrderBy(f => f.Marque).ThenBy(f => f.Modele).ThenBy(f => f.Moteur).ThenBy(f => f.AnneeDebut).ToListAsync(ct);
             var faites = await db.Vidanges.AsNoTracking().Where(v => v.LitresVerses != null).OrderByDescending(v => v.Le).ToListAsync(ct);
             var parFiche = faites.Where(v => v.FicheMoteurId != null).ToLookup(v => v.FicheMoteurId!.Value, v => v.LitresVerses!.Value);
             var sans = (await db.Vidanges.AsNoTracking().Where(v => v.FicheMoteurId == null).OrderByDescending(v => v.Le).ToListAsync(ct))
@@ -234,10 +284,11 @@ public static class VidangeEndpoints
 
     private static ValeursVidange Valeurs(ValeursVidangeDto? v) => v is null ? ValeursVidange.Vide() : ValeursVidange.Creer(v.Viscosite, v.Norme, v.Litres, v.NoteLitres,
         v.FiltreHuile, v.FiltreAir, v.FiltreHabitacle, v.FiltreCarburant, v.TypeFiltre, v.OutilFiltre, v.CoupleFiltre, v.OutilBouchon, v.CoupleBouchon, v.JointBouchon,
-        v.AutresOutils, v.Attention);
+        v.AutresOutils, v.Attention, v.NiveauLitres);
 
     private static ValeursVidangeDto Dto(ValeursVidange v) => new(v.Viscosite, v.Norme, v.Litres, v.NoteLitres, v.FiltreHuile, v.FiltreAir, v.FiltreHabitacle,
-        v.FiltreCarburant, v.TypeFiltre, v.OutilFiltre, v.CoupleFiltre, v.OutilBouchon, v.CoupleBouchon, v.JointBouchon, v.AutresOutils, v.Attention);
+        v.FiltreCarburant, v.TypeFiltre, v.OutilFiltre, v.CoupleFiltre, v.OutilBouchon, v.CoupleBouchon, v.JointBouchon, v.AutresOutils, v.Attention, v.NiveauLitres);
 
-    private static FicheMoteurDto Dto(FicheMoteur f) => new(f.Id, f.Marque, f.Modele, f.Moteur, f.CodeMoteur, f.Carburant, f.AnneeDebut, f.AnneeFin, Dto(f.Valeurs), f.Verifiee);
+    private static FicheMoteurDto Dto(FicheMoteur f) => new(f.Id, f.Marque, f.Modele, f.Moteur, f.CodeMoteur, f.Carburant, f.AnneeDebut, f.AnneeFin, Dto(f.Valeurs), f.Verifiee,
+        SourcesLues: f.SourcesLues.OrderBy(s => s.Donnee).ThenBy(s => s.Niveau).Select(s => new SourceFicheDto(s.Donnee, s.Valeur, s.Nom, s.Lien, s.Niveau)).ToList());
 }

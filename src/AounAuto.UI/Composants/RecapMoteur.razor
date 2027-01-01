@@ -3,7 +3,7 @@
 {
     <details class="aa-moteur aa-moteur--compact">
         <summary>
-            <span><b>@Titre</b><br />@(Valeurs.Huile ?? "Huile : voir carnet") · @(Valeurs.Litres is { } litres ? $"{ValeursVidange.Nombre(litres)} L" : "litres : voir carnet") · @Ref(Valeurs.FiltreHuile)</span>
+            <span><b>@Titre</b><br />@(Valeurs.Huile ?? "Huile : voir carnet") · @(Valeurs.Litres is { } litres ? $"{(Verifiee ? "" : "environ ")}{ValeursVidange.Nombre(litres)} L" : "litres : voir carnet") · @Ref(Valeurs.FiltreHuile)</span>
             <span class="aa-puce @(Verifiee ? "aa-puce--succes" : "aa-puce--alerte")">@(!Fiche ? "Pas de fiche" : Verifiee ? "Vérifiée" : "À vérifier")</span>
         </summary>
         @Detail
@@ -33,7 +33,8 @@ else
     </div>
     <dl class="aa-moteur__chiffres">
         <div><dt>Huile</dt><dd>@(Valeurs.Viscosite ?? "Voir carnet")</dd><dd class="aa-moteur__petit">@Valeurs.Norme</dd></div>
-        <div><dt>Quantité</dt><dd>@(Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L" : "Voir carnet")</dd><dd class="aa-moteur__petit">filtre compris</dd></div>
+        <div><dt>Quantité</dt><dd>@(Valeurs.Litres is { } l ? $"{ValeursVidange.Nombre(l)} L" : "Voir carnet")</dd><dd class="aa-moteur__petit">filtre compris</dd>
+            @if (Valeurs.Litres is not null && !Verifiee) { <dd class="aa-moteur__petit"><span class="aa-puce @(Valeurs.NiveauLitres == "Constructeur" ? "aa-puce--succes" : "aa-puce--alerte")">@SourcesFiche.Niveau(Valeurs.NiveauLitres)</span></dd> }</div>
     </dl>
     @if (Valeurs.NoteLitres is not null) { <p class="aa-moteur__note">@Valeurs.NoteLitres</p> }
     <dl class="aa-moteur__lignes">
@@ -57,8 +58,9 @@ else
     }
     @if (!Verifiee)
     {
-        <p class="aa-moteur__note">@(Fiche ? "Valeurs trouvées sur internet : comparez avec le carnet ou l'étiquette sous le capot. La jauge décide." : "Ce moteur n'a pas encore de fiche : lisez l'huile et la quantité dans le carnet.")</p>
+        <p class="aa-moteur__note">@(Fiche ? "Personne n'a encore comparé cette fiche au carnet : comparez avec le carnet ou l'étiquette sous le capot. La jauge décide." : "Ce moteur n'a pas encore de fiche : lisez l'huile et la quantité dans le carnet.")</p>
     }
+    @if (Sources is { Count: > 0 }) { <details class="aa-moteur__sources"><summary>D'où viennent ces valeurs ?</summary><SourcesFiche Sources="Sources" /></details> }
     @ChildContent
 </section>;
 
@@ -70,6 +72,7 @@ else
     [Parameter] public bool Air { get; set; }
     [Parameter] public bool Habitacle { get; set; }
     [Parameter] public bool FiltreCarburant { get; set; }
+    [Parameter] public List<SourceFiche>? Sources { get; set; }
     [Parameter] public List<string>? Outils { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
 

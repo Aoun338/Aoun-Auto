@@ -36,6 +36,8 @@ public class ValeursVidange
     public decimal? Litres { get; private set; }
     /// <summary>Ce qui fait varier la quantité (deux carters possibles, sources qui ne disent pas la même chose).</summary>
     public string? NoteLitres { get; private set; }
+    /// <summary>D'où vient la quantité ; null si elle n'est pas connue. C'est la donnée qui peut abîmer un moteur.</summary>
+    public NiveauSource? NiveauLitres { get; private set; }
 
     public string? FiltreHuile { get; private set; }
     public string? FiltreAir { get; private set; }
@@ -62,7 +64,7 @@ public class ValeursVidange
 
     public static ValeursVidange Creer(string? viscosite, string? norme, decimal? litres, string? noteLitres, string? filtreHuile, string? filtreAir,
         string? filtreHabitacle, string? filtreCarburant, TypeFiltreHuile typeFiltre, string? outilFiltre, decimal? coupleFiltre, string? outilBouchon,
-        decimal? coupleBouchon, string? jointBouchon, string? autresOutils, string? attention)
+        decimal? coupleBouchon, string? jointBouchon, string? autresOutils, string? attention, NiveauSource? niveauLitres = null)
     {
         if (litres is { } l && (l <= 0 || l > LitresMaximum))
             throw new ArgumentException($"La quantité d'huile doit être entre 0 et {LitresMaximum:0} litres.");
@@ -70,11 +72,15 @@ public class ValeursVidange
             throw new ArgumentException("Un couple de serrage doit être entre 1 et 200 N·m.");
         if (!Enum.IsDefined(typeFiltre))
             throw new ArgumentException("Type de filtre inconnu.");
+        if (niveauLitres is { } n && !Enum.IsDefined(n))
+            throw new ArgumentException("Source de la quantité inconnue.");
         return new ValeursVidange
         {
             Viscosite = Textes.Facultatif(viscosite, CourtMaximum, "La viscosité")?.ToUpperInvariant(),
             Norme = Textes.Facultatif(norme, 120, "La norme"),
             Litres = litres,
+            // Sans précision, une quantité n'est pas officielle.
+            NiveauLitres = litres is null ? null : niveauLitres ?? NiveauSource.NonOfficiel,
             NoteLitres = Textes.Facultatif(noteLitres, TexteMaximum, "La note sur la quantité"),
             FiltreHuile = Textes.Facultatif(filtreHuile, CourtMaximum, "La référence du filtre à huile"),
             FiltreAir = Textes.Facultatif(filtreAir, CourtMaximum, "La référence du filtre à air"),
@@ -98,7 +104,8 @@ public class ValeursVidange
         (Viscosite, Norme, Litres, NoteLitres, FiltreHuile, FiltreAir, FiltreHabitacle, FiltreCarburant)
             == (a.Viscosite, a.Norme, a.Litres, a.NoteLitres, a.FiltreHuile, a.FiltreAir, a.FiltreHabitacle, a.FiltreCarburant)
         && (TypeFiltre, OutilFiltre, CoupleFiltre, OutilBouchon, CoupleBouchon, JointBouchon, AutresOutils, Attention)
-            == (a.TypeFiltre, a.OutilFiltre, a.CoupleFiltre, a.OutilBouchon, a.CoupleBouchon, a.JointBouchon, a.AutresOutils, a.Attention);
+            == (a.TypeFiltre, a.OutilFiltre, a.CoupleFiltre, a.OutilBouchon, a.CoupleBouchon, a.JointBouchon, a.AutresOutils, a.Attention)
+        && NiveauLitres == a.NiveauLitres;
 }
 
 /// <summary>
@@ -119,6 +126,8 @@ public class FicheMoteur
     public ValeursVidange Valeurs { get; private set; } = ValeursVidange.Vide();
     /// <summary>D'où viennent les valeurs.</summary>
     public string? Sources { get; private set; }
+    /// <summary>Ce que chaque source donne, avec son lien.</summary>
+    public List<SourceFiche> SourcesLues { get; private set; } = [];
     public bool Actif { get; private set; } = true;
     public string? VerifieePar { get; private set; }
     public DateTimeOffset? VerifieeLe { get; private set; }
@@ -157,6 +166,12 @@ public class FicheMoteur
         Valeurs = valeurs.Copier();
         Sources = Textes.Facultatif(sources, 1000, "Les sources");
         Actif = actif;
+    }
+
+    public void RemplacerSources(IEnumerable<SourceFiche> sources)
+    {
+        SourcesLues.Clear();
+        SourcesLues.AddRange(sources);
     }
 
     public void Verifier(string? par, DateTimeOffset le)

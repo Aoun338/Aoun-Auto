@@ -1,8 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using AounAuto.Domain.Vidanges;
+using AounAuto.Infrastructure.Agent;
 using AounAuto.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AounAuto.Tests.Api;
 
@@ -59,7 +62,7 @@ public class VidangeApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(HttpStatusCode.BadRequest, (await RecevoirAsync(admin, plaque, new { ficheId = 999999 })).StatusCode);
         var passage = await PassageAsync(await RecevoirAsync(admin, plaque, new { ficheId = dokker, filtreHabitacle = true }));
 
-        (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = true, controleObligatoire = true })).EnsureSuccessStatusCode();
+        (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = true, controleObligatoire = true, vidangeParUnAutre = true })).EnsureSuccessStatusCode();
         try
         {
             (await karim.PostAsync($"/api/poste/voitures/{passage}/commencer", null)).EnsureSuccessStatusCode();
@@ -116,6 +119,101 @@ public class VidangeApiTests(BaseDeTestFixture baseDeTest)
         Assert.Equal(HttpStatusCode.NoContent, (await admin.GetAsync("/api/vidanges/voiture?immatriculation=000TU0000")).StatusCode);
         var fiches = await admin.GetFromJsonAsync<JsonElement>("/api/admin/fiches-moteur");
         Assert.Contains(4.4m, fiches.GetProperty("fiches").EnumerateArray().Single(f => f.GetProperty("id").GetInt32() == dokker).GetProperty("litresVerses").EnumerateArray().Select(l => l.GetDecimal()));
+    }
+
+    [Fact]
+    public async Task Sans_deuxieme_technicien_le_mecanicien_controle_sa_vidange()
+    {
+        using var factory = new ApiFactory(baseDeTest);
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var karim = await CompteAsync(factory, admin, "mecanicien", "Karim");
+        var passage = await PassageAsync(await RecevoirAsync(admin, Plaque(), new { ficheId = await FicheAsync(admin, "Dokker", "1.5 dCi") }));
+        (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = true, controleObligatoire = true })).EnsureSuccessStatusCode();
+        try
+        {
+            (await karim.PostAsync($"/api/poste/voitures/{passage}/commencer", null)).EnsureSuccessStatusCode();
+            Assert.False((await TravailAsync(karim, passage)).GetProperty("controleParUnAutre").GetBoolean());
+            await CocherAsync(karim, passage);
+            (await karim.PutAsJsonAsync($"/api/poste/voitures/{passage}/vidange/pose", new { litres = 4.4, huile = "Total 5W-30", filtres = "Z642", kilometrage = 90000 })).EnsureSuccessStatusCode();
+            (await karim.PostAsync($"/api/poste/voitures/{passage}/terminer", null)).EnsureSuccessStatusCode();
+            Assert.True((await karim.GetFromJsonAsync<JsonElement>("/api/poste")).GetProperty("voitures").EnumerateArray().Single(v => v.GetProperty("id").GetGuid() == passage).GetProperty("aControlerParMoi").GetBoolean());
+            // Seul, mais pas sans contrôle : les points vitaux restent obligatoires.
+            var url = $"/api/qualite/passages/{passage}";
+            var points = (await karim.GetFromJsonAsync<JsonElement>(url)).GetProperty("points").EnumerateArray().ToList();
+            Assert.Equal(HttpStatusCode.BadRequest, (await karim.PostAsJsonAsync($"{url}/valider", new { })).StatusCode);
+            (await karim.PutAsJsonAsync($"{url}/reponses", new { reponses = points.Select(p => new { pointId = p.GetProperty("id").GetInt32(), resultat = "Conforme" }) })).EnsureSuccessStatusCode();
+            Assert.Equal(HttpStatusCode.OK, (await karim.PostAsJsonAsync($"{url}/valider", new { })).StatusCode);
+        }
+        finally
+        {
+            (await admin.PutAsJsonAsync("/api/admin/autonomie/regles", new { etapesObligatoires = false, controleObligatoire = false })).EnsureSuccessStatusCode();
+        }
+    }
+
+    private sealed class RechercheFactice(params ReleveFiche[] releves) : IRechercheFiche
+    {
+        public int Appels;
+        public bool Disponible => true;
+        public Task<IReadOnlyList<ReleveFiche>> ChercherAsync(VoitureRecherchee voiture, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Appels);
+            return releves.Length == 0 ? throw new HttpRequestException("coupure") : Task.FromResult<IReadOnlyList<ReleveFiche>>(releves);
+        }
+    }
+
+    private static async Task<JsonElement> AttendreAsync(HttpClient client, HttpResponseMessage reponse)
+    {
+        Assert.Equal(HttpStatusCode.Accepted, reponse.StatusCode);
+        var id = (await LireAsync(reponse)).GetProperty("id").GetInt32();
+        for (var i = 0; i < 100; i++)
+        {
+            var r = await client.GetFromJsonAsync<JsonElement>($"/api/vidanges/recherche/{id}");
+            if (r.GetProperty("etat").GetString() != "EnCours")
+                return r;
+            await Task.Delay(50);
+        }
+        throw new TimeoutException();
+    }
+
+    [Fact]
+    public async Task Moteur_absent_la_recherche_prepare_une_fiche_gardee_pour_la_suite()
+    {
+        var service = new RechercheFactice(new ReleveFiche(DonneeFiche.Litres, "3,2", "https://www.fiat.com/notice.pdf", true));
+        using var factory = new ApiFactory(baseDeTest) { Remplacements = s => s.AddSingleton<IRechercheFiche>(service) };
+        var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        var karim = await CompteAsync(factory, admin, "mecanicien", "Karim");
+        var modele = $"Essai {Guid.NewGuid():N}"[..14];
+        Assert.Equal(HttpStatusCode.BadRequest, (await karim.PostAsJsonAsync("/api/vidanges/recherche", new { marque = "Fiat", modele })).StatusCode);
+        var r = await AttendreAsync(karim, await karim.PostAsJsonAsync("/api/vidanges/recherche", new { marque = "Fiat", modele, moteur = "1.3 Multijet", carburant = "Diesel", annee = 2014 }));
+        Assert.Equal("Trouvee", r.GetProperty("etat").GetString());
+        var id = r.GetProperty("fiche").GetProperty("id").GetInt32();
+        Assert.Equal(1, service.Appels);
+
+        var gardee = (await karim.GetFromJsonAsync<JsonElement>("/api/vidanges/fiches")).EnumerateArray().Single(f => f.GetProperty("id").GetInt32() == id);
+        Assert.False(gardee.GetProperty("verifiee").GetBoolean());
+        Assert.Equal("Constructeur", gardee.GetProperty("valeurs").GetProperty("niveauLitres").GetString());
+        Assert.Equal("https://www.fiat.com/notice.pdf", gardee.GetProperty("sourcesLues")[0].GetProperty("lien").GetString());
+        // Jamais un ordre tant que personne n'a comparé au carnet.
+        var passage = await PassageAsync(await RecevoirAsync(admin, Plaque(), new { ficheId = id }));
+        Assert.Contains(Etapes(await TravailAsync(karim, passage)), e => e.GetProperty("libelle").GetString()!.Contains("environ 3,2 L, à confirmer à la jauge"));
+        await using var db = baseDeTest.CreerContexte();
+        await db.FichesMoteur.Where(f => f.Id == id).ExecuteDeleteAsync();
+    }
+
+    [Fact]
+    public async Task Recherche_en_panne_ou_non_branchee_le_dit_sans_creer_de_fiche()
+    {
+        object saisie = new { marque = "Fiat", modele = "Panne", moteur = "1.3", carburant = "Diesel" };
+        using (var factory = new ApiFactory(baseDeTest) { Remplacements = s => s.AddSingleton<IRechercheFiche>(new RechercheFactice()) })
+        {
+            var admin = await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+            var r = await AttendreAsync(admin, await admin.PostAsJsonAsync("/api/vidanges/recherche", saisie));
+            Assert.Equal("Echec", r.GetProperty("etat").GetString());
+        }
+        using var sansCle = new ApiFactory(baseDeTest);
+        var client = await sansCle.ClientConnecteAsync(ApiFactory.TelephoneGerant);
+        Assert.False((await client.GetFromJsonAsync<JsonElement>("/api/vidanges/recherche")).GetProperty("disponible").GetBoolean());
+        Assert.Contains("clé", await ErreurAsync(await client.PostAsJsonAsync("/api/vidanges/recherche", saisie)));
     }
 
     [Fact]
@@ -182,12 +280,21 @@ public class VidangeApiTests(BaseDeTestFixture baseDeTest)
     public async Task Les_fiches_de_depart_sont_toutes_a_verifier()
     {
         await using var db = baseDeTest.CreerContexte();
-        var fiches = await db.FichesMoteur.AsNoTracking().Where(f => f.Sources != null).ToListAsync();
-        Assert.True(fiches.Count >= 30);
+        var fiches = await db.FichesMoteur.AsNoTracking().Include(f => f.SourcesLues).Where(f => f.Sources != null).ToListAsync();
+        Assert.True(fiches.Count >= 100);
         Assert.All(fiches, f => Assert.False(f.Verifiee));
         Assert.Equal(fiches.Count, fiches.Select(f => (f.Nom, f.CodeMoteur)).Distinct().Count());
         // Un moteur sans quantité sûre dit pourquoi.
         Assert.All(fiches.Where(f => f.Valeurs.Litres is null), f => Assert.NotNull(f.Valeurs.NoteLitres));
+        // Une quantité d'huile a toujours une source, et son niveau est celui de la meilleure.
+        Assert.All(fiches.Where(f => f.Valeurs.Litres is not null), f =>
+        {
+            var lues = f.SourcesLues.Where(s => s.Donnee == DonneeFiche.Litres).ToList();
+            Assert.NotEmpty(lues);
+            Assert.Equal(lues.Min(s => s.Niveau), f.Valeurs.NiveauLitres);
+        });
+        Assert.All(fiches.SelectMany(f => f.SourcesLues).Where(s => s.Niveau != NiveauSource.NonOfficiel), s => Assert.StartsWith("https://", s.Lien));
         Assert.False(await db.EtapesTravail.AnyAsync(e => e.ServiceId == 9 && e.Libelle.StartsWith("Moteur démarré")));
+        Assert.False(await db.EtapesTravail.AnyAsync(e => e.Consigne!.Contains("votre collègue regarde")));
     }
 }
