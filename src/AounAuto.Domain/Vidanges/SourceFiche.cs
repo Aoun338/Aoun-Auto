@@ -9,6 +9,7 @@ public enum DonneeFiche
     Norme = 3,
     FiltreHuile = 4,
     CoupleBouchon = 5,
+    CoupleFiltre = 6,
 }
 
 /// <summary>D'où vient une valeur : c'est ce qui dit si on peut s'y fier.</summary>

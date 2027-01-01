@@ -9,7 +9,7 @@ namespace AounAuto.Infrastructure.Donnees;
 /// Règle : chaque quantité d'huile a au moins une source avec son lien. Une notice du constructeur passe avant les autres sites.
 /// Deux notices proches : la plus basse, à compléter à la jauge. Écart trop grand ou doute sur le carter : pas de quantité, et la note dit pourquoi.
 /// </summary>
-internal static class DonneesFichesSourcees
+internal static partial class DonneesFichesSourcees
 {
     internal sealed record Doc(string Nom, string? Lien);
     internal sealed record Lue(DonneeFiche Donnee, string Valeur, Doc Doc, NiveauSource Niveau);

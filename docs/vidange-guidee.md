@@ -20,16 +20,18 @@ Chaque quantité d'huile a au moins une source (`SourcesFiches`, lien cliquable 
 
 | Niveau | Sens | Fiches |
 |---|---|---|
-| Constructeur | Notice ou document du constructeur pour cette voiture | 80 |
-| Même moteur | Notice d'une autre voiture avec ce moteur : le carter peut différer | 72 |
-| Non officiel | Vendeur de pièces, blog, forum | 30 |
-| Vide | Les sources se contredisent, ou aucune n'est sûre ; la note le dit | 20 |
+| Constructeur | Notice ou document du constructeur pour cette voiture | 92 |
+| Même moteur | Notice d'une autre voiture avec ce moteur : le carter peut différer | 78 |
+| Non officiel | Vendeur de pièces, blog, forum | 24 |
+| Vide | Les sources se contredisent, ou aucune n'est sûre ; la note le dit | 8 |
 
 - Une notice passe avant les autres sites. Deux notices proches : la quantité la plus basse, à compléter à la jauge.
 - Tant qu'une fiche n'est pas vérifiée, le technicien lit « environ X L, à confirmer à la jauge ».
 - « relevée par findservicehistory.fr » : la valeur a été lue sur ce site, qui cite la notice, pas dans la notice elle-même.
 - Volkswagen ne publie pas les litres : les valeurs viennent des notices Skoda et Seat. Mercedes publie les normes, pas les litres.
-- Filtre MISFAT trouvé pour 42 fiches (pages véhicule d'Oscaro). Le catalogue officiel MISFAT (https://misfat.com.tn/catalogue/index.php?cat=1-2-3-4) fait foi ; il n'a pas pu être lu automatiquement.
+- Deuxième relevé (migration `FichesConfirmees`, `DonneesFichesConfirmees.cs`) : fiches techniques BMW (quantité de vidange officielle, toute la Série 3), auto-data.net, oils-finder.com et des guides. Une case vide se remplit seulement si deux sources sont d'accord ; deux sites d'accord restent « non officiel », car ils peuvent avoir copié la même base.
+- Couples de serrage : bouchon sur 56 fiches, filtre sur 42, lus sur des guides ou des manuels d'atelier repris par des sites. Sources en désaccord = case vide (bouchon du 1.6 HDi : 25 ou 34 N·m). Le bouchon des BMW N20 dépend du carter (8 N·m en plastique, 25 N·m sinon) : c'est écrit dans « À savoir ». Le sens de serrage est dans la consigne des étapes.
+- Filtre MISFAT trouvé pour 52 fiches (pages véhicule d'Oscaro, pages des filtres L137 et L120). Le catalogue officiel MISFAT (https://misfat.com.tn/catalogue/index.php?cat=1-2-3-4) fait foi ; il n'a pas pu être lu automatiquement.
 
 Liste détaillée, portails des constructeurs et prix : https://claude.ai/artifact/4HS3mbbHATxUP4mXkvvSuK.
 

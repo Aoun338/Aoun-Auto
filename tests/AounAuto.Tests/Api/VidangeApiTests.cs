@@ -297,4 +297,28 @@ public class VidangeApiTests(BaseDeTestFixture baseDeTest)
         Assert.False(await db.EtapesTravail.AnyAsync(e => e.ServiceId == 9 && e.Libelle.StartsWith("Moteur démarré")));
         Assert.False(await db.EtapesTravail.AnyAsync(e => e.Consigne!.Contains("votre collègue regarde")));
     }
+
+    [Fact]
+    public async Task Les_fiches_confirmees_ont_les_valeurs_du_deuxieme_releve()
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var fiches = await db.FichesMoteur.AsNoTracking().Include(f => f.SourcesLues).Where(f => f.Sources != null).ToListAsync();
+        FicheMoteur Fiche(string modele, string moteur) => fiches.Single(f => f.Modele == modele && f.Moteur == moteur);
+
+        // BMW publie ses quantités : toutes les Série 3 ont une valeur du constructeur.
+        Assert.All(fiches.Where(f => f.Marque == "BMW"), f => Assert.Equal(NiveauSource.Constructeur, f.Valeurs.NiveauLitres));
+        Assert.Equal(7m, Fiche("Série 3 (G20)", "330d").Valeurs.Litres);
+        // Deux sites d'accord remplissent une case vide, sans devenir « constructeur ».
+        Assert.Equal((4.1m, NiveauSource.NonOfficiel), (Fiche("Clio IV", "0.9 TCe 75/90").Valeurs.Litres, Fiche("Clio IV", "0.9 TCe 75/90").Valeurs.NiveauLitres));
+        Assert.Null(Fiche("Classe C (W205, après 2018)", "C180 / C200 / C300").Valeurs.Litres);
+
+        var golf = Fiche("Golf 7", "1.4 TSI 122/125/150");
+        Assert.Equal((30m, 20m), (golf.Valeurs.CoupleBouchon, golf.Valeurs.CoupleFiltre));
+        Assert.Contains(golf.SourcesLues, s => s.Donnee == DonneeFiche.CoupleFiltre && s.Lien!.StartsWith("https://"));
+        Assert.Equal("L137", Fiche("Golf 7", "1.6 / 2.0 TDI").Valeurs.FiltreHuile);
+        // Bouchon en plastique ou en métal selon la voiture : pas de couple unique.
+        Assert.Null(Fiche("Série 3 (F30)", "320i / 328i").Valeurs.CoupleBouchon);
+        Assert.All(fiches, f => Assert.True((f.Valeurs.Attention?.Length ?? 0) <= 500 && (f.Valeurs.NoteLitres?.Length ?? 0) <= ValeursVidange.TexteMaximum));
+        Assert.Equal(3, await db.EtapesTravail.CountAsync(e => e.ServiceId == 9 && e.Consigne!.Contains("aiguilles d'une montre")));
+    }
 }

@@ -184,6 +184,8 @@ Détails, sources et valeurs à confirmer : `docs/vidange-guidee.md`.
 - **202 fiches** (`DonneesFichesSourcees.cs`), dont Golf 5 à 7, Polo, Série 3 et Classe C.
 - **Recherche automatique** d'une fiche absente (Claude Haiku 5.5, recherche web) : le code n'accepte qu'une source officielle ou deux sites d'accord.
 
+- **Deuxième relevé** (`DonneesFichesConfirmees.cs`) : quantités officielles BMW pour toute la Série 3, 12 cases vides remplies (8 restent vides), couples de serrage avec leur source, sens de serrage dans les étapes. Deux sites d'accord ne deviennent jamais « constructeur ».
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).
