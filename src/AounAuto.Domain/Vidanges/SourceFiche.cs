@@ -10,12 +10,15 @@ public enum DonneeFiche
     FiltreHuile = 4,
     CoupleBouchon = 5,
     CoupleFiltre = 6,
+    FiltreAir = 7,
+    FiltreHabitacle = 8,
+    FiltreCarburant = 9,
 }
 
 /// <summary>D'où vient une valeur : c'est ce qui dit si on peut s'y fier.</summary>
 public enum NiveauSource
 {
-    /// <summary>Notice ou document du constructeur, pour cette voiture.</summary>
+    /// <summary>Notice ou document du constructeur, pour cette voiture. Pour un filtre : catalogue du fabricant du filtre.</summary>
     Constructeur = 1,
     /// <summary>Document du constructeur, même moteur mais dans une autre voiture : le carter peut être différent.</summary>
     MemeMoteur = 2,

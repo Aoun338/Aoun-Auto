@@ -185,6 +185,7 @@ Détails, sources et valeurs à confirmer : `docs/vidange-guidee.md`.
 - **Recherche automatique** d'une fiche absente (Claude Haiku 5.5, recherche web) : le code n'accepte qu'une source officielle ou deux sites d'accord.
 
 - **Deuxième relevé** (`DonneesFichesConfirmees.cs`) : quantités officielles BMW pour toute la Série 3, 12 cases vides remplies (8 restent vides), couples de serrage avec leur source, sens de serrage dans les étapes. Deux sites d'accord ne deviennent jamais « constructeur ».
+- **Filtres MISFAT** (`DonneesFiltresMisfat.cs`) : lus dans le catalogue officiel MISFAT, voiture par voiture, avec le lien. 176 fiches sur 202 ont leur filtre à huile ; une référence trouvée pour le même moteur dans une autre voiture est marquée « même moteur ». Absent du catalogue = case vide.
 
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 

@@ -321,4 +321,24 @@ public class VidangeApiTests(BaseDeTestFixture baseDeTest)
         Assert.All(fiches, f => Assert.True((f.Valeurs.Attention?.Length ?? 0) <= 500 && (f.Valeurs.NoteLitres?.Length ?? 0) <= ValeursVidange.TexteMaximum));
         Assert.Equal(3, await db.EtapesTravail.CountAsync(e => e.ServiceId == 9 && e.Consigne!.Contains("aiguilles d'une montre")));
     }
+
+    [Fact]
+    public async Task Les_filtres_du_catalogue_MISFAT_ont_leur_source()
+    {
+        await using var db = baseDeTest.CreerContexte();
+        var fiches = await db.FichesMoteur.AsNoTracking().Include(f => f.SourcesLues).Where(f => f.Sources != null).ToListAsync();
+        FicheMoteur Fiche(string modele, string moteur) => fiches.Single(f => f.Modele == modele && f.Moteur == moteur);
+
+        var golf = Fiche("Golf 6", "1.4 80");
+        Assert.Equal(("Z282A", TypeFiltreHuile.Visse, "P342", "E100/4"), (golf.Valeurs.FiltreHuile, golf.Valeurs.TypeFiltre, golf.Valeurs.FiltreAir, golf.Valeurs.FiltreCarburant));
+        Assert.Contains(golf.SourcesLues, s => s.Donnee == DonneeFiche.FiltreHuile && s.Niveau == NiveauSource.Constructeur && s.Lien!.Contains("misfat.com.tn") && s.Lien.EndsWith("vehicule=108949"));
+        // Même moteur dans une autre voiture : dit clairement.
+        Assert.All(Fiche("Fabia II", "1.4 86").SourcesLues.Where(s => s.Donnee == DonneeFiche.FiltreHuile), s => Assert.Equal(NiveauSource.MemeMoteur, s.Niveau));
+        // Papier ou vissé selon la date : le type reste inconnu, les deux façons de faire sont montrées.
+        Assert.Equal(TypeFiltreHuile.Inconnu, Fiche("Golf 5", "1.4 TSI 122/140").Valeurs.TypeFiltre);
+        // La référence remplace l'ancienne note « X ou Y selon le moteur ».
+        Assert.DoesNotContain("MISFAT", Fiche("Duster I", "1.5 dCi 85/110").Valeurs.Attention);
+        // Pas dans le catalogue : rien d'inventé.
+        Assert.All(fiches.Where(f => f.Marque == "MG"), f => Assert.Null(f.Valeurs.FiltreHuile));
+    }
 }
