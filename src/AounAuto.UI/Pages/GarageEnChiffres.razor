@@ -107,6 +107,15 @@ else
             else
             {
                 <ul class="aa-admin__a-valider">
+                    @if (t.AValider.MachinesEnPanne + t.AValider.EntretiensEnRetard + t.AValider.MesuresHorsLimite > 0)
+                    {
+                        <li>
+                            <a href="/machines" class="aa-admin__a-valider-lien">
+                                <span class="aa-admin__etiquette aa-admin__etiquette--alerte">Machines</span>
+                                <span>@Machines(t.AValider)</span>
+                            </a>
+                        </li>
+                    }
                     @foreach (var d in t.AValider.Corrections)
                     {
                         <li>
@@ -223,6 +232,11 @@ else
     {
         <Tuile Href="/qualite" Icone="@Icons.Material.Outlined.FactCheck" Titre="Contrôle qualité" Texte="Liste de contrôle avant la remise" />
     }
+    @if (Garage.Actif("machines"))
+    {
+        <Tuile Href="/machines" Icone="@Icons.Material.Outlined.PrecisionManufacturing" Titre="Machines"
+               Pastille="@((_tableau?.AValider.MachinesEnPanne ?? 0) + (_tableau?.AValider.EntretiensEnRetard ?? 0))" Texte="Entretien, pannes, coût par machine" />
+    }
     @if (Garage.Actif("postes") && Garage.PosteActif("Mecanique"))
     {
         <Tuile Href="/acces-mecanique" Icone="@Icons.Material.Outlined.Build" Titre="@($"Accès {Garage.NomPosteMinuscule("Mecanique")}")" Texte="Lavagistes qui demandent ce poste" />
@@ -326,7 +340,14 @@ else
 
     private static bool Rien(AValiderAdmin a) => a.CorrectionsEnAttente == 0 && a.JoursNonFermes.Count == 0 && a.RendezVousEnAttente == 0
         && a.ConversationsATraiter == 0 && a.VoituresAEncaisser == 0 && a.RemboursementsAValider == 0 && a.AchatsAValider == 0
-        && a.FacturesAPayer == 0;
+        && a.FacturesAPayer == 0 && a.MachinesEnPanne + a.EntretiensEnRetard + a.MesuresHorsLimite == 0;
+
+    private static string Machines(AValiderAdmin a) => string.Join(", ", new[]
+    {
+        a.MachinesEnPanne > 0 ? $"{a.MachinesEnPanne} en panne" : null,
+        a.EntretiensEnRetard > 0 ? $"{a.EntretiensEnRetard} entretien(s) en retard" : null,
+        a.MesuresHorsLimite > 0 ? $"{a.MesuresHorsLimite} mesure(s) hors limite" : null,
+    }.OfType<string>());
 
     /// <summary>La barre montre la marge du service (0 à 100 %).</summary>
     private static string Largeur(decimal? marge) => $"{Math.Clamp(marge ?? 0m, 0m, 100m).ToString(System.Globalization.CultureInfo.InvariantCulture)}%";

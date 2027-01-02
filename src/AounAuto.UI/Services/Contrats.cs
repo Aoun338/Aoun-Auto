@@ -238,7 +238,8 @@ public sealed record ComparaisonAdmin(DateOnly Du, DateOnly Au, decimal TotalRec
 
 public sealed record AValiderAdmin(int CorrectionsEnAttente, List<DemandeCorrection> Corrections, int RendezVousEnAttente,
     int ConversationsATraiter, int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0,
-    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    int RemboursementsAValider = 0, decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0,
+    int MachinesEnPanne = 0, int EntretiensEnRetard = 0, int MesuresHorsLimite = 0);
 
 public sealed record TableauDeBordAdmin(string Periode, DateOnly Du, DateOnly Au, BilanAdmin Bilan, ComparaisonAdmin Precedente,
     int NouveauxClients, AValiderAdmin AValider);
@@ -286,7 +287,8 @@ public sealed record BilanEmploye(Guid EmployeId, string Nom, bool Actif, decima
 public sealed record CategorieProduitDto(int Id, string Nom, string ColonneCaisse, bool Active);
 public sealed record ProduitChoix(Guid Id, string Nom, string? Marque, string? Reference, int CategorieId, string Unite, decimal Quantite);
 public sealed record Choix(Guid Id, string Nom);
-public sealed record ReferencesAchat(List<CategorieProduitDto> Categories, List<Choix> Fournisseurs, List<Choix> Employes, List<ProduitChoix> Produits);
+public sealed record ReferencesAchat(List<CategorieProduitDto> Categories, List<Choix> Fournisseurs, List<Choix> Employes, List<ProduitChoix> Produits,
+    List<Choix>? Machines = null);
 
 public sealed record AchatResume(Guid Id, DateOnly Date, string? Fournisseur, string? NumeroFacture, string Categorie, decimal TotalTtc,
     string PayePar, string? Employe, string ModePaiement, bool Paye, string Statut, int Justificatifs, string SaisiPar);
@@ -300,7 +302,8 @@ public sealed record AchatDetail(Guid Id, DateOnly Date, Guid? FournisseurId, st
     int CategorieId, string Categorie, List<LigneAchatDetail> Lignes, decimal TotalHt, decimal TotalTva, decimal Timbre, decimal TotalTtc,
     decimal? TotalFacture, decimal? Ecart, string PayePar, string? Employe, string ModePaiement, bool Paye, string Statut, string? Note,
     string SaisiPar, DateTimeOffset SaisiLe, string? ValidePar, DateTimeOffset? ValideLe, string? AnnulePar, DateTimeOffset? AnnuleLe,
-    string? MotifAnnulation, Guid? DepenseId, List<Justificatif> Justificatifs, bool PeutValider);
+    string? MotifAnnulation, Guid? DepenseId, List<Justificatif> Justificatifs, bool PeutValider,
+    Guid? MachineId = null, string? Machine = null);
 
 public sealed class SaisieLigneAchat
 {
@@ -329,6 +332,7 @@ public sealed class SaisieAchat
     public bool ConfirmerDoublon { get; set; }
     public bool ConfirmerEspeces { get; set; }
     public bool DemanderRemboursement { get; set; } = true;
+    public Guid? MachineId { get; set; }
 }
 
 public sealed record ProduitStock(Guid Id, string Nom, int CategorieId, string Categorie, string? Marque, string? Reference, string? Compatibilite,
@@ -518,3 +522,68 @@ public sealed record TableauAchats(DateOnly Du, DateOnly Au, decimal TotalTtc, d
 
 /// <summary>Un fichier reçu de l'API, à enregistrer sur l'appareil.</summary>
 public sealed record FichierTelecharge(string Nom, string Type, byte[] Contenu);
+
+// Machines
+
+public sealed record PanneMachine(Guid Id, Guid MachineId, string Machine, string Description, bool Arretee, Guid? PhotoId, string SignaleePar,
+    DateTimeOffset SignaleeLe, string? Reparation, string? RepareePar, DateTimeOffset? RepareeLe);
+
+public sealed record TacheMachine(Guid Id, Guid MachineId, string Machine, string Libelle, string? Consigne, string Qui, int Nombre, string Unite,
+    string? Moment, string? Mesure, string? UniteMesure, decimal? MesureMin, decimal? MesureMax, int? ApresVoitures, int VoituresDepuis,
+    DateOnly Echeance, string Etat, bool Active, string? FaitePar, Guid? ExecutionId, bool PeutAnnuler);
+
+public sealed record MachineResume(Guid Id, string Nom, string? Emplacement, Guid? PhotoId, bool Active, int AFaire, int EnRetard, DateOnly? Prochaine);
+
+public sealed record MesureHorsLimite(Guid MachineId, string Machine, string Mesure, decimal Valeur, string? Unite, DateOnly Jour);
+
+public sealed record ModeleMachine(string Cle, string Nom, int Gestes);
+
+public sealed record MachinesGarage(DateOnly Jour, bool Ferme, bool PeutGerer, List<PanneMachine> Pannes, List<MesureHorsLimite> HorsLimite,
+    List<TacheMachine> Taches, List<MachineResume> Machines, List<ModeleMachine> Modeles);
+
+public sealed record ExecutionMachine(Guid Id, string Geste, DateTimeOffset Le, string Par, decimal? Mesure, string? UniteMesure, bool HorsLimite,
+    string? Note, Guid? PhotoId);
+
+public sealed record AchatMachine(Guid Id, DateOnly Date, string? Fournisseur, decimal TotalTtc);
+
+public sealed record CoutMachine(decimal Total, decimal DouzeMois, decimal? PrixAchat, int? Part, List<AchatMachine> Achats);
+
+public sealed record FicheMachine(Guid Id, string Nom, string? Emplacement, string? Marque, string? NumeroSerie, DateOnly? MiseEnServiceLe,
+    DateOnly? GarantieJusquau, decimal? PrixAchat, string? Technicien1, string? Telephone1, string? Technicien2, string? Telephone2, string? Note,
+    Guid? PhotoId, Guid? NoticeId, bool Active, bool PeutGerer, PanneMachine? Panne, List<TacheMachine> Taches, List<ExecutionMachine> Historique,
+    List<PanneMachine> Pannes, CoutMachine? Cout);
+
+public sealed class SaisieMachine
+{
+    public string? Nom { get; set; }
+    public string? Emplacement { get; set; }
+    public string? Marque { get; set; }
+    public string? NumeroSerie { get; set; }
+    public DateOnly? MiseEnServiceLe { get; set; }
+    public DateOnly? GarantieJusquau { get; set; }
+    public decimal? PrixAchat { get; set; }
+    public string? Technicien1 { get; set; }
+    public string? Telephone1 { get; set; }
+    public string? Technicien2 { get; set; }
+    public string? Telephone2 { get; set; }
+    public string? Note { get; set; }
+    public bool Active { get; set; } = true;
+}
+
+public sealed class SaisieTacheMachine
+{
+    public Guid? Id { get; set; }
+    public string? Libelle { get; set; }
+    public string? Consigne { get; set; }
+    public string FaitPar { get; set; } = "Equipe";
+    public int Nombre { get; set; } = 1;
+    public string Unite { get; set; } = "Mois";
+    public string? Moment { get; set; }
+    public string? Mesure { get; set; }
+    public string? UniteMesure { get; set; }
+    public decimal? MesureMin { get; set; }
+    public decimal? MesureMax { get; set; }
+    public int? ApresVoitures { get; set; }
+    public DateOnly? Prochaine { get; set; }
+    public bool Active { get; set; } = true;
+}

@@ -18,7 +18,8 @@ public sealed record ComparaisonDto(DateOnly Du, DateOnly Au, decimal TotalRecet
 /// <param name="Corrections">Les 5 plus anciennes demandes de correction en attente.</param>
 public sealed record AValiderDto(int CorrectionsEnAttente, List<DemandeDto> Corrections, int RendezVousEnAttente, int ConversationsATraiter,
     int VoituresAEncaisser, decimal MontantAEncaisser, List<DateOnly> JoursNonFermes, int AchatsAValider = 0, int RemboursementsAValider = 0,
-    decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0);
+    decimal MontantRemboursementsAValider = 0, int FacturesAPayer = 0,
+    int MachinesEnPanne = 0, int EntretiensEnRetard = 0, int MesuresHorsLimite = 0);
 
 public sealed record TableauDeBordDto(Periode Periode, DateOnly Du, DateOnly Au, Bilan Bilan, ComparaisonDto Precedente,
     int NouveauxClients, AValiderDto AValider);
@@ -45,6 +46,12 @@ public static class TableauDeBordEndpoints
             var avant = await BilanAsync(db, precedente, ct);
 
             var garage = await db.ModulesGarageAsync(ct);
+            var aValider = SansModulesEteints(await AValiderAsync(db, courante, aujourdhui, bilan.JoursActifs, ct), garage);
+            if (garage.Actif(Modules.Machines))
+            {
+                var (pannes, retards, horsLimite) = await Machines.MachinesEndpoints.ASuivreAsync(db, aujourdhui, ct);
+                aValider = aValider with { MachinesEnPanne = pannes.Count, EntretiensEnRetard = retards, MesuresHorsLimite = horsLimite };
+            }
             var (debut, fin) = Bornes(courante);
             var nouveaux = await db.Clients.AsNoTracking().CountAsync(c => c.CreeLe >= debut && c.CreeLe < fin, ct);
 
@@ -53,7 +60,7 @@ public static class TableauDeBordEndpoints
                     CalculBilan.Evolution(bilan.Bilan.TotalRecettes, avant.Bilan.TotalRecettes),
                     CalculBilan.Evolution(bilan.Bilan.Benefice, avant.Bilan.Benefice)),
                 nouveaux,
-                SansModulesEteints(await AValiderAsync(db, courante, aujourdhui, bilan.JoursActifs, ct), garage)));
+                aValider));
         }).RequireAuthorization("Admin").WithTags("Admin");
 
         return app;

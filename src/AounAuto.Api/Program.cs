@@ -9,6 +9,7 @@ using AounAuto.Api.Equipe;
 using AounAuto.Api.EspaceClient;
 using AounAuto.Api.Garage;
 using AounAuto.Api.Gerant;
+using AounAuto.Api.Machines;
 using AounAuto.Api.Personnel;
 using AounAuto.Api.WhatsApp;
 using AounAuto.Domain.Comptes;
@@ -76,6 +77,7 @@ builder.Services.AddScoped<AounAuto.Api.Achats.VerificationDroits>();
 builder.Services.AddScoped<AounAuto.Api.Achats.AlerteRemboursement>();
 builder.Services.AddScoped<AounAuto.Api.Achats.ServiceConsommation>();
 builder.Services.AddScoped<ServiceEtapes>();
+builder.Services.AddScoped<AlerteMachines>();
 var autorisations = builder.Services.AddAuthorizationBuilder()
     // Argent et règles (prix, catalogue, offres, comptes, réglages, corrections de caisse, accès des profils) : l'admin seulement.
     .AddPolicy("Admin", policy => policy.RequireRole(Roles.Admin).AddRequirements(new CompteActifRequirement()))
@@ -152,6 +154,7 @@ app.MapStock();
 app.MapRemboursements();
 app.MapConsommation();
 app.MapTableauAchats();
+app.MapMachines();
 
 // Une route /api inconnue reste un 404 ; toute autre adresse ouvre l'appli (routage côté navigateur).
 app.Map("/api/{**reste}", () => Results.NotFound());
@@ -164,6 +167,10 @@ if (hangfireActif)
     // 7 h UTC = 8 h à Tunis (UTC+1 toute l'année).
     app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AnniversairesDuJour>(
         "anniversaires", a => a.ExecuterAsync(CancellationToken.None), Cron.Daily(7));
+if (hangfireActif)
+    // 7 h 30 UTC = 8 h 30 à Tunis : l'heure d'arrivée de l'équipe.
+    app.Services.GetRequiredService<IRecurringJobManager>().AddOrUpdate<AlerteMachines>(
+        "entretiens-en-retard", a => a.RetardsAsync(CancellationToken.None), Cron.Daily(7, 30));
 
 app.Run();
 

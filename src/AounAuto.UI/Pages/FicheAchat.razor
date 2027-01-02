@@ -115,6 +115,24 @@ else
         </div>
     </section>
 
+    @if (_machines.Count > 0 || a.MachineId is not null)
+    {
+        <section class="aa-achat__bloc">
+            <div class="aa-achat__bloc-titre">Machine réparée</div>
+            <MudSelect T="Guid?" Value="a.MachineId" ValueChanged="LierMachineAsync" Label="Machine" Clearable="true" Disabled="@(a.Statut == "Annule")"
+                       HelperText="Le coût de cet achat s'ajoute à la fiche de la machine.">
+                @if (a.MachineId is { } liee && _machines.All(x => x.Id != liee))
+                {
+                    <MudSelectItem T="Guid?" Value="liee">@a.Machine</MudSelectItem>
+                }
+                @foreach (var x in _machines)
+                {
+                    <MudSelectItem T="Guid?" Value="x.Id">@x.Nom</MudSelectItem>
+                }
+            </MudSelect>
+        </section>
+    }
+
     <section class="aa-achat__bloc">
         <div class="aa-achat__bloc-titre">Paiement</div>
         <div class="aa-achat__totaux">
@@ -303,6 +321,7 @@ else
     [Parameter] public Guid Id { get; set; }
 
     private AchatDetail? _achat;
+    private List<Choix> _machines = [];
     private bool _introuvable;
     private HashSet<string> _droits = [];
     private readonly Dictionary<Guid, string> _apercus = [];
@@ -389,6 +408,32 @@ else
         finally
         {
             _envoi = false;
+        }
+    }
+
+    private async Task LierMachineAsync(Guid? machine)
+    {
+        try
+        {
+            await Api.LierAchatMachineAsync(Id, machine);
+            Snackbar.Add(machine is null ? "Achat détaché de la machine." : "Coût ajouté à la fiche de la machine.", Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        _achat = await Api.AchatAsync(Id);
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _machines = (await Api.ReferencesAchatAsync())?.Machines ?? [];
+        }
+        catch (ErreurApi)
+        {
+            // la fiche de l'achat reste lisible sans la liste des machines
         }
     }
 

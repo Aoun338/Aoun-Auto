@@ -18,7 +18,9 @@ public sealed record SaisieLigneAchat(Guid? ProduitId, string? Libelle, decimal 
 
 public sealed record SaisieAchat(Guid? FournisseurId, DateOnly Date, string? NumeroFacture, int CategorieId, List<SaisieLigneAchat>? Lignes,
     decimal Timbre, decimal? TotalFacture, PayePar PayePar, Guid? EmployeId, ModePaiement ModePaiement, bool Paye, string? Note,
-    bool ConfirmerDoublon = false, bool ConfirmerEspeces = false, bool DemanderRemboursement = false);
+    bool ConfirmerDoublon = false, bool ConfirmerEspeces = false, bool DemanderRemboursement = false, Guid? MachineId = null);
+
+public sealed record LienMachine(Guid? MachineId);
 
 public sealed record SaisieAnnulation(string? Motif);
 
@@ -34,13 +36,14 @@ public sealed record AchatDto(Guid Id, DateOnly Date, Guid? FournisseurId, strin
     int CategorieId, string Categorie, List<LigneAchatDto> Lignes, decimal TotalHt, decimal TotalTva, decimal Timbre, decimal TotalTtc,
     decimal? TotalFacture, decimal? Ecart, PayePar PayePar, string? Employe, ModePaiement ModePaiement, bool Paye, StatutAchat Statut,
     string? Note, string SaisiPar, DateTimeOffset SaisiLe, string? ValidePar, DateTimeOffset? ValideLe, string? AnnulePar,
-    DateTimeOffset? AnnuleLe, string? MotifAnnulation, Guid? DepenseId, List<JustificatifDto> Justificatifs, bool PeutValider);
+    DateTimeOffset? AnnuleLe, string? MotifAnnulation, Guid? DepenseId, List<JustificatifDto> Justificatifs, bool PeutValider,
+    Guid? MachineId = null, string? Machine = null);
 
 public sealed record CategorieDto(int Id, string Nom, ColonneDepense ColonneCaisse, bool Active);
 public sealed record ProduitChoixDto(Guid Id, string Nom, string? Marque, string? Reference, int CategorieId, UniteProduit Unite, decimal Quantite);
 public sealed record ChoixDto(Guid Id, string Nom);
 public sealed record ReferencesAchatDto(List<CategorieDto> Categories, List<ChoixDto> Fournisseurs, List<ChoixDto> Employes,
-    List<ProduitChoixDto> Produits);
+    List<ProduitChoixDto> Produits, List<ChoixDto> Machines);
 
 /// <summary>Achats : factures fournisseurs, justificatifs, entrées en stock, lien avec la caisse du jour.</summary>
 public static class AchatsEndpoints
@@ -61,7 +64,10 @@ public static class AchatsEndpoints
             await db.Fournisseurs.AsNoTracking().Where(f => f.Actif).OrderBy(f => f.Nom).Select(f => new ChoixDto(f.Id, f.Nom)).ToListAsync(ct),
             await db.Employes.AsNoTracking().Where(e => e.Actif).OrderBy(e => e.Nom).Select(e => new ChoixDto(e.Id, e.Nom)).ToListAsync(ct),
             await db.Produits.AsNoTracking().Where(p => p.Actif).OrderBy(p => p.Nom)
-                .Select(p => new ProduitChoixDto(p.Id, p.Nom, p.Marque, p.Reference, p.CategorieId, p.Unite, p.Quantite)).ToListAsync(ct))));
+                .Select(p => new ProduitChoixDto(p.Id, p.Nom, p.Marque, p.Reference, p.CategorieId, p.Unite, p.Quantite)).ToListAsync(ct),
+            await db.ModuleActifAsync(Modules.Machines, ct)
+                ? await db.Machines.AsNoTracking().Where(m => m.Active).OrderBy(m => m.Nom).Select(m => new ChoixDto(m.Id, m.Nom)).ToListAsync(ct)
+                : [])));
 
         // Fournisseur créé depuis le formulaire d'achat (nom seulement ; la fiche se complète dans Fournisseurs).
         saisir.MapPost("/fournisseurs", async (SaisieFournisseur s, AounAutoDbContext db, TimeProvider horloge, CancellationToken ct) =>
@@ -174,6 +180,20 @@ public static class AchatsEndpoints
             return Results.File(flux, piece.TypeContenu, piece.TypeContenu == "application/pdf" ? $"facture-{piece.Id:N}.pdf" : null);
         });
 
+        // Relier (ou détacher) un achat déjà saisi à la machine qu'il répare : ni les montants ni le stock ne changent.
+        saisir.MapPut("/{id:guid}/machine", async (Guid id, LienMachine l, AounAutoDbContext db, VerificationDroits droits, ClaimsPrincipal moi,
+            CancellationToken ct) =>
+        {
+            var achat = await db.Achats.SingleOrDefaultAsync(a => a.Id == id, ct);
+            if (achat is null || !await PeutVoirAsync(achat, droits, moi))
+                return Results.NotFound();
+            if (l.MachineId is { } mid && !await db.Machines.AnyAsync(m => m.Id == mid, ct))
+                return Erreur("Cette machine n'existe pas.");
+            achat.LierMachine(l.MachineId);
+            await db.SaveChangesAsync(ct);
+            return Results.NoContent();
+        });
+
         var valider = app.MapGroup("/api/achats").RequireAuthorization(AccesModuleHandler.Politique(Modules.AchatsValider)).WithTags("Achats");
 
         valider.MapPost("/{id:guid}/valider", async (Guid id, AounAutoDbContext db, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
@@ -262,6 +282,8 @@ public static class AchatsEndpoints
             return Erreur("Ce fournisseur n'existe pas.");
         if (s.PayePar == PayePar.Employe && (s.EmployeId is not { } eid || !await db.Employes.AnyAsync(e => e.Id == eid, ct)))
             return Erreur("Choisissez l'employé qui a payé.");
+        if (s.MachineId is { } machineId && !await db.Machines.AnyAsync(m => m.Id == machineId, ct))
+            return Erreur("Cette machine n'existe pas.");
         if (fichiers.Count > PieceJointe.MaximumParAchat)
             return Erreur($"{PieceJointe.MaximumParAchat} justificatifs au maximum par achat.");
 
@@ -284,6 +306,8 @@ public static class AchatsEndpoints
         {
             return Erreur(e.Message);
         }
+
+        achat.LierMachine(s.MachineId);
 
         // Doublons : même facture du même fournisseur (refus), ou même ticket sans numéro (confirmation).
         if (achat.NumeroFacture is { } numero && await db.Achats.AsNoTracking()
@@ -441,7 +465,8 @@ public static class AchatsEndpoints
             a.TotalHt, a.TotalTva, a.Timbre, a.TotalTtc, a.TotalFacture, a.Ecart, a.PayePar, employe, a.ModePaiement, a.Paye, a.Statut, a.Note,
             noms.GetValueOrDefault(a.CreePar, "?"), a.CreeLe, a.ValidePar is { } v ? noms.GetValueOrDefault(v) : null, a.ValideLe,
             a.AnnulePar is { } an ? noms.GetValueOrDefault(an) : null, a.AnnuleLe, a.MotifAnnulation, a.DepenseId, pieces,
-            peutValider && a.Statut == StatutAchat.AValider);
+            peutValider && a.Statut == StatutAchat.AValider, a.MachineId,
+            a.MachineId is { } mid ? await db.Machines.AsNoTracking().Where(m => m.Id == mid).Select(m => m.Nom).SingleOrDefaultAsync(ct) : null);
     }
 
     internal static async Task<Dictionary<Guid, string>> NomsAsync(AounAutoDbContext db, IEnumerable<Guid> ids, CancellationToken ct)

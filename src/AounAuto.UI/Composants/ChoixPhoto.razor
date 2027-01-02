@@ -1,0 +1,39 @@
+@* Prendre une photo (facultative) : réduite dans le navigateur, montrée en vignette. *@
+@inject ISnackbar Snackbar
+
+<label class="aa-machine__photo">
+    @if (Photo is { } p)
+    {
+        <img src="@($"data:image/jpeg;base64,{Convert.ToBase64String(p)}")" alt="Photo choisie" />
+    }
+    else
+    {
+        <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" />
+    }
+    <span>@(_lecture ? "Lecture…" : Photo is null ? Texte : "Changer la photo")</span>
+    <InputFile OnChange="ChoisirAsync" accept="image/*" capture="environment" class="aa-visuellement-cache" disabled="@_lecture" />
+</label>
+
+@code {
+    [Parameter] public byte[]? Photo { get; set; }
+    [Parameter] public EventCallback<byte[]?> PhotoChanged { get; set; }
+    [Parameter] public string Texte { get; set; } = "Ajouter une photo (facultatif)";
+    private bool _lecture;
+
+    private async Task ChoisirAsync(InputFileChangeEventArgs e)
+    {
+        _lecture = true;
+        try
+        {
+            await PhotoChanged.InvokeAsync(await NomsMachines.ReduireAsync(e.File));
+        }
+        catch (Exception x) when (x is IOException or Microsoft.JSInterop.JSException)
+        {
+            Snackbar.Add("Cette photo n'a pas pu être lue.", Severity.Error);
+        }
+        finally
+        {
+            _lecture = false;
+        }
+    }
+}

@@ -1,0 +1,26 @@
+/* Entretien des machines : gestes à cocher, pannes, fiche. Jetons dans app.css. */
+.aa-machine__geste { border-top: 1px solid var(--aa-bordure); }
+.aa-machine__geste:first-of-type { border-top: 0; }
+.aa-machine__ligne { display: flex; align-items: center; }
+.aa-machine__bouton { flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 12px 2px; background: none; border: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.aa-machine__bouton:disabled { cursor: default; }
+.aa-machine__case { flex: none; width: 28px; height: 28px; border: 2px solid var(--aa-secondaire); border-radius: 8px; display: grid; place-items: center; }
+.aa-machine__geste--fait .aa-machine__case { background: var(--aa-succes); border-color: var(--aa-succes); color: #fff; }
+.aa-machine__geste--fait .aa-machine__libelle { color: var(--aa-texte-2); }
+.aa-machine__geste--retard .aa-machine__case { border-color: var(--aa-danger); }
+.aa-machine__corps { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.aa-machine__libelle { font-weight: 600; line-height: 1.35; }
+.aa-machine__detail { color: var(--aa-texte-2); font-size: .875rem; line-height: 1.4; }
+.aa-machine__detail--retard { color: var(--aa-danger-fonce); font-weight: 600; }
+.aa-machine__saisie { padding: 0 2px 14px 42px; }
+.aa-machine__photo { display: flex; align-items: center; gap: 10px; min-height: 48px; margin-top: 8px; color: var(--aa-texte-2); cursor: pointer; }
+.aa-machine__photo:focus-within { outline: 2px solid var(--aa-primaire); outline-offset: 2px; border-radius: 8px; }
+.aa-machine__photo img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; }
+.aa-machine__image { display: block; width: 100%; max-height: 320px; object-fit: cover; border-radius: var(--aa-rayon-petit); margin-bottom: 14px; }
+.aa-machine__panne { background: #FEF2F2; border: 1px solid #FECACA; border-radius: var(--aa-rayon); padding: 14px 16px; margin-bottom: 14px; }
+.aa-machine__panne-titre { display: flex; align-items: center; gap: 8px; color: var(--aa-danger-fonce); font-size: 1.0625rem; margin-bottom: 4px; }
+.aa-machine__choix { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.aa-machine__histoire { padding: 10px 0; border-top: 1px solid var(--aa-bordure); }
+.aa-machine__histoire:first-of-type { border-top: 0; }
+.aa-machine__histoire .aa-etiquette { margin-left: 8px; }
+.aa-machine__lien { background: none; border: 0; padding: 8px 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
