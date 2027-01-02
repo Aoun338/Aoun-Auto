@@ -1,0 +1,452 @@
+@page "/machines/{Id:guid}"
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@inject IScrollManager Defilement
+@using static AounAuto.UI.Services.NomsAchats
+@using static AounAuto.UI.Services.NomsMachines
+
+<TitrePage Texte="@(_fiche?.Nom ?? "Machine")" />
+
+@if (_fiche is not { } f)
+{
+    <EnTete Sur="Machines" Titre="Machine" />
+    @if (_introuvable)
+    {
+        <MudAlert Severity="Severity.Warning">Cette machine n'existe plus dans le garage.</MudAlert>
+    }
+    else
+    {
+        <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+    }
+}
+else
+{
+    <EnTete Sur="@(f.Active ? "Machines" : "Machine retirée")" Titre="@f.Nom" Texte="@Details(f)" />
+
+    @if (_photo is { } photo)
+    {
+        <img src="@photo" alt="@f.Nom" class="aa-machine__image" />
+    }
+
+    @if (f.Panne is { } panne)
+    {
+        <PanneOuverte Panne="panne">
+            @if (_photoPanne is { } pp) { <img src="@pp" alt="Photo de la panne" class="aa-machine__image mt-2" /> }
+            <MudTextField @bind-Value="_reparation" Immediate="true" Label="Qu'est-ce qui a été réparé ?" Lines="2" MaxLength="500" Class="mt-2" />
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true" Class="mt-2" Disabled="@(_envoi || string.IsNullOrWhiteSpace(_reparation))"
+                       OnClick="@(() => AgirAsync(async () => { await Api.ReparerMachineAsync(panne.Id, _reparation!); _reparation = null; }, "Machine remise en marche."))">Elle remarche</MudButton>
+        </PanneOuverte>
+    }
+
+    <section class="aa-inspection__bloc" aria-label="Techniciens">
+        <h2 class="aa-inspection__titre">Technicien à appeler</h2>
+        @if (Techniciens(f) is { Count: > 0 } techniciens)
+        {
+            @foreach (var (nom, telephone) in techniciens)
+            {
+                @if (telephone is null)
+                {
+                    <div>@nom</div>
+                }
+                else
+                {
+                    <MudButton Variant="@(f.Panne is null ? Variant.Outlined : Variant.Filled)" Color="Color.Success" FullWidth="true" Class="mb-2"
+                               StartIcon="@Icons.Material.Filled.Phone" Href="@($"tel:{telephone.Replace(" ", "")}")">@nom · @telephone</MudButton>
+                }
+            }
+        }
+        else
+        {
+            <p class="aa-vide">@(f.PeutGerer ? "Aucun numéro : ajoutez-en deux avant la première panne." : "Aucun numéro noté : demandez au responsable.")</p>
+        }
+        @if (f.NoticeId is not null)
+        {
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Outlined.MenuBook" Disabled="_envoi" OnClick="OuvrirNoticeAsync">@(_notice is null ? "Voir la notice" : "Fermer la notice")</MudButton>
+        }
+        @if (_notice is { } notice)
+        {
+            @if (notice.StartsWith("data:application/pdf"))
+            {
+                <iframe src="@notice" title="Notice" style="width:100%;height:70vh;border:0"></iframe>
+                <a href="@notice" download="notice.pdf">Télécharger la notice</a>
+            }
+            else
+            {
+                <img src="@notice" alt="Notice" class="aa-machine__image" />
+            }
+        }
+    </section>
+
+    @if (f.Panne is null && f.Active)
+    {
+        @if (_signaler)
+        {
+            <section class="aa-inspection__bloc" aria-labelledby="titre-panne">
+                <h2 id="titre-panne" class="aa-inspection__titre">Signaler une panne</h2>
+                <div class="aa-machine__choix" role="radiogroup" aria-label="État de la machine">
+                    <MudButton Variant="@(_arretee ? Variant.Filled : Variant.Outlined)" Color="Color.Error" role="radio" aria-checked="@(_arretee ? "true" : "false")" OnClick="@(() => _arretee = true)">Ne marche plus</MudButton>
+                    <MudButton Variant="@(_arretee ? Variant.Outlined : Variant.Filled)" Color="Color.Warning" role="radio" aria-checked="@(_arretee ? "false" : "true")" OnClick="@(() => _arretee = false)">Marche mal</MudButton>
+                </div>
+                <MudTextField @bind-Value="_description" Immediate="true" Label="Que se passe-t-il ?" Placeholder="Plus de pression, bruit, fuite…" Lines="2" MaxLength="500" Class="mt-2" />
+                <ChoixPhoto @bind-Photo="_photoNouvelle" />
+                <div class="d-flex gap-2 mt-3">
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _signaler = false)">Annuler</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Error" Class="flex-grow-1" Disabled="@(_envoi || string.IsNullOrWhiteSpace(_description))" OnClick="SignalerAsync">Prévenir le responsable</MudButton>
+                </div>
+            </section>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" FullWidth="true" Class="mb-4" StartIcon="@Icons.Material.Filled.ReportProblem"
+                       OnClick="@(() => _signaler = true)">En panne</MudButton>
+        }
+    }
+
+    @foreach (var (qui, titre) in new[] { ("Equipe", "Entretien par l'équipe"), ("Technicien", "Visites du technicien") })
+    {
+        var taches = f.Taches.Where(t => t.Qui == qui && t.Active).ToList();
+        @if (taches.Count > 0)
+        {
+            <section class="aa-inspection__bloc" aria-label="@titre">
+                <h2 class="aa-inspection__titre">@titre</h2>
+                @foreach (var t in taches)
+                {
+                    <GesteEntretien @key="t.Id" T="t" Jour="Aujourdhui" Change="ChargerAsync" Modifier="@(f.PeutGerer ? EventCallback.Factory.Create<TacheMachine>(this, ModifierTache) : default)" />
+                }
+            </section>
+        }
+    }
+
+    @if (_tache is { } s)
+    {
+        <section class="aa-inspection__bloc" id="edition-geste" aria-label="Geste d'entretien">
+            <h2 class="aa-inspection__titre">@(s.Id is null ? "Nouveau geste" : "Modifier le geste")</h2>
+            <MudTextField @bind-Value="s.Libelle" Label="Geste" MaxLength="120" Immediate="true" />
+            <MudTextField @bind-Value="s.Consigne" Label="Consigne (facultatif)" MaxLength="300" Lines="2" />
+            <MudGrid Spacing="2">
+                <MudItem xs="12" sm="4">
+                    <MudSelect T="string" @bind-Value="s.FaitPar" Label="Fait par">
+                        <MudSelectItem T="string" Value="@("Equipe")">L'équipe</MudSelectItem>
+                        <MudSelectItem T="string" Value="@("Technicien")">Le technicien</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="5" sm="3"><MudNumericField T="int" @bind-Value="s.Nombre" Label="Tous les" Min="1" Max="60" /></MudItem>
+                <MudItem xs="7" sm="5">
+                    <MudSelect T="string" @bind-Value="s.Unite" Label="Période">
+                        <MudSelectItem T="string" Value="@("Jour")">jours</MudSelectItem>
+                        <MudSelectItem T="string" Value="@("Semaine")">semaines</MudSelectItem>
+                        <MudSelectItem T="string" Value="@("Mois")">mois</MudSelectItem>
+                    </MudSelect>
+                </MudItem>
+                @if (s is { Unite: "Jour", Nombre: 1 })
+                {
+                    <MudItem xs="12">
+                        <MudSelect T="string" @bind-Value="s.Moment" Label="Moment" Clearable="true">
+                            <MudSelectItem T="string" Value="@("Ouverture")">À l'ouverture</MudSelectItem>
+                            <MudSelectItem T="string" Value="@("Fermeture")">À la fermeture</MudSelectItem>
+                        </MudSelect>
+                    </MudItem>
+                }
+                <MudItem xs="12" sm="6">
+                    <MudDatePicker Label="Prochaine date" Date="@(s.Prochaine?.ToDateTime(TimeOnly.MinValue))" DateFormat="dd/MM/yyyy"
+                                   DateChanged="@(d => s.Prochaine = d is { } x ? DateOnly.FromDateTime(x) : null)" />
+                </MudItem>
+                <MudItem xs="12" sm="6">
+                    <MudNumericField T="int?" @bind-Value="s.ApresVoitures" Label="Ou après ce nombre de voitures" Min="1" HelperText="Facultatif" />
+                </MudItem>
+                <MudItem xs="7"><MudTextField @bind-Value="s.Mesure" Immediate="true" Label="Mesure à noter" Placeholder="Pression, sels…" MaxLength="30" HelperText="Vide = un simple appui" /></MudItem>
+                @if (!string.IsNullOrWhiteSpace(s.Mesure))
+                {
+                    <MudItem xs="5"><MudTextField @bind-Value="s.UniteMesure" Label="Unité" Placeholder="bar" MaxLength="15" /></MudItem>
+                    <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="s.MesureMin" Label="Minimum normal" /></MudItem>
+                    <MudItem xs="6"><MudNumericField T="decimal?" @bind-Value="s.MesureMax" Label="Maximum normal" /></MudItem>
+                }
+            </MudGrid>
+            @if (s.Id is not null)
+            {
+                <MudSwitch T="bool" @bind-Value="s.Active" Color="Color.Success" Label="@(s.Active ? "Dans le calendrier" : "Retiré du calendrier")" />
+            }
+            <div class="d-flex gap-2 mt-3">
+                <MudButton Variant="Variant.Text" OnClick="@(() => _tache = null)">Annuler</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Disabled="@(_envoi || string.IsNullOrWhiteSpace(s.Libelle))"
+                           OnClick="@(() => AgirAsync(async () => { await Api.EnregistrerTacheMachineAsync(f.Id, s); _tache = null; }, "Calendrier mis à jour."))">Enregistrer</MudButton>
+            </div>
+        </section>
+    }
+    else if (f.PeutGerer)
+    {
+        <div class="mb-4">
+            <MudButton Variant="Variant.Text" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Editer(new()))">Ajouter un geste</MudButton>
+            @foreach (var t in f.Taches.Where(t => !t.Active))
+            {
+                <div class="aa-ligne aa-ligne--inactive">
+                    <div class="aa-ligne__texte">@t.Libelle<div class="aa-ligne__detail">Retiré du calendrier</div></div>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" aria-label="@($"Modifier « {t.Libelle} »")" OnClick="@(() => ModifierTache(t))" />
+                </div>
+            }
+        </div>
+    }
+
+    @if (f.Cout is { } c)
+    {
+        <section class="aa-inspection__bloc" aria-label="Coût des réparations">
+            <h2 class="aa-inspection__titre">Coût des réparations</h2>
+            <div class="aa-achat__totaux">
+                <span class="aa-achat__total">12 derniers mois</span><b class="aa-achat__total">@Dt(c.DouzeMois)</b>
+                <span>Depuis le début</span><b>@Dt(c.Total)</b>
+                @if (c.PrixAchat is { } prix) { <span>Prix de la machine</span><b>@Dt(prix)</b> }
+            </div>
+            @if (c.Part is { } part && c.DouzeMois > 0)
+            {
+                <p class="aa-vide mt-2">Les réparations des 12 derniers mois font @part % du prix de la machine.</p>
+            }
+            @foreach (var a in c.Achats)
+            {
+                <a class="aa-ligne mt-2" href="@($"/achats/{a.Id}")">
+                    <div class="aa-ligne__texte">@(a.Fournisseur ?? "Sans fournisseur")<div class="aa-ligne__detail">@NomsAchats.Date(a.Date)</div></div>
+                    <b>@Dt(a.TotalTtc)</b>
+                </a>
+            }
+            <MudButton Variant="Variant.Text" Class="mt-1" StartIcon="@Icons.Material.Outlined.ReceiptLong" Href="@($"/achats/nouveau?machine={f.Id}")">Saisir une facture de réparation</MudButton>
+        </section>
+    }
+
+    @if (f.Pannes.Count > 0)
+    {
+        <section class="aa-inspection__bloc" aria-label="Pannes passées">
+            <h2 class="aa-inspection__titre">Pannes passées <span class="aa-inspection__compte">@f.Pannes.Count</span></h2>
+            @foreach (var p in f.Pannes)
+            {
+                <div class="aa-machine__histoire">
+                    <b>@p.Description</b>
+                    <div>@p.Reparation</div>
+                    <div class="aa-machine__detail">@Moment(p.SignaleeLe) · @(p.Arretee ? "arrêtée" : "a mal marché") @Duree(p.SignaleeLe, p.RepareeLe!.Value) · remise en marche par @p.RepareePar</div>
+                </div>
+            }
+        </section>
+    }
+
+    @if (f.Historique.Count > 0)
+    {
+        <section class="aa-inspection__bloc" aria-label="Derniers entretiens">
+            <h2 class="aa-inspection__titre">Derniers entretiens</h2>
+            @foreach (var h in f.Historique)
+            {
+                <div class="aa-machine__histoire">
+                    <b>@h.Geste</b>
+                    @if (h.Mesure is { } v) { <span class="aa-etiquette @(h.HorsLimite ? "aa-etiquette--alerte" : "aa-etiquette--neutre")">@Mesure(v, h.UniteMesure)</span> }
+                    @if (h.Note is { } note) { <div>@note</div> }
+                    <div class="aa-machine__detail">@Moment(h.Le) par @h.Par
+                        @if (h.PhotoId is { } pid && !_photos.ContainsKey(pid)) { <text> · </text><button type="button" class="aa-machine__lien" @onclick="@(() => VoirPhotoAsync(pid))">voir la photo</button> }
+                    </div>
+                    @if (h.PhotoId is { } vue && _photos.TryGetValue(vue, out var src)) { <img src="@src" alt="@h.Geste" class="aa-machine__image mt-2" /> }
+                </div>
+            }
+        </section>
+    }
+
+    @if (f.PeutGerer)
+    {
+        @if (_machine is { } x)
+        {
+            <section class="aa-inspection__bloc" aria-label="Fiche de la machine">
+                <h2 class="aa-inspection__titre">Fiche de la machine</h2>
+                <MudGrid Spacing="2">
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="x.Nom" Label="Nom" MaxLength="80" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudTextField @bind-Value="x.Emplacement" Label="Emplacement" MaxLength="80" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.Technicien1" Label="Technicien 1" MaxLength="80" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.Telephone1" Label="Son téléphone" InputType="InputType.Telephone" MaxLength="30" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.Technicien2" Label="Technicien 2" MaxLength="80" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.Telephone2" Label="Son téléphone" InputType="InputType.Telephone" MaxLength="30" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.Marque" Label="Marque et modèle" MaxLength="80" /></MudItem>
+                    <MudItem xs="6"><MudTextField @bind-Value="x.NumeroSerie" Label="Numéro de série" MaxLength="80" /></MudItem>
+                    <MudItem xs="6"><MudDatePicker Label="Mise en service" Date="@(x.MiseEnServiceLe?.ToDateTime(TimeOnly.MinValue))" DateFormat="dd/MM/yyyy" Clearable="true"
+                                                   DateChanged="@(d => x.MiseEnServiceLe = d is { } j ? DateOnly.FromDateTime(j) : null)" /></MudItem>
+                    <MudItem xs="6"><MudDatePicker Label="Garantie jusqu'au" Date="@(x.GarantieJusquau?.ToDateTime(TimeOnly.MinValue))" DateFormat="dd/MM/yyyy" Clearable="true"
+                                                   DateChanged="@(d => x.GarantieJusquau = d is { } j ? DateOnly.FromDateTime(j) : null)" /></MudItem>
+                    <MudItem xs="12" sm="6"><MudNumericField T="decimal?" @bind-Value="x.PrixAchat" Label="Prix de la machine (DT)" Min="0m" Format="0.000" HideSpinButtons="true" HelperText="Pour comparer avec ses réparations" /></MudItem>
+                    <MudItem xs="12"><MudTextField @bind-Value="x.Note" Label="Note" Lines="2" MaxLength="500" /></MudItem>
+                </MudGrid>
+                <label class="aa-machine__photo">
+                    <MudIcon Icon="@Icons.Material.Outlined.PhotoCamera" /><span>@(f.PhotoId is null ? "Ajouter la photo" : "Changer la photo")</span>
+                    <InputFile OnChange="@(e => EnvoyerFichierAsync(e, false))" accept="image/*" class="aa-visuellement-cache" disabled="@_envoi" />
+                </label>
+                <label class="aa-machine__photo">
+                    <MudIcon Icon="@Icons.Material.Outlined.MenuBook" /><span>@(f.NoticeId is null ? "Ajouter la notice (PDF ou photo)" : "Changer la notice")</span>
+                    <InputFile OnChange="@(e => EnvoyerFichierAsync(e, true))" accept="image/*,application/pdf" class="aa-visuellement-cache" disabled="@_envoi" />
+                </label>
+                <MudSwitch T="bool" @bind-Value="x.Active" Color="Color.Success" Label="@(x.Active ? "Utilisée au garage" : "Retirée : plus de rappels, l'historique reste")" />
+                <div class="d-flex gap-2 mt-3">
+                    <MudButton Variant="Variant.Text" OnClick="@(() => _machine = null)">Annuler</MudButton>
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Disabled="@(_envoi || string.IsNullOrWhiteSpace(x.Nom))"
+                               OnClick="@(() => AgirAsync(async () => { await Api.ModifierMachineAsync(f.Id, x); _machine = null; }, "Fiche enregistrée."))">Enregistrer</MudButton>
+                </div>
+            </section>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Outlined.Edit" OnClick="@(() => _machine = Copier(f))">Modifier la fiche, les numéros, la notice</MudButton>
+        }
+    }
+}
+
+@code {
+    [Parameter] public Guid Id { get; set; }
+    [SupplyParameterFromQuery(Name = "panne")] public string? Panne { get; set; }
+
+    private static DateOnly Aujourdhui => DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(1)).DateTime);
+
+    private FicheMachine? _fiche;
+    private bool _introuvable, _envoi, _signaler, _montrerEdition;
+    private bool _arretee = true;
+    private string? _description, _reparation, _photo, _photoPanne, _notice;
+    private Guid? _photoId, _photoPanneId;
+    private byte[]? _photoNouvelle;
+    private readonly Dictionary<Guid, string> _photos = new();
+    private SaisieMachine? _machine;
+    private SaisieTacheMachine? _tache;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _signaler = Panne is not null;
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _fiche = await Api.MachineAsync(Id);
+        }
+        catch (ErreurApi e)
+        {
+            _introuvable = _fiche is null;
+            Snackbar.Add(e.Message, Severity.Error);
+            return;
+        }
+        StateHasChanged();
+        if (_photoId != _fiche?.PhotoId)
+            (_photoId, _photo) = (_fiche?.PhotoId, await LireAsync(_fiche?.PhotoId));
+        if (_photoPanneId != _fiche?.Panne?.PhotoId)
+            (_photoPanneId, _photoPanne) = (_fiche?.Panne?.PhotoId, await LireAsync(_fiche?.Panne?.PhotoId));
+    }
+
+    private async Task<string?> LireAsync(Guid? id)
+    {
+        try
+        {
+            return id is { } i ? await Api.FichierMachineAsync(i) : null;
+        }
+        catch (ErreurApi)
+        {
+            return null; // une photo illisible ne bloque pas la fiche
+        }
+    }
+
+    private async Task VoirPhotoAsync(Guid id)
+    {
+        if (await LireAsync(id) is { } src)
+            _photos[id] = src;
+    }
+
+    private async Task OuvrirNoticeAsync() => _notice = _notice is null ? await LireAsync(_fiche?.NoticeId) : null;
+
+    private Task SignalerAsync() => AgirAsync(async () =>
+    {
+        await Api.SignalerPanneAsync(Id, _description!, _arretee, _photoNouvelle);
+        _signaler = false;
+        _description = null;
+        _photoNouvelle = null;
+    }, "Panne signalée. Appelez le technicien.");
+
+    private async Task EnvoyerFichierAsync(InputFileChangeEventArgs e, bool notice)
+    {
+        byte[] contenu;
+        var pdf = e.File.ContentType == "application/pdf";
+        try
+        {
+            if (pdf)
+            {
+                using var memoire = new MemoryStream();
+                await using (var flux = e.File.OpenReadStream(10 * 1024 * 1024))
+                    await flux.CopyToAsync(memoire);
+                contenu = memoire.ToArray();
+            }
+            else
+            {
+                contenu = await ReduireAsync(e.File);
+            }
+        }
+        catch (Exception x) when (x is IOException or Microsoft.JSInterop.JSException)
+        {
+            Snackbar.Add("Fichier illisible ou trop lourd (10 Mo au maximum).", Severity.Error);
+            return;
+        }
+        _notice = null;
+        await AgirAsync(() => Api.EnvoyerFichierMachineAsync(Id, notice, contenu, pdf ? "application/pdf" : "image/jpeg"), notice ? "Notice ajoutée." : "Photo ajoutée.");
+    }
+
+    private async Task AgirAsync(Func<Task> action, string reussite)
+    {
+        if (_envoi)
+            return;
+        _envoi = true;
+        try
+        {
+            await action();
+            Snackbar.Add(reussite, Severity.Success);
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+        await ChargerAsync();
+    }
+
+    private void ModifierTache(TacheMachine t) => Editer(new SaisieTacheMachine
+    {
+        Id = t.Id, Libelle = t.Libelle, Consigne = t.Consigne, FaitPar = t.Qui, Nombre = t.Nombre, Unite = t.Unite, Moment = t.Moment, Mesure = t.Mesure,
+        UniteMesure = t.UniteMesure, MesureMin = t.MesureMin, MesureMax = t.MesureMax, ApresVoitures = t.ApresVoitures, Prochaine = t.Echeance, Active = t.Active,
+    });
+
+    private void Editer(SaisieTacheMachine tache)
+    {
+        _tache = tache;
+        _montrerEdition = true;
+    }
+
+    /// <summary>Le formulaire s'ouvre sous la liste : on l'amène à l'écran.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_montrerEdition)
+            return;
+        _montrerEdition = false;
+        await Defilement.ScrollIntoViewAsync("#edition-geste", ScrollBehavior.Smooth);
+    }
+
+    private static SaisieMachine Copier(FicheMachine f) => new()
+    {
+        Nom = f.Nom, Emplacement = f.Emplacement, Marque = f.Marque, NumeroSerie = f.NumeroSerie, MiseEnServiceLe = f.MiseEnServiceLe,
+        GarantieJusquau = f.GarantieJusquau, PrixAchat = f.PrixAchat, Technicien1 = f.Technicien1, Telephone1 = f.Telephone1, Technicien2 = f.Technicien2,
+        Telephone2 = f.Telephone2, Note = f.Note, Active = f.Active,
+    };
+
+    private static List<(string Nom, string? Telephone)> Techniciens(FicheMachine f) =>
+        new[] { (f.Technicien1, f.Telephone1), (f.Technicien2, f.Telephone2) }
+            .Where(t => t.Item1 is not null || t.Item2 is not null).Select(t => (t.Item1 ?? "Technicien", t.Item2)).ToList();
+
+    private static string? Details(FicheMachine f)
+    {
+        var textes = new[]
+        {
+            f.Emplacement, f.Marque, f.NumeroSerie is { } n ? $"n° {n}" : null,
+            f.GarantieJusquau is { } g ? (g >= Aujourdhui ? $"sous garantie jusqu'au {NomsAchats.Date(g)}" : "garantie terminée") : null, f.Note,
+        }.OfType<string>().ToList();
+        return textes.Count == 0 ? null : string.Join(" · ", textes);
+    }
+}

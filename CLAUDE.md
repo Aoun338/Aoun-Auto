@@ -187,6 +187,17 @@ Revue : https://claude.ai/artifact/4TbA84D6e8nuyaBdFzN6At ; tests : `Corrections
 - L'API calcule les teintes lisibles (`CouleursGarage`, contraste 4,5) et refuse une barre trop claire. SVG refusé par l'API (le navigateur de l'admin le convertit en PNG).
 - Le site client lit l'identité côté serveur (`lib/marque.ts`, `API_URL` aussi à l'exécution) : ses pages ne sont plus figées à la construction.
 
+## Décisions du 02/01/2027 (entretien des machines)
+
+Détails : `docs/entretien-machines.md`. Plan d'origine : https://claude.ai/artifact/XPwJByBQyuwoAfwtj4uDBa.
+
+- Page `/machines`, droit `machines` (gérant, comptoir, lavagiste, mécanicien au départ). **L'équipe coche et signale ; seul l'admin change les machines et les fréquences.**
+- Une machine arrive avec son calendrier de départ (`ModelesMachines`), que l'admin adapte à la notice. Aucune machine n'est créée d'avance.
+- Un geste simple = un appui, annulable le jour même. Photo et note toujours facultatives ; seule une mesure prévue (pression, sels, débit) est obligatoire.
+- Une échéance qui tombe un jour de fermeture attend le jour ouvert suivant. Un retard est annoncé **une fois** à l'admin.
+- Bouton « En panne » : alerte WhatsApp au gérant et à l'admin, technicien à appeler, temps d'arrêt gardé. Une seule panne ouverte par machine.
+- Coût par machine = achats reliés (`Achats.MachineId`, hors annulés), visible avec `achats-tous`.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

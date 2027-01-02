@@ -72,6 +72,18 @@ else
                     }
                 </MudSelect>
             </MudItem>
+            @if (_refs.Machines is { Count: > 0 } machines)
+            {
+                <MudItem xs="12" sm="6">
+                    <MudSelect T="Guid?" @bind-Value="a.MachineId" Label="Réparation d'une machine ?" Clearable="true"
+                               HelperText="Ajoute cet achat au coût de la machine. Pas pour l'achat de la machine elle-même.">
+                        @foreach (var m in machines)
+                        {
+                            <MudSelectItem T="Guid?" Value="m.Id">@m.Nom</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            }
         </MudGrid>
     </section>
 
@@ -258,6 +270,9 @@ else
     private bool _lecture;
     private Guid? _existant;
 
+    /// <summary>Ouvert depuis la fiche d'une machine : elle est déjà choisie.</summary>
+    [SupplyParameterFromQuery(Name = "machine")] public Guid? Machine { get; set; }
+
     private static readonly Choix NouveauFournisseur = new(Guid.Empty, "");
 
     protected override async Task OnInitializedAsync()
@@ -266,6 +281,10 @@ else
         {
             _refs = await Api.ReferencesAchatAsync();
             _achat.CategorieId = _refs?.Categories.FirstOrDefault()?.Id ?? 0;
+            _achat.MachineId = _refs?.Machines?.FirstOrDefault(m => m.Id == Machine)?.Id;
+            // Une réparation de machine se range dans « Outillage et équipement » (id 5 au départ), sauf si l'admin l'a retirée.
+            if (_achat.MachineId is not null && _refs!.Categories.Any(c => c.Id == 5))
+                _achat.CategorieId = 5;
         }
         catch (ErreurApi e)
         {

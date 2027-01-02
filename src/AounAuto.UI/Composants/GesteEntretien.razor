@@ -1,0 +1,109 @@
+@* Un geste d'entretien : un appui suffit ; les mesures et les visites de technicien ouvrent une petite saisie. *@
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsMachines
+
+<div class="aa-machine__geste @(T.FaitePar is not null ? "aa-machine__geste--fait" : T.Etat == "EnRetard" ? "aa-machine__geste--retard" : "")">
+    <div class="aa-machine__ligne">
+        <button type="button" class="aa-machine__bouton" role="checkbox" aria-checked="@(T.FaitePar is null ? "false" : "true")"
+                disabled="@(_envoi || (T.FaitePar is not null && !T.PeutAnnuler))" @onclick="AppuyerAsync">
+            <span class="aa-machine__case" aria-hidden="true">@if (T.FaitePar is not null) { <MudIcon Icon="@Icons.Material.Filled.Check" Size="Size.Small" /> }</span>
+            <span class="aa-machine__corps">
+                <span class="aa-machine__libelle">@(AvecMachine ? $"{T.Machine} : {char.ToLowerInvariant(T.Libelle[0])}{T.Libelle[1..]}" : T.Libelle)</span>
+                @if (T.FaitePar is { } par)
+                {
+                    <span class="aa-machine__detail">Fait aujourd'hui par @par@(T.PeutAnnuler ? " · toucher pour annuler" : "")</span>
+                }
+                else
+                {
+                    @if (T.Consigne is { } consigne) { <span class="aa-machine__detail">@consigne</span> }
+                    <span class="aa-machine__detail @(T.Etat == "EnRetard" ? "aa-machine__detail--retard" : "")">@Detail</span>
+                }
+            </span>
+        </button>
+        @if (Modifier.HasDelegate)
+        {
+            <MudIconButton Icon="@Icons.Material.Outlined.Edit" aria-label="@($"Modifier « {T.Libelle} »")" OnClick="@(() => Modifier.InvokeAsync(T))" />
+        }
+    </div>
+    @if (_ouvert)
+    {
+        <div class="aa-machine__saisie">
+            @if (T.Mesure is { } mesure)
+            {
+                <MudNumericField T="decimal?" @bind-Value="_mesure" Label="@($"{mesure}{(T.UniteMesure is { } u ? $" ({u})" : "")}")" Min="0m" HideSpinButtons="true"
+                                 Immediate="true" InputMode="@(InputMode.@decimal)" HelperText="@Limites(T.MesureMin, T.MesureMax, T.UniteMesure)" AutoFocus="true" />
+            }
+            <MudTextField @bind-Value="_note" Label="@(T.Qui == "Technicien" ? "Ce que le technicien a fait (facultatif)" : "Note (facultatif)")" MaxLength="300" />
+            <ChoixPhoto @bind-Photo="_photo" />
+            <div class="d-flex gap-2 mt-2">
+                <MudButton Variant="Variant.Text" Disabled="_envoi" OnClick="@(() => _ouvert = false)">Annuler</MudButton>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" Disabled="@(_envoi || (T.Mesure is not null && _mesure is null))"
+                           OnClick="EnvoyerAsync">C'est fait</MudButton>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public TacheMachine T { get; set; } = null!;
+    [Parameter] public DateOnly Jour { get; set; }
+    [Parameter] public bool AvecMachine { get; set; }
+    [Parameter] public EventCallback Change { get; set; }
+    [Parameter] public EventCallback<TacheMachine> Modifier { get; set; }
+
+    private bool _ouvert, _envoi;
+    private decimal? _mesure;
+    private string? _note;
+    private byte[]? _photo;
+
+    private string Detail => string.Join(" · ", new[]
+    {
+        T.Qui == "Technicien" ? "Technicien" : null,
+        Frequence(T.Nombre, T.Unite) + (T.Moment == "Ouverture" ? ", à l'ouverture" : T.Moment == "Fermeture" ? ", à la fermeture" : ""),
+        T.Etat == "EnRetard" ? $"prévu {Quand(T.Echeance, Jour)}"
+            : T.Unite == "Jour" && T.Nombre == 1 ? null
+            : $"à faire {Quand(T.Echeance, Jour)}",
+        T.ApresVoitures is { } n ? $"{T.VoituresDepuis} voitures sur {n}" : null,
+    }.OfType<string>());
+
+    private async Task AppuyerAsync()
+    {
+        if (T.ExecutionId is { } faite)
+            await AgirAsync(() => Api.AnnulerEntretienAsync(faite));
+        else if (T.Mesure is not null || T.Qui == "Technicien")
+            _ouvert = !_ouvert;
+        else
+            await EnvoyerAsync();
+    }
+
+    private Task EnvoyerAsync() => AgirAsync(async () =>
+    {
+        if (await Api.CocherEntretienAsync(T.Id, _mesure, _note, _photo))
+            Snackbar.Add($"{T.Mesure} hors limite ({Limites(T.MesureMin, T.MesureMax, T.UniteMesure)}) : prévenez le responsable.", Severity.Warning);
+        _ouvert = false;
+        _mesure = null;
+        _note = null;
+        _photo = null;
+    });
+
+    private async Task AgirAsync(Func<Task> action)
+    {
+        if (_envoi)
+            return;
+        _envoi = true;
+        try
+        {
+            await action();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            await Change.InvokeAsync();
+            _envoi = false;
+        }
+    }
+}

@@ -86,6 +86,7 @@
             if (chemin.StartsWith("/achats/")) return "/achats";
             if (chemin.StartsWith("/stock/") || chemin == "/fournisseurs") return "/stock";
             if (chemin.StartsWith("/qualite/")) return "/qualite";
+            if (chemin.StartsWith("/machines/")) return "/machines";
             return "/";
         }
     }

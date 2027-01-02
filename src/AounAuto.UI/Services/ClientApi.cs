@@ -324,6 +324,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
             Lignes = achat.Lignes.Select(l => new { l.ProduitId, l.Libelle, Quantite = l.Quantite ?? 0, PrixUnitaireHt = l.PrixUnitaireHt ?? 0, l.TauxTva, Remise = l.Remise ?? 0 }),
             Timbre = achat.Timbre ?? 0, achat.TotalFacture, achat.PayePar, EmployeId = achat.PayePar == "Employe" ? achat.EmployeId : null,
             achat.ModePaiement, achat.Paye, achat.Note, achat.ConfirmerDoublon, achat.ConfirmerEspeces,
+            achat.DemanderRemboursement, achat.MachineId,
         };
         var formulaire = new MultipartFormDataContent { { new StringContent(JsonSerializer.Serialize(corps, Json), System.Text.Encoding.UTF8, "application/json"), "achat" } };
         foreach (var (contenu, type, nom) in fichiers)
@@ -520,6 +521,87 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
 
     public Task ModifierPointControleAsync(PointControleEdition p) =>
         PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif });
+
+    // Machines
+
+    public Task<MachinesGarage?> MachinesAsync() => GetAsync<MachinesGarage>("api/machines");
+
+    public Task<FicheMachine?> MachineAsync(Guid id) => GetAsync<FicheMachine>($"api/machines/{id}");
+
+    /// <summary>Coche un geste ; renvoie vrai si la mesure sort des limites.</summary>
+    public async Task<bool> CocherEntretienAsync(Guid tacheId, decimal? mesure, string? note, byte[]? photo)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/machines/taches/{tacheId}/faite");
+        requete.Content = Formulaire(photo, ("mesure", mesure?.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("note", note));
+        var reponse = await http.SendAsync(requete);
+        await VerifierAsync(reponse);
+        return (await reponse.Content.ReadFromJsonAsync<ResultatEntretien>(Json))!.HorsLimite;
+    }
+
+    public async Task AnnulerEntretienAsync(Guid executionId)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Delete, $"api/machines/executions/{executionId}");
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public async Task SignalerPanneAsync(Guid machineId, string description, bool arretee, byte[]? photo)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/machines/{machineId}/panne");
+        requete.Content = Formulaire(photo, ("description", description), ("arretee", arretee ? "true" : "false"));
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task ReparerMachineAsync(Guid panneId, string reparation) =>
+        EnvoyerAsync(HttpMethod.Post, $"api/machines/pannes/{panneId}/reparee", new { reparation });
+
+    public async Task<string?> FichierMachineAsync(Guid id)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Get, $"api/machines/fichiers/{id}");
+        var reponse = await http.SendAsync(requete);
+        if (reponse.StatusCode == HttpStatusCode.NotFound)
+            return null;
+        await VerifierAsync(reponse);
+        var type = reponse.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        return $"data:{type};base64,{Convert.ToBase64String(await reponse.Content.ReadAsByteArrayAsync())}";
+    }
+
+    public Task AjouterMachinesAsync(IEnumerable<string> modeles, string? nom) =>
+        EnvoyerAsync(HttpMethod.Post, "api/admin/machines", new { modeles, nom });
+
+    public Task ModifierMachineAsync(Guid id, SaisieMachine s) => PutAsync($"api/admin/machines/{id}", s);
+
+    public async Task EnvoyerFichierMachineAsync(Guid id, bool notice, byte[] contenu, string type)
+    {
+        using var requete = await RequeteAsync(HttpMethod.Post, $"api/admin/machines/{id}/fichier?notice={(notice ? "true" : "false")}");
+        var fichier = new ByteArrayContent(contenu);
+        fichier.Headers.ContentType = new MediaTypeHeaderValue(type);
+        requete.Content = new MultipartFormDataContent { { fichier, "fichier", "fichier" } };
+        await VerifierAsync(await http.SendAsync(requete));
+    }
+
+    public Task EnregistrerTacheMachineAsync(Guid machineId, SaisieTacheMachine s) => s.Id is { } id
+        ? PutAsync($"api/admin/machines/taches/{id}", s)
+        : EnvoyerAsync(HttpMethod.Post, $"api/admin/machines/{machineId}/taches", s);
+
+    public Task LierAchatMachineAsync(Guid achatId, Guid? machineId) => PutAsync($"api/achats/{achatId}/machine", new { machineId });
+
+    private sealed record ResultatEntretien(bool HorsLimite);
+
+    private static MultipartFormDataContent Formulaire(byte[]? photo, params (string Nom, string? Valeur)[] champs)
+    {
+        // Un champ toujours présent : un formulaire vide serait illisible pour le serveur.
+        var formulaire = new MultipartFormDataContent { { new StringContent("1"), "version" } };
+        foreach (var (nom, valeur) in champs)
+            if (!string.IsNullOrWhiteSpace(valeur))
+                formulaire.Add(new StringContent(valeur), nom);
+        if (photo is not null)
+        {
+            var f = new ByteArrayContent(photo);
+            f.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+            formulaire.Add(f, "photo", "photo.jpg");
+        }
+        return formulaire;
+    }
 
     private static object SaisieEmploye(EmployeEquipe e) => new { e.Nom, e.Telephone, e.Postes, e.SalaireMensuel, e.EmbaucheLe, e.Note };
 

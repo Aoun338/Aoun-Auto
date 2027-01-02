@@ -1,0 +1,17 @@
+@* Une panne en cours : depuis quand, et qui appeler. *@
+@using static AounAuto.UI.Services.NomsMachines
+
+<div class="aa-machine__panne" role="note">
+    <div class="aa-machine__panne-titre">
+        <MudIcon Icon="@Icons.Material.Filled.ReportProblem" />
+        <b>@Panne.Machine @(Panne.Arretee ? "en panne" : "marche mal")</b>
+    </div>
+    <div>@Panne.Description</div>
+    <div class="aa-machine__detail">Signalé par @Panne.SignaleePar le @Moment(Panne.SignaleeLe), depuis @Duree(Panne.SignaleeLe, DateTimeOffset.UtcNow)</div>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PanneMachine Panne { get; set; } = null!;
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

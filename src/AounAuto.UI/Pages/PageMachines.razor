@@ -1,0 +1,191 @@
+@page "/machines"
+@* Accès réglé par module (page « Accès des profils ») : voir MiseEnPage. *@
+@attribute [Authorize]
+@inject ClientApi Api
+@inject ISnackbar Snackbar
+@using static AounAuto.UI.Services.NomsMachines
+
+<TitrePage Texte="Machines" />
+
+<EnTete Sur="Le garage" Titre="Machines" Texte="@Resume" />
+
+@if (_etat is not { } e)
+{
+    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+}
+else
+{
+    @foreach (var p in e.Pannes)
+    {
+        <PanneOuverte Panne="p">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="mt-2" Href="@($"/machines/{p.MachineId}")">Technicien et remise en marche</MudButton>
+        </PanneOuverte>
+    }
+    @foreach (var h in e.HorsLimite)
+    {
+        <MudAlert Severity="Severity.Warning" Class="mb-3" Dense="true">
+            <a href="@($"/machines/{h.MachineId}")" style="color:inherit">@h.Machine</a> : @h.Mesure.ToLowerInvariant() hors limite, @Mesure(h.Valeur, h.Unite) le @Date(h.Jour, e.Jour).
+        </MudAlert>
+    }
+
+    @if (e.Machines.Any(m => m.Active))
+    {
+        @if (_choixPanne)
+        {
+            <section class="aa-inspection__bloc" aria-labelledby="titre-panne">
+                <h2 id="titre-panne" class="aa-inspection__titre">Quelle machine ?</h2>
+                <div class="aa-machine__choix">
+                    @foreach (var m in e.Machines.Where(m => m.Active && e.Pannes.All(p => p.MachineId != m.Id)))
+                    {
+                        <MudButton Variant="Variant.Outlined" Href="@($"/machines/{m.Id}?panne=oui")">@m.Nom</MudButton>
+                    }
+                </div>
+                <MudButton Variant="Variant.Text" Class="mt-2" OnClick="@(() => _choixPanne = false)">Annuler</MudButton>
+            </section>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Outlined" Color="Color.Error" FullWidth="true" Class="mb-4" StartIcon="@Icons.Material.Filled.ReportProblem"
+                       OnClick="@(() => _choixPanne = true)">Une machine en panne</MudButton>
+        }
+    }
+
+    @foreach (var (titre, taches) in Groupes(e))
+    {
+        <section class="aa-inspection__bloc" aria-label="@titre">
+            <h2 class="aa-inspection__titre">@titre <span class="aa-inspection__compte">@taches.Count(t => t.FaitePar is not null)/@taches.Count</span></h2>
+            @foreach (var t in taches)
+            {
+                <GesteEntretien @key="t.Id" T="t" Jour="e.Jour" AvecMachine="true" Change="ChargerAsync" />
+            }
+        </section>
+    }
+    @if (e.Machines.Any(m => m.Active) && e.Taches.Count == 0)
+    {
+        <MudAlert Severity="Severity.Success" Dense="true" Class="mb-4">Rien à faire aujourd'hui sur les machines.</MudAlert>
+    }
+
+    @if (e.Machines.Count > 0)
+    {
+        <h2 class="aa-section">Toutes les machines</h2>
+        @foreach (var m in e.Machines)
+        {
+            var panne = e.Pannes.FirstOrDefault(p => p.MachineId == m.Id);
+            <a class="aa-ligne @(m.Active ? "" : "aa-ligne--inactive")" href="@($"/machines/{m.Id}")">
+                <div class="aa-ligne__texte">
+                    <b>@m.Nom</b>
+                    <div class="aa-ligne__detail">@(m.Emplacement is { } lieu ? lieu + " · " : "")@(m.Prochaine is { } d ? $"prochain entretien {Quand(d, e.Jour)}" : "aucun entretien prévu")</div>
+                </div>
+                @if (!m.Active) { <span class="aa-etiquette aa-etiquette--neutre">Retirée</span> }
+                else if (panne is not null) { <span class="aa-etiquette aa-etiquette--alerte">@(panne.Arretee ? "En panne" : "Marche mal")</span> }
+                else if (m.EnRetard > 0) { <span class="aa-etiquette aa-etiquette--alerte">@m.EnRetard en retard</span> }
+                else if (m.AFaire > 0) { <span class="aa-etiquette aa-etiquette--attente">@m.AFaire à faire</span> }
+                else { <span class="aa-etiquette aa-etiquette--ok">À jour</span> }
+            </a>
+        }
+    }
+    else if (!e.PeutGerer)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true">L'admin n'a pas encore ajouté les machines du garage.</MudAlert>
+    }
+
+    @if (e.PeutGerer)
+    {
+        @if (_ajout || e.Machines.Count == 0)
+        {
+            <section class="aa-inspection__bloc mt-4" aria-labelledby="titre-ajout">
+                <h2 id="titre-ajout" class="aa-inspection__titre">Ajouter des machines</h2>
+                <p class="aa-vide">Cochez celles que vous avez. Chacune arrive avec son calendrier d'entretien ; vous le changez selon sa notice.</p>
+                @foreach (var modele in e.Modeles)
+                {
+                    <MudCheckBox T="bool" Value="@_choisis.Contains(modele.Cle)" ValueChanged="@(x => Choisir(modele.Cle, x))" Color="Color.Primary"
+                                 Label="@($"{modele.Nom} ({modele.Gestes} geste{(modele.Gestes > 1 ? "s" : "")})")" Class="d-flex" />
+                }
+                <MudTextField @bind-Value="_nom" Immediate="true" Label="Autre machine" Placeholder="Polisseuse, pont…" MaxLength="80" HelperText="Sans calendrier : vous ajoutez ses gestes sur sa fiche." />
+                <div class="d-flex gap-2 mt-3">
+                    @if (e.Machines.Count > 0) { <MudButton Variant="Variant.Text" OnClick="@(() => _ajout = false)">Annuler</MudButton> }
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Class="flex-grow-1" OnClick="AjouterAsync"
+                               Disabled="@(_envoi || (_choisis.Count == 0 && string.IsNullOrWhiteSpace(_nom)))">Ajouter</MudButton>
+                </div>
+            </section>
+        }
+        else
+        {
+            <MudButton Variant="Variant.Text" Class="mt-2" StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => _ajout = true)">Ajouter une machine</MudButton>
+        }
+    }
+}
+
+@code {
+    private MachinesGarage? _etat;
+    private bool _choixPanne, _ajout, _envoi;
+    private readonly HashSet<string> _choisis = [];
+    private string? _nom;
+
+    private string Resume
+    {
+        get
+        {
+            if (_etat is not { } e || e.Machines.Count == 0)
+                return "Un entretien jamais oublié, et le technicien à appeler en cas de panne.";
+            var reste = e.Taches.Count(t => t.Etat is "AFaire" or "EnRetard" && t.FaitePar is null);
+            return reste == 0 ? "Tout est fait pour aujourd'hui." : reste == 1 ? "1 geste à faire aujourd'hui." : $"{reste} gestes à faire aujourd'hui.";
+        }
+    }
+
+    private static IEnumerable<(string, List<TacheMachine>)> Groupes(MachinesGarage e)
+    {
+        // Ordre de la journée : l'ouverture, ce qui est dû, la fermeture, puis ce qui arrive.
+        var dues = e.Taches.Where(t => t.Etat != "Bientot" || t.FaitePar is not null).ToList();
+        (string, List<TacheMachine>)[] groupes =
+        [
+            ("À l'ouverture", dues.Where(t => t.Moment == "Ouverture").ToList()),
+            ("À faire aujourd'hui", dues.Where(t => t.Moment is null).ToList()),
+            ("À la fermeture", dues.Where(t => t.Moment == "Fermeture").ToList()),
+            ("Bientôt", e.Taches.Where(t => t.Etat == "Bientot" && t.FaitePar is null).ToList()),
+        ];
+        return groupes.Where(g => g.Item2.Count > 0);
+    }
+
+    protected override Task OnInitializedAsync() => ChargerAsync();
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            _etat = await Api.MachinesAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+    }
+
+    private void Choisir(string cle, bool oui)
+    {
+        if (oui) _choisis.Add(cle);
+        else _choisis.Remove(cle);
+    }
+
+    private async Task AjouterAsync()
+    {
+        _envoi = true;
+        try
+        {
+            await Api.AjouterMachinesAsync(_choisis, _nom);
+            _choisis.Clear();
+            _nom = null;
+            _ajout = false;
+            Snackbar.Add("Machines ajoutées. Ouvrez chaque fiche pour noter le technicien à appeler.", Severity.Success);
+            await ChargerAsync();
+        }
+        catch (ErreurApi e)
+        {
+            Snackbar.Add(e.Message, Severity.Error);
+        }
+        finally
+        {
+            _envoi = false;
+        }
+    }
+}

@@ -123,6 +123,18 @@ public static class MatinEndpoints
             candidates.Add(new DecisionDuJour(SorteDecision.VoitureEnRetard,
                 $"{Voiture(p)} devait être prête à {Heure(p.FinPrevueLe)} : changez sa durée ou passez-la à « prête ».",
                 "Ouvrir l'atelier", "/atelier", Depuis: p.FinPrevueLe));
+        if (garage.Actif(Modules.Machines))
+        {
+            var (pannes, retards, _) = await Machines.MachinesEndpoints.ASuivreAsync(db, jour, ct);
+            foreach (var (machine, panne) in pannes)
+                candidates.Add(new DecisionDuJour(SorteDecision.MachineEnPanne,
+                    $"{machine} {(panne.Arretee ? "en panne" : "marche mal")} : {panne.Description}. Appelez le technicien noté sur la fiche.",
+                    "Ouvrir la fiche", $"/machines/{panne.MachineId}", Depuis: panne.SignaleeLe));
+            if (retards > 0)
+                candidates.Add(new DecisionDuJour(SorteDecision.EntretienMachineEnRetard,
+                    retards == 1 ? "L'entretien d'une machine est en retard." : $"{retards} entretiens de machines sont en retard.",
+                    "Voir les machines", "/machines"));
+        }
         if (conversations.Count > 0)
             candidates.Add(new DecisionDuJour(SorteDecision.MessagesATraiter,
                 conversations.Count == 1

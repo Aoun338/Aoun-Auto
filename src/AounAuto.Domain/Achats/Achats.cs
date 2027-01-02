@@ -331,6 +331,9 @@ public class Achat
     /// <summary>Dépense de la caisse du jour créée quand l'achat est payé avec l'argent de la caisse.</summary>
     public Guid? DepenseId { get; private set; }
 
+    /// <summary>Machine réparée ou entretenue avec cet achat : son coût s'ajoute à la fiche de la machine.</summary>
+    public Guid? MachineId { get; private set; }
+
     public List<LigneAchat> Lignes { get; private set; } = [];
 
     /// <summary>Vrai quand le garage paie avec les espèces de la caisse : l'achat devient une dépense du jour.</summary>
@@ -390,6 +393,8 @@ public class Achat
         var n = string.Concat(numero.Where(c => !char.IsWhiteSpace(c))).ToUpperInvariant();
         return n.Length > 60 ? throw new ArgumentException("Le numéro de facture fait 60 caractères au maximum.") : n;
     }
+
+    public void LierMachine(Guid? machineId) => MachineId = machineId;
 
     public void LierDepense(Guid depenseId) => DepenseId = depenseId;
 

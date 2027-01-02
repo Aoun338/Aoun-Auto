@@ -94,6 +94,7 @@ internal sealed class AchatConfiguration : IEntityTypeConfiguration<Achat>
         builder.Ignore(a => a.Ecart);
         builder.HasOne<Fournisseur>().WithMany().HasForeignKey(a => a.FournisseurId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CategorieProduit>().WithMany().HasForeignKey(a => a.CategorieId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AounAuto.Domain.Machines.Machine>().WithMany().HasForeignKey(a => a.MachineId).OnDelete(DeleteBehavior.Restrict);
         builder.HasMany(a => a.Lignes).WithOne().HasForeignKey(l => l.AchatId).OnDelete(DeleteBehavior.Cascade);
         // Une facture d'un fournisseur ne s'enregistre qu'une fois (les achats annulés ne comptent pas).
         builder.HasIndex(a => new { a.FournisseurId, a.NumeroFacture }).IsUnique()
