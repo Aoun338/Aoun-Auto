@@ -62,13 +62,15 @@ public sealed record PassageAtelier(
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
     string? Couleur = null, int? ModeleId = null, string? Controle = null, string? ControlePar = null,
-    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementAtelier>? Blocages = null);
+    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementAtelier>? Blocages = null,
+    int PointsArriveeRestants = 0);
 
 // Inspection à la réception (mêmes noms que l'API ; énumérations en texte).
 public sealed record DegatInspection(string Zone, string Type, string? Note, double? X = null, double? Y = null, double? Z = null);
 public sealed record PhotoInspection(Guid Id, DateTimeOffset AjouteeLe);
 public sealed record InspectionVehicule(Guid PassageId, int? Kilometrage, string? Carburant, List<DegatInspection> Degats, List<PhotoInspection> Photos,
-    string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
+    string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable,
+    List<PointFiche> Points);
 public sealed record PassageHistorique(Guid Id, DateTimeOffset RecueLe, string Travaux, string Etape, decimal? MontantTtc, InspectionVehicule? Inspection,
     TravailPasse Travail, bool AutreProprietaire);
 public sealed record HistoriqueVehicule(Guid Id, string Immatriculation, string? Modele, string? Client, string Telephone, string? Photo, string? Silhouette,
@@ -470,7 +472,7 @@ public sealed class PointFiche
     public string? Note { get; set; }
 }
 
-public sealed record RappelReception(int? Kilometrage, string? Carburant, string? ObjetsLaisses, int Degats, int Photos);
+public sealed record RappelReception(int? Kilometrage, string? Carburant, string? ObjetsLaisses, int Degats, int Photos, List<DefautControle> Defauts);
 
 public sealed record FicheControle(VoitureQualite Voiture, string? Remarque, bool Modifiable, List<PointFiche> Points, RappelReception? Reception,
     List<LigneTravail> Etapes, bool CocheesTropVite, CompteRendu? CompteRendu);
@@ -484,6 +486,7 @@ public sealed class PointControleEdition
     public int Ordre { get; set; }
     public bool Actif { get; set; } = true;
     public int[] SaufServices { get; set; } = [];
+    public bool Reception { get; set; }
 }
 
 public sealed record ReglageQualite(bool Obligatoire);

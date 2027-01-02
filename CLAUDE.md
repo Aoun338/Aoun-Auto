@@ -168,6 +168,12 @@ Détails et sources : `docs/autonomie-atelier.md`.
 - **« Je suis bloqué »** (`Signalements`, modèle WhatsApp `blocage_atelier` à faire valider chez Meta), **ouverture et fermeture** (`/routines`, module `routines`), **remplaçant pendant une absence** (`AbsencesAdmin`, 60 jours au plus ; accès du gérant, jamais l'argent ni les règles) et suivi à distance (`/autonomie`).
 - Une prestation se retrouve par sa `PrestationCle`, pas par son numéro : les prestations ajoutées par migration n'ont pas d'`Id` fixe.
 
+## Décisions du 02/01/2027 (points à vérifier avant un detailing)
+
+- L'inspection à l'arrivée d'une voiture du poste detailing montre **12 points** : 6 à l'extérieur, 5 à l'intérieur, et « client informé des défauts ». Réponses OK / Défaut (avec quelques mots) / N/A ; « Tout est OK » par groupe pour aller vite. Le lavage et la mécanique n'ont pas ces points au départ.
+- Même table que le contrôle qualité (`PointsControle`, colonne `Reception`) : l'admin les modifie dans Points de contrôle → « À l'arrivée » et peut les ouvrir à d'autres postes. Réponses dans `Inspections.Points` (jsonb), figées avec l'inspection.
+- Rien n'est bloqué : l'atelier affiche « Inspection : reste N ». Les défauts vus sont rappelés sur la fiche de travail, au contrôle qualité et dans l'historique de la voiture.
+
 ## Cible technique (proposée le 27/11/2026, à confirmer)
 
 - **ASP.NET Core (.NET 10 LTS) Web API**, monolithe modulaire, **EF Core + PostgreSQL**, ASP.NET Core Identity + JWT (connexion par téléphone), **SignalR** (messagerie, suivi), **Hangfire** (tâches programmées).

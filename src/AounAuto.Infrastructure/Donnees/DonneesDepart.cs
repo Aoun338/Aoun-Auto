@@ -234,10 +234,25 @@ internal static class DonneesDepart
         Point(32, "Mécanique", "Prochaine vidange notée (étiquette ou carnet)", [TypePoste.Mecanique]),
         Point(33, "Mécanique", "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)", [TypePoste.Mecanique]),
         Point(34, "Mécanique", "Outils, chiffons et bouchons retirés du véhicule", [TypePoste.Mecanique]),
+        // À l'arrivée, avant chaque detailing (demande d'Oussama du 02/01/2027) : ce qui existait déjà est noté avant qu'on touche la voiture.
+        PointReception(101, "Extérieur", "Tour complet de la voiture (360°)"),
+        PointReception(102, "Extérieur", "Rayures et bosses"),
+        PointReception(103, "Extérieur", "Éclats de peinture, peinture ou vernis qui se décolle"),
+        PointReception(104, "Extérieur", "Jantes : rayures et traces de trottoir"),
+        PointReception(105, "Extérieur", "Vitres et phares : fissures, impacts"),
+        PointReception(106, "Extérieur", "Plastiques, joints et baguettes extérieurs"),
+        PointReception(107, "Intérieur", "Écrans et compteur"),
+        PointReception(108, "Intérieur", "Volant et boutons"),
+        PointReception(109, "Intérieur", "Sièges et garnitures"),
+        PointReception(110, "Intérieur", "Ciel de toit et habillages intérieurs"),
+        PointReception(111, "Intérieur", "Taches, déchirures et brûlures déjà présentes"),
+        PointReception(112, "Avec le client", "Client informé des défauts avant de commencer"),
     ];
 
-    private static object Point(int id, string section, string libelle, TypePoste[] postes, int[]? sauf = null) =>
-        new { Id = id, Section = section, Libelle = libelle, Postes = postes, SaufServices = sauf ?? [], Ordre = id * 10, Actif = true };
+    private static object Point(int id, string section, string libelle, TypePoste[] postes, int[]? sauf = null, bool reception = false) =>
+        new { Id = id, Section = section, Libelle = libelle, Postes = postes, SaufServices = sauf ?? [], Reception = reception, Ordre = id * 10, Actif = true };
+
+    private static object PointReception(int id, string section, string libelle) => Point(id, section, libelle, [TypePoste.Detailing], reception: true);
 
     private static readonly DateTimeOffset Depart = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
 

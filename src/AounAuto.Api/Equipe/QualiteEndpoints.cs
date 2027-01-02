@@ -15,7 +15,13 @@ public sealed record VoitureQualiteDto(Guid PassageId, string Immatriculation, s
 public sealed record PointFicheDto(int Id, string Section, string Libelle, ResultatPoint? Resultat, string? Note);
 
 /// <summary>Ce que l'état des lieux de la réception a noté : le contrôleur compare avant la remise.</summary>
-public sealed record RappelReceptionDto(int? Kilometrage, NiveauCarburant? Carburant, string? ObjetsLaisses, int Degats, int Photos);
+public sealed record RappelReceptionDto(int? Kilometrage, NiveauCarburant? Carburant, string? ObjetsLaisses, int Degats, int Photos, List<DefautDto> Defauts)
+{
+    public static async Task<RappelReceptionDto?> LireAsync(AounAutoDbContext db, Guid passageId, CancellationToken ct) =>
+        await db.Inspections.AsNoTracking().Include(i => i.Photos).SingleOrDefaultAsync(i => i.PassageId == passageId, ct) is not { } i ? null
+            : new(i.Kilometrage, i.Carburant, i.ObjetsLaisses, i.Degats.Count, i.Photos.Count,
+                i.Points.Where(p => p.Resultat == ResultatPoint.NonConforme).Select(p => new DefautDto(p.Section, p.Libelle, p.Note)).ToList());
+}
 
 public sealed record FicheControleDto(VoitureQualiteDto Voiture, string? Remarque, bool Modifiable, List<PointFicheDto> Points,
     RappelReceptionDto? Reception, List<LigneTravailDto> Etapes, bool CocheesTropVite, CompteRenduDto? CompteRendu);
@@ -26,9 +32,10 @@ public sealed record DecisionControle(string? Remarque);
 
 public sealed record ReglageQualiteDto(bool Obligatoire);
 
-public sealed record PointControleDto(int Id, string Section, string Libelle, TypePoste[] Postes, int Ordre, bool Actif, int[] SaufServices);
+public sealed record PointControleDto(int Id, string Section, string Libelle, TypePoste[] Postes, int Ordre, bool Actif, int[] SaufServices, bool Reception);
 
-public sealed record SaisiePointControle(string? Section, string? Libelle, TypePoste[]? Postes, int? Ordre, bool? Actif, int[]? SaufServices = null);
+public sealed record SaisiePointControle(string? Section, string? Libelle, TypePoste[]? Postes, int? Ordre, bool? Actif, int[]? SaufServices = null,
+    bool Reception = false);
 
 /// <summary>
 /// Contrôle qualité avant la remise : le contrôleur suit la liste de contrôle sur tablette ou téléphone,
@@ -129,15 +136,15 @@ public static class QualiteEndpoints
 
         admin.MapGet("/points", async (AounAutoDbContext db, CancellationToken ct) =>
             (await db.PointsControle.AsNoTracking().ToListAsync(ct)).OrderBy(p => p.Ordre).ThenBy(p => p.Id)
-                .Select(p => new PointControleDto(p.Id, p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif, p.SaufServices)).ToList());
+                .Select(p => new PointControleDto(p.Id, p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif, p.SaufServices, p.Reception)).ToList());
 
         admin.MapPost("/points", async (SaisiePointControle s, AounAutoDbContext db, CancellationToken ct) =>
         {
-            var ordre = s.Ordre ?? ((await db.PointsControle.MaxAsync(p => (int?)p.Ordre, ct) ?? 0) + 10);
+            var ordre = s.Ordre ?? ((await db.PointsControle.Where(p => p.Reception == s.Reception).MaxAsync(p => (int?)p.Ordre, ct) ?? 0) + 10);
             PointControle point;
             try
             {
-                point = PointControle.Creer(s.Section, s.Libelle, s.Postes, ordre, s.SaufServices);
+                point = PointControle.Creer(s.Section, s.Libelle, s.Postes, ordre, s.SaufServices, s.Reception);
             }
             catch (ArgumentException e)
             {
@@ -145,7 +152,7 @@ public static class QualiteEndpoints
             }
             db.PointsControle.Add(point);
             await db.SaveChangesAsync(ct);
-            return Results.Created($"/api/qualite/points/{point.Id}", new PointControleDto(point.Id, point.Section, point.Libelle, point.Postes, point.Ordre, point.Actif, point.SaufServices));
+            return Results.Created($"/api/qualite/points/{point.Id}", new PointControleDto(point.Id, point.Section, point.Libelle, point.Postes, point.Ordre, point.Actif, point.SaufServices, point.Reception));
         });
 
         admin.MapPut("/points/{id:int}", async (int id, SaisiePointControle s, AounAutoDbContext db, CancellationToken ct) =>
@@ -215,9 +222,7 @@ public static class QualiteEndpoints
                 .ToList();
         }
 
-        var reception = await db.Inspections.AsNoTracking().Where(i => i.PassageId == id)
-            .Select(i => new RappelReceptionDto(i.Kilometrage, i.Carburant, i.ObjetsLaisses, i.Degats.Count, i.Photos.Count))
-            .SingleOrDefaultAsync(ct);
+        var reception = await RappelReceptionDto.LireAsync(db, id, ct);
         var lignes = await db.LignesTravail.AsNoTracking().Where(l => l.PassageId == id).OrderBy(l => l.Ordre).ToListAsync(ct);
         var compteRendu = await db.ComptesRendusMecanique.AsNoTracking().SingleOrDefaultAsync(c => c.PassageId == id, ct);
         return new FicheControleDto(Voiture(passage, controle), controle?.Remarque, modifiable, points, reception,

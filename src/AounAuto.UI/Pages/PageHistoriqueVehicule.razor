@@ -79,6 +79,17 @@ else
                             </ul>
                         }
                     </dd>
+                    @if (i.Points.Count > 0)
+                    {
+                        var defauts = i.Points.Where(x => x.Resultat == "NonConforme").ToList();
+                        <dt>Points vérifiés</dt>
+                        <dd>@i.Points.Count@(defauts.Count == 0 ? ", aucun défaut" : "")
+                            @if (defauts.Count > 0)
+                            {
+                                <ul>@foreach (var d in defauts) { <li>@PointsInspection.Resume(d.Section, d.Libelle, d.Note)</li> }</ul>
+                            }
+                        </dd>
+                    }
                     @if (i.ObjetsLaisses is not null)
                     {
                         <dt>Objets laissés</dt><dd>@i.ObjetsLaisses</dd>

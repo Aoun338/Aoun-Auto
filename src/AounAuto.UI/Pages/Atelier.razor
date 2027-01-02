@@ -108,7 +108,11 @@ else
                 </div>
             }
             <div class="d-flex flex-wrap align-center gap-2 mt-2">
-                @if (p.Inspectee)
+                @if (p.Inspectee && p.PointsArriveeRestants > 0)
+                {
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Warning" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection : reste @p.PointsArriveeRestants</MudButton>
+                }
+                else if (p.Inspectee)
                 {
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.FactCheck" Href="@($"/atelier/{p.Id}/inspection")">Inspection</MudButton>
                 }

@@ -222,6 +222,7 @@ html, body {
 .aa-inspection__titre { font-size: 1rem; font-weight: 700; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 .aa-inspection__compte { font-weight: 500; font-size: .8125rem; color: var(--aa-texte-2); background: var(--aa-discret); border-radius: 999px; padding: 1px 8px; }
 .aa-segments { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.aa-segments--deux { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .aa-segments--grille { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 600px) { .aa-segments--grille { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .aa-segments__choix {
@@ -532,6 +533,7 @@ html, body {
 .aa-qc__barre--defaut > span { background: var(--aa-alerte); }
 .aa-qc__section-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .aa-qc__section-tete h2 { flex: 1; margin: 0; }
+.aa-arrivee + .aa-arrivee { margin-top: 18px; }
 .aa-qc__point { padding: 10px 0; border-top: 1px solid var(--aa-bordure); }
 .aa-qc__point:first-of-type { border-top: 0; }
 .aa-qc__libelle { font-size: .9375rem; margin-bottom: 8px; }

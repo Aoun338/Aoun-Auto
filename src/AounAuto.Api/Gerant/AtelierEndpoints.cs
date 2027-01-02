@@ -26,7 +26,8 @@ public sealed record PassageDto(
     string? Avantage = null, decimal? MontantAvantRemise = null, int NombreAvantages = 0,
     string? CategorieVehicule = null, string? Silhouette = null, string? Photo = null, Guid VehiculeId = default, bool Inspectee = false,
     string? Couleur = null, int? ModeleId = null, StatutControle? Controle = null, string? ControlePar = null,
-    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementDto>? Blocages = null);
+    int EtapesFaites = 0, int EtapesTotal = 0, List<SignalementDto>? Blocages = null,
+    int PointsArriveeRestants = 0);
 
 public sealed record NouveauPassage(string? Telephone, string? Nom, string? Immatriculation, string? Modele, string? Travaux, decimal? MontantTtc,
     TypePoste? Poste, int? DureeMinutes, int? CategorieVehiculeId = null, string? Couleur = null, int? ServiceId = null);
@@ -60,7 +61,8 @@ public static class AtelierEndpoints
                 .Where(p => p.Etape != EtapePassage.Payee || p.PayeeLe >= debutJour)
                 .ToListAsync(ct);
             var ids = passages.Select(p => p.Id).ToList();
-            var inspectes = (await db.Inspections.Where(i => ids.Contains(i.PassageId)).Select(i => i.PassageId).ToListAsync(ct)).ToHashSet();
+            var inspections = await db.Inspections.AsNoTracking().Where(i => ids.Contains(i.PassageId)).ToDictionaryAsync(i => i.PassageId, ct);
+            var pointsArrivee = await db.PointsControle.AsNoTracking().Where(p => p.Actif && p.Reception).ToListAsync(ct);
             var controles = await db.ControlesQualite.AsNoTracking().Where(c => ids.Contains(c.PassageId))
                 .Select(c => new { c.PassageId, c.Statut, c.ControlePar }).ToDictionaryAsync(c => c.PassageId, ct);
             var etapes = await db.LignesTravail.AsNoTracking().Where(l => ids.Contains(l.PassageId)).GroupBy(l => l.PassageId)
@@ -77,10 +79,14 @@ public static class AtelierEndpoints
                     ? (await offres.AvantagesAsync(p.ClientId, p.Poste, ct)).Count
                     : 0;
                 var controle = controles.GetValueOrDefault(p.Id);
-                resultat.Add(Dto(p, horloge.GetUtcNow(), inspectes.Contains(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre)
+                resultat.Add(Dto(p, horloge.GetUtcNow(), inspections.ContainsKey(p.Id), p.BonId is { } b ? nomsAvantages.GetValueOrDefault(b) : null, nombre)
                     with { Controle = controle?.Statut, ControlePar = controle?.Statut == StatutControle.Valide ? controle.ControlePar : null,
                         EtapesFaites = etapes.GetValueOrDefault(p.Id)?.Faites ?? 0, EtapesTotal = etapes.GetValueOrDefault(p.Id)?.Total ?? 0,
-                        Blocages = blocages[p.Id].Select(FichesTravail.Dto).ToList() });
+                        Blocages = blocages[p.Id].Select(FichesTravail.Dto).ToList(),
+                        PointsArriveeRestants = Inspection.Modifiable(p.Etape)
+                            ? PointControle.Applicables(pointsArrivee, p.Poste, p.ServiceId, reception: true)
+                                .Count(x => inspections.GetValueOrDefault(p.Id)?.Points.Any(r => r.PointId == x.Id) != true)
+                            : 0 });
             }
             return resultat;
         });

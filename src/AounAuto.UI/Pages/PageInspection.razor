@@ -51,6 +51,20 @@ else
         </div>
     </section>
 
+    @if (_points.Count > 0)
+    {
+        var restants = _points.Count(p => p.Resultat is null);
+        <section class="aa-inspection__bloc" aria-labelledby="points-arrivee">
+            <h2 class="aa-inspection__titre" id="points-arrivee">Points à vérifier
+                <span class="aa-inspection__compte">@(restants == 0 ? "tout est vérifié" : $"reste {restants}")</span></h2>
+            <PointsInspection Points="_points" Modifiable="_modifiable" Change="StateHasChanged" />
+            @if (_modifiable && _points.Any(p => p.Resultat == "NonConforme" && p.Section != PointsInspection.SectionClient))
+            {
+                <MudText Typo="Typo.caption" Class="d-block mt-2" Style="color:var(--aa-texte-2)">Placez chaque défaut sur la voiture ci-dessous et prenez-le en photo : c'est la preuve.</MudText>
+            }
+        </section>
+    }
+
     <section class="aa-inspection__bloc">
         <h2 class="aa-inspection__titre">Dégâts <span class="aa-inspection__compte">@(_degats.Count == 0 ? "aucun" : _degats.Count.ToString())</span></h2>
         @if (_sans3d)
@@ -210,6 +224,7 @@ else
     private DateTimeOffset? _faiteLe;
     private List<DegatInspection> _degats = [];
     private List<PhotoInspection> _photos = [];
+    private List<PointFiche> _points = [];
     private readonly Dictionary<Guid, string> _images = new();
 
     protected override async Task OnInitializedAsync()
@@ -218,6 +233,7 @@ else
         {
             _passage = (await Api.PassagesAsync())?.FirstOrDefault(p => p.Id == PassageId);
             _couleur = _passage?.Couleur;
+            _points = await Api.PointsInspectionAsync(PassageId);
             if (await Api.InspectionAsync(PassageId) is { } i)
             {
                 _kilometrage = i.Kilometrage;
@@ -373,8 +389,10 @@ else
         _enregistrement = true;
         try
         {
-            await Api.EnregistrerInspectionAsync(PassageId, _kilometrage, _carburant, _degats, _objets, _remarque, _couleur);
-            Snackbar.Add("Inspection enregistrée.", Severity.Success);
+            await Api.EnregistrerInspectionAsync(PassageId, _kilometrage, _carburant, _degats, _objets, _remarque, _couleur, _points);
+            var restants = _points.Count(p => p.Resultat is null);
+            Snackbar.Add(restants == 0 ? "Inspection enregistrée." : $"Inspection enregistrée. Reste {restants} point(s) à vérifier.",
+                restants == 0 ? Severity.Success : Severity.Warning);
             Navigation.NavigateTo("/atelier");
         }
         catch (ErreurApi e)

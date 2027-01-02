@@ -3342,6 +3342,9 @@ namespace AounAuto.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("integer[]");
 
+                    b.Property<bool>("Reception")
+                        .HasColumnType("boolean");
+
                     b.PrimitiveCollection<int[]>("SaufServices")
                         .IsRequired()
                         .HasColumnType("integer[]");
@@ -3363,6 +3366,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Kilométrage et carburant identiques à l'état des lieux",
                             Ordre = 10,
                             Postes = new int[0],
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Remise au client"
                         },
@@ -3373,6 +3377,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun nouveau dégât par rapport à l'état des lieux (rayure, bosse, éclat)",
                             Ordre = 20,
                             Postes = new int[0],
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Remise au client"
                         },
@@ -3383,6 +3388,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Objets personnels du client présents et remis à leur place",
                             Ordre = 30,
                             Postes = new int[0],
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Remise au client"
                         },
@@ -3393,6 +3399,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Siège, rétroviseurs et radio réglés comme à l'arrivée",
                             Ordre = 40,
                             Postes = new int[0],
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Remise au client"
                         },
@@ -3403,6 +3410,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protections retirées (housses, tapis papier, protège-volant)",
                             Ordre = 50,
                             Postes = new int[0],
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Remise au client"
                         },
@@ -3413,6 +3421,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie propre, sans trace de shampooing ni coulure",
                             Ordre = 60,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3423,6 +3432,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Carrosserie séchée : aucune goutte ni trace d'eau",
                             Ordre = 70,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3433,6 +3443,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres, pare-brise et rétroviseurs sans trace ni voile",
                             Ordre = 80,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3443,6 +3454,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Optiques avant et arrière propres",
                             Ordre = 90,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5 },
                             Section = "Extérieur"
                         },
@@ -3453,6 +3465,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Jantes et étriers propres, sans poussière de frein",
                             Ordre = 100,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3463,6 +3476,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Pneus propres (brillants si c'est prévu), sans projection sur la carrosserie",
                             Ordre = 110,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3473,6 +3487,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Passages de roue et bas de caisse rincés",
                             Ordre = 120,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3483,6 +3498,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Encadrements, seuils de porte et trappe à carburant essuyés",
                             Ordre = 130,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Extérieur"
                         },
@@ -3493,6 +3509,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sols, tapis et coffre aspirés",
                             Ordre = 140,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3503,6 +3520,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Sièges propres, sans tache ni miette (rails compris)",
                             Ordre = 150,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3513,6 +3531,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Tableau de bord, console et contre-portes dépoussiérés",
                             Ordre = 160,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3523,6 +3542,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Vitres intérieures sans buée ni trace",
                             Ordre = 170,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3533,6 +3553,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Volant, poignées et ceintures propres",
                             Ordre = 180,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3543,6 +3564,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune odeur forte de produit, aucune humidité",
                             Ordre = 190,
                             Postes = new[] { 1, 3 },
+                            Reception = false,
                             SaufServices = new[] { 1, 6, 7, 12 },
                             Section = "Intérieur"
                         },
@@ -3553,6 +3575,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Peinture vérifiée à la lampe : ni hologramme ni micro-rayure",
                             Ordre = 200,
                             Postes = new[] { 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
@@ -3563,6 +3586,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun résidu de polish ou de cire (joints, logos, plastiques)",
                             Ordre = 210,
                             Postes = new[] { 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
@@ -3573,6 +3597,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Plastiques extérieurs rénovés de façon uniforme",
                             Ordre = 220,
                             Postes = new[] { 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
@@ -3583,6 +3608,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Protection (cire ou céramique) appliquée sur toute la surface",
                             Ordre = 230,
                             Postes = new[] { 3 },
+                            Reception = false,
                             SaufServices = new[] { 4, 5, 12 },
                             Section = "Detailing"
                         },
@@ -3593,6 +3619,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Cuirs et tissus nettoyés, sans auréole",
                             Ordre = 240,
                             Postes = new[] { 3 },
+                            Reception = false,
                             SaufServices = new[] { 6, 7, 12 },
                             Section = "Detailing"
                         },
@@ -3603,6 +3630,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Niveaux contrôlés : huile, refroidissement, frein, lave-glace",
                             Ordre = 250,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3613,6 +3641,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Bouchons, jauge et capot bien fermés",
                             Ordre = 260,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3623,6 +3652,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune fuite sous le véhicule",
                             Ordre = 270,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3633,6 +3663,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Roues serrées au couple (si elles ont été démontées)",
                             Ordre = 280,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3643,6 +3674,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucun voyant allumé au tableau de bord, moteur tournant",
                             Ordre = 290,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3653,6 +3685,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Essai routier fait : freinage, direction, aucun bruit anormal",
                             Ordre = 300,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3663,6 +3696,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Pièces remplacées mises de côté pour le client",
                             Ordre = 310,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3673,6 +3707,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Prochaine vidange notée (étiquette ou carnet)",
                             Ordre = 320,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3683,6 +3718,7 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Aucune trace de graisse (volant, levier, sièges, poignées, carrosserie)",
                             Ordre = 330,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
                         },
@@ -3693,8 +3729,141 @@ namespace AounAuto.Infrastructure.Migrations
                             Libelle = "Outils, chiffons et bouchons retirés du véhicule",
                             Ordre = 340,
                             Postes = new[] { 2 },
+                            Reception = false,
                             SaufServices = new int[0],
                             Section = "Mécanique"
+                        },
+                        new
+                        {
+                            Id = 101,
+                            Actif = true,
+                            Libelle = "Tour complet de la voiture (360°)",
+                            Ordre = 1010,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 102,
+                            Actif = true,
+                            Libelle = "Rayures et bosses",
+                            Ordre = 1020,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 103,
+                            Actif = true,
+                            Libelle = "Éclats de peinture, peinture ou vernis qui se décolle",
+                            Ordre = 1030,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 104,
+                            Actif = true,
+                            Libelle = "Jantes : rayures et traces de trottoir",
+                            Ordre = 1040,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 105,
+                            Actif = true,
+                            Libelle = "Vitres et phares : fissures, impacts",
+                            Ordre = 1050,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 106,
+                            Actif = true,
+                            Libelle = "Plastiques, joints et baguettes extérieurs",
+                            Ordre = 1060,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Extérieur"
+                        },
+                        new
+                        {
+                            Id = 107,
+                            Actif = true,
+                            Libelle = "Écrans et compteur",
+                            Ordre = 1070,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 108,
+                            Actif = true,
+                            Libelle = "Volant et boutons",
+                            Ordre = 1080,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 109,
+                            Actif = true,
+                            Libelle = "Sièges et garnitures",
+                            Ordre = 1090,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 110,
+                            Actif = true,
+                            Libelle = "Ciel de toit et habillages intérieurs",
+                            Ordre = 1100,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 111,
+                            Actif = true,
+                            Libelle = "Taches, déchirures et brûlures déjà présentes",
+                            Ordre = 1110,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Intérieur"
+                        },
+                        new
+                        {
+                            Id = 112,
+                            Actif = true,
+                            Libelle = "Client informé des défauts avant de commencer",
+                            Ordre = 1120,
+                            Postes = new[] { 3 },
+                            Reception = true,
+                            SaufServices = new int[0],
+                            Section = "Avec le client"
                         });
                 });
 
@@ -4624,9 +4793,43 @@ namespace AounAuto.Infrastructure.Migrations
                                 .HasForeignKey("InspectionId");
                         });
 
+                    b.OwnsMany("AounAuto.Domain.Qualite.ReponseControle", "Points", b1 =>
+                        {
+                            b1.Property<Guid>("InspectionId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<string>("Libelle")
+                                .IsRequired();
+
+                            b1.Property<string>("Note");
+
+                            b1.Property<int>("PointId");
+
+                            b1.Property<string>("Resultat")
+                                .IsRequired();
+
+                            b1.Property<string>("Section")
+                                .IsRequired();
+
+                            b1.HasKey("InspectionId", "__synthesizedOrdinal");
+
+                            b1.ToTable("Inspections");
+
+                            b1
+                                .ToJson("Points")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("InspectionId");
+                        });
+
                     b.Navigation("Degats");
 
                     b.Navigation("Passage");
+
+                    b.Navigation("Points");
                 });
 
             modelBuilder.Entity("AounAuto.Domain.Atelier.Passage", b =>

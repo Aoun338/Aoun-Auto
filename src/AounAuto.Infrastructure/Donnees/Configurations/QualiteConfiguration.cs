@@ -12,7 +12,7 @@ internal sealed class PointControleConfiguration : IEntityTypeConfiguration<Poin
     public void Configure(EntityTypeBuilder<PointControle> builder)
     {
         builder.ToTable("PointsControle");
-        // Les points de départ ont les numéros 1 à 34 : ceux de l'admin commencent à 1000.
+        // Les points de départ ont les numéros 1 à 34 (remise) et 101 à 112 (arrivée) : ceux de l'admin commencent à 1000.
         builder.Property(p => p.Id).HasIdentityOptions(startValue: 1000);
         builder.Property(p => p.Section).HasMaxLength(PointControle.SectionMaximum).IsRequired();
         builder.Property(p => p.Libelle).HasMaxLength(PointControle.LibelleMaximum).IsRequired();

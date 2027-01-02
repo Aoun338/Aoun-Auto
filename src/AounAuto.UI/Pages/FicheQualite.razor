@@ -48,6 +48,11 @@ else
                 <dt>Carburant</dt><dd>@Carburant(r.Carburant)</dd>
                 <dt>Objets laissés</dt><dd>@(r.ObjetsLaisses ?? "aucun noté")</dd>
                 <dt>Dégâts notés</dt><dd>@(r.Degats == 0 ? "aucun" : $"{r.Degats}")@(r.Photos > 0 ? $" · {r.Photos} photo(s)" : "")</dd>
+                @if (r.Defauts.Count > 0)
+                {
+                    <dt>Défauts vus</dt>
+                    <dd><ul>@foreach (var d in r.Defauts) { <li>@PointsInspection.Resume(d.Section, d.Libelle, d.Note)</li> }</ul></dd>
+                }
             </dl>
         </section>
     }

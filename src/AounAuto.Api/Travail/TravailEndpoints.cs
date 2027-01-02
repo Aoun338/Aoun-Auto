@@ -273,8 +273,7 @@ public static class TravailEndpoints
                 StatutLigne.AFaire, null, null, null)).ToList();
         var controle = await db.ControlesQualite.AsNoTracking().SingleOrDefaultAsync(c => c.PassageId == p.Id, ct);
         var retouche = controle?.Statut == StatutControle.ARetoucher;
-        var reception = await db.Inspections.AsNoTracking().Where(i => i.PassageId == p.Id)
-            .Select(i => new RappelReceptionDto(i.Kilometrage, i.Carburant, i.ObjetsLaisses, i.Degats.Count, i.Photos.Count)).SingleOrDefaultAsync(ct);
+        var reception = await RappelReceptionDto.LireAsync(db, p.Id, ct);
         // Ce que le contrôle renvoie souvent à ce poste : le rappel utile juste avant l'envoi.
         var depuis = maintenant.AddDays(-60);
         var souvent = await db.DefautsReleves.AsNoTracking().Where(d => d.Poste == p.Poste && d.Le >= depuis).GroupBy(d => d.Libelle)
