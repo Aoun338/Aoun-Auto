@@ -1,3 +1,5 @@
+using AounAuto.Domain.Qualite;
+
 namespace AounAuto.Domain.Atelier;
 
 public enum NiveauCarburant
@@ -54,6 +56,9 @@ public class Inspection
 
     public List<Degat> Degats { get; set; } = [];
     public List<PhotoInspection> Photos { get; set; } = [];
+
+    /// <summary>Réponses aux points à vérifier à l'arrivée (extérieur, intérieur, client), surtout avant un detailing.</summary>
+    public List<ReponseControle> Points { get; set; } = [];
 
     /// <summary>Modifiable tant que la voiture n'est pas annoncée prête : après, c'est une preuve, on n'y touche plus.</summary>
     public static bool Modifiable(EtapePassage etape) => etape is EtapePassage.Recue or EtapePassage.EnCours;

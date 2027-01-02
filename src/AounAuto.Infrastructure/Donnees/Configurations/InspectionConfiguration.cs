@@ -25,6 +25,12 @@ internal sealed class InspectionConfiguration : IEntityTypeConfiguration<Inspect
             d.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
             d.Property(x => x.Note).HasMaxLength(200);
         });
+        // Comme les réponses du contrôle qualité : une colonne jsonb suffit.
+        builder.OwnsMany(i => i.Points, r =>
+        {
+            r.ToJson();
+            r.Property(x => x.Resultat).HasConversion<string>();
+        });
         builder.HasMany(i => i.Photos).WithOne().HasForeignKey(p => p.InspectionId).OnDelete(DeleteBehavior.Cascade);
     }
 }

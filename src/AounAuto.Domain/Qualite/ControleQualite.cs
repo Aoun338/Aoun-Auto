@@ -21,14 +21,18 @@ public class PointControle
     /// <summary>Services qui n'ont pas ce point (pas de contrôle de l'intérieur pour un lavage extérieur).</summary>
     public int[] SaufServices { get; private set; } = [];
 
+    /// <summary>Vrai : vérifié à l'arrivée, pendant l'inspection. Faux : vérifié au contrôle qualité, avant la remise.</summary>
+    public bool Reception { get; private set; }
+
     public int Ordre { get; private set; }
     public bool Actif { get; private set; } = true;
 
     private PointControle() { }
 
-    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, IEnumerable<int>? saufServices = null)
+    public static PointControle Creer(string? section, string? libelle, IEnumerable<TypePoste>? postes, int ordre, IEnumerable<int>? saufServices = null,
+        bool reception = false)
     {
-        var point = new PointControle();
+        var point = new PointControle { Reception = reception };
         point.Modifier(section, libelle, postes, ordre, true, saufServices);
         return point;
     }
@@ -52,9 +56,12 @@ public class PointControle
 
     public bool Concerne(TypePoste poste) => Postes.Length == 0 || Postes.Contains(poste);
 
-    /// <summary>Les points actifs à vérifier pour une voiture de ce poste et de ce service, dans l'ordre d'affichage.</summary>
-    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste, int? serviceId = null) =>
-        points.Where(p => p.Actif && p.Concerne(poste) && !(serviceId is { } s && p.SaufServices.Contains(s))).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
+    /// <summary>
+    /// Les points actifs à vérifier pour une voiture de ce poste et de ce service, dans l'ordre d'affichage :
+    /// ceux du contrôle qualité, ou ceux de l'arrivée si <paramref name="reception"/>.
+    /// </summary>
+    public static List<PointControle> Applicables(IEnumerable<PointControle> points, TypePoste poste, int? serviceId = null, bool reception = false) =>
+        points.Where(p => p.Actif && p.Reception == reception && p.Concerne(poste) && !(serviceId is { } s && p.SaufServices.Contains(s))).OrderBy(p => p.Ordre).ThenBy(p => p.Id).ToList();
 }
 
 public enum StatutControle
@@ -84,6 +91,27 @@ public class ReponseControle
     public string Libelle { get; set; } = "";
     public ResultatPoint Resultat { get; set; }
     public string? Note { get; set; }
+
+    /// <summary>Vérifie la saisie et recopie les libellés ; seuls les points de la liste de cette voiture sont acceptés.</summary>
+    public static List<ReponseControle> Lire(IReadOnlyCollection<PointControle> applicables, IEnumerable<SaisiePoint>? saisies)
+    {
+        var parId = applicables.ToDictionary(p => p.Id);
+        var reponses = new List<ReponseControle>();
+        foreach (var s in saisies ?? [])
+        {
+            if (!parId.TryGetValue(s.PointId, out var point))
+                throw new ArgumentException("Ce point ne fait pas partie de la liste de cette voiture.");
+            if (!Enum.IsDefined(s.Resultat))
+                throw new ArgumentException("Réponse inconnue.");
+            var note = string.IsNullOrWhiteSpace(s.Note) ? null : s.Note.Trim();
+            if (note?.Length > NoteMaximum)
+                throw new ArgumentException($"Une note fait {NoteMaximum} caractères au maximum.");
+            if (reponses.Any(r => r.PointId == s.PointId))
+                throw new ArgumentException("Un point a reçu deux réponses.");
+            reponses.Add(new ReponseControle { PointId = point.Id, Section = point.Section, Libelle = point.Libelle, Resultat = s.Resultat, Note = note });
+        }
+        return reponses;
+    }
 }
 
 public sealed record SaisiePoint(int PointId, ResultatPoint Resultat, string? Note);
@@ -145,22 +173,7 @@ public class ControleQualite
     {
         if (Statut == StatutControle.Valide)
             throw new InvalidOperationException("Cette voiture a déjà passé le contrôle.");
-        var parId = applicables.ToDictionary(p => p.Id);
-        var nouvelles = new List<ReponseControle>();
-        foreach (var s in saisies ?? [])
-        {
-            if (!parId.TryGetValue(s.PointId, out var point))
-                throw new ArgumentException("Ce point ne fait pas partie de la liste de cette voiture.");
-            if (!Enum.IsDefined(s.Resultat))
-                throw new ArgumentException("Réponse inconnue.");
-            var note = string.IsNullOrWhiteSpace(s.Note) ? null : s.Note.Trim();
-            if (note?.Length > ReponseControle.NoteMaximum)
-                throw new ArgumentException($"Une note fait {ReponseControle.NoteMaximum} caractères au maximum.");
-            if (nouvelles.Any(r => r.PointId == s.PointId))
-                throw new ArgumentException("Un point a reçu deux réponses.");
-            nouvelles.Add(new ReponseControle { PointId = point.Id, Section = point.Section, Libelle = point.Libelle, Resultat = s.Resultat, Note = note });
-        }
-        Reponses = nouvelles;
+        Reponses = ReponseControle.Lire(applicables, saisies);
     }
 
     /// <summary>Points de la liste encore sans réponse.</summary>

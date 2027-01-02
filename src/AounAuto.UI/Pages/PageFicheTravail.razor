@@ -52,10 +52,15 @@ else
         </MudAlert>
     }
 
-    @if (f.Reception is { } r && (r.Degats > 0 || r.ObjetsLaisses is not null))
+    @if (f.Reception is { } r && (r.Degats > 0 || r.Defauts.Count > 0 || r.ObjetsLaisses is not null))
     {
         <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
             @(r.Degats > 0 ? $"{r.Degats} dégât(s) déjà noté(s) à la réception. " : "")@(r.ObjetsLaisses is null ? "" : $"Objets du client : {r.ObjetsLaisses}")
+            @if (r.Defauts.Count > 0)
+            {
+                <div>Défauts vus à l'arrivée :</div>
+                <ul style="margin:0;padding-left:18px">@foreach (var d in r.Defauts) { <li>@PointsInspection.Resume(d.Section, d.Libelle, d.Note)</li> }</ul>
+            }
         </MudAlert>
     }
 

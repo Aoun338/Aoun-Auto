@@ -38,12 +38,13 @@ public class InspectionApiTests(BaseDeTestFixture baseDeTest)
         return (factory, await factory.ClientConnecteAsync(ApiFactory.TelephoneGerant), dossier);
     }
 
-    private static async Task<Guid> CreerPassage(HttpClient client, string? telephone = null, string immatriculation = "200 TU 1234")
+    private static async Task<Guid> CreerPassage(HttpClient client, string? telephone = null, string immatriculation = "200 TU 1234",
+        string poste = "Lavage")
     {
         var reponse = await client.PostAsJsonAsync("/api/gerant/passages", new
         {
             telephone = telephone ?? ApiFactory.NumeroAuHasard(), nom = "Sami", immatriculation, modele = "Clio", travaux = "Lavage complet",
-            poste = "Lavage", dureeMinutes = 60,
+            poste, dureeMinutes = 60,
         });
         Assert.Equal(HttpStatusCode.Created, reponse.StatusCode);
         return (await reponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
@@ -215,6 +216,70 @@ public class InspectionApiTests(BaseDeTestFixture baseDeTest)
         using var _f = factory;
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/gerant/vehicules/{Guid.NewGuid()}/historique")).StatusCode);
+    }
+
+    // Points à vérifier à l'arrivée
+
+    private sealed record PointLu(int Id, string Section, string Libelle, string? Resultat, string? Note);
+
+    private static async Task<List<PointLu>> Points(HttpClient client, Guid passage) =>
+        (await client.GetFromJsonAsync<List<PointLu>>($"/api/gerant/passages/{passage}/inspection/points", Json))!;
+
+    private static async Task<int> Restants(HttpClient client, Guid passage) =>
+        (await client.GetFromJsonAsync<JsonElement>("/api/gerant/passages")).EnumerateArray()
+            .Single(p => p.GetProperty("id").GetGuid() == passage).GetProperty("pointsArriveeRestants").GetInt32();
+
+    [Fact]
+    public async Task Points_seulement_pour_le_detailing()
+    {
+        var (factory, client, _) = await DemarrerAsync();
+        using var _f = factory;
+        var lavage = await CreerPassage(client);
+        var detailing = await CreerPassage(client, poste: "Detailing");
+
+        Assert.Empty(await Points(client, lavage));
+        var points = await Points(client, detailing);
+        Assert.Equal(["Extérieur", "Intérieur", "Avec le client"], points.Select(p => p.Section).Distinct());
+        Assert.Equal(12, points.Count);
+        Assert.Equal((0, 12), (await Restants(client, lavage), await Restants(client, detailing)));
+    }
+
+    [Fact]
+    public async Task Points_gardes_puis_montres_au_poste_et_figes_quand_la_voiture_est_prete()
+    {
+        var (factory, client, _) = await DemarrerAsync();
+        using var _f = factory;
+        var passage = await CreerPassage(client, poste: "Detailing");
+
+        (await Enregistrer(client, passage, new { kilometrage = 10, points = new object[]
+        {
+            new { pointId = 102, resultat = "NonConforme", note = " Griffe aile droite " }, new { pointId = 107, resultat = "Conforme" },
+        } })).EnsureSuccessStatusCode();
+        // Un enregistrement sans « points » (ancienne version de l'appli ouverte) n'efface rien.
+        (await Enregistrer(client, passage, new { kilometrage = 11 })).EnsureSuccessStatusCode();
+
+        Assert.Equal(10, await Restants(client, passage));
+        Assert.Equal("Griffe aile droite", (await Points(client, passage)).Single(p => p.Id == 102).Note);
+        var fiche = await client.GetFromJsonAsync<JsonElement>($"/api/qualite/passages/{passage}");
+        Assert.Equal("Rayures et bosses", Assert.Single(fiche.GetProperty("reception").GetProperty("defauts").EnumerateArray()).GetProperty("libelle").GetString());
+        // Les points de l'arrivée ne se mélangent pas à ceux du contrôle avant remise.
+        Assert.DoesNotContain(fiche.GetProperty("points").EnumerateArray(), p => p.GetProperty("id").GetInt32() is > 100 and < 1000);
+
+        await MarquerPrete(passage);
+        Assert.Equal([102, 107], (await Points(client, passage)).Select(p => p.Id));
+        Assert.Equal(0, await Restants(client, passage));
+    }
+
+    [Fact]
+    public async Task Point_hors_de_la_liste_400()
+    {
+        var (factory, client, _) = await DemarrerAsync();
+        using var _f = factory;
+        var lavage = await CreerPassage(client);
+
+        // 102 est réservé au detailing, 1 est un point de la remise.
+        foreach (var id in new[] { 102, 1 })
+            Assert.Equal(HttpStatusCode.BadRequest, (await Enregistrer(client, lavage, new { points = new[] { new { pointId = id, resultat = "Conforme" } } })).StatusCode);
     }
 
     // Photos

@@ -108,8 +108,16 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     }
 
     public Task EnregistrerInspectionAsync(Guid passageId, int? kilometrage, string? carburant, List<DegatInspection> degats, string? objetsLaisses,
-        string? remarque, string? couleur = null) =>
-        PutAsync($"api/gerant/passages/{passageId}/inspection", new { kilometrage, carburant, degats, objetsLaisses, remarque, couleur });
+        string? remarque, string? couleur = null, IEnumerable<PointFiche>? points = null) =>
+        PutAsync($"api/gerant/passages/{passageId}/inspection", new
+        {
+            kilometrage, carburant, degats, objetsLaisses, remarque, couleur,
+            points = points?.Where(p => p.Resultat is not null).Select(p => new { pointId = p.Id, resultat = p.Resultat, note = p.Note }),
+        });
+
+    /// <summary>Les points à vérifier à l'arrivée pour cette voiture (vide : aucun).</summary>
+    public async Task<List<PointFiche>> PointsInspectionAsync(Guid passageId) =>
+        await GetAsync<List<PointFiche>>($"api/gerant/passages/{passageId}/inspection/points") ?? [];
 
     public async Task AjouterPhotoAsync(Guid passageId, Stream contenu, string type)
     {
@@ -548,7 +556,7 @@ public sealed class ClientApi(HttpClient http, EtatConnexion etat)
     public Task<List<PointControleEdition>?> PointsControleAsync() => GetAsync<List<PointControleEdition>>("api/qualite/points");
 
     public Task AjouterPointControleAsync(PointControleEdition p) =>
-        EnvoyerAsync(HttpMethod.Post, "api/qualite/points", new { p.Section, p.Libelle, p.Postes, p.SaufServices });
+        EnvoyerAsync(HttpMethod.Post, "api/qualite/points", new { p.Section, p.Libelle, p.Postes, p.SaufServices, p.Reception });
 
     public Task ModifierPointControleAsync(PointControleEdition p) =>
         PutAsync($"api/qualite/points/{p.Id}", new { p.Section, p.Libelle, p.Postes, p.Ordre, p.Actif, p.SaufServices });

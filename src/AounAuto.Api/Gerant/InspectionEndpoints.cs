@@ -1,6 +1,8 @@
 using System.Security.Claims;
 using AounAuto.Domain.Atelier;
+using AounAuto.Api.Equipe;
 using AounAuto.Api.Travail;
+using AounAuto.Domain.Qualite;
 using AounAuto.Infrastructure.Atelier;
 using AounAuto.Infrastructure.Donnees;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +16,13 @@ public sealed record PhotoDto(Guid Id, DateTimeOffset AjouteeLe);
 
 public sealed record InspectionDto(
     Guid PassageId, int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto> Degats, List<PhotoDto> Photos,
-    string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable);
+    string? ObjetsLaisses, string? Remarque, DateTimeOffset FaiteLe, string? FaitePar, bool Modifiable,
+    List<PointFicheDto> Points);
 
+/// <summary>Points : réponses aux points à vérifier à l'arrivée ; null = ne pas y toucher.</summary>
 public sealed record EnregistrementInspection(
-    int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto>? Degats, string? ObjetsLaisses, string? Remarque, string? Couleur = null);
+    int? Kilometrage, NiveauCarburant? Carburant, List<DegatDto>? Degats, string? ObjetsLaisses, string? Remarque, string? Couleur = null,
+    List<SaisiePoint>? Points = null);
 
 public sealed record PassageHistoriqueDto(Guid Id, DateTimeOffset RecueLe, string Travaux, EtapePassage Etape, decimal? MontantTtc, InspectionDto? Inspection,
     TravailPasseDto Travail, bool AutreProprietaire);
@@ -47,6 +52,21 @@ public static class InspectionEndpoints
             return inspection is null ? Results.NoContent() : Results.Ok(Dto(inspection, passage.Etape));
         });
 
+        // La liste à suivre, avec les réponses déjà données : vide pour une voiture sans point à vérifier à l'arrivée.
+        groupe.MapGet("/passages/{id:guid}/inspection/points", async (Guid id, AounAutoDbContext db, CancellationToken ct) =>
+        {
+            var passage = await db.Passages.AsNoTracking().SingleOrDefaultAsync(p => p.Id == id, ct);
+            if (passage is null)
+                return Results.NotFound();
+            var reponses = (await db.Inspections.AsNoTracking().SingleOrDefaultAsync(i => i.PassageId == id, ct))?.Points ?? [];
+            // Voiture prête : on montre ce qui a été vérifié, même si la liste a changé depuis.
+            if (!Inspection.Modifiable(passage.Etape))
+                return Results.Ok(reponses.Select(Dto).ToList());
+            var parId = reponses.ToDictionary(r => r.PointId);
+            return Results.Ok((await PointsAsync(db, passage, ct)).Select(p => new PointFicheDto(p.Id, p.Section, p.Libelle,
+                parId.GetValueOrDefault(p.Id)?.Resultat, parId.GetValueOrDefault(p.Id)?.Note)).ToList());
+        });
+
         groupe.MapPut("/passages/{id:guid}/inspection", async (Guid id, EnregistrementInspection e, AounAutoDbContext db,
             TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct) =>
         {
@@ -72,7 +92,22 @@ public static class InspectionEndpoints
             if (!Inspection.Modifiable(passage.Etape))
                 return Results.BadRequest(new { erreur = "La voiture est prête : l'inspection ne se modifie plus." });
 
+            List<ReponseControle>? points = null;
+            if (e.Points is not null)
+            {
+                try
+                {
+                    points = ReponseControle.Lire(await PointsAsync(db, passage, ct), e.Points);
+                }
+                catch (ArgumentException erreur)
+                {
+                    return Results.BadRequest(new { erreur = erreur.Message });
+                }
+            }
+
             var inspection = await ObtenirOuCreerAsync(db, id, horloge, moi, ct);
+            if (points is not null)
+                inspection.Points = points;
             inspection.Kilometrage = e.Kilometrage;
             inspection.Carburant = e.Carburant;
             inspection.ObjetsLaisses = Nettoyer(e.ObjetsLaisses);
@@ -177,6 +212,12 @@ public static class InspectionEndpoints
         return app;
     }
 
+    private static async Task<List<PointControle>> PointsAsync(AounAutoDbContext db, Passage passage, CancellationToken ct) =>
+        PointControle.Applicables(await db.PointsControle.AsNoTracking().Where(p => p.Actif && p.Reception).ToListAsync(ct),
+            passage.Poste, passage.ServiceId, reception: true);
+
+    private static PointFicheDto Dto(ReponseControle r) => new(r.PointId, r.Section, r.Libelle, r.Resultat, r.Note);
+
     private static IQueryable<Inspection> Requete(AounAutoDbContext db) => db.Inspections.AsNoTracking().Include(i => i.Photos);
 
     private static async Task<Inspection> ObtenirOuCreerAsync(AounAutoDbContext db, Guid passageId, TimeProvider horloge, ClaimsPrincipal moi, CancellationToken ct)
@@ -192,7 +233,8 @@ public static class InspectionEndpoints
     private static InspectionDto Dto(Inspection i, EtapePassage etape) => new(i.PassageId, i.Kilometrage, i.Carburant,
         i.Degats.Select(d => new DegatDto(d.Zone, d.Type, d.Note, d.X, d.Y, d.Z)).ToList(),
         i.Photos.OrderBy(p => p.AjouteeLe).Select(p => new PhotoDto(p.Id, p.AjouteeLe)).ToList(),
-        i.ObjetsLaisses, i.Remarque, i.FaiteLe, i.FaitePar, Inspection.Modifiable(etape));
+        i.ObjetsLaisses, i.Remarque, i.FaiteLe, i.FaitePar, Inspection.Modifiable(etape),
+        i.Points.Select(Dto).ToList());
 
     private static string? Nettoyer(string? texte) => string.IsNullOrWhiteSpace(texte) ? null : texte.Trim();
 

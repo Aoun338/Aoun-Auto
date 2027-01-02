@@ -1,0 +1,96 @@
+@* Points à vérifier à l'arrivée, avant de toucher la voiture (surtout avant un detailing). Un geste par groupe quand
+   tout va bien ; seul un défaut demande quelques mots. Rien n'est envoyé ici : la page d'inspection enregistre le tout. *@
+
+@foreach (var bloc in Points.GroupBy(p => p.Section))
+{
+    var id = $"arrivee-{bloc.First().Id}";
+    var restants = bloc.Count(p => p.Resultat is null);
+    <div class="aa-arrivee" role="group" aria-labelledby="@id">
+        <div class="aa-qc__section-tete">
+            <h3 class="aa-inspection__titre" id="@id">@bloc.Key <span class="aa-inspection__compte">@(bloc.Count() - restants)/@bloc.Count()</span></h3>
+            @if (Modifiable && restants > 0 && bloc.Count() > 1)
+            {
+                <MudButton Size="Size.Small" Variant="Variant.Text" Color="Color.Success" StartIcon="@Icons.Material.Filled.DoneAll"
+                           OnClick="@(() => ResteOkAsync(bloc))">@(restants == bloc.Count() ? "Tout est OK" : "Le reste est OK")</MudButton>
+            }
+        </div>
+        @foreach (var p in bloc)
+        {
+            var groupe = $"arrivee-point-{p.Id}";
+            <div class="aa-qc__point">
+                <div class="aa-qc__libelle" id="@groupe">@p.Libelle</div>
+                @if (Modifiable)
+                {
+                    <div class="aa-segments aa-qc__choix" role="radiogroup" aria-labelledby="@groupe">
+                        @foreach (var (cle, icone) in Choix)
+                        {
+                            <button type="button" role="radio" class="aa-segments__choix" data-r="@cle" aria-checked="@(p.Resultat == cle ? "true" : "false")"
+                                    @onclick="() => RepondreAsync(p, cle)">
+                                <MudIcon Icon="@icone" Size="Size.Small" />@Nom(p.Section, cle)
+                            </button>
+                        }
+                    </div>
+                    @if (p.Resultat == "NonConforme")
+                    {
+                        <div class="aa-qc__note">
+                            <MudTextField T="string" @bind-Value="p.Note" Label="@(OuiNon(p.Section) ? "Pourquoi" : "Ce que vous voyez")"
+                                          Placeholder="@(OuiNon(p.Section) ? "client parti, à appeler" : "griffe sur l'aile avant droite")" MaxLength="300" Margin="Margin.Dense" />
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div>
+                        <span class="aa-qc__resultat aa-qc__resultat--@p.Resultat">@Nom(p.Section, p.Resultat)</span>
+                        @if (p.Note is not null) { <span class="aa-inspection__note"> · @p.Note</span> }
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public List<PointFiche> Points { get; set; } = [];
+    [Parameter] public bool Modifiable { get; set; }
+    [Parameter] public EventCallback Change { get; set; }
+
+    /// <summary>Section des questions posées au client : on y répond par oui ou non, pas par « OK » ou « Défaut ».</summary>
+    internal const string SectionClient = "Avec le client";
+
+    private static readonly (string Cle, string Icone)[] Choix =
+    [
+        ("Conforme", Icons.Material.Filled.Check),
+        ("NonConforme", Icons.Material.Filled.Close),
+        ("NonApplicable", Icons.Material.Filled.Remove),
+    ];
+
+    private static bool OuiNon(string section) => section == SectionClient;
+
+    internal static string Nom(string section, string? resultat) => resultat switch
+    {
+        "Conforme" => OuiNon(section) ? "Oui" : "OK",
+        "NonConforme" => OuiNon(section) ? "Non" : "Défaut",
+        "NonApplicable" => "N/A",
+        _ => "non vérifié",
+    };
+
+    /// <summary>Un défaut en une ligne, pour le poste, le contrôle qualité et l'historique.</summary>
+    internal static string Resume(string section, string libelle, string? note) =>
+        $"{libelle}{(OuiNon(section) ? " : non" : "")}{(note is null ? "" : $" ({note})")}";
+
+    private Task RepondreAsync(PointFiche p, string resultat)
+    {
+        p.Resultat = p.Resultat == resultat ? null : resultat; // un second appui efface la réponse
+        if (p.Resultat != "NonConforme")
+            p.Note = null;
+        return Change.InvokeAsync();
+    }
+
+    private Task ResteOkAsync(IEnumerable<PointFiche> bloc)
+    {
+        foreach (var p in bloc.Where(p => p.Resultat is null))
+            p.Resultat = "Conforme";
+        return Change.InvokeAsync();
+    }
+}

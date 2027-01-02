@@ -6,7 +6,13 @@
 <PageTitle>Points de contrôle · Aoun Auto</PageTitle>
 
 <EnTete Sur="Contrôle qualité" Titre="Points de contrôle"
-        Texte="La liste que le contrôleur suit avant chaque remise. Sans poste coché, le point vaut pour toutes les voitures. Un point retiré reste dans les anciens contrôles." />
+        Texte="@(_reception ? "Ce qu'on regarde à l'arrivée, pendant l'inspection, avant de toucher la voiture." : "La liste que le contrôleur suit avant chaque remise.")" />
+<MudText Typo="Typo.body2" Class="mb-3" Style="color:var(--aa-texte-2)">Sans poste coché, le point vaut pour toutes les voitures. Un point retiré reste dans les anciens contrôles.</MudText>
+
+<div class="aa-segments aa-segments--deux mb-4" role="radiogroup" aria-label="Moment du contrôle">
+    <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_reception ? "false" : "true")" @onclick="() => ChangerMoment(false)">Avant la remise</button>
+    <button type="button" role="radio" class="aa-segments__choix" aria-checked="@(_reception ? "true" : "false")" @onclick="() => ChangerMoment(true)">À l'arrivée</button>
+</div>
 
 <MudPaper Class="pa-3 mb-4" Elevation="1">
     <MudText Typo="Typo.subtitle1"><b>Nouveau point</b></MudText>
@@ -28,7 +34,7 @@
 }
 else
 {
-    @foreach (var bloc in _points.GroupBy(p => p.Section))
+    @foreach (var bloc in _points.Where(p => p.Reception == _reception).GroupBy(p => p.Section))
     {
         <h2 class="aa-section">@bloc.Key</h2>
         <div class="aa-liste">
@@ -80,7 +86,7 @@ else
     private List<Methode> _services = [];
     private PointControleEdition _nouveau = new();
     private int? _edition;
-    private bool _enCours;
+    private bool _enCours, _reception;
 
     protected override Task OnInitializedAsync() => ChargerAsync();
 
@@ -99,8 +105,15 @@ else
     }
 
     private Task<IEnumerable<string>> ChercherSectionAsync(string? texte, CancellationToken ct) =>
-        Task.FromResult((_points ?? []).Select(p => p.Section).Distinct()
+        Task.FromResult((_points ?? []).Where(p => p.Reception == _reception).Select(p => p.Section).Distinct()
             .Where(s => string.IsNullOrWhiteSpace(texte) || s.Contains(texte, StringComparison.OrdinalIgnoreCase)));
+
+    private void ChangerMoment(bool reception)
+    {
+        _reception = reception;
+        _edition = null;
+        _nouveau = new();
+    }
 
     private string NomService(int id) => _services.FirstOrDefault(s => s.ServiceId == id)?.Nom ?? $"prestation {id}";
 
@@ -109,6 +122,7 @@ else
 
     private Task AjouterAsync() => AgirAsync(async () =>
     {
+        _nouveau.Reception = _reception;
         await Api.AjouterPointControleAsync(_nouveau);
         _nouveau = new() { Section = _nouveau.Section };
     }, "Point ajouté à la liste.");
